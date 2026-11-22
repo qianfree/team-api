@@ -925,27 +925,94 @@ func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteR
 	return nil, nil
 }
 
-// SetChannelAbilities 设置渠道模型能力
+// SetChannelAbilities 设置渠道模型能力。
+//
+// 全量替换模式（默认，管理后台手动编辑）：删除缺席模型并连带清理其 key_models 绑定
+// （双源一致性：abilities 删除某模型时级联删除 key_models 对应行，防悬空引用）。
+//
+// 合并模式（merge_mode=true，模型拉取后导入）：upsert 不删除缺席行——否则用 Key2 再
+// 导入一次会把 Key1 导入的模型和已填的 cost_ratio 全删掉；已有行保留 cost_ratio /
+// enabled / 协议标记，仅当传入 upstream_model 非空时更新映射名。
+//
+// key_id>0（导入双写）：把这批模型同步 upsert 为该 Key 的 key_models 已映射行
+// （先查后插，保留已有 enabled）。
 func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error) {
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
-			return err
-		}
-		for _, ab := range req.Abilities {
-			costRatio := ab.CostRatio
-			if costRatio <= 0 {
-				costRatio = 1.0
+		if req.MergeMode {
+			// 合并导入：ON CONFLICT (channel_id, model_name) 只更新映射名（传入非空时）
+			for _, ab := range req.Abilities {
+				if _, err := g.DB().Exec(ctx,
+					`INSERT INTO chn_abilities (channel_id, model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, created_at, updated_at)
+					 VALUES (?, ?, ?, true, 1.0, false, false, now(), now())
+					 ON CONFLICT (channel_id, model_name) DO UPDATE SET
+					   upstream_model = CASE WHEN EXCLUDED.upstream_model <> '' THEN EXCLUDED.upstream_model ELSE chn_abilities.upstream_model END,
+					   updated_at = now()`,
+					req.ChannelID, ab.ModelName, ab.UpstreamModel); err != nil {
+					return err
+				}
 			}
-			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-				ChannelId:         req.ChannelID,
-				ModelName:         ab.ModelName,
-				UpstreamModel:     ab.UpstreamModel,
-				Enabled:           ab.Enabled,
-				CostRatio:         costRatio,
-				SupportsResponses: ab.SupportsResponses,
-				ChatViaResponses:  ab.ChatViaResponses,
-			}); err != nil {
+		} else {
+			// 全量替换：先级联清理缺席模型的 key_models 绑定，再删光重建
+			keep := make(map[string]bool, len(req.Abilities))
+			for _, ab := range req.Abilities {
+				keep[ab.ModelName] = true
+			}
+			if models, mErr := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Fields("model_name").Array(); mErr == nil {
+				for _, m := range models {
+					if !keep[m.String()] {
+						if _, dErr := dao.ChnChannelKeyModels.Ctx(ctx).
+							Where("channel_id", req.ChannelID).
+							Where("model_name", m.String()).
+							Delete(); dErr != nil {
+							return dErr
+						}
+					}
+				}
+			}
+			if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 				return err
+			}
+			for _, ab := range req.Abilities {
+				costRatio := ab.CostRatio
+				if costRatio <= 0 {
+					costRatio = 1.0
+				}
+				if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
+					ChannelId:         req.ChannelID,
+					ModelName:         ab.ModelName,
+					UpstreamModel:     ab.UpstreamModel,
+					Enabled:           ab.Enabled,
+					CostRatio:         costRatio,
+					SupportsResponses: ab.SupportsResponses,
+					ChatViaResponses:  ab.ChatViaResponses,
+				}); err != nil {
+					return err
+				}
+			}
+		}
+
+		// 导入双写：按来源 Key 同步 key_models 已映射行（先查后插保留已有 enabled）
+		if req.KeyID > 0 {
+			for _, ab := range req.Abilities {
+				cnt, cErr := dao.ChnChannelKeyModels.Ctx(ctx).
+					Where("key_id", req.KeyID).
+					Where("model_name", ab.ModelName).
+					Count()
+				if cErr != nil {
+					return cErr
+				}
+				if cnt > 0 {
+					continue
+				}
+				if _, iErr := dao.ChnChannelKeyModels.Ctx(ctx).Insert(do.ChnChannelKeyModels{
+					KeyId:         req.KeyID,
+					ChannelId:     req.ChannelID,
+					ModelName:     ab.ModelName,
+					UpstreamModel: ab.UpstreamModel,
+					Enabled:       true,
+				}); iErr != nil {
+					return iErr
+				}
 			}
 		}
 		return nil

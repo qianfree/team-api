@@ -55,26 +55,27 @@ func (s *sAdmin) FetchChannelUpstreamModels(ctx context.Context, req *v1.Channel
 			"「%s」类型渠道没有标准模型列表接口，请手动填写模型名", providerType.String()))
 	}
 
+	// 多 Key：各分组可见模型不同（New API 按分组过滤 /v1/models）。key_id=0 遍历全部
+	// active Key（priority DESC, id ASC）各拉一次、按 Key 分组返回，单 Key 失败不影响其他。
 	type keyRow struct {
+		ID           int64  `json:"id"`
+		Name         string `json:"name"`
 		EncryptedKey string `json:"encrypted_key"`
 	}
-	var keyInfo *keyRow
-	if err := dao.ChnChannelKeys.Ctx(ctx).
+	keyQuery := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", req.ChannelID).
 		Where("status", "active").
-		Fields("encrypted_key").
-		OrderAsc("last_used_at").
-		Limit(1).
-		Scan(&keyInfo); err != nil {
+		Fields("id, name, encrypted_key").
+		Order("priority DESC, id ASC")
+	if req.KeyID > 0 {
+		keyQuery = keyQuery.Where("id", req.KeyID)
+	}
+	var keys []keyRow
+	if err := keyQuery.Scan(&keys); err != nil {
 		return nil, err
 	}
-	if keyInfo == nil || keyInfo.EncryptedKey == "" {
+	if len(keys) == 0 {
 		return nil, common.NewBadRequestError("渠道没有可用的 API Key，请先在「凭证」页添加后再获取上游模型")
-	}
-
-	apiKey, err := relay.DecryptChannelKey(relay.GetEncryptionKey(), keyInfo.EncryptedKey)
-	if err != nil {
-		return nil, common.NewBadRequestError("解密 API Key 失败")
 	}
 
 	// 与测试渠道保持一致的代理开关口径（settings.use_proxy）
@@ -88,24 +89,63 @@ func (s *sAdmin) FetchChannelUpstreamModels(ctx context.Context, req *v1.Channel
 		}
 	}
 
-	start := time.Now()
-	list, protocol, err := fetchUpstreamModelList(ctx, providerType, ch.BaseURL, apiKey, useProxy)
-	elapsed := time.Since(start).Milliseconds()
-	if err != nil {
-		g.Log().Warningf(ctx, "[UpstreamModels] 渠道 %s (%d) 拉取上游模型失败 | 协议: %s | 耗时: %dms | 错误: %v",
-			ch.Name, ch.ID, protocol, elapsed, err)
-		return nil, err
+	fetchOne := func(k keyRow) (list []v1.UpstreamModelItem, protocol string, elapsed int64, err error) {
+		apiKey, dErr := relay.DecryptChannelKey(relay.GetEncryptionKey(), k.EncryptedKey)
+		if dErr != nil {
+			return nil, "", 0, common.NewBadRequestError("解密 API Key 失败")
+		}
+		start := time.Now()
+		list, protocol, err = fetchUpstreamModelList(ctx, providerType, ch.BaseURL, apiKey, useProxy)
+		return list, protocol, time.Since(start).Milliseconds(), err
 	}
 
-	g.Log().Infof(ctx, "[UpstreamModels] 渠道 %s (%d) 拉取上游模型成功 | 协议: %s | 数量: %d | 耗时: %dms",
-		ch.Name, ch.ID, protocol, len(list), elapsed)
+	// 单 Key：保持既有契约（顶层 List；失败直接报错，前端降级手动输入）
+	if len(keys) == 1 {
+		list, protocol, elapsed, err := fetchOne(keys[0])
+		if err != nil {
+			g.Log().Warningf(ctx, "[UpstreamModels] 渠道 %s (%d) Key %d 拉取上游模型失败 | 协议: %s | 耗时: %dms | 错误: %v",
+				ch.Name, ch.ID, keys[0].ID, protocol, elapsed, err)
+			return nil, err
+		}
+		g.Log().Infof(ctx, "[UpstreamModels] 渠道 %s (%d) Key %d 拉取上游模型成功 | 协议: %s | 数量: %d | 耗时: %dms",
+			ch.Name, ch.ID, keys[0].ID, protocol, len(list), elapsed)
+		return &v1.ChannelUpstreamModelsRes{
+			List:      list,
+			Total:     len(list),
+			Protocol:  protocol,
+			ElapsedMs: elapsed,
+			Groups:    []v1.UpstreamModelGroup{{KeyID: keys[0].ID, KeyName: keys[0].Name, List: list, Protocol: protocol, ElapsedMs: elapsed}},
+		}, nil
+	}
 
-	return &v1.ChannelUpstreamModelsRes{
-		List:      list,
-		Total:     len(list),
-		Protocol:  protocol,
-		ElapsedMs: elapsed,
-	}, nil
+	// 多 Key：逐 Key 拉取，失败记入组错误不中断；顶层字段取首个成功组兜底
+	groups := make([]v1.UpstreamModelGroup, 0, len(keys))
+	firstOK := -1
+	for _, k := range keys {
+		gr := v1.UpstreamModelGroup{KeyID: k.ID, KeyName: k.Name}
+		list, protocol, elapsed, err := fetchOne(k)
+		gr.Protocol, gr.ElapsedMs = protocol, elapsed
+		if err != nil {
+			gr.Error = err.Error()
+			g.Log().Warningf(ctx, "[UpstreamModels] 渠道 %s (%d) Key %d(%s) 拉取失败 | 协议: %s | 耗时: %dms | 错误: %v",
+				ch.Name, ch.ID, k.ID, k.Name, protocol, elapsed, err)
+		} else {
+			gr.List = list
+			if firstOK < 0 {
+				firstOK = len(groups)
+			}
+		}
+		groups = append(groups, gr)
+	}
+	res := &v1.ChannelUpstreamModelsRes{Groups: groups}
+	if firstOK >= 0 {
+		res.List, res.Total = groups[firstOK].List, len(groups[firstOK].List)
+		res.Protocol, res.ElapsedMs = groups[firstOK].Protocol, groups[firstOK].ElapsedMs
+	}
+	g.Log().Infof(ctx, "[UpstreamModels] 渠道 %s (%d) 多 Key 拉取完成 | Key 数: %d | 成功组: %d | 失败组: %d",
+		ch.Name, ch.ID, len(keys), func() int { n := 0; for _, gr := range groups { if gr.Error == "" { n++ } }; return n }(),
+		func() int { n := 0; for _, gr := range groups { if gr.Error != "" { n++ } }; return n }())
+	return res, nil
 }
 
 // supportsUpstreamModelList 判断该类型渠道是否具备标准模型列表接口。

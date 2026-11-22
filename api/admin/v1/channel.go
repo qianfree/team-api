@@ -272,6 +272,13 @@ type ChannelAbilityBatchReq struct {
 	g.Meta    `path:"/channels/{channel_id}/abilities" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置渠道模型能力"`
 	ChannelID int64         `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
 	Abilities []AbilityItem `json:"abilities" dc:"能力列表"`
+	// MergeMode 合并模式（模型拉取后导入用）：upsert 不删除缺席行，已有行保留
+	// cost_ratio / enabled / 协议标记，仅在传入 upstream_model 非空时更新映射名；
+	// false=全量替换（管理后台手动编辑，删除即移除，缺席模型连带清理 key_models 绑定）
+	MergeMode bool `json:"merge_mode" d:"false" dc:"合并导入模式：upsert 保留已有定价/上架状态"`
+	// KeyID 来源渠道 Key（导入双写用）：>0 时把这批模型同步 upsert 为该 Key 的
+	// key_models 已映射行（upstream_model 取各条入参）；0=不动 key_models
+	KeyID int64 `json:"key_id" d:"0" dc:"导入来源 Key；>0 时双写 key_models 绑定"`
 }
 
 // AbilityItem 模型能力项

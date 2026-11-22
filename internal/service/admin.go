@@ -165,7 +165,17 @@ type (
 		UpdateChannelKey(ctx context.Context, req *v1.ChannelKeyUpdateReq) (*v1.ChannelKeyUpdateRes, error)
 		// DeleteChannelKey 删除渠道 Key（级联清理 key_models；最后一个 Key 不允许删，避免渠道无凭证）
 		DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteReq) (*v1.ChannelKeyDeleteRes, error)
-		// SetChannelAbilities 设置渠道模型能力
+		// SetChannelAbilities 设置渠道模型能力。
+		//
+		// 全量替换模式（默认，管理后台手动编辑）：删除缺席模型并连带清理其 key_models 绑定
+		// （双源一致性：abilities 删除某模型时级联删除 key_models 对应行，防悬空引用）。
+		//
+		// 合并模式（merge_mode=true，模型拉取后导入）：upsert 不删除缺席行——否则用 Key2 再
+		// 导入一次会把 Key1 导入的模型和已填的 cost_ratio 全删掉；已有行保留 cost_ratio /
+		// enabled / 协议标记，仅当传入 upstream_model 非空时更新映射名。
+		//
+		// key_id>0（导入双写）：把这批模型同步 upsert 为该 Key 的 key_models 已映射行
+		// （先查后插，保留已有 enabled）。
 		SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error)
 		// GetChannelKeyModels 获取某 Key 的模型范围（含未映射占位行与停用行；不含已删除行）
 		GetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsGetReq) (*v1.ChannelKeyModelsGetRes, error)
