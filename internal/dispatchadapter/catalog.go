@@ -3,6 +3,7 @@ package dispatchadapter
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"math"
 	"slices"
 	"sync/atomic"
@@ -13,9 +14,19 @@ import (
 
 	"github.com/qianfree/team-api/internal/dao"
 	"github.com/qianfree/team-api/internal/utility/safego"
+	"github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/helper"
 	"github.com/qianfree/team-api/relaykit/dispatch"
 )
+
+// parseChannelSettingsJSON 目录层本地解析（logic/relay 会反向依赖本包，不能复用其封装）
+func parseChannelSettingsJSON(raw string) common.ChannelSettings {
+	var s common.ChannelSettings
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &s)
+	}
+	return s
+}
 
 const (
 	catalogRefreshInterval = 5 * time.Second
@@ -37,6 +48,11 @@ type ChannelMeta struct {
 	Tier              string
 	SupportsResponses bool // 模型在该渠道支持 /v1/responses（responses 入站直连 + 调度软偏好）
 	ChatViaResponses  bool // responses-only 上游：chat 入站经桥接发送 /v1/responses
+	// ── 模型级协议（二期 P2，A 稿 §3.3）：JSONB 在加载时解析一次（性能红线 2）──
+	UpstreamProtocol  string                             // 模型主协议（转换目标）；空=继承渠道 DefaultProtocol
+	NativeProtocols   []string                           // 可原生直连的协议集合（空=仅主协议）
+	DefaultProtocol   string                             // 渠道默认主协议；与 ProtocolEndpoints 任一非空=启用新裁决链
+	ProtocolEndpoints map[string]common.ProtocolEndpoint // 按协议端点配置（仅「路径可用」语义）
 }
 
 // catalogRow 目录加载的原始行（渠道×模型）。
@@ -56,6 +72,8 @@ type catalogRow struct {
 	CreatedAtMs       int64   `json:"created_at_ms"`
 	SupportsResponses bool    `json:"supports_responses"`
 	ChatViaResponses  bool    `json:"chat_via_responses"`
+	UpstreamProtocol  string  `json:"upstream_protocol"`
+	NativeProtocols   string  `json:"native_protocols"`
 }
 
 // catalogData 一次完整加载的目录数据。
@@ -66,6 +84,7 @@ type catalogData struct {
 	keysByChannelModel map[int64]map[string][]int64 // channelID → model → 显式绑定的 keyID
 	boundKeys          map[int64]bool               // 有任一显式绑定记录的 keyID；其余 active Key = 通配（服务全部模型）
 	keyUpstreamModel   map[int64]map[string]string  // keyID → model → 按 Key 覆盖的上游模型名
+	keyUpstreamProto   map[int64]map[string]string  // keyID → model → 按 Key 覆盖的主协议
 }
 
 // keyIDsForModel 计算某 (channel, model) 的可用 Key 序列（保持 priority DESC, id ASC 顺序）：
@@ -104,11 +123,12 @@ type runtimeReader func(ctx context.Context, channelID int64, model string) Runt
 
 // snapshotIndex 构建完成的只读快照索引。
 type snapshotIndex struct {
-	byModel       map[string][]dispatch.Channel
-	meta          map[int64]map[string]ChannelMeta // channelID → model → 转发元数据
-	strict        map[int64]int                    // 严格容量渠道 → max_concurrency（供 R4 降级查询）
-	channelModels map[int64][]string               // channelID → 服务的模型列表（维护 cron 用）
-	keyUpstream   map[int64]map[string]string      // keyID → model → 按 Key 覆盖的上游模型名
+	byModel          map[string][]dispatch.Channel
+	meta             map[int64]map[string]ChannelMeta // channelID → model → 转发元数据
+	strict           map[int64]int                    // 严格容量渠道 → max_concurrency（供 R4 降级查询）
+	channelModels    map[int64][]string               // channelID → 服务的模型列表（维护 cron 用）
+	keyUpstream      map[int64]map[string]string      // keyID → model → 按 Key 覆盖的上游模型名
+	keyUpstreamProto map[int64]map[string]string      // keyID → model → 按 Key 覆盖的主协议
 }
 
 // Catalog 实现 dispatch.CatalogPort：渠道目录内存快照，定时刷新 + pub/sub 失效。
@@ -135,11 +155,12 @@ func NewCatalog(policy func() *dispatch.RoutingPolicy, load catalogLoader, runti
 		c.load = loadCatalogFromDB
 	}
 	c.current.Store(&snapshotIndex{
-		byModel:       map[string][]dispatch.Channel{},
-		meta:          map[int64]map[string]ChannelMeta{},
-		strict:        map[int64]int{},
-		channelModels: map[int64][]string{},
-		keyUpstream:   map[int64]map[string]string{},
+		byModel:          map[string][]dispatch.Channel{},
+		meta:             map[int64]map[string]ChannelMeta{},
+		strict:           map[int64]int{},
+		channelModels:    map[int64][]string{},
+		keyUpstream:      map[int64]map[string]string{},
+		keyUpstreamProto: map[int64]map[string]string{},
 	})
 	return c
 }
@@ -177,6 +198,18 @@ func (c *Catalog) StrictLookup(channelID int64) (bool, int) {
 	idx := c.current.Load()
 	maxConc, ok := idx.strict[channelID]
 	return ok, maxConc
+}
+
+// KeyUpstreamProtocol 查询某 Key×模型 的主协议覆盖（chn_channel_key_models.upstream_protocol）。
+// ok=false 表示无覆盖，沿用 chn_abilities.upstream_protocol。
+func (c *Catalog) KeyUpstreamProtocol(keyID int64, model string) (string, bool) {
+	idx := c.current.Load()
+	if m, ok := idx.keyUpstreamProto[keyID]; ok {
+		if v, ok2 := m[model]; ok2 {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 // KeyUpstreamModel 查询某 Key×模型 的上游模型名覆盖（chn_channel_key_models.upstream_model，
@@ -423,11 +456,12 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 	rampWindowMs := int64(pol.Ramp.WindowSeconds) * 1000
 
 	idx := &snapshotIndex{
-		byModel:       make(map[string][]dispatch.Channel),
-		meta:          make(map[int64]map[string]ChannelMeta),
-		strict:        make(map[int64]int),
-		channelModels: make(map[int64][]string),
-		keyUpstream:   data.keyUpstreamModel,
+		byModel:          make(map[string][]dispatch.Channel),
+		meta:             make(map[int64]map[string]ChannelMeta),
+		strict:           make(map[int64]int),
+		channelModels:    make(map[int64][]string),
+		keyUpstream:      data.keyUpstreamModel,
+		keyUpstreamProto: data.keyUpstreamProto,
 	}
 	// 同一渠道的运行时读值按 (channel, model) 缓存，避免同轮重复读
 	type rtKey struct {
@@ -495,21 +529,28 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 		if upstream == "" {
 			upstream = row.ModelName
 		}
+		settings := parseChannelSettingsJSON(row.Settings)
 		idx.meta[row.ChannelID][row.ModelName] = ChannelMeta{
 			ChannelID:   row.ChannelID,
 			ChannelName: row.ChannelName,
 			ChannelType: row.ChannelType,
 			// base_url 按填写形态归一化成站点根（adaptor 拼 URL 的统一契约），
 			// 用户粘贴官方文档地址（常带 /v1、/v1beta 等版本段）时自动纠偏
-			BaseURL:           helper.NormalizeBaseURL(row.ChannelType, row.BaseURL, row.Settings),
-			UpstreamModel:     upstream,
-			IsModelMapped:     row.UpstreamModel != "" && row.UpstreamModel != row.ModelName,
-			Settings:          row.Settings,
+			BaseURL:       helper.NormalizeBaseURL(row.ChannelType, row.BaseURL, row.Settings),
+			UpstreamModel: upstream,
+			IsModelMapped: row.UpstreamModel != "" && row.UpstreamModel != row.ModelName,
+			Settings:      row.Settings,
+			// 协议字段（新裁决链数据源）；settings 结构体含 omitempty，DefaultProtocol/
+			// ProtocolEndpoints 为零值时 marshal 不落键，与「未启用新配置」判据天然一致
 			MaxConcurrency:    row.MaxConcurrency,
 			StrictCapacity:    row.StrictCapacity,
 			Tier:              row.Tier,
 			SupportsResponses: row.SupportsResponses,
 			ChatViaResponses:  row.ChatViaResponses,
+			UpstreamProtocol:  row.UpstreamProtocol,
+			NativeProtocols:   parseNativeProtocols(row.NativeProtocols),
+			DefaultProtocol:   settings.DefaultProtocol,
+			ProtocolEndpoints: settings.ProtocolEndpoints,
 		}
 		if row.StrictCapacity {
 			idx.strict[row.ChannelID] = row.MaxConcurrency
@@ -563,7 +604,7 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 		Fields("c.id as channel_id, c.name as channel_name, c.type as channel_type, c.base_url, " +
 			"a.model_name, a.upstream_model, c.weight, c.max_concurrency, c.settings, " +
 			"c.tier, c.strict_capacity, a.cost_ratio, " +
-			"a.supports_responses, a.chat_via_responses, " +
+			"a.supports_responses, a.chat_via_responses, a.upstream_protocol, a.native_protocols, " +
 			"(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint as created_at_ms").
 		Scan(&rows)
 	if err != nil {
@@ -598,16 +639,17 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 
 	// Key×模型绑定（enabled 且已映射；model_name='' 为拉取未映射占位行，不参与调度）
 	type keyModelRow struct {
-		KeyID         int64  `json:"key_id"`
-		ChannelID     int64  `json:"channel_id"`
-		ModelName     string `json:"model_name"`
-		UpstreamModel string `json:"upstream_model"`
+		KeyID            int64  `json:"key_id"`
+		ChannelID        int64  `json:"channel_id"`
+		ModelName        string `json:"model_name"`
+		UpstreamModel    string `json:"upstream_model"`
+		UpstreamProtocol string `json:"upstream_protocol"`
 	}
 	var keyModels []keyModelRow
 	err = dao.ChnChannelKeyModels.Ctx(ctx).
 		Where("enabled", true).
 		WhereNot("model_name", "").
-		Fields("key_id, channel_id, model_name, upstream_model").
+		Fields("key_id, channel_id, model_name, upstream_model, upstream_protocol").
 		Scan(&keyModels)
 	if err != nil {
 		return nil, err
@@ -615,6 +657,7 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 	keysByChannelModel := make(map[int64]map[string][]int64)
 	boundKeys := make(map[int64]bool)
 	keyUpstream := make(map[int64]map[string]string)
+	keyUpstreamProto := make(map[int64]map[string]string)
 	for _, km := range keyModels {
 		m, ok := keysByChannelModel[km.ChannelID]
 		if !ok {
@@ -631,6 +674,14 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 			}
 			um[km.ModelName] = km.UpstreamModel
 		}
+		if km.UpstreamProtocol != "" {
+			pm, ok := keyUpstreamProto[km.KeyID]
+			if !ok {
+				pm = make(map[string]string)
+				keyUpstreamProto[km.KeyID] = pm
+			}
+			pm[km.ModelName] = km.UpstreamProtocol
+		}
 	}
 	return &catalogData{
 		rows:               rows,
@@ -638,9 +689,22 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 		keysByChannelModel: keysByChannelModel,
 		boundKeys:          boundKeys,
 		keyUpstreamModel:   keyUpstream,
+		keyUpstreamProto:   keyUpstreamProto,
 	}, nil
 }
 
 func containsID(ids []int64, id int64) bool {
 	return slices.Contains(ids, id)
+}
+
+// parseNativeProtocols 解析 native_protocols JSONB（加载时一次，请求路径零 Unmarshal）
+func parseNativeProtocols(raw string) []string {
+	if raw == "" || raw == "[]" || raw == "null" {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return nil
+	}
+	return list
 }

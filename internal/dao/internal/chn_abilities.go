@@ -31,6 +31,8 @@ type ChnAbilitiesColumns struct {
 	CostRatio         string // 成本比例：该渠道该模型上游实际价/平台基准价，1.0=等价，0.8=八折，参与调度 costFactor 计算（无量纲比例，非金额）
 	SupportsResponses string // 模型在该渠道支持 OpenAI Responses 协议（/v1/responses），responses 入站直连转发并获调度软偏好
 	ChatViaResponses  string // 上游仅有 Responses 协议（responses-only 上游），chat 入站经桥接转换后发送 /v1/responses
+	UpstreamProtocol  string // 模型主协议（转换目标）：空=继承渠道 default_protocol；openai_chat/claude_messages/gemini/responses
+	NativeProtocols   string // 模型额外支持的原生协议集合（JSONB 数组，openai_chat/claude_messages/gemini/responses）；入站协议命中且端点已配则同协议直连，否则转主协议。空数组=仅主协议
 }
 
 // chnAbilitiesColumns holds the columns for the table chn_abilities.
@@ -45,6 +47,8 @@ var chnAbilitiesColumns = ChnAbilitiesColumns{
 	CostRatio:         "cost_ratio",
 	SupportsResponses: "supports_responses",
 	ChatViaResponses:  "chat_via_responses",
+	UpstreamProtocol:  "upstream_protocol",
+	NativeProtocols:   "native_protocols",
 }
 
 // NewChnAbilitiesDao creates and returns a new DAO object for table data access.

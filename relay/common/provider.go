@@ -128,6 +128,11 @@ type ChannelSelection struct {
 	// ChatViaResponses：responses-only 上游，chat 入站经桥接发送 /v1/responses。
 	SupportsResponses bool
 	ChatViaResponses  bool
+	// ── 模型级协议（二期 P2，裁决链消费）──
+	UpstreamProtocol  string
+	NativeProtocols   []string
+	DefaultProtocol   string
+	ProtocolEndpoints map[string]ProtocolEndpoint
 	SelectionReason   string // bind / hrw / overflow / probe / cred_rotate
 	Priority          int
 	Weight            int

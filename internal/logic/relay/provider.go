@@ -1093,6 +1093,13 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 		isMapped = override != modelName
 	}
 
+	// key 级主协议覆盖（chn_channel_key_models.upstream_protocol > chn_abilities.upstream_protocol）：
+	// 同一模型在备份 Key 上只能走 chat 的场景（A 稿 §3.4）
+	upstreamProtocol := meta.UpstreamProtocol
+	if kp, ok := catalog.KeyUpstreamProtocol(actualKeyID, modelName); ok && kp != "" {
+		upstreamProtocol = kp
+	}
+
 	return &common.ChannelSelection{
 		ChannelID:         meta.ChannelID,
 		ChannelType:       meta.ChannelType,
@@ -1106,6 +1113,10 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 		Settings:          ParseChannelSettings(meta.Settings),
 		SupportsResponses: meta.SupportsResponses,
 		ChatViaResponses:  meta.ChatViaResponses,
+		UpstreamProtocol:  upstreamProtocol,
+		NativeProtocols:   meta.NativeProtocols,
+		DefaultProtocol:   meta.DefaultProtocol,
+		ProtocolEndpoints: meta.ProtocolEndpoints,
 	}, nil
 }
 

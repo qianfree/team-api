@@ -32,6 +32,12 @@ type ChannelMeta struct {
 	// ChatViaResponses 隐含上游原生说 Responses 协议（UpstreamSpeaksResponses）。
 	SupportsResponses bool
 	ChatViaResponses  bool
+
+	// ── 模型级协议（二期 P2）：主协议/原生集合/渠道默认/端点，由裁决链消费 ──
+	UpstreamProtocol  string                      // 模型主协议（含 key 级覆盖后的最终值）；空=继承渠道默认
+	NativeProtocols   []string                    // 可原生直连的协议集合
+	DefaultProtocol   string                      // 渠道默认主协议（与 ProtocolEndpoints 任一非空=启用新链）
+	ProtocolEndpoints map[string]ProtocolEndpoint // 协议端点配置
 }
 
 // UpstreamSpeaksResponses 上游（针对当前模型）是否原生支持 Responses 协议：
@@ -113,6 +119,22 @@ func (s ChannelSettings) GetTimeoutSeconds(relayMode int) int {
 }
 
 // ChannelSettings 渠道配置（来自 chn_channels.settings JSONB）
+// 协议端点配置 key（与 constant.RelayFormat 的对应关系由裁决层 EndpointKeyFor 维护）
+const (
+	ProtocolKeyOpenAIChat     = "openai_chat"
+	ProtocolKeyClaudeMessages = "claude_messages"
+	ProtocolKeyGemini         = "gemini"
+	ProtocolKeyResponses      = "responses"
+	ProtocolKeyEmbeddings     = "embeddings"
+)
+
+// ProtocolEndpoint 单个协议端点的配置（chn_channels.settings.protocol_endpoints 单项）。
+type ProtocolEndpoint struct {
+	Mode  string `json:"mode"`            // default=按官方路径模板拼接 / path=相对 base_url 路径 / url=完整 URL
+	Value string `json:"value,omitempty"` // path 模式的路径或 url 模式的完整地址（支持 {model}/{method} 模板）
+	Auth  string `json:"auth,omitempty"`  // 空=沿用渠道鉴权习惯 / bearer / x-api-key / x-goog-api-key
+}
+
 type ChannelSettings struct {
 	TimeoutSeconds         int            `json:"timeout_seconds"`                     // 请求超时秒数，默认 60
 	RetryCount             int            `json:"retry_count"`                         // 重试次数，默认 1
@@ -154,6 +176,16 @@ type ChannelSettings struct {
 	// PluginKey JS 任务插件绑定（仅 ProviderJSTask 渠道有效）：
 	// 指向已激活的 js_plugin_versions.plugin_key，adaptor 据此路由到具体插件实例。
 	PluginKey string `json:"plugin_key,omitempty"`
+
+	// ── 模型级协议（二期 P2，A 稿 §3.3）──
+	// DefaultProtocol 渠道默认主协议（模型未声明 upstream_protocol 时的转换目标）。
+	// 与 ProtocolEndpoints 任一非空 = 渠道「已启用新配置」，裁决链生效；
+	// 均为空 = 整链惰性，走存量 ProviderNativeFormatFor 逻辑（存量零行为变更边界）。
+	DefaultProtocol string `json:"default_protocol,omitempty"`
+
+	// ProtocolEndpoints 按协议配置的端点（key: openai_chat/claude_messages/gemini/responses/embeddings）。
+	// 仅「路径可用」语义：模型还需 native_protocols 含该协议才会原生直连（A 稿 §3.3.4）。
+	ProtocolEndpoints map[string]ProtocolEndpoint `json:"protocol_endpoints,omitempty"`
 
 	// 调试目标过滤（AND 组合，0 = 不限）：只捕捉匹配租户/成员/密钥的请求，
 	// 避免调试期间把全部租户的报文都录下来
