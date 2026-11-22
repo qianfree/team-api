@@ -61,15 +61,15 @@
 - [x] 任务链路 Key 归一：任务受理持久化 `channel_key_id`（tsk 表）；轮询（`async_polling.go:582/869`）与产物下载（`artifact.go:588`）优先按它取
 - [x] S3：`ChannelSelection.KeyID` → `UsageRecord` → `buildUsageLogDO` 传递链；`chn_error_events` / `bil_usage_logs` 落 `channel_key_id`
 
-### M3 · 稳定性配套（与 M2 同版本发布，4-5.5 人日）
+### M3 · 稳定性配套（与 M2 同版本发布，4-5.5 人日）✅ 2026-11-22 除 S4c 外完成（提交 0005bb8a）
 
-- [ ] P3a-1：自动禁用判据改 `AllModelsOpen`（`maintenance.go:153` FirstOpenedMs 判据替换）
-- [ ] P3a-2：`ErrorCodeChannelNoAvailableKey` 等错误码分类处先查 `alternateKeyAvailable`，有备用 Key 降为轮换
-- [ ] S4a-1：探测取主 Key（`channel_testing.go:87` 改 priority DESC）
-- [ ] S4a-2：探测失败只写模型级熔断（`wire.go:99` 熔断作用域参数）
-- [ ] S4a-3：`ReportProbeOutcome` 接线 `Outcome.KeyID`（字段已预留）
-- [ ] S5-1：ModelFatal 先换 Key 再熔断（仅「可用 Key 数 > 1」时；保持渠道级计票封顶）
-- [ ] S5-2：Key 加 `source_kind` 来源标记（official / reverse / unknown，仅展示）
+- [x] P3a-1：自动禁用判据改 `AllModelsOpen`（`maintenance.go:153` FirstOpenedMs 判据替换）
+- [x] P3a-2：`ErrorCodeChannelNoAvailableKey` 等错误码分类处先查 `alternateKeyAvailable`，有备用 Key 降为轮换（实现方式：classify 重分类为 ErrClassCredential，FSM 凭证分支天然轮换优先）
+- [x] S4a-1：探测取主 Key（`channel_testing.go:87` 改 priority DESC）
+- [x] S4a-2：探测失败只写模型级熔断（`wire.go:99` 熔断作用域参数）（实现：Outcome.ProbeModelScoped + luaBreakerOutcome ARGV[9]）
+- [x] S4a-3：`ReportProbeOutcome` 接线 `Outcome.KeyID`（字段已预留）
+- [x] S5-1：ModelFatal 先换 Key 再熔断（仅「可用 Key 数 > 1」时；保持渠道级计票封顶）
+- [x] S5-2：Key 加 `source_kind` 来源标记（official / reverse / unknown，仅展示）（迁移 000033）
 - [ ] S4c（可滑）：自动恢复 cron（10 分钟冷静期 + 指数退避 + 5 次上限 + `last_recovered_at` 锚点 + 人工停用互斥）
 
 ### M4 · 前端 F-min（6-8 人日，M2 接口冻结后开工）
