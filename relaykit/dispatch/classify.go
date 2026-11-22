@@ -97,11 +97,17 @@ func classifyNewAPIError(e *types.NewAPIError) (ErrorClass, bool) {
 		return ErrClassCredential, true
 
 	// 渠道级致命
-	case types.ErrorCodeChannelNoAvailableKey,
-		types.ErrorCodeChannelParamOverrideInvalid,
+	case types.ErrorCodeChannelParamOverrideInvalid,
 		types.ErrorCodeChannelHeaderOverrideInvalid,
 		types.ErrorCodeChannelAwsClientError:
 		return ErrClassChannelFatal, true
+
+	// 无可用 Key（多 Key，P3a）：重分类为凭证类——还有备用 Key 时 FSM 先轮换（换 Key
+	// 属不同凭证，正是该错误的正确处置）；全冷却时 HasAlternateKey=false 走 failover。
+	// 归入凭证类还避免了直接给渠道级熔断计致命票：Key 级不可用不应放大成整渠道熔断
+	// （凭证类错误本就不写熔断/健康）。
+	case types.ErrorCodeChannelNoAvailableKey:
+		return ErrClassCredential, true
 
 	// 模型级致命：只影响渠道下的单个模型，仅喂渠道×模型级熔断（不归因渠道整体）
 	case types.ErrorCodeChannelModelMappedError,

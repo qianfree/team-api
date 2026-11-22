@@ -48,7 +48,7 @@ func TestClassify_NewAPIErrorCodes(t *testing.T) {
 		want ErrorClass
 	}{
 		{"invalid_key 归凭证", types.ErrorCodeChannelInvalidKey, ErrClassCredential},
-		{"no_available_key 归渠道级", types.ErrorCodeChannelNoAvailableKey, ErrClassChannelFatal},
+		{"no_available_key 归凭证（多 Key P3a：有备用 Key 先轮换，不直接计渠道致命票）", types.ErrorCodeChannelNoAvailableKey, ErrClassCredential},
 		{"protocol_mismatch 归渠道级（驱动换渠道）", types.ErrorCodeChannelProtocolMismatch, ErrClassChannelFatal},
 		{"model_not_found 归模型级", types.ErrorCodeModelNotFound, ErrClassModelFatal},
 		{"model_mapped_error 归模型级", types.ErrorCodeChannelModelMappedError, ErrClassModelFatal},

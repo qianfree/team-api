@@ -434,6 +434,7 @@ func createChannelKeys(ctx context.Context, channelID int64, req *v1.ChannelCrea
 			EncryptedKey: encrypted,
 			Status:       "active",
 			Priority:     k.Priority,
+			SourceKind:   k.SourceKind,
 		}); err != nil {
 			return err
 		}
@@ -691,12 +692,13 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		KeyType        string      `json:"key_type"`
 		Status         string      `json:"status"`
 		Name           string      `json:"name"`
+		SourceKind     string      `json:"source_kind"`
 		Priority       int         `json:"priority"`
 		TokenExpiresAt *gtime.Time `json:"token_expires_at"`
 	}
 	err = dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", req.ID).
-		Fields("id, key_type, status, name, priority, token_expires_at").
+		Fields("id, key_type, status, name, source_kind, priority, token_expires_at").
 		Order("priority DESC, id ASC").
 		Scan(&keyRows)
 	if err != nil {
@@ -713,6 +715,7 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 			Name:              k.Name,
 			Status:            k.Status,
 			KeyType:           k.KeyType,
+			SourceKind:        k.SourceKind,
 			Priority:          k.Priority,
 			CooldownRemaining: dispatchadapter.CredentialCooldownRemaining(ctx, k.ID),
 		}
@@ -813,6 +816,7 @@ func (s *sAdmin) AddChannelKey(ctx context.Context, req *v1.ChannelKeyCreateReq)
 		EncryptedKey: encrypted,
 		Status:       "active",
 		Priority:     req.Priority,
+		SourceKind:   req.SourceKind,
 	})
 	if err != nil {
 		return nil, err
@@ -862,6 +866,9 @@ func (s *sAdmin) UpdateChannelKey(ctx context.Context, req *v1.ChannelKeyUpdateR
 	}
 	if req.Priority != nil {
 		data["priority"] = *req.Priority
+	}
+	if req.SourceKind != nil {
+		data["source_kind"] = *req.SourceKind
 	}
 	if req.ApiKey != nil && *req.ApiKey != "" {
 		encKey := relay.GetEncryptionKey()
@@ -1189,6 +1196,7 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 		Name           string      `json:"name"`
 		Status         string      `json:"status"`
 		KeyType        string      `json:"key_type"`
+		SourceKind     string      `json:"source_kind"`
 		Priority       int         `json:"priority"`
 		TokenExpiresAt *gtime.Time `json:"token_expires_at"`
 		LastUsedAt     *gtime.Time `json:"last_used_at"`
@@ -1198,7 +1206,7 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 
 	err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", req.ChannelID).
-		Fields("id, name, status, key_type, priority, token_expires_at, last_used_at, last_error, created_at").
+		Fields("id, name, status, key_type, source_kind, priority, token_expires_at, last_used_at, last_error, created_at").
 		Order("priority DESC, id ASC").
 		Scan(&keys)
 	if err != nil {
@@ -1212,6 +1220,7 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 			Name:              k.Name,
 			Status:            k.Status,
 			KeyType:           k.KeyType,
+			SourceKind:        k.SourceKind,
 			Priority:          k.Priority,
 			LastError:         k.LastError,
 			CreatedAt:         k.CreatedAt.String(),

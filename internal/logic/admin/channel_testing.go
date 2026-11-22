@@ -75,16 +75,19 @@ func (s *sAdmin) TestChannel(ctx context.Context, req *v1.ChannelTestReq) (*v1.C
 		upstreamModel = abilityInfo.UpstreamModel
 	}
 
-	// 获取渠道的 API Key
+	// 获取渠道的 API Key：多 Key 下取主 Key（priority DESC, id ASC，与调度选 Key 同源）。
+	// 不能再轮转探测「最久未用的 Key」——否则备 Key 欠费会把主 Key 正常的渠道拖下水，
+	// 主 Key 挂了又恰好测到备 Key 成功掩盖真实故障（A 稿 §4.6.2 失效 1）。
 	type keyRow struct {
+		ID           int64  `json:"id"`
 		EncryptedKey string `json:"encrypted_key"`
 	}
 	var keyInfo *keyRow
 	err = dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", channelID).
 		Where("status", "active").
-		Fields("encrypted_key").
-		OrderAsc("last_used_at").
+		Fields("id, encrypted_key").
+		Order("priority DESC, id ASC").
 		Limit(1).
 		Scan(&keyInfo)
 	if err != nil || keyInfo == nil || keyInfo.EncryptedKey == "" {
@@ -119,7 +122,7 @@ func (s *sAdmin) TestChannel(ctx context.Context, req *v1.ChannelTestReq) (*v1.C
 	// 仅 active 渠道上报：禁用/测试中渠道不在调度目录，喂健康分只会无意义拉低展示值；
 	// 渠道启用时 MarkChannelRecovered 会复位熔断，无需在禁用期间预热。
 	if ch.Status == "active" {
-		dispatchadapter.ReportProbeOutcome(ctx, channelID, testModel, result.Success, float64(latencyMs))
+		dispatchadapter.ReportProbeOutcome(ctx, channelID, keyInfo.ID, testModel, result.Success, float64(latencyMs))
 		// 请求立即重算渠道健康快照：维护循环 5 分钟一轮，不触发的话管理员会看到
 		// "测试成功了但渠道健康度纹丝不动"（模型级能力列表直读 Redis 会立刻变，
 		// 渠道健康分读的是 chn_health_scores 落盘值）

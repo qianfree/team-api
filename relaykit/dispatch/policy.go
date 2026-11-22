@@ -337,7 +337,17 @@ func Decide(class ErrorClass, delivery DeliveryState, replay Replayability, retr
 		}
 		return failoverOrAbort()
 
-	case ErrClassChannelFatal, ErrClassModelFatal:
+	case ErrClassChannelFatal:
+		return failoverOrAbort()
+
+	case ErrClassModelFatal:
+		// 模型级致命且同渠道还有未试过的备用 Key：先换 Key（A 稿 §3.4.8）——
+		// 分组不同→模型集合不同，官方 Key 404 不代表逆向 Key 没有；换 Key 属
+		// 不同凭证，不违背「ModelFatal 不对同一凭证原地重试」。
+		// 渠道级计票封顶语义不变（模型级已 OPEN 后渠道级只计 1 票，Lua 内置守卫）。
+		if s.CredRotationsUsed < p.CredRotateBudget && s.HasAlternateKey {
+			return DecisionRotateCredential, 0
+		}
 		return failoverOrAbort()
 	}
 	return DecisionAbort, 0

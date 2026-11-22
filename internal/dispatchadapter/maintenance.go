@@ -10,6 +10,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"github.com/qianfree/team-api/relaykit/dispatch"
+
 	"github.com/qianfree/team-api/internal/dao"
 	lcommon "github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -148,9 +150,10 @@ func runMaintenance(ctx context.Context) {
 			snapshotHealthScore(ctx, channelID, agg.AvgSucc, agg.AvgLat, pol.Health.Alpha, agg.Detail)
 		}
 
-		// 自动禁用：本轮故障期持续超过阈值（first_opened_ms 只在故障期存在，
-		// 探测失败不重置——探测成功即被清除，见 luaBreakerFail/luaBreakerSuccess）
-		if autoDisable && agg.ChannelRt.FirstOpenedMs > 0 &&
+		// 自动禁用（P3a 收紧）：故障期持续超阈值，且全部模型熔断均 OPEN
+		// （AllModelsOpen——单模型故障只禁用模型级，不再拖垮整渠道）。
+		// first_opened_ms 只在故障期存在，探测失败不重置——探测成功即被清除。
+		if autoDisable && agg.AllModelsOpen && agg.ChannelRt.FirstOpenedMs > 0 &&
 			now-agg.ChannelRt.FirstOpenedMs >= int64(pol.Breaker.AutoDisableAfterSeconds)*1000 {
 			autoDisableChannel(ctx, channelID, now-agg.ChannelRt.FirstOpenedMs)
 		}
@@ -177,6 +180,11 @@ type channelHealthAggregate struct {
 	Degraded  bool           // 任一模型读失败 → 本轮读值整体不可信
 	Detail    string         // 各模型明细，供排查"是哪个模型拉低了均值"
 	ChannelRt RuntimeReadout // 首个模型的读值（渠道级熔断状态各模型相同）
+	// AllModelsOpen 渠道下全部模型（含无流量模型）的模型级熔断均 OPEN。
+	// 自动禁用判据（P3a）：合并渠道故障域放大——单个/少数模型 OPEN 可能只是
+	// 某分组 Key 或某条协议链路的问题，禁用整渠道是过度反应；无流量模型读不到
+	// OPEN 视为未确认（保守方向：宁可不禁用，由人工/恢复机制兜底）。
+	AllModelsOpen bool
 }
 
 // aggregateChannelHealth 聚合渠道下各模型的健康读值。
@@ -191,11 +199,15 @@ func aggregateChannelHealth(models []string, read func(model string) RuntimeRead
 	var agg channelHealthAggregate
 	var succSum, latSum float64
 	parts := make([]string, 0, len(models))
+	agg.AllModelsOpen = len(models) > 0
 
 	for i, model := range models {
 		rt := read(model)
 		if i == 0 {
 			agg.ChannelRt = rt
+		}
+		if rt.Breaker != dispatch.BreakerOpen {
+			agg.AllModelsOpen = false
 		}
 		if rt.Degraded {
 			// 中断前已累加的部分一并作废：降级的聚合结果只保留 Degraded 与

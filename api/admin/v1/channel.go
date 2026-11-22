@@ -69,9 +69,10 @@ type ChannelOptionItem struct {
 
 // ChannelKeyInput 创建渠道时的 Key 入参（多 Key）
 type ChannelKeyInput struct {
-	Name     string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
-	ApiKey   string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
-	Priority int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
+	Name       string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
+	ApiKey     string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
+	Priority   int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
+	SourceKind string `json:"source_kind" d:"unknown" v:"in:official,reverse,unknown" dc:"来源标记（仅展示与筛选，不参与调度）"`
 }
 
 // ChannelCreateReq 创建渠道请求
@@ -183,11 +184,12 @@ type ChannelDetailRes struct {
 
 // ChannelKeyCreateReq 添加渠道 Key 请求
 type ChannelKeyCreateReq struct {
-	g.Meta    `path:"/channels/{channel_id}/keys" method:"post" mime:"json" tags:"管理后台-渠道" summary:"添加渠道 Key"`
-	ChannelID int64  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
-	Name      string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
-	ApiKey    string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
-	Priority  int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
+	g.Meta     `path:"/channels/{channel_id}/keys" method:"post" mime:"json" tags:"管理后台-渠道" summary:"添加渠道 Key"`
+	ChannelID  int64  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	Name       string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
+	ApiKey     string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
+	Priority   int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
+	SourceKind string `json:"source_kind" d:"unknown" v:"in:official,reverse,unknown" dc:"来源标记（仅展示，不参与调度）"`
 }
 
 // ChannelKeyDeleteReq 删除渠道 Key 请求
@@ -213,6 +215,7 @@ type ChannelKeyUpdateReq struct {
 	Name          *string `json:"name" dc:"Key 别名（留空不更新）"`
 	Status        *string `json:"status" v:"in:active,disabled" dc:"状态（留空不更新）"`
 	Priority      *int    `json:"priority" dc:"选取优先级（留空不更新）"`
+	SourceKind    *string `json:"source_kind" v:"in:official,reverse,unknown" dc:"来源标记（留空不更新）"`
 	ApiKey        *string `json:"api_key" dc:"轮换密钥原值（留空不更新；轮换后自动清除该 Key 冷却）"`
 	ResetCooldown bool    `json:"reset_cooldown" d:"false" dc:"重置该 Key 的凭证冷却"`
 }
@@ -332,6 +335,7 @@ type ChannelKeyItem struct {
 	ApiKey         string `json:"api_key"`
 	Status         string `json:"status"`
 	KeyType        string `json:"key_type"`
+	SourceKind     string `json:"source_kind" dc:"来源：official=官方直连 reverse=逆向/第三方聚合 unknown=未标注"`
 	Priority       int    `json:"priority"`     // 选取优先级：大者优先，相同按 id 升序（列表顺序即调度选取顺序）
 	LastUsedAt     string `json:"last_used_at"` // 最近使用时间（空=从未使用，冷备 Key 可见性）
 	LastError      string `json:"last_error"`   // 最近一次错误（空=无记录）

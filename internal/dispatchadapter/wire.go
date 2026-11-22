@@ -91,14 +91,24 @@ func RefreshDispatchLease(ctx context.Context, channelID int64, requestID string
 // model 必须传平台模型名（chn_abilities.model_name），与调度健康键一致，不要传上游名。
 // 探测失败只喂熔断窗口不衰减健康分（防周期性探测把无流量渠道健康分拖垮）；
 // 探测成功正常回升健康并可关闭 HALF_OPEN 熔断。
-func ReportProbeOutcome(ctx context.Context, channelID int64, model string, success bool, latencyMs float64) {
+func ReportProbeOutcome(ctx context.Context, channelID, keyID int64, model string, success bool, latencyMs float64) {
 	Coordinator(ctx) // 确保已组装（含健康上报 worker）
 	if redisState == nil {
 		return
 	}
-	o := dispatch.Outcome{ChannelID: channelID, Model: model, Success: success, LatencyMs: latencyMs, Probe: true}
+	o := dispatch.Outcome{
+		ChannelID: channelID,
+		KeyID:     keyID, // 探测归因（多 Key：哪个分组 Key 报的错）
+		Model:     model,
+		Success:   success,
+		LatencyMs: latencyMs,
+		Probe:     true,
+	}
 	if !success {
 		o.Class = dispatch.ErrClassTransient
+		// 探测失败只写模型级熔断（ProbeModelScoped）：一条链路探测失败就把整渠道
+		// 推向熔断是合并渠道后最怕的误伤（A 稿 §4.6.2 失效 3）
+		o.ProbeModelScoped = true
 	}
 	redisState.ReportOutcome(o)
 }
