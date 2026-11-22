@@ -70,7 +70,7 @@
 - [x] S4a-3：`ReportProbeOutcome` 接线 `Outcome.KeyID`（字段已预留）
 - [x] S5-1：ModelFatal 先换 Key 再熔断（仅「可用 Key 数 > 1」时；保持渠道级计票封顶）
 - [x] S5-2：Key 加 `source_kind` 来源标记（official / reverse / unknown，仅展示）（迁移 000033）
-- [ ] S4c（可滑）：自动恢复 cron（10 分钟冷静期 + 指数退避 + 5 次上限 + `last_recovered_at` 锚点 + 人工停用互斥）
+- [x] S4c：自动恢复 cron（10 分钟冷静期 + 指数退避 + 5 次上限 + `last_recovered_at` 锚点 + 人工停用互斥）——2026-11-23 完成
 
 ### M4 · 前端 F-min（6-8 人日，M2 接口冻结后开工）✅ 2026-11-22 核心完成（提交 9c170bb6；未映射行/预匹配建议与完整向导按 F-min 裁剪线后置）
 
