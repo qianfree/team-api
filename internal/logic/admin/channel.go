@@ -611,6 +611,23 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 			g.Log().Infof(ctx, "[Channel] 渠道 %d 更换 Key，已解除 %d 个 Key 的凭证冷却", req.ID, n)
 		}
 	}
+	// 人工状态变更与自动恢复互斥（A 稿 §4.6.4）：手动停用必须清 auto_disabled 标志，
+	// 否则恢复 cron 到点会把运营刻意停掉的渠道重新拉起；手动启用 = 人工接管，
+	// 恢复计数一并归零。自动禁用/自动恢复走各自 dao 写库，不经此分支。
+	if req.Status == "disabled" || req.Status == "active" {
+		if _, err := dao.ChnChannels.Ctx(ctx).
+			Where("id", req.ID).
+			Where("auto_disabled", 1).
+			Data(g.Map{
+				"auto_disabled":         0,
+				"auto_disabled_at":      nil,
+				"auto_recover_attempts": 0,
+				"auto_recover_next_at":  nil,
+			}).
+			Update(); err != nil {
+			g.Log().Warningf(ctx, "[Channel] 渠道 %d 清理自动恢复状态失败: %v", req.ID, err)
+		}
+	}
 	dispatchadapter.InvalidateChannel(ctx, req.ID)
 	InvalidateChannelOptionsCache(ctx)
 	if req.Status == "active" {
@@ -1141,40 +1158,193 @@ func (s *sAdmin) SetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyMode
 		return nil, err
 	}
 
-	res := &v1.ChannelKeyModelsSetRes{NoKeyModels: []string{}}
-	// 孤儿检测（警告不阻止）：abilities 有、但没有任何 Key（显式 ∪ 通配）能服务的模型。
-	// 通配 Key 存在时（active Key 数 > 有绑定的 Key 数）并集=全集，恒无孤儿。
-	boundModels, _ := dao.ChnChannelKeyModels.Ctx(ctx).
-		Where("channel_id", req.ChannelID).
-		Where("enabled", true).
-		WhereNot("model_name", "").
-		Fields("DISTINCT model_name").
-		Array()
-	boundSet := make(map[string]bool, len(boundModels))
-	for _, b := range boundModels {
-		boundSet[b.String()] = true
-	}
-	// 渠道内是否存在通配 Key（无任何已映射行且 active）
-	keyRows, _ := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ChannelID).Where("status", "active").Fields("id").Array()
-	keyIDs := make([]int64, 0, len(keyRows))
-	for _, k := range keyRows {
-		keyIDs = append(keyIDs, k.Int64())
-	}
-	boundKeyCnt, _ := dao.ChnChannelKeyModels.Ctx(ctx).
-		Where("channel_id", req.ChannelID).
-		WhereNot("model_name", "").
-		Fields("DISTINCT key_id").
-		Count()
-	hasWildcard := len(keyIDs) > boundKeyCnt
-	if !hasWildcard {
-		for a := range abilitySet {
-			if !boundSet[a] {
-				res.NoKeyModels = append(res.NoKeyModels, a)
-			}
-		}
-	}
+	// 孤儿检测（警告不阻止）：abilities 有、但没有任何 Key（显式 ∪ 通配）能服务的模型
+	res := &v1.ChannelKeyModelsSetRes{NoKeyModels: channelOrphanModels(ctx, req.ChannelID)}
 	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
 	return res, nil
+}
+
+// MergeChannelModels 归并渠道模型名（别名归一）。
+//
+// 为什么必须做成原子接口：前端若用「改 abilities + 改 key_models」两次请求编排，
+// 中间会出现 abilities 已是新名、key_models 仍指向旧名的窗口，此时 SetChannelKeyModels
+// 的子集校验会直接拒绝，表现为该模型短暂不可调度。
+//
+// 归并语义（单事务）：
+//  1. key_models 绑定改指向 to，原上游名降级为 upstream_model 保留；
+//     绑定原本为空时补成 from（或 abilities 里 from 的上游名），保证仍能打到原上游模型。
+//  2. abilities 缺 to 时，继承 from 的定价 / 上架 / 协议开关创建。
+//  3. 同 Key 已有 to 绑定 → 删掉 from 行（保留已有 to 行），避免唯一索引冲突。
+//  4. from 不再被任何 Key 引用 → 从 abilities 删除（别名行清理）。
+func (s *sAdmin) MergeChannelModels(ctx context.Context, req *v1.ChannelModelMergeReq) (*v1.ChannelModelMergeRes, error) {
+	if n, err := dao.ChnChannels.Ctx(ctx).Where("id", req.ChannelID).Count(); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return nil, common.NewBusinessError(404, "渠道不存在")
+	}
+	if req.KeyID > 0 {
+		n, err := dao.ChnChannelKeys.Ctx(ctx).Where("id", req.KeyID).Where("channel_id", req.ChannelID).Count()
+		if err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, common.NewBusinessError(404, "Key 不存在")
+		}
+	}
+
+	res := &v1.ChannelModelMergeRes{Results: make([]v1.ChannelModelMergeItemResult, 0, len(req.Items))}
+	for _, item := range req.Items {
+		from, to := strings.TrimSpace(item.FromModel), strings.TrimSpace(item.ToModel)
+		r := v1.ChannelModelMergeItemResult{FromModel: from, ToModel: to}
+		switch {
+		case from == "" || to == "":
+			r.Error = "模型名不能为空"
+		case from == to:
+			r.Error = "源与目标相同"
+		default:
+			mErr := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+				moved, dup, removed, err := mergeModelNameTx(ctx, tx, req.ChannelID, req.KeyID, from, to)
+				r.MovedKeys, r.MergedDup, r.AliasRemoved = moved, dup, removed
+				return err
+			})
+			if mErr != nil {
+				r.Error = mErr.Error()
+			}
+		}
+		res.Results = append(res.Results, r)
+	}
+
+	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
+	res.NoKeyModels = channelOrphanModels(ctx, req.ChannelID)
+	return res, nil
+}
+
+// mergeModelNameTx 在事务内完成单个模型名的归并，返回改指向数 / 合并重复数 / 是否清理了别名行
+func mergeModelNameTx(ctx context.Context, tx gdb.TX, channelID, keyID int64, from, to string) (moved, dup int, aliasRemoved bool, err error) {
+	fromRec, err := tx.Model("chn_abilities").Ctx(ctx).
+		Where("channel_id", channelID).Where("model_name", from).One()
+	if err != nil {
+		return 0, 0, false, err
+	}
+	hasFrom := !fromRec.IsEmpty()
+
+	toRec, err := tx.Model("chn_abilities").Ctx(ctx).
+		Where("channel_id", channelID).Where("model_name", to).One()
+	if err != nil {
+		return 0, 0, false, err
+	}
+
+	// 目标不在目录里：继承源行的定价与开关（源也没有则建停用占位，由运营决定是否上架）
+	if toRec.IsEmpty() {
+		enabled, cost, sup, chatVia := false, 1.0, false, false
+		if hasFrom {
+			enabled = fromRec["enabled"].Bool()
+			cost = fromRec["cost_ratio"].Float64()
+			sup = fromRec["supports_responses"].Bool()
+			chatVia = fromRec["chat_via_responses"].Bool()
+		}
+		if _, err = tx.Exec(`INSERT INTO chn_abilities (channel_id, model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, created_at, updated_at)
+			 VALUES (?, ?, '', ?, ?, ?, ?, now(), now())
+			 ON CONFLICT (channel_id, model_name) DO NOTHING`,
+			channelID, to, enabled, cost, sup, chatVia); err != nil {
+			return 0, 0, false, err
+		}
+	}
+
+	// 源行的上游名：绑定自身没写 upstream_model 时用它兜底，保证归并后仍打到原上游模型
+	fromUpstream := ""
+	if hasFrom {
+		fromUpstream = fromRec["upstream_model"].String()
+	}
+
+	q := tx.Model("chn_channel_key_models").Ctx(ctx).
+		Where("channel_id", channelID).Where("model_name", from)
+	if keyID > 0 {
+		q = q.Where("key_id", keyID)
+	}
+	bindings, err := q.All()
+	if err != nil {
+		return 0, 0, false, err
+	}
+
+	for _, b := range bindings {
+		rowID := b["id"].Int64()
+		kid := b["key_id"].Int64()
+		upstream := b["upstream_model"].String()
+		if upstream == "" {
+			upstream = fromUpstream
+			if upstream == "" {
+				upstream = from
+			}
+		}
+		existing, cErr := tx.Model("chn_channel_key_models").Ctx(ctx).
+			Where("key_id", kid).Where("model_name", to).Count()
+		if cErr != nil {
+			return moved, dup, aliasRemoved, cErr
+		}
+		if existing > 0 {
+			// 同一 Key 已有目标绑定：保留目标行（它的上游名已被验证可用），删掉待归并行
+			if _, dErr := tx.Exec(`DELETE FROM chn_channel_key_models WHERE id=?`, rowID); dErr != nil {
+				return moved, dup, aliasRemoved, dErr
+			}
+			dup++
+			continue
+		}
+		if _, uErr := tx.Exec(`UPDATE chn_channel_key_models SET model_name=?, upstream_model=?, updated_at=now() WHERE id=?`,
+			to, upstream, rowID); uErr != nil {
+			return moved, dup, aliasRemoved, uErr
+		}
+		moved++
+	}
+
+	// 源模型名已无任何 Key 引用：删除 abilities 里的别名行
+	if hasFrom {
+		left, cErr := tx.Model("chn_channel_key_models").Ctx(ctx).
+			Where("channel_id", channelID).Where("model_name", from).Count()
+		if cErr != nil {
+			return moved, dup, aliasRemoved, cErr
+		}
+		if left == 0 {
+			if _, dErr := tx.Exec(`DELETE FROM chn_abilities WHERE channel_id=? AND model_name=?`, channelID, from); dErr != nil {
+				return moved, dup, aliasRemoved, dErr
+			}
+			aliasRemoved = true
+		}
+	}
+	return moved, dup, aliasRemoved, nil
+}
+
+// channelOrphanModels 返回「abilities 有、但没有任何 Key 能服务」的模型名。
+// 渠道内存在通配 Key（active 但无任何已映射行）时并集=全集，恒无孤儿。
+func channelOrphanModels(ctx context.Context, channelID int64) []string {
+	out := []string{}
+	abilities, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", channelID).Fields("model_name").Array()
+	if err != nil || len(abilities) == 0 {
+		return out
+	}
+	bound, err := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("channel_id", channelID).Where("enabled", true).WhereNot("model_name", "").
+		Fields("DISTINCT model_name").Array()
+	if err != nil {
+		return out
+	}
+	boundSet := make(map[string]bool, len(bound))
+	for _, b := range bound {
+		boundSet[b.String()] = true
+	}
+	keyCnt, _ := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", channelID).Where("status", "active").Count()
+	boundKeyCnt, _ := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("channel_id", channelID).WhereNot("model_name", "").
+		Fields("DISTINCT key_id").Count()
+	if keyCnt > boundKeyCnt {
+		return out
+	}
+	for _, a := range abilities {
+		if !boundSet[a.String()] {
+			out = append(out, a.String())
+		}
+	}
+	return out
 }
 
 // DeleteChannelKeyModel 删除 Key 的单条模型绑定（key_models 行）

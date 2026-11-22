@@ -291,10 +291,17 @@ func snapshotHealthScore(ctx context.Context, channelID int64, succ, latMs, alph
 // autoDisableChannel 熔断长期不恢复 → 落库禁用（标记 auto_disabled 供自动恢复探测识别）
 // + 清绑定 + 跨实例目录失效 + 全租户通知（沿用 channel_auto_disabled 通知模板）。
 func autoDisableChannel(ctx context.Context, channelID int64, openDurationMs int64) {
+	// last_recovered_at 一并清空（g.Map 写 NULL，do 结构体 nil 会被忽略）：
+	// 再触发自动禁用 = 上次恢复后未稳定 24h，attempts 清零的计时锚点必须重新开始
 	affected, err := dao.ChnChannels.Ctx(ctx).
 		Where("id", channelID).
 		Where("status", "active").
-		Data(do.ChnChannels{Status: "disabled", AutoDisabled: 1}).
+		Data(g.Map{
+			"status":            "disabled",
+			"auto_disabled":     1,
+			"auto_disabled_at":  gtime.Now(),
+			"last_recovered_at": nil,
+		}).
 		UpdateAndGetAffected()
 	if err != nil {
 		g.Log().Warningf(ctx, "[Dispatch] 自动禁用渠道失败: channel=%d err=%v", channelID, err)

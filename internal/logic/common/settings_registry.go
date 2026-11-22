@@ -221,6 +221,8 @@ var Registry = []SettingDef{
 		Description: "两轮自动探测之间的间隔，保存后即时生效。探测是串行的（每渠道最多 30 秒），渠道多或上游超时多时单轮耗时会变长；上一轮未结束时下一轮自动跳过，因此间隔不宜小于「渠道数 × 30 秒」"},
 	{Key: "channel_auto_disable_enabled", Type: SettingTypeBool, Default: "false", Category: "channel",
 		Label: "渠道自动禁用", Description: "渠道熔断持续超过路由策略 breaker.autoDisableAfterSeconds（默认 10 分钟）未恢复时自动禁用"},
+	{Key: "channel_auto_recover_enabled", Type: SettingTypeBool, Default: "true", Category: "channel",
+		Label: "自动禁用自动恢复", Description: "自动禁用 10 分钟后用主 Key 探测，通过则自动恢复（复位熔断+爬坡放量）；失败按 5/15/30/60/120 分钟退避重试，累计 5 次停止转人工。仅作用于自动禁用的渠道，手动停用不受影响。恢复成功通知模板：channel_auto_recovered"},
 	{Key: "channel_routing_policy", Type: SettingTypeJSON, Default: "", Category: "channel",
 		Label: "路由策略覆盖（JSON）", Description: "渠道调度引擎策略，部分字段覆盖内置默认值，保存后 30 秒内热生效；留空使用全部默认。高级功能，非必要不要修改；字段说明见管理后台渠道配置页路由策略的说明弹窗"},
 	{Key: "health_snapshot_retention_days", Type: SettingTypeInt, Default: "7", Category: "channel",

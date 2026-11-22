@@ -494,6 +494,12 @@ func registerCronJobs(cs *common.CronScheduler) {
 		}
 		return nil
 	})
+	cs.Register("channel_auto_recover", "渠道自动恢复", "*/1 * * * *", func(ctx context.Context) error {
+		if common.Config().GetBool(ctx, "channel_auto_recover_enabled") {
+			task.AutoRecoverChannels(ctx)
+		}
+		return nil
+	})
 	cs.Register("model_sunset_check", "模型下线检查", "0 0 * * *", func(ctx context.Context) error {
 		return task.CheckModelSunset(ctx)
 	})
