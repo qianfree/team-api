@@ -51,15 +51,15 @@
 - [x] 脚手架：api → logic → `gf gen service` → `gf gen ctrl -m` → 桩代码已接线；service 生成器重复 import 已修复；`go build` / `go vet` / 相关包 `go test` 全绿
 - [ ] ~~settings 保存改 merge~~ **移二期**：settings 当前全部键均在 `ChannelSettings` 结构体内，marshal 不丢键；「未知键丢失」风险只存在于二期迁移先写 settings、代码后上线的窗口，与二期的 P2 字段一起做
 
-### M2 · P1 Key×模型 + 任务链路（9-12 人日）
+### M2 · P1 Key×模型 + 任务链路（9-12 人日）✅ 2026-11-22（提交 375c9ca9 / 0c3d0841）
 
-- [ ] `SetChannelKeyModels` CRUD + 双源子集校验（abilities ⊄ key_models 并集时警告不阻止）+ 落库后 `InvalidateChannel`
-- [ ] catalog：`keysByChannelModel` 构造（通配 Key 并入、空 Key 集合行不进快照）；排序 `(priority DESC, id ASC)` 填 `Channel.KeyIDs`（`pickKey` 零改动）
-- [ ] `ChannelMeta` 加 `KeyUpstreamModel`；`MaterializeSelection` 内存解析 key 级上游模型名（禁止按请求回查 DB）
-- [ ] 上游模型拉取改按 Key：入参加可选 `key_id`（不传=全 active Key 各拉一次）、返回按 Key 分组、单 Key 失败不阻塞
-- [ ] `SetChannelAbilities` 改 upsert（`ON CONFLICT (channel_id, model_name)`，保留 `cost_ratio`/`enabled`）+ 导入双写 key_models/abilities
-- [ ] 任务链路 Key 归一：任务受理持久化 `channel_key_id`（tsk 表）；轮询（`async_polling.go:582/869`）与产物下载（`artifact.go:588`）优先按它取
-- [ ] S3：`ChannelSelection.KeyID` → `UsageRecord` → `buildUsageLogDO` 传递链；`chn_error_events` / `bil_usage_logs` 落 `channel_key_id`
+- [x] `SetChannelKeyModels` CRUD + 双源子集校验（abilities ⊄ key_models 并集时警告不阻止）+ 落库后 `InvalidateChannel`
+- [x] catalog：`keysByChannelModel` 构造（通配 Key 并入、空 Key 集合行不进快照）；排序 `(priority DESC, id ASC)` 填 `Channel.KeyIDs`（`pickKey` 零改动）
+- [x] `ChannelMeta` 加 `KeyUpstreamModel`；`MaterializeSelection` 内存解析 key 级上游模型名（禁止按请求回查 DB）
+- [x] 上游模型拉取改按 Key：入参加可选 `key_id`（不传=全 active Key 各拉一次）、返回按 Key 分组、单 Key 失败不阻塞
+- [x] `SetChannelAbilities` 改 upsert（`ON CONFLICT (channel_id, model_name)`，保留 `cost_ratio`/`enabled`）+ 导入双写 key_models/abilities
+- [x] 任务链路 Key 归一：任务受理持久化 `channel_key_id`（tsk 表）；轮询（`async_polling.go:582/869`）与产物下载（`artifact.go:588`）优先按它取
+- [x] S3：`ChannelSelection.KeyID` → `UsageRecord` → `buildUsageLogDO` 传递链；`chn_error_events` / `bil_usage_logs` 落 `channel_key_id`
 
 ### M3 · 稳定性配套（与 M2 同版本发布，4-5.5 人日）
 
