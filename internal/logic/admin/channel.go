@@ -154,9 +154,10 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		CreatedAt      *gtime.Time `json:"created_at"`
 		HealthScore    *float64    `json:"health_score"`
 		Settings       string      `json:"settings"`
+		KeyCount       int         `json:"key_count"`
 	}
 
-	err := query.Fields("chn_channels.id, chn_channels.name, chn_channels.type, chn_channels.base_url, chn_channels.status, chn_channels.priority, chn_channels.weight, chn_channels.max_concurrency, chn_channels.tier, chn_channels.strict_capacity, chn_channels.test_model, chn_channels.remark, chn_channels.created_at, h.health_score, chn_channels.settings").
+	err := query.Fields("chn_channels.id, chn_channels.name, chn_channels.type, chn_channels.base_url, chn_channels.status, chn_channels.priority, chn_channels.weight, chn_channels.max_concurrency, chn_channels.tier, chn_channels.strict_capacity, chn_channels.test_model, chn_channels.remark, chn_channels.created_at, h.health_score, chn_channels.settings, (SELECT COUNT(*) FROM chn_channel_keys kck WHERE kck.channel_id = chn_channels.id) AS key_count").
 		// 列表默认按 id 倒序：新建渠道排在最前，便于运营查看最新配置。
 		// 注意分页场景下排序必须在 DB 层完成，前端只在当前页排序会导致跨页错乱。
 		OrderDesc("chn_channels.id").
@@ -188,6 +189,7 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 			Weight:         ch.Weight,
 			MaxConcurrency: ch.MaxConcurrency,
 			Tier:           ch.Tier,
+			KeyCount:       ch.KeyCount,
 			StrictCapacity: ch.StrictCapacity,
 			TestModel:      ch.TestModel,
 			Remark:         ch.Remark,

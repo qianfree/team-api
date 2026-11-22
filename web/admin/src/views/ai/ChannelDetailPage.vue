@@ -6,6 +6,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
+import ChannelKeysPanel from './ChannelKeysPanel.vue'
 import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
@@ -1162,21 +1163,13 @@ function onTabChange(key: string) {
   }
 }
 
-// === Update Key ===
-const showUpdateKeyModal = ref(false)
-const newApiKey = ref('')
-const updateKeyLoading = ref(false)
-
-async function handleUpdateKey(done: () => void) {
-  if (!newApiKey.value) { Message.warning('请输入新的 API Key'); return }
-  updateKeyLoading.value = true
-  try {
-    await request.put(`/admin/channels/${channelId}`, { api_key: newApiKey.value })
-    Message.success('Key 更新成功')
-    done()
-    newApiKey.value = ''
-    fetchDetail()
-  } catch { return false } finally { updateKeyLoading.value = false }
+// === Keys Panel（多 Key 管理）联动 ===
+// Key 变化会重建调度目录（InvalidateChannel），刷新详情（熔断/健康等运行态）与模型能力
+//（拉取导入走 merge 双写，abilities 可能新增占位行）
+const abilityModelNames = computed(() => abilitiesData.value.map(a => a.model_name as string))
+function onKeysChanged() {
+  fetchDetail()
+  fetchAbilities()
 }
 
 // === Clone Channel ===
@@ -1204,6 +1197,7 @@ async function handleClone(done: () => void) {
 
 onMounted(() => {
   fetchDetail()
+  fetchAbilities() // KeysPanel 的模型绑定选择器需要渠道模型目录
   window.addEventListener('resize', onWindowResize)
 })
 
@@ -1314,40 +1308,11 @@ function formatHeaders(headers: Record<string, string>): string {
               </ADescriptions>
             </ACard>
 
-            <ACard :bordered="false" class="mb-4" title="API Key">
-              <ADescriptions :column="2" bordered size="medium">
-                <ADescriptionsItem label="Key 名称">{{ detail.key_name || 'default' }}</ADescriptionsItem>
-                <ADescriptionsItem label="Key 类型">
-                  <ATag size="small">{{ detail.key_type === 'oauth' ? 'OAuth' : 'API Key' }}</ATag>
-                </ADescriptionsItem>
-                <ADescriptionsItem label="Key 状态">
-                  <ATag :color="detail.key_status === 'active' ? 'green' : 'orangered'" size="small">
-                    {{ detail.key_status === 'active' ? '正常' : detail.key_status || 'N/A' }}
-                  </ATag>
-                </ADescriptionsItem>
-                <ADescriptionsItem label="凭证冷却">
-                  <ATag v-if="(detail.key_cooldown_remaining ?? 0) > 0" color="orangered" size="small">
-                    冷却中 · 剩余 {{ formatCooldown(detail.key_cooldown_remaining) }}
-                  </ATag>
-                  <ATag v-else color="green" size="small">正常</ATag>
-                </ADescriptionsItem>
-                <ADescriptionsItem v-if="detail.token_expires_at" label="Token 过期时间">
-                  {{ detail.token_expires_at }}
-                </ADescriptionsItem>
-              </ADescriptions>
-              <AAlert
-                v-if="(detail.key_cooldown_remaining ?? 0) > 0"
-                type="warning"
-                style="margin-top: 12px;"
-              >
-                该 Key 因认证失败（401/403）被调度器冷却，冷却期内本渠道会被整体跳过且不会发起上游请求
-                —— 此时渠道测试仍会成功（测试不走调度器），但实际调用会返回「无可用渠道」。
-                更新 Key 或点击「重置健康度」都会立即解除冷却。
-              </AAlert>
-              <div style="margin-top: 12px;">
-                <AButton type="outline" size="small" @click="showUpdateKeyModal = true">更新 Key</AButton>
-              </div>
-            </ACard>
+            <ChannelKeysPanel
+              :channel-id="channelId"
+              :abilities="abilityModelNames"
+              @changed="onKeysChanged"
+            />
 
           </ATabPane>
 
@@ -1656,15 +1621,6 @@ function formatHeaders(headers: Record<string, string>): string {
         </ARow>
 
         <AFormItem label="备注"><AInput v-model="editForm.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" /></AFormItem>
-      </AForm>
-    </AModal>
-
-    <!-- Update Key Modal -->
-    <AModal v-model:visible="showUpdateKeyModal" title="更新 API Key" :width="450" :on-before-ok="handleUpdateKey" :ok-loading="updateKeyLoading">
-      <AForm :model="{ key: newApiKey }" layout="vertical">
-        <AFormItem label="新 API Key" required>
-          <AInput v-model="newApiKey" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" placeholder="输入新的 API Key" />
-        </AFormItem>
       </AForm>
     </AModal>
 

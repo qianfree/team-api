@@ -101,6 +101,13 @@ const columns: TableColumnData[] = [
   },
   { title: 'Base URL', dataIndex: 'base_url', width: 250, ellipsis: true },
   {
+    title: 'Key 数', dataIndex: 'key_count', width: 80,
+    render({ record }) {
+      const n = record.key_count ?? 0
+      return h(Tag, { size: 'small', color: n > 1 ? 'arcoblue' : 'gray' }, () => String(n))
+    },
+  },
+  {
     title: '层级', dataIndex: 'tier', width: 120,
     render({ record }) {
       // 无编辑权限时只读展示
