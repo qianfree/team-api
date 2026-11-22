@@ -271,6 +271,68 @@ type ChannelKeyModelDeleteReq struct {
 // ChannelKeyModelDeleteRes 删除 Key 模型绑定响应
 type ChannelKeyModelDeleteRes struct{}
 
+// ChannelModelMergeItem 单个模型名的归并项
+type ChannelModelMergeItem struct {
+	FromModel string `json:"from_model" v:"required#请输入归并前的模型名" dc:"原平台模型名（通常是带日期/版本后缀的上游原名）"`
+	ToModel   string `json:"to_model" v:"required#请输入归并后的模型名" dc:"目标平台模型名（归一化后的标准名）"`
+}
+
+// ChannelModelMergeReq 归并渠道模型名（别名归一）
+//
+// 语义：把 FromModel 归并到 ToModel——
+//  1. 该 Key（或全部 Key）的 key_models 绑定改指向 ToModel，原上游名降级为 upstream_model 保留；
+//     绑定原本没有 upstream_model 时补成 FromModel，保证归并后仍能打到原来的上游模型。
+//  2. abilities 里 ToModel 不存在时，继承 FromModel 的定价/上架/协议开关创建。
+//  3. FromModel 不再被任何 Key 引用时，从 abilities 删除。
+//
+// 全过程单事务，避免「abilities 已改名、key_models 未改」导致子集校验失败、模型短暂不可用。
+type ChannelModelMergeReq struct {
+	g.Meta    `path:"/channels/{channel_id}/models/merge" method:"post" mime:"json" tags:"管理后台-渠道" summary:"归并渠道模型名"`
+	ChannelID int64                  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID     int64                  `json:"key_id" d:"0" dc:"仅归并指定 Key 的绑定；0=全部 Key"`
+	Items     []ChannelModelMergeItem `json:"items" v:"required|min-length:1#请选择要归并的模型" dc:"归并项"`
+}
+
+// ChannelModelMergeItemResult 单项归并结果
+type ChannelModelMergeItemResult struct {
+	FromModel    string `json:"from_model"`
+	ToModel      string `json:"to_model"`
+	MovedKeys    int    `json:"moved_keys"`     // 改指向的绑定数
+	MergedDup    int    `json:"merged_dup"`     // 与同 Key 已有目标绑定重复而被合并的数量
+	AliasRemoved bool   `json:"alias_removed"`  // FromModel 已无引用并从 abilities 删除
+	Error        string `json:"error,omitempty"` // 单项失败原因（其余项继续）
+}
+
+// ChannelModelMergeRes 归并渠道模型名响应
+type ChannelModelMergeRes struct {
+	Results []ChannelModelMergeItemResult `json:"results"`
+	// NoKeyModels 归并后「abilities 有、但没有任何 Key 服务」的模型（前端据此标红）
+	NoKeyModels []string `json:"no_key_models"`
+}
+
+// ChannelProbeModelsReq 创建渠道前探测上游模型列表（不落库）
+//
+// 创建向导第 3 步用：渠道还没创建、Key 还没有 ID，无法走 /channels/{id}/upstream_models，
+// 这里直接用「类型 + 域名 + 明文 Key」探测，让运营在建渠道之前就能看到每个分组有哪些模型。
+type ChannelProbeModelsReq struct {
+	g.Meta  `path:"/channels/probe_models" method:"post" mime:"json" tags:"管理后台-渠道" summary:"创建前探测上游模型列表"`
+	Type    int    `json:"type" v:"required|min:1#请选择供应商类型" dc:"供应商类型"`
+	BaseURL string `json:"base_url" dc:"API 基础地址；留空使用供应商默认地址"`
+	ApiKey  string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值（仅本次探测使用，不落库）"`
+}
+
+// ChannelProbeModelsRes 探测结果
+//
+// 失败通过 Error 字段返回而不是 HTTP 错误：批量探测时前端要按 Key 逐组展示失败原因，
+// 抛业务错误会被 axios 拦截器统一弹 toast，反而盖掉其他组的成功结果。
+type ChannelProbeModelsRes struct {
+	List      []UpstreamModelItem `json:"list"`
+	Total     int                 `json:"total"`
+	Protocol  string              `json:"protocol"`
+	ElapsedMs int64               `json:"elapsed_ms"`
+	Error     string              `json:"error,omitempty" dc:"失败原因（空=成功）"`
+}
+
 // ChannelAbilityBatchReq 批量设置渠道模型能力
 type ChannelAbilityBatchReq struct {
 	g.Meta    `path:"/channels/{channel_id}/abilities" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置渠道模型能力"`

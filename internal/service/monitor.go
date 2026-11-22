@@ -8,7 +8,7 @@ package service
 import (
 	"context"
 
-	v1 "github.com/qianfree/team-api/api/admin/v1"
+	"github.com/qianfree/team-api/api/admin/v1"
 )
 
 type (

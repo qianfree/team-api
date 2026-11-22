@@ -67,3 +67,9 @@ func (c *ControllerV1) ChannelKeyModelsGet(ctx context.Context, req *v1.ChannelK
 func (c *ControllerV1) ChannelKeyModelDelete(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (res *v1.ChannelKeyModelDeleteRes, err error) {
 	return service.Admin().DeleteChannelKeyModel(ctx, req)
 }
+func (c *ControllerV1) ChannelModelMerge(ctx context.Context, req *v1.ChannelModelMergeReq) (res *v1.ChannelModelMergeRes, err error) {
+	return service.Admin().MergeChannelModels(ctx, req)
+}
+func (c *ControllerV1) ChannelProbeModels(ctx context.Context, req *v1.ChannelProbeModelsReq) (res *v1.ChannelProbeModelsRes, err error) {
+	return service.Admin().ProbeUpstreamModels(ctx, req)
+}

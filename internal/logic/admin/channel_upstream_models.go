@@ -143,9 +143,59 @@ func (s *sAdmin) FetchChannelUpstreamModels(ctx context.Context, req *v1.Channel
 		res.Protocol, res.ElapsedMs = groups[firstOK].Protocol, groups[firstOK].ElapsedMs
 	}
 	g.Log().Infof(ctx, "[UpstreamModels] 渠道 %s (%d) 多 Key 拉取完成 | Key 数: %d | 成功组: %d | 失败组: %d",
-		ch.Name, ch.ID, len(keys), func() int { n := 0; for _, gr := range groups { if gr.Error == "" { n++ } }; return n }(),
-		func() int { n := 0; for _, gr := range groups { if gr.Error != "" { n++ } }; return n }())
+		ch.Name, ch.ID, len(keys), func() int {
+			n := 0
+			for _, gr := range groups {
+				if gr.Error == "" {
+					n++
+				}
+			}
+			return n
+		}(),
+		func() int {
+			n := 0
+			for _, gr := range groups {
+				if gr.Error != "" {
+					n++
+				}
+			}
+			return n
+		}())
 	return res, nil
+}
+
+// ProbeUpstreamModels 创建渠道前探测上游模型列表（不落库）。
+//
+// 与 FetchChannelUpstreamModels 共用 fetchUpstreamModelList，差别只在于参数来源：
+// 这里拿的是表单里的「类型 + 域名 + 明文 Key」，渠道和 Key 都还没有 ID。
+// 任何失败都放进 Res.Error 返回 200，让前端能逐 Key 展示，而不是整批中断。
+func (s *sAdmin) ProbeUpstreamModels(ctx context.Context, req *v1.ChannelProbeModelsReq) (*v1.ChannelProbeModelsRes, error) {
+	pt := constant.ProviderType(req.Type)
+	if !supportsUpstreamModelList(pt) {
+		return &v1.ChannelProbeModelsRes{Error: fmt.Sprintf(
+			"「%s」类型没有标准模型列表接口，请手动填写模型名", pt.String())}, nil
+	}
+
+	baseURL := strings.TrimSpace(req.BaseURL)
+	if baseURL == "" {
+		baseURL = defaultProviderURL(req.Type)
+	}
+	if baseURL == "" {
+		return &v1.ChannelProbeModelsRes{Error: "未填写 API 地址，且该类型没有内置默认地址"}, nil
+	}
+
+	start := time.Now()
+	list, protocol, err := fetchUpstreamModelList(ctx, pt, baseURL, strings.TrimSpace(req.ApiKey), false)
+	elapsed := time.Since(start).Milliseconds()
+	if err != nil {
+		return &v1.ChannelProbeModelsRes{Protocol: protocol, ElapsedMs: elapsed, Error: err.Error()}, nil
+	}
+	return &v1.ChannelProbeModelsRes{
+		List:      list,
+		Total:     len(list),
+		Protocol:  protocol,
+		ElapsedMs: elapsed,
+	}, nil
 }
 
 // supportsUpstreamModelList 判断该类型渠道是否具备标准模型列表接口。

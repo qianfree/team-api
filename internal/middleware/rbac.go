@@ -55,6 +55,8 @@ var adminPermissionRules = []permissionRule{
 	{method: "GET", prefix: "/api/admin/channels/", suffix: "/keys", perm: "channel:view"},
 	{method: "GET", prefix: "/api/admin/channels/", suffix: "/abilities", perm: "channel:view"},
 	{method: "PUT", prefix: "/api/admin/channels/", suffix: "/abilities", perm: "channel:edit"},
+	{method: "POST", prefix: "/api/admin/channels/", suffix: "/models/merge", perm: "channel:edit"},
+	{method: "POST", prefix: "/api/admin/channels/probe_models", suffix: "", perm: "channel:create"},
 	{method: "GET", prefix: "/api/admin/channels/", suffix: "/health_trend", perm: "channel:view"},
 	{method: "PUT", prefix: "/api/admin/channels/", perm: "channel:edit"},
 	{method: "DELETE", prefix: "/api/admin/channels/", perm: "channel:delete"},

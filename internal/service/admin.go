@@ -8,7 +8,7 @@ package service
 import (
 	"context"
 
-	v1 "github.com/qianfree/team-api/api/admin/v1"
+	"github.com/qianfree/team-api/api/admin/v1"
 )
 
 type (
@@ -183,6 +183,19 @@ type (
 		// 空列表 = 清空绑定（该 Key 变为通配，服务渠道全部模型——前端必须二次确认后才能这么调）。
 		// 未映射占位行（model_name=”，拉取产物）不受影响。model_name 必须是渠道 abilities 目录的子集。
 		SetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsSetReq) (*v1.ChannelKeyModelsSetRes, error)
+		// MergeChannelModels 归并渠道模型名（别名归一）。
+		//
+		// 为什么必须做成原子接口：前端若用「改 abilities + 改 key_models」两次请求编排，
+		// 中间会出现 abilities 已是新名、key_models 仍指向旧名的窗口，此时 SetChannelKeyModels
+		// 的子集校验会直接拒绝，表现为该模型短暂不可调度。
+		//
+		// 归并语义（单事务）：
+		//  1. key_models 绑定改指向 to，原上游名降级为 upstream_model 保留；
+		//     绑定原本为空时补成 from（或 abilities 里 from 的上游名），保证仍能打到原上游模型。
+		//  2. abilities 缺 to 时，继承 from 的定价 / 上架 / 协议开关创建。
+		//  3. 同 Key 已有 to 绑定 → 删掉 from 行（保留已有 to 行），避免唯一索引冲突。
+		//  4. from 不再被任何 Key 引用 → 从 abilities 删除（别名行清理）。
+		MergeChannelModels(ctx context.Context, req *v1.ChannelModelMergeReq) (*v1.ChannelModelMergeRes, error)
 		// DeleteChannelKeyModel 删除 Key 的单条模型绑定（key_models 行）
 		DeleteChannelKeyModel(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (*v1.ChannelKeyModelDeleteRes, error)
 		// GetChannelKeys 获取渠道 Key 列表
@@ -247,6 +260,12 @@ type (
 		//
 		// 拉不到时返回可读错误，前端降级为手动输入——不阻断添加流程。
 		FetchChannelUpstreamModels(ctx context.Context, req *v1.ChannelUpstreamModelsReq) (*v1.ChannelUpstreamModelsRes, error)
+		// ProbeUpstreamModels 创建渠道前探测上游模型列表（不落库）。
+		//
+		// 与 FetchChannelUpstreamModels 共用 fetchUpstreamModelList，差别只在于参数来源：
+		// 这里拿的是表单里的「类型 + 域名 + 明文 Key」，渠道和 Key 都还没有 ID。
+		// 任何失败都放进 Res.Error 返回 200，让前端能逐 Key 展示，而不是整批中断。
+		ProbeUpstreamModels(ctx context.Context, req *v1.ChannelProbeModelsReq) (*v1.ChannelProbeModelsRes, error)
 		// CronJobList returns all registered cron jobs with their last execution status.
 		CronJobList(ctx context.Context, _ *v1.CronJobListReq) (*v1.CronJobListRes, error)
 		// CronJobTrigger manually triggers a cron job.

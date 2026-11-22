@@ -7,6 +7,10 @@ import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import ChannelKeysPanel from './ChannelKeysPanel.vue'
+import ModelCatalogTable from '@/components/channel/ModelCatalogTable.vue'
+import MergeModelModal from '@/components/channel/MergeModelModal.vue'
+import BatchMergeModal from '@/components/channel/BatchMergeModal.vue'
+import { useChannelKeys } from '@/composables/useChannelKeys'
 import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
@@ -16,9 +20,12 @@ const router = useRouter()
 
 const channelId = route.params.id as string
 
+// Key 与模型范围：模型清单与模型目录共用同一实例，避免两处各存一份状态
+const channelKeysStore = useChannelKeys(channelId)
+
 const loading = ref(false)
 const detail = ref<any>(null)
-const activeTab = ref('info')
+const activeTab = ref('models')
 
 const statusTagColor: Record<string, string> = { active: 'green', disabled: 'orangered', testing: 'arcoblue' }
 const statusLabel: Record<string, string> = { active: '启用', disabled: '禁用', testing: '测试中' }
@@ -1155,21 +1162,102 @@ onBeforeUnmount(() => {
 })
 
 function onTabChange(key: string) {
-  if (key === 'abilities' && abilitiesData.value.length === 0) fetchAbilities()
+  if (key === 'catalog' && abilitiesData.value.length === 0) fetchAbilities()
   if (key === 'health_trend' && trendData.value.length === 0) fetchHealthTrend()
   if (key === 'debug_logs') {
     if (debugLogs.value.length === 0) fetchDebugLogs()
     initDebugTarget()
   }
+  // 模型目录需要每个 Key 的模型范围才能算「来源」与「无 Key 服务」，进入时补齐未加载的部分
+  if (key === 'catalog') {
+    if (channelKeysStore.keys.value.length === 0) {
+      void channelKeysStore.loadKeys().then(() => channelKeysStore.loadAllKeyModels())
+    } else {
+      void channelKeysStore.loadAllKeyModels()
+    }
+  }
 }
 
-// === Keys Panel（多 Key 管理）联动 ===
-// Key 变化会重建调度目录（InvalidateChannel），刷新详情（熔断/健康等运行态）与模型能力
-//（拉取导入走 merge 双写，abilities 可能新增占位行）
+// === Keys Panel（多 Key 管理）与模型目录联动 ===
+// Key 或绑定变化会重建调度目录（InvalidateChannel）：刷新详情（熔断/健康等运行态）、
+// 模型目录（拉取导入会 upsert 占位行）以及 Key 模型范围（来源与无 Key 服务的判据）。
 const abilityModelNames = computed(() => abilitiesData.value.map(a => a.model_name as string))
 function onKeysChanged() {
   fetchDetail()
   fetchAbilities()
+  void channelKeysStore.loadAllKeyModels()
+}
+
+// === 模型目录交互 ===
+// 目录只负责展示与触发，写入仍走 abilities 整表提交（与内联编辑同一套保存路径），
+// 避免两套写入逻辑产生不同的校验与副作用。
+const keysPanelRef = ref<any>(null)
+
+function onCatalogSave(_record: any, field: string) {
+  const msg = field === 'cost_ratio'
+    ? '成本比例已更新'
+    : field === 'upstream_model' ? '上游模型名已更新' : '上架状态已更新'
+  scheduleAbilitySave(msg)
+}
+
+function onCatalogRemove(record: any) {
+  void handleDeleteAbility(record.id)
+}
+
+// === 模型名归并 ===
+// 后端单事务完成后端完成 abilities / key_models 的一致改写，前端只需刷新三个数据源：
+// 模型目录（别名行被删）、Key 模型范围（绑定改了指向）、渠道详情（运行态）。
+const mergeVisible = ref(false)
+const mergeTarget = ref('')
+
+function onCatalogMerge(record: any) {
+  onMergeByName(record.model_name)
+}
+
+/** 模型清单与模型目录共用同一个归并弹窗入口 */
+function onMergeByName(modelName: string) {
+  mergeTarget.value = modelName
+  mergeVisible.value = true
+}
+
+function onMerged() {
+  fetchAbilities()
+  void channelKeysStore.loadAllKeyModels()
+  fetchDetail()
+}
+
+// === 批量归并 ===
+// 候选来自「模型目录 ∪ 各 Key 的模型范围」：目录可能还没收录某个上游名（拉取只写绑定、
+// 占位行 model_name 为空），只看目录会漏掉真正需要归并的行。
+const batchMergeVisible = ref(false)
+
+const allChannelModelNames = computed(() => {
+  const set = new Set<string>(abilityModelNames.value.filter(Boolean))
+  for (const scope of Object.values(channelKeysStore.keyModels.value)) {
+    if (!scope || scope.wildcard) continue
+    for (const row of scope.list) {
+      if (row.model_name) set.add(row.model_name)
+    }
+  }
+  return [...set]
+})
+
+function keyRefCount(modelName: string): number {
+  return new Set(channelKeysStore.coverageOf(modelName).sources.map(s => s.keyId)).size
+}
+
+function openBatchMerge() {
+  void channelKeysStore.loadAllKeyModels()
+  batchMergeVisible.value = true
+}
+
+/** 从模型目录跳到模型清单：切 Tab 并展开第一个能服务该模型的 Key */
+function onGotoModelList(modelName?: string) {
+  activeTab.value = 'models'
+  if (!modelName) return
+  const c = channelKeysStore.coverageOf(modelName)
+  const source = c.activeSources[0] ?? c.sources[0]
+  if (source) nextTick(() => keysPanelRef.value?.expand(source.keyId))
 }
 
 // === Clone Channel ===
@@ -1197,7 +1285,9 @@ async function handleClone(done: () => void) {
 
 onMounted(() => {
   fetchDetail()
-  fetchAbilities() // KeysPanel 的模型绑定选择器需要渠道模型目录
+  fetchAbilities() // 模型清单的绑定选择器与模型目录都需要渠道模型目录
+  // Key 模型范围：模型目录的「来源 / 无 Key 服务」依赖它，首屏就加载完
+  void channelKeysStore.loadKeys().then(() => channelKeysStore.loadAllKeyModels())
   window.addEventListener('resize', onWindowResize)
 })
 
@@ -1232,7 +1322,22 @@ function formatHeaders(headers: Record<string, string>): string {
     <ASpin :loading="loading" class="w-full">
       <template v-if="detail">
         <ATabs v-model:active-key="activeTab" @change="onTabChange">
-          <!-- Tab 1: Basic Info -->
+          <!-- Tab 1: 模型清单（按 Key 分组，默认视图） -->
+          <!-- 为什么不做「模型 × Key 矩阵勾选」：一个 Key 能否服务某模型由上游分组决定，
+               做成可切换的布尔值会让运营以为能「授权」，配了也发不通，只会在调度时 404。 -->
+          <ATabPane key="models" title="模型清单">
+            <ChannelKeysPanel
+              ref="keysPanelRef"
+              :channel-id="channelId"
+              :abilities="abilityModelNames"
+              :store="channelKeysStore"
+              @changed="onKeysChanged"
+              @merge-model="onMergeByName"
+              @batch-merge="openBatchMerge"
+            />
+          </ATabPane>
+
+          <!-- Tab 2: Basic Info -->
           <ATabPane key="info" title="基本信息">
             <ACard :bordered="false" class="mb-4" title="渠道信息">
               <template #extra>
@@ -1308,37 +1413,27 @@ function formatHeaders(headers: Record<string, string>): string {
               </ADescriptions>
             </ACard>
 
-            <ChannelKeysPanel
-              :channel-id="channelId"
-              :abilities="abilityModelNames"
-              @changed="onKeysChanged"
-            />
-
           </ATabPane>
 
-          <!-- Tab 2: Model Abilities -->
-          <ATabPane key="abilities" title="模型能力">
-            <ACard :bordered="false">
-              <template #title>
-                <div class="flex items-center justify-between">
-                  <span>模型能力配置</span>
-                  <AButton type="primary" @click="openAddAbilityModal">添加能力</AButton>
-                </div>
-              </template>
-              <div class="flex items-center justify-between mb-4">
-                <span style="color: var(--color-text-3)">已配置 {{ abilitiesData.length }} 个模型能力</span>
-              </div>
-              <ATable
-                :columns="abilityColumns"
-                :data="abilitiesData"
-                :loading="abilitiesLoading"
-                :bordered="false"
-                :stripe="true"
-                :pagination="false"
-                row-key="id"
-              />
-              <!-- 字段功能说明（面向运营者） -->
-              <div class="mt-3 text-xs" style="color: var(--color-text-3); line-height: 1.7;">
+          <!-- Tab 3: Model Catalog -->
+          <ATabPane key="catalog" title="模型目录">
+            <div class="flex items-center justify-end" style="margin-bottom: 12px;">
+              <AButton type="outline" size="small" @click="openAddAbilityModal">添加平台模型</AButton>
+            </div>
+            <ModelCatalogTable
+              :abilities="abilitiesData"
+              :store="channelKeysStore"
+              :loading="abilitiesLoading"
+              @save="onCatalogSave"
+              @test="openModelTest"
+              @remove="onCatalogRemove"
+              @merge="onCatalogMerge"
+              @batch-merge="openBatchMerge"
+              @goto-list="onGotoModelList"
+            />
+            <ACollapse :bordered="false" style="margin-top: 12px;">
+              <ACollapseItem header="字段说明">
+              <div class="text-xs" style="color: var(--color-text-3); line-height: 1.7;">
                 <div class="mb-1"><strong>字段说明</strong></div>
                 <div class="flex flex-wrap gap-x-6 gap-y-1">
                   <div>
@@ -1358,7 +1453,8 @@ function formatHeaders(headers: Record<string, string>): string {
                   </div>
                 </div>
               </div>
-            </ACard>
+              </ACollapseItem>
+            </ACollapse>
           </ATabPane>
 
           <!-- Tab 3: Health Trend -->
@@ -1767,6 +1863,25 @@ function formatHeaders(headers: Record<string, string>): string {
       :channel-id="channelId"
       :channel-name="detail?.name"
       :auto-test-model="autoTestModel"
+    />
+
+    <!-- 模型名归并（把带日期/版本后缀的上游名归一到一个平台标准名） -->
+    <MergeModelModal
+      v-model:visible="mergeVisible"
+      :channel-id="channelId"
+      :model-name="mergeTarget"
+      :abilities="abilityModelNames"
+      @done="onMerged"
+    />
+
+    <!-- 批量归并：一次处理整批带版本后缀的模型名 -->
+    <BatchMergeModal
+      v-model:visible="batchMergeVisible"
+      :channel-id="channelId"
+      :models="allChannelModelNames"
+      :abilities="abilityModelNames"
+      :key-count-of="keyRefCount"
+      @done="onMerged"
     />
 
     <!-- Debug Log Detail Drawer -->

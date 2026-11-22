@@ -2,7 +2,16 @@
   <ACard :bordered="false" class="mb-4">
     <template #title>
       <div class="flex items-center justify-between">
-        <span>渠道 Key（{{ keys.length }} 个 · 顺序即调度优先级）</span>
+        <div class="flex items-center gap-3">
+          <span>渠道 Key（{{ keys.length }} 个 · 顺序即调度优先级）</span>
+          <AButton
+            v-if="keys.length && abilities.length"
+            type="text"
+            size="mini"
+            class="batch-entry"
+            @click="emit('batch-merge')"
+          >批量归并模型名</AButton>
+        </div>
         <AButton type="primary" size="small" @click="openAddModal">+ 添加 Key</AButton>
       </div>
     </template>
@@ -64,8 +73,17 @@
             row-key="id"
           >
             <template #model-name="{ record }">
-              <span v-if="record.model_name" style="font-family: monospace;">{{ record.model_name }}</span>
-              <ATag v-else color="orangered" size="small">未映射</ATag>
+              <div class="flex items-center" style="gap: 4px;">
+                <span v-if="record.model_name" style="font-family: monospace;">{{ record.model_name }}</span>
+                <ATag v-else color="orangered" size="small">未映射</ATag>
+                <AButton
+                  v-if="record.model_name"
+                  type="text"
+                  size="mini"
+                  class="merge-mini"
+                  @click="emit('merge-model', record.model_name)"
+                >归并</AButton>
+              </div>
             </template>
             <template #upstream="{ record }">
               <AInput
@@ -167,31 +185,36 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { IconInfoCircle } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
+import { keyDotColor, keySourceColor, keySourceLabel } from '@/constants/channel'
+import type { ChannelKey, ChannelKeysStore, KeyModelRow } from '@/composables/useChannelKeys'
 
-const props = defineProps<{ channelId: string; abilities: string[] }>()
-const emit = defineEmits<{ (e: 'changed'): void }>()
+const props = defineProps<{ channelId: string; abilities: string[]; store: ChannelKeysStore }>()
+const emit = defineEmits<{
+  (e: 'changed'): void
+  /** 归并模型名：由父级统一打开弹窗（模型目录用的是同一个弹窗） */
+  (e: 'merge-model', modelName: string): void
+  /** 批量归并：同样由父级统一打开弹窗 */
+  (e: 'batch-merge'): void
+}>()
 
-type KeyItem = {
-  id: number; name: string; status: string; key_type: string; source_kind: string
-  priority: number; last_used_at: string; last_error: string
-  token_expires_at: string; created_at: string; cooldown_remaining: number
-}
-type KeyModel = { id: number; model_name: string; upstream_model: string; enabled: boolean }
+// Key 与模型范围由父级统一持有：模型清单（本面板）与模型目录是同一份数据的两种视图，
+// 各自请求会导致「在这儿改了映射，切过去还是旧的」。这里只做渲染与交互。
+const keys = props.store.keys
+const keyModels = props.store.keyModels
+const loadKeys = () => props.store.loadKeys()
+const loadKeyModels = (keyId: number) => props.store.loadKeyModels(keyId)
 
-const keys = ref<KeyItem[]>([])
 const expandedKeys = ref<(string | number)[]>([])
-const keyModels = ref<Record<number, { list: KeyModel[]; wildcard: boolean } | null>>({})
 const addModelDraft = reactive<Record<number, string | undefined>>({})
 const fetchingKeyId = ref(0)
 
-const sourceLabel: Record<string, string> = { official: '官方', reverse: '逆向', unknown: '未标注' }
-const sourceColor: Record<string, string> = { official: 'green', reverse: 'purple', unknown: 'gray' }
-const dotPalette = ['#165DFF', '#14C9C9', '#F7BA1E', '#722ED1', '#F53F3F', '#00B42A']
-const dotColor = (i: number) => dotPalette[i % dotPalette.length]
+const sourceLabel = keySourceLabel
+const sourceColor = keySourceColor
+const dotColor = keyDotColor
 
 function formatCooldown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0))
@@ -231,28 +254,6 @@ function exclusiveModels(keyId: number): string[] {
 function bindableOptions(keyId: number) {
   const bound = new Set((modelsOf(keyId)?.list ?? []).map(r => r.model_name))
   return props.abilities.filter(n => !bound.has(n)).map(n => ({ label: n, value: n }))
-}
-
-async function loadKeys() {
-  const res: any = await request.get(`/admin/channels/${props.channelId}/keys`)
-  keys.value = res?.data?.list ?? []
-  // 清理已删除 Key 的缓存
-  const alive = new Set(keys.value.map(k => k.id))
-  for (const id of Object.keys(keyModels.value)) {
-    if (!alive.has(Number(id))) delete keyModels.value[Number(id)]
-  }
-}
-
-async function loadKeyModels(keyId: number) {
-  try {
-    const res: any = await request.get(`/admin/channels/${props.channelId}/keys/${keyId}/models`)
-    keyModels.value[keyId] = {
-      list: res?.data?.list ?? [],
-      wildcard: !!res?.data?.wildcard,
-    }
-  } catch {
-    keyModels.value[keyId] = null
-  }
 }
 
 watch(expandedKeys, list => {
@@ -310,7 +311,7 @@ async function doSave(keyId: number, msg: string) {
   addModelDraft[keyId] = undefined
 }
 
-async function removeModel(keyId: number, record: KeyModel) {
+async function removeModel(keyId: number, record: KeyModelRow) {
   const m = modelsOf(keyId)
   if (!m) return
   m.list = m.list.filter(r => r.id !== record.id || r.model_name !== record.model_name)
@@ -318,7 +319,7 @@ async function removeModel(keyId: number, record: KeyModel) {
 }
 
 // 按 Key 拉取上游模型：拉取即导入（merge 模式双写 abilities 占位 + key_models 绑定）
-async function fetchUpstream(k: KeyItem) {
+async function fetchUpstream(k: ChannelKey) {
   fetchingKeyId.value = k.id
   try {
     const res: any = await request.get(`/admin/channels/${props.channelId}/upstream_models`, { params: { key_id: k.id } })
@@ -341,13 +342,13 @@ async function fetchUpstream(k: KeyItem) {
   } finally { fetchingKeyId.value = 0 }
 }
 
-async function resetCooldown(k: KeyItem) {
+async function resetCooldown(k: ChannelKey) {
   await request.put(`/admin/channels/${props.channelId}/keys/${k.id}`, { reset_cooldown: true })
   Message.success('冷却已重置')
   await loadKeys()
 }
 
-async function deleteKey(k: KeyItem) {
+async function deleteKey(k: ChannelKey) {
   try {
     await request.delete(`/admin/channels/${props.channelId}/keys/${k.id}`)
     Message.success('Key 已删除')
@@ -381,7 +382,7 @@ const editModal = reactive({
   visible: false, keyId: 0, origName: '',
   form: { name: '', status: 'active', priority: 0, source_kind: 'unknown', api_key: '' },
 })
-function openEditModal(k: KeyItem) {
+function openEditModal(k: ChannelKey) {
   editModal.keyId = k.id
   editModal.origName = k.name
   editModal.form = {
@@ -408,10 +409,36 @@ async function submitEdit(done: () => void): Promise<boolean | void> {
   } catch { return false }
 }
 
-onMounted(loadKeys)
-defineExpose({ refresh: loadKeys })
+onMounted(() => { void loadKeys() })
+
+/** 供模型目录跳转：展开指定 Key 的模型列表 */
+function expand(keyId: number) {
+  if (!expandedKeys.value.includes(keyId)) expandedKeys.value = [...expandedKeys.value, keyId]
+}
+
+defineExpose({ refresh: loadKeys, expand })
 </script>
 
 <style scoped>
 .key-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+/* 归并入口常驻但弱化：带日期后缀的模型名一眼能改，又不抢平台模型名的视觉权重 */
+.merge-mini {
+  padding: 0 4px;
+  height: auto;
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.merge-mini:hover {
+  color: rgb(var(--primary-6));
+}
+/* 卡片头部的批量入口：比行内「归并」显眼一点，但不抢主按钮 */
+.batch-entry {
+  padding: 0 4px;
+  height: auto;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.batch-entry:hover {
+  color: rgb(var(--primary-6));
+}
 </style>

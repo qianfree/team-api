@@ -76,6 +76,8 @@ type IAdminV1 interface {
 	ChannelKeyModelsSet(ctx context.Context, req *v1.ChannelKeyModelsSetReq) (res *v1.ChannelKeyModelsSetRes, err error)
 	ChannelKeyModelsGet(ctx context.Context, req *v1.ChannelKeyModelsGetReq) (res *v1.ChannelKeyModelsGetRes, err error)
 	ChannelKeyModelDelete(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (res *v1.ChannelKeyModelDeleteRes, err error)
+	ChannelModelMerge(ctx context.Context, req *v1.ChannelModelMergeReq) (res *v1.ChannelModelMergeRes, err error)
+	ChannelProbeModels(ctx context.Context, req *v1.ChannelProbeModelsReq) (res *v1.ChannelProbeModelsRes, err error)
 	ChannelAbilityBatch(ctx context.Context, req *v1.ChannelAbilityBatchReq) (res *v1.ChannelAbilityBatchRes, err error)
 	ProviderDefaultURL(ctx context.Context, req *v1.ProviderDefaultURLReq) (res *v1.ProviderDefaultURLRes, err error)
 	ChannelKeyList(ctx context.Context, req *v1.ChannelKeyListReq) (res *v1.ChannelKeyListRes, err error)

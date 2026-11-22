@@ -65,3 +65,72 @@ export function filterProviderOption(inputValue: string, option: { label: string
   const input = inputValue.toLowerCase()
   return option.label.toLowerCase().includes(input)
 }
+
+// 供应商内置默认地址：创建渠道时 base_url 留空则用它；
+// 没有登记的类型（如 New API / Sub2API、任务插件）必须手填。
+export const providerDefaultURLs: Record<number, string> = {
+  1: 'https://api.openai.com',
+  2: 'https://api.anthropic.com',
+  3: 'https://generativelanguage.googleapis.com',
+  4: 'https://dashscope.aliyuncs.com',
+  6: 'https://hunyuan.tencentcloudapi.com',
+  7: 'https://open.bigmodel.cn',
+  8: 'https://api.deepseek.com',
+  9: 'https://api.moonshot.cn',
+  10: 'https://ark.cn-beijing.volces.com/api',
+  11: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+  12: 'https://{resource}.openai.azure.com',
+  13: 'https://us-central1-aiplatform.googleapis.com',
+  15: 'https://api.mistral.ai',
+  16: 'https://api.x.ai',
+  18: 'https://api.lingyiwanwu.com',
+  19: 'https://qianfan.baidubce.com',
+  20: 'https://api.cloudflare.com',
+  22: 'http://localhost:11434',
+  25: 'https://api.siliconflow.cn',
+  26: 'https://spark-api-open.xf-yun.com',
+  27: 'https://openrouter.ai/api',
+  28: 'http://localhost:9997',
+  29: 'https://api.minimax.chat',
+  30: '',
+  34: '',
+  35: 'https://chatgpt.com',
+}
+
+// 调度层级：与后端 chn_channels.tier 对应
+export const tierOptions = [
+  { label: '首选', value: 'primary' },
+  { label: '备用', value: 'secondary' },
+  { label: '保底', value: 'reserve' },
+]
+
+// === 渠道 Key（多分组凭证）展示常量 ===
+
+// Key 色点调色板：模型清单的卡片色点与模型目录的来源色点共用。
+// 按 Key 在列表中的顺序取色（keyIndex），保证同一 Key 在两个视图里颜色一致，
+// 运营才能靠颜色把「这个模型由谁提供」和「那张卡片」对上。
+export const keyDotPalette = ['#165DFF', '#14C9C9', '#F7BA1E', '#722ED1', '#F53F3F', '#00B42A']
+export function keyDotColor(index: number) {
+  return keyDotPalette[index % keyDotPalette.length]
+}
+
+// Key 来源标记：仅展示与筛选，不参与调度
+export const keySourceLabel: Record<string, string> = {
+  official: '官方',
+  reverse: '逆向',
+  unknown: '未标注',
+}
+export const keySourceColor: Record<string, string> = {
+  official: 'green',
+  reverse: 'purple',
+  unknown: 'gray',
+}
+
+// 协议展示名：key_models.upstream_protocol 与渠道 settings.default_protocol 共用。
+// 一期后端只存储不消费，前端仅做展示，避免出现原始字段名。
+export const protocolLabel: Record<string, string> = {
+  openai_chat: 'chat',
+  claude_messages: 'messages',
+  gemini: 'gemini',
+  responses: 'responses',
+}

@@ -10,10 +10,11 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
+import ChannelWizard from '@/components/channel/ChannelWizard.vue'
 import { useExport } from '@/composables/useExport'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import { hasPermission } from '@/utils/permission'
-import { providerTypeOptions, providerTypeName, filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerTypeName, filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, providerDefaultURLs } from '@/constants/channel'
 
 const router = useRouter()
 const message = Message
@@ -275,7 +276,10 @@ async function fetchData() {
 
 function handleFilter() { pagination.current = 1; fetchData() }
 
-// === Create/Edit Modal ===
+// === 创建表单（已停用：创建改由 ChannelWizard 三步向导承担） ===
+// 下面的 form / formRules / handleSubmit 已不再被模板引用（列表页不渲染旧 Modal，
+// openCreate 只负责打开展示向导）。保留是为了：字段默认值与校验口径仍有一处可查，
+// 且详情页的编辑弹窗沿用同一套字段命名。新增字段请改 ChannelWizard，不要在这里加。
 const showModal = ref(false)
 const formLoading = ref(false)
 const formRef = ref<FormInstance>()
@@ -283,46 +287,61 @@ const formRef = ref<FormInstance>()
 const formRules = computed(() => ({
   name: [{ required: true, message: '请输入渠道名称' }],
   type: [{ required: true, message: '请选择供应商类型' }],
-  api_key: [{ required: true, message: '请输入 API Key' }],
+  // Key 不在表单规则里校验：多行 Key 的「至少一行」「名称不重复」都在提交时判断，
+  // 否则 AForm 只会盯着绑定了 field 的那一个控件。
   // JS 任务插件渠道必须绑定具体插件（type=43），其余类型无此项
   ...(form.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
 }))
 
-const providerDefaultURLs: Record<number, string> = {
-  1: 'https://api.openai.com',
-  2: 'https://api.anthropic.com',
-  3: 'https://generativelanguage.googleapis.com',
-  4: 'https://dashscope.aliyuncs.com',
-  6: 'https://hunyuan.tencentcloudapi.com',
-  7: 'https://open.bigmodel.cn',
-  8: 'https://api.deepseek.com',
-  9: 'https://api.moonshot.cn',
-  10: 'https://ark.cn-beijing.volces.com/api',
-  11: 'https://bedrock-runtime.us-east-1.amazonaws.com',
-  12: 'https://{resource}.openai.azure.com',
-  13: 'https://us-central1-aiplatform.googleapis.com',
-  15: 'https://api.mistral.ai',
-  16: 'https://api.x.ai',
-  18: 'https://api.lingyiwanwu.com',
-  19: 'https://qianfan.baidubce.com',
-  20: 'https://api.cloudflare.com',
-  22: 'http://localhost:11434',
-  25: 'https://api.siliconflow.cn',
-  26: 'https://spark-api-open.xf-yun.com',
-  27: 'https://openrouter.ai/api',
-  28: 'http://localhost:9997',
-  29: 'https://api.minimax.chat',
-  30: '',
-  34: '',
-  35: 'https://chatgpt.com',
+
+// 多 Key 创建：一个上游站点的多个分组（官方 / 逆向 / 稳定F5）应该一次建完，
+// 而不是建完渠道再回详情页一个个补。空行在提交时过滤掉。
+type KeyDraft = { name: string; api_key: string; priority: number; source_kind: string }
+
+function emptyKeyDraft(priority = 100): KeyDraft {
+  return { name: '', api_key: '', priority, source_kind: 'unknown' }
 }
 
-const form = reactive({ name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
+// 来源标记仅展示与筛选，不参与调度；但多分组渠道排障时它能一眼区分官方与逆向
+const sourceKindOptions = [
+  { label: '未标注', value: 'unknown' },
+  { label: '官方直连', value: 'official' },
+  { label: '逆向/聚合', value: 'reverse' },
+]
+
+const form = reactive({
+  name: '', type: 1, base_url: '', base_url_type: '',
+  keys: [emptyKeyDraft()] as KeyDraft[],
+  priority: 0, weight: 100, max_concurrency: 100, tier: 'primary',
+  strict_capacity: false, test_model: '', remark: '', status: 'active',
+  use_proxy: false, plugin_key: '',
+})
+
+// 创建渠道改由三步向导承担（ChannelWizard）：基础信息 → 凭证 → 模型预览。
+// 向导内部自带表单与校验，这里的 form 只服务于上面已停用的旧 Modal。
+const showWizard = ref(false)
 
 function openCreate() {
-  Object.assign(form, { name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
-  providerCategory.value = 'basic'
-  showModal.value = true
+  showWizard.value = true
+}
+
+/** 向导创建成功：刷新列表并直接进入详情页（减少一次「回列表再找」） */
+function onWizardCreated(id: number | string) {
+  fetchData()
+  if (id) {
+    router.push({ name: 'AdminChannelDetail', params: { id } })
+  }
+}
+
+function addKeyDraft() {
+  // 优先级递减：默认第一个为主 Key，后续为备 Key（调度按 priority DESC, id ASC 选取）
+  const prev = form.keys[form.keys.length - 1]
+  const next = (prev?.priority ?? 100) - 10
+  form.keys.push(emptyKeyDraft(next > 0 ? next : 0))
+}
+
+function removeKeyDraft(index: number) {
+  form.keys.splice(index, 1)
 }
 
 // === 供应商分类胶囊（分类过滤 + 联动类型下拉） ===
@@ -347,10 +366,38 @@ watch(() => form.type, (t) => {
 async function handleSubmit(done: () => void) {
   const errors = await formRef.value?.validate()
   if (errors) { return false }
+
+  // 多 Key 提交：过滤空白行（只填了名称没填密钥的行视为未填），名称重复直接拦下，
+  // 名称留空交给后端自动编号（官方/官方-2 这类）。
+  const filled = form.keys.filter(k => k.api_key.trim())
+  if (filled.length === 0) {
+    message.warning('请至少填写一个 API Key')
+    return false
+  }
+  const seen = new Set<string>()
+  for (const k of filled) {
+    const name = k.name.trim()
+    if (!name) continue
+    if (seen.has(name)) {
+      message.warning(`Key 名称重复：${name}`)
+      return false
+    }
+    seen.add(name)
+  }
+
   formLoading.value = true
   try {
-    await request.post('/admin/channels', form)
-    message.success('创建成功')
+    const { keys: _keys, ...rest } = form
+    await request.post('/admin/channels', {
+      ...rest,
+      keys: filled.map(k => ({
+        name: k.name.trim(),
+        api_key: k.api_key.trim(),
+        priority: k.priority ?? 0,
+        source_kind: k.source_kind || 'unknown',
+      })),
+    })
+    message.success(filled.length > 1 ? `创建成功（${filled.length} 个 Key）` : '创建成功')
     done(); fetchData()
   } catch { return false } finally { formLoading.value = false }
 }
@@ -623,116 +670,8 @@ const { exporting, exportFile } = useExport({
       </div>
     </ACard>
 
-    <!-- Create Channel Modal -->
-    <AModal v-model:visible="showModal" title="创建渠道" :width="920" :mask-closable="false" :on-before-ok="handleSubmit" :ok-loading="formLoading">
-      <AForm ref="formRef" :model="form" :rules="formRules" :auto-label-width="true" layout="vertical">
-        <!-- 供应商分类胶囊：过滤下方类型下拉（模式切换） -->
-        <div class="provider-capsules">
-          <span class="provider-capsules__label">分类</span>
-          <ARadioGroup v-model="providerCategory" type="button" size="small">
-            <Radio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</Radio>
-          </ARadioGroup>
-        </div>
-        <!-- 基础信息 -->
-        <div class="form-group-title">基础信息</div>
-        <ARow :gutter="16">
-          <ACol :span="12">
-            <AFormItem field="name" label="渠道名称" required><AInput v-model="form.name" placeholder="例如：OpenAI 主力" /></AFormItem>
-          </ACol>
-          <ACol :span="12">
-            <AFormItem field="type" label="供应商类型" required>
-              <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" />
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <AFormItem v-if="form.type === 43" field="plugin_key" label="绑定插件" required>
-          <ASelect
-            v-model="form.plugin_key"
-            :options="pluginOptions"
-            placeholder="选择该渠道服务的 JS 插件"
-            allow-search
-          />
-          <template #extra>
-            <span style="color:var(--color-text-3);font-size:12px">
-              ⓘ /pjs/{{ form.plugin_key || '{plugin_key}' }}/ 路由的请求只会调度到绑定了该插件的渠道
-            </span>
-          </template>
-        </AFormItem>
-        <AFormItem label="Base URL">
-          <div class="base-url-row">
-            <ASelect
-              v-if="form.type !== 43"
-              v-model="form.base_url_type"
-              :options="baseURLTypeOptions"
-              style="width: 130px; flex-shrink: 0"
-            />
-            <AInput
-              v-model="form.base_url"
-              :placeholder="form.type === 43
-                ? '插件上游 API 地址（插件返回相对路径时以此为前缀，可留空）'
-                : (providerDefaultURLs[form.type] || 'https://api.openai.com')"
-              style="flex: 1"
-            />
-          </div>
-          <template #extra>
-            <span v-if="providerDefaultURLs[form.type]" style="color:var(--color-text-3);font-size:12px">
-              {{ form.base_url ? '留空则自动使用默认地址' : '将使用默认地址: ' + providerDefaultURLs[form.type] }}
-            </span>
-            <span v-if="form.type !== 43" style="color:var(--color-text-3);font-size:12px;display:block">
-              ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
-            </span>
-          </template>
-        </AFormItem>
-        <AFormItem field="api_key" label="API Key" required>
-          <AInput v-model="form.api_key" type="textarea" :auto-size="{ minRows: 1, maxRows: 4 }" placeholder="sk-xxxx..." />
-        </AFormItem>
-        <!-- 调度与容量 -->
-        <div class="form-group-title">调度与容量</div>
-        <ARow :gutter="16">
-          <ACol :span="6">
-            <AFormItem label="调度层级">
-              <ASelect v-model="form.tier" :options="tierOptions" />
-              <template #extra><span class="field-help">三档固定层级</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="权重">
-              <AInputNumber v-model="form.weight" :min="0" :max="100" class="w-full" />
-              <template #extra><span class="field-help">同层级内按比例分配</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="最大并发">
-              <AInputNumber v-model="form.max_concurrency" :min="0" class="w-full" />
-              <template #extra><span class="field-help">0 = 自动估算</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="严格容量">
-              <ASwitch v-model="form.strict_capacity" />
-              <template #extra><span class="field-help">Redis 故障保守限流</span></template>
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <ARow :gutter="16">
-          <ACol :span="8">
-            <AFormItem label="状态">
-              <ASelect v-model="form.status" :options="[{ label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' }]" />
-            </AFormItem>
-          </ACol>
-          <ACol :span="8">
-            <AFormItem label="测试模型"><AInput v-model="form.test_model" placeholder="gpt-4o-mini" /></AFormItem>
-          </ACol>
-          <ACol :span="8">
-            <AFormItem label="使用代理">
-              <ASwitch v-model="form.use_proxy" />
-              <template #extra><span class="field-help">需先在系统设置配置代理</span></template>
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <AFormItem label="备注"><AInput v-model="form.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="备注（选填）" /></AFormItem>
-      </AForm>
-    </AModal>
+    <!-- 创建渠道向导：基础信息 → 凭证 → 模型预览（预览结果在创建后按 Key 名称回填导入） -->
+    <ChannelWizard v-model:visible="showWizard" @created="onWizardCreated" />
 
     <!-- 渠道模型检测弹窗（行「检测」按钮入口） -->
     <ChannelModelTestModal
@@ -795,6 +734,20 @@ const { exporting, exportFile } = useExport({
 </template>
 
 <style scoped>
+/* 多 Key 草稿行：固定 + 弹性列。刻意不用视口媒体查询——
+   弹窗宽度是 min(920px, 100vw-32px)，与断点依据的视口宽度不同步，
+   窄窗口下改列数只会让密钥输入框被挤出行外。minmax(0,1fr) 保证可收缩。 */
+.key-draft-row {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 5.5rem 6.5rem auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.key-draft-priority,
+.key-draft-source {
+  width: 100%;
+}
 .table-footer {
   display: flex;
   align-items: center;
