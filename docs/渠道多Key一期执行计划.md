@@ -88,6 +88,12 @@
 
 ## 3. 验收标准（对应 A 稿 §8）
 
+> **M5 验收结果（2026-11-22，集成测试 `TestChannelMultiKeyAcceptance` 通过）**：
+> 1/2/3/8 由端到端集成测试验证（见 `tests/integration/tenant/channel_multikey_test.go`）；
+> 4 由全量单测回归 + catalog 零值兼容单测覆盖；6 由 catalog 单测覆盖；7 依赖既有绑定守卫逻辑（未做专门 E2E）；
+> 9（任务提交/轮询/产物同 Key）链路代码已落地（channel_key_id 持久化 + 按 Key 分组轮询），
+> E2E 需任务类渠道 mock，随 S4c 一起在二期前补验。
+
 | # | 条目 | 一期 |
 |---|---|---|
 | 1 | 单渠道 3 Key，claude-* 只走 Key1/Key3、gemini-* 只走 Key2（chn_error_events.channel_key_id 验证） | ✅ |
