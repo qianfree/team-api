@@ -23,6 +23,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/relay"
 	uc "github.com/qianfree/team-api/internal/utility/crypto"
 	"github.com/qianfree/team-api/internal/utility/export"
+	rcommon "github.com/qianfree/team-api/relay/common"
 	relay_constant "github.com/qianfree/team-api/relay/constant"
 )
 
@@ -560,6 +561,17 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 			if effectiveType != int(relay_constant.ProviderJSTask) {
 				settings.PluginKey = "" // 切走插件渠道类型：清除残留绑定
 			}
+		}
+		// 模型级协议配置校验（二期 P2）：拦截会把配置错误变成「流量无候选/上游 404」的
+		// 形态（主协议端点缺失、gemini 自定义地址缺 {model}、类型准入白名单等）
+		chType := 0
+		if req.Type != nil {
+			chType = *req.Type
+		} else if v, terr := dao.ChnChannels.Ctx(ctx).Where("id", req.ID).Fields("type").Value(); terr == nil {
+			chType = int(v.Int())
+		}
+		if verr := rcommon.ValidateProtocolSettings(chType, settings); verr != nil {
+			return nil, common.NewBusinessError(400, "协议端点配置不合法："+verr.Error())
 		}
 		if settingsJSON, err := json.Marshal(settings); err == nil {
 			data.Settings = string(settingsJSON)

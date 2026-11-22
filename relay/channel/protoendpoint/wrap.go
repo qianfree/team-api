@@ -11,9 +11,12 @@ import (
 	"io"
 	"net/http"
 
+	"strings"
+
 	"github.com/qianfree/team-api/relay/channel"
 	"github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/constant"
+	"github.com/qianfree/team-api/relay/override"
 	"github.com/qianfree/team-api/relay/relaykit_bridge"
 )
 
@@ -70,15 +73,42 @@ func (e *endpointAdaptor) GetChannelName() string { return e.inner.GetChannelNam
 
 // GetRequestURL default 模式 = 目标 adaptor 官方路径（openai/claude/gemini 各自的
 // GetRequestURL 已按 relay mode 产出 /v1/chat/completions、/v1/messages、:generateContent
-// 与 /v1/responses）；path/url 自定义模式在 M2 收尾支持（保存校验暂不放开）。
+// 与 /v1/responses）；path = 相对 base_url 路径；url = 完整地址（跨域端点）。
+// 模板变量：{model}=映射后的上游模型名，{method}=Gemini 的 generateContent /
+// streamGenerateContent?alt=sse（其余协议恒定路径忽略该变量）。
 func (e *endpointAdaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	switch e.ep.Mode {
 	case "", "default":
 		return e.target.GetRequestURL(info)
-	case "path", "url":
-		return "", fmt.Errorf("protocol endpoint custom mode (%s) not supported yet", e.ep.Mode)
+	case "path":
+		base := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
+		if base == "" {
+			return "", fmt.Errorf("protocol endpoint %s path mode requires channel base_url", e.key)
+		}
+		return base + fillEndpointTemplate("/"+strings.TrimPrefix(e.ep.Value, "/"), info), nil
+	case "url":
+		if e.ep.Value == "" {
+			return "", fmt.Errorf("protocol endpoint %s url mode requires value", e.key)
+		}
+		return fillEndpointTemplate(e.ep.Value, info), nil
 	}
 	return e.target.GetRequestURL(info)
+}
+
+// fillEndpointTemplate 填充端点模板变量（{model}/{method}）
+func fillEndpointTemplate(tpl string, info *common.RelayInfo) string {
+	r := strings.NewReplacer(
+		"{model}", info.GetUpstreamModelName(),
+		"{method}", geminiMethodOf(info),
+	)
+	return r.Replace(tpl)
+}
+
+func geminiMethodOf(info *common.RelayInfo) string {
+	if info.GetIsStream() {
+		return "streamGenerateContent?alt=sse"
+	}
+	return "generateContent"
 }
 
 // SetupRequestHeader 先用目标协议 adaptor 的鉴权与协议必须头习惯（claude 补
@@ -110,8 +140,38 @@ func (e *endpointAdaptor) ConvertRequest(ctx context.Context, info *common.Relay
 	return e.target.ConvertRequest(ctx, info, requestBody)
 }
 
+// DoRequest custom 端点模式覆写（target.DoRequest 内部调自己的 GetRequestURL，
+// 拿不到自定义地址）；传输逻辑对齐 openai adaptor（header override 后应用、
+// 池化 client、超时/代理口径一致）。default 模式纯委托 target。
 func (e *endpointAdaptor) DoRequest(ctx context.Context, info *common.RelayInfo, requestBody io.Reader) (*http.Response, error) {
-	return e.target.DoRequest(ctx, info, requestBody)
+	if e.ep.Mode != "path" && e.ep.Mode != "url" {
+		return e.target.DoRequest(ctx, info, requestBody)
+	}
+	reqURL, err := e.GetRequestURL(info)
+	if err != nil {
+		return nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, requestBody)
+	if err != nil {
+		return nil, fmt.Errorf("create request failed: %w", err)
+	}
+	if err := e.SetupRequestHeader(httpReq.Header, info); err != nil {
+		return nil, fmt.Errorf("setup request header failed: %w", err)
+	}
+	if hdrOverrides, hdrErr := override.ApplyHeaderOverride(info); hdrErr == nil && len(hdrOverrides) > 0 {
+		override.MergeHeaderOverrides(httpReq.Header, hdrOverrides)
+	}
+	if httpReq.Header.Get("Content-Type") == "" && requestBody != nil {
+		httpReq.Header.Set("Content-Type", "application/json")
+	}
+	client := common.NewPooledClient(
+		info.ChannelMeta.Settings.GetTimeoutSeconds(info.RelayMode),
+		info.ChannelMeta.Settings.UseProxy, info.IsStream)
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("send request failed: %w", err)
+	}
+	return resp, nil
 }
 
 func (e *endpointAdaptor) DoResponse(ctx context.Context, resp *http.Response, info *common.RelayInfo, writer http.ResponseWriter) (*common.Usage, error) {
