@@ -548,7 +548,9 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			SupportsResponses: row.SupportsResponses,
 			ChatViaResponses:  row.ChatViaResponses,
 			UpstreamProtocol:  row.UpstreamProtocol,
-			NativeProtocols:   parseNativeProtocols(row.NativeProtocols),
+			// 收编过渡期双保险（P2a）：native_protocols 为空但旧布尔已勾选时回落派生，
+			// 防迁移遗漏/手工改库导致 responses 直连能力静默丢失；P2b 删列时一并移除
+			NativeProtocols:   parseNativeProtocolsWithFallback(row.NativeProtocols, row.SupportsResponses || row.ChatViaResponses),
 			DefaultProtocol:   settings.DefaultProtocol,
 			ProtocolEndpoints: settings.ProtocolEndpoints,
 		}
@@ -697,14 +699,17 @@ func containsID(ids []int64, id int64) bool {
 	return slices.Contains(ids, id)
 }
 
-// parseNativeProtocols 解析 native_protocols JSONB（加载时一次，请求路径零 Unmarshal）
-func parseNativeProtocols(raw string) []string {
-	if raw == "" || raw == "[]" || raw == "null" {
-		return nil
+// parseNativeProtocolsWithFallback 解析 native_protocols JSONB（加载时一次，请求路径零 Unmarshal）；
+// 空集合且旧 responses 布尔为真时回落派生 ["responses"]（收编双保险）
+func parseNativeProtocolsWithFallback(raw string, legacyResponses bool) []string {
+	if raw != "" && raw != "[]" && raw != "null" {
+		var list []string
+		if err := json.Unmarshal([]byte(raw), &list); err == nil && len(list) > 0 {
+			return list
+		}
 	}
-	var list []string
-	if err := json.Unmarshal([]byte(raw), &list); err != nil {
-		return nil
+	if legacyResponses {
+		return []string{"responses"}
 	}
-	return list
+	return nil
 }
