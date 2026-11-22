@@ -167,6 +167,14 @@ type (
 		DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteReq) (*v1.ChannelKeyDeleteRes, error)
 		// SetChannelAbilities 设置渠道模型能力
 		SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error)
+		// GetChannelKeyModels 获取某 Key 的模型范围（含未映射占位行与停用行；不含已删除行）
+		GetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsGetReq) (*v1.ChannelKeyModelsGetRes, error)
+		// SetChannelKeyModels 设置某 Key 的模型范围：整表替换该 Key 的已映射行（model_name<>”）。
+		// 空列表 = 清空绑定（该 Key 变为通配，服务渠道全部模型——前端必须二次确认后才能这么调）。
+		// 未映射占位行（model_name=”，拉取产物）不受影响。model_name 必须是渠道 abilities 目录的子集。
+		SetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsSetReq) (*v1.ChannelKeyModelsSetRes, error)
+		// DeleteChannelKeyModel 删除 Key 的单条模型绑定（key_models 行）
+		DeleteChannelKeyModel(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (*v1.ChannelKeyModelDeleteRes, error)
 		// GetChannelKeys 获取渠道 Key 列表
 		GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) (*v1.ChannelKeyListRes, error)
 		// GetChannelAbilities 获取渠道模型能力列表

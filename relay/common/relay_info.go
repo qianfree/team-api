@@ -14,7 +14,10 @@ import (
 
 // ChannelMeta 渠道元信息，由调度器填充
 type ChannelMeta struct {
-	ChannelID         int64
+	ChannelID int64
+	// KeyID 实际使用的渠道 Key（凭证级归因；0=未知）。任务链路据此持久化
+	// channel_key_id，轮询/产物下载按它取凭证（多 Key 分组防错配）
+	KeyID             int64
 	ChannelType       int // ProviderType 常量
 	ChannelName       string
 	BaseURL           string

@@ -958,6 +958,163 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	return nil, nil
 }
 
+// GetChannelKeyModels 获取某 Key 的模型范围（含未映射占位行与停用行；不含已删除行）
+func (s *sAdmin) GetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsGetReq) (*v1.ChannelKeyModelsGetRes, error) {
+	var rows []struct {
+		ID            int64  `json:"id"`
+		ModelName     string `json:"model_name"`
+		UpstreamModel string `json:"upstream_model"`
+		Enabled       bool   `json:"enabled"`
+	}
+	err := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("key_id", req.KeyID).
+		Where("channel_id", req.ChannelID).
+		Fields("id, model_name, upstream_model, enabled").
+		Order("model_name").
+		Scan(&rows)
+	if err != nil {
+		return nil, err
+	}
+	res := &v1.ChannelKeyModelsGetRes{List: make([]v1.ChannelKeyModelsItem, 0, len(rows))}
+	for _, r := range rows {
+		if r.ModelName != "" {
+			res.Wildcard = false
+		}
+		res.List = append(res.List, v1.ChannelKeyModelsItem{
+			ID:            r.ID,
+			ModelName:     r.ModelName,
+			UpstreamModel: r.UpstreamModel,
+			Enabled:       r.Enabled,
+		})
+	}
+	// 无任何已映射行（仅占位行或空表）= 通配：该 Key 服务渠道全部模型
+	res.Wildcard = true
+	for _, r := range rows {
+		if r.ModelName != "" {
+			res.Wildcard = false
+			break
+		}
+	}
+	return res, nil
+}
+
+// SetChannelKeyModels 设置某 Key 的模型范围：整表替换该 Key 的已映射行（model_name<>”）。
+// 空列表 = 清空绑定（该 Key 变为通配，服务渠道全部模型——前端必须二次确认后才能这么调）。
+// 未映射占位行（model_name=”，拉取产物）不受影响。model_name 必须是渠道 abilities 目录的子集。
+func (s *sAdmin) SetChannelKeyModels(ctx context.Context, req *v1.ChannelKeyModelsSetReq) (*v1.ChannelKeyModelsSetRes, error) {
+	n, err := dao.ChnChannelKeys.Ctx(ctx).
+		Where("id", req.KeyID).
+		Where("channel_id", req.ChannelID).
+		Count()
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, common.NewBusinessError(404, "Key 不存在")
+	}
+
+	// 子集校验：key_models.model_name 必须是 abilities.model_name 的子集（双源一致性）
+	abilities, err := dao.ChnAbilities.Ctx(ctx).
+		Where("channel_id", req.ChannelID).
+		Fields("model_name").
+		Array()
+	if err != nil {
+		return nil, err
+	}
+	abilitySet := make(map[string]bool, len(abilities))
+	for _, a := range abilities {
+		abilitySet[a.String()] = true
+	}
+	seen := make(map[string]bool, len(req.Models))
+	for _, m := range req.Models {
+		if m.ModelName == "" {
+			return nil, common.NewBusinessError(400, "模型名不能为空")
+		}
+		if !abilitySet[m.ModelName] {
+			return nil, common.NewBusinessError(400, "模型 "+m.ModelName+" 不在渠道模型目录中，请先在模型能力中添加")
+		}
+		if seen[m.ModelName] {
+			return nil, common.NewBusinessError(400, "模型重复："+m.ModelName)
+		}
+		seen[m.ModelName] = true
+	}
+
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 只替换已映射行；未映射占位行（拉取产物）保留
+		if _, err := dao.ChnChannelKeyModels.Ctx(ctx).
+			Where("key_id", req.KeyID).
+			Where("channel_id", req.ChannelID).
+			WhereNot("model_name", "").
+			Delete(); err != nil {
+			return err
+		}
+		for _, m := range req.Models {
+			if _, err := dao.ChnChannelKeyModels.Ctx(ctx).Insert(do.ChnChannelKeyModels{
+				KeyId:         req.KeyID,
+				ChannelId:     req.ChannelID,
+				ModelName:     m.ModelName,
+				UpstreamModel: m.UpstreamModel,
+				Enabled:       m.Enabled,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := &v1.ChannelKeyModelsSetRes{NoKeyModels: []string{}}
+	// 孤儿检测（警告不阻止）：abilities 有、但没有任何 Key（显式 ∪ 通配）能服务的模型。
+	// 通配 Key 存在时（active Key 数 > 有绑定的 Key 数）并集=全集，恒无孤儿。
+	boundModels, _ := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("channel_id", req.ChannelID).
+		Where("enabled", true).
+		WhereNot("model_name", "").
+		Fields("DISTINCT model_name").
+		Array()
+	boundSet := make(map[string]bool, len(boundModels))
+	for _, b := range boundModels {
+		boundSet[b.String()] = true
+	}
+	// 渠道内是否存在通配 Key（无任何已映射行且 active）
+	keyRows, _ := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ChannelID).Where("status", "active").Fields("id").Array()
+	keyIDs := make([]int64, 0, len(keyRows))
+	for _, k := range keyRows {
+		keyIDs = append(keyIDs, k.Int64())
+	}
+	boundKeyCnt, _ := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("channel_id", req.ChannelID).
+		WhereNot("model_name", "").
+		Fields("DISTINCT key_id").
+		Count()
+	hasWildcard := len(keyIDs) > boundKeyCnt
+	if !hasWildcard {
+		for a := range abilitySet {
+			if !boundSet[a] {
+				res.NoKeyModels = append(res.NoKeyModels, a)
+			}
+		}
+	}
+	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
+	return res, nil
+}
+
+// DeleteChannelKeyModel 删除 Key 的单条模型绑定（key_models 行）
+func (s *sAdmin) DeleteChannelKeyModel(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (*v1.ChannelKeyModelDeleteRes, error) {
+	_, err := dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("id", req.ModelID).
+		Where("key_id", req.KeyID).
+		Where("channel_id", req.ChannelID).
+		Delete()
+	if err != nil {
+		return nil, err
+	}
+	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
+	return nil, nil
+}
+
 // GetChannelKeys 获取渠道 Key 列表
 func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) (*v1.ChannelKeyListRes, error) {
 	var keys []struct {

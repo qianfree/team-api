@@ -383,6 +383,7 @@ func buildUsageLogDO(record *common.UsageRecord) do.BilUsageLogs {
 		ApiKeyId:     record.ApiKeyID,
 		ProjectId:    record.ProjectID,
 		ChannelId:    record.ChannelID,
+		ChannelKeyId: record.ChannelKeyID,
 		ModelName:    sanitizeUTF8(record.ModelName),
 		RequestId:    sanitizeUTF8(record.RequestID),
 		RelayMode:    record.RelayMode,
@@ -1068,11 +1069,13 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 	}
 
 	var apiKey string
+	var actualKeyID int64
 	var err error
 	if keyID > 0 {
 		apiKey, err = getChannelKeyByID(ctx, keyID)
+		actualKeyID = keyID
 	} else {
-		apiKey, err = getChannelKey(ctx, channelID)
+		apiKey, actualKeyID, err = getChannelKey(ctx, channelID)
 	}
 	if err != nil || apiKey == "" {
 		// Key 查询失败：再次检查 ctx，区分"客户端断开导致查询中断"与"真实无可用 Key"
@@ -1082,15 +1085,23 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 		return nil, common.ErrChannelUnavailable
 	}
 
+	// Key 级上游模型名覆盖（chn_channel_key_models.upstream_model）：同一平台模型在
+	// 不同分组 Key 的上游名可能不同，解析优先级 key_models > abilities > 平台模型名
+	upstream, isMapped := meta.UpstreamModel, meta.IsModelMapped
+	if override, ok := catalog.KeyUpstreamModel(actualKeyID, modelName); ok && override != "" && override != upstream {
+		upstream = override
+		isMapped = override != modelName
+	}
+
 	return &common.ChannelSelection{
 		ChannelID:         meta.ChannelID,
 		ChannelType:       meta.ChannelType,
 		ChannelName:       meta.ChannelName,
 		BaseURL:           meta.BaseURL,
 		ApiKey:            apiKey,
-		KeyID:             keyID,
-		UpstreamModelName: meta.UpstreamModel,
-		IsModelMapped:     meta.IsModelMapped,
+		KeyID:             actualKeyID,
+		UpstreamModelName: upstream,
+		IsModelMapped:     isMapped,
 		MaxConcurrency:    meta.MaxConcurrency,
 		Settings:          ParseChannelSettings(meta.Settings),
 		SupportsResponses: meta.SupportsResponses,
@@ -1099,9 +1110,9 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 }
 
 // getChannelKey 获取渠道的 API Key（keyID=0 的回退路径：无调度上下文时取「第一个可用」）。
-// 多 Key 下按调度同源顺序（priority DESC, id ASC）保证确定性；正确性修复在 P1——
-// 届时按 (channel, model) 从 catalog 快照解析（chn_channel_key_models 落地后）。
-func getChannelKey(ctx context.Context, channelID int64) (string, error) {
+// 多 Key 下按调度同源顺序（priority DESC, id ASC）保证确定性，并回传实际命中的 keyID
+// （凭证级归因：keyID=0 的调用方经此拿到真实 Key ID）。
+func getChannelKey(ctx context.Context, channelID int64) (string, int64, error) {
 	var key *channelKeyRow
 	err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", channelID).
@@ -1110,9 +1121,13 @@ func getChannelKey(ctx context.Context, channelID int64) (string, error) {
 		Fields("id, encrypted_key, key_type, token_expires_at").
 		Scan(&key)
 	if err != nil || key == nil {
-		return "", common.ErrChannelUnavailable
+		return "", 0, common.ErrChannelUnavailable
 	}
-	return decryptChannelKey(ctx, key)
+	plain, err := decryptChannelKey(ctx, key)
+	if err != nil {
+		return "", 0, err
+	}
+	return plain, key.ID, nil
 }
 
 // channelKeyRow 渠道 Key 查询行（getChannelKey / getChannelKeyByID / getChannelKeyExcluding 共用）。

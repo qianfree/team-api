@@ -293,3 +293,86 @@ func TestCatalog_WorstModel_StableOnTiedScores(t *testing.T) {
 		assert.InDelta(t, 100.0, got[1].WorstModelScore, 1e-6)
 	}
 }
+
+// TestCatalog_KeyModelBinding Key×模型绑定语义：显式绑定 ∪ 通配 Key、空集合行过滤
+func TestCatalog_KeyModelBinding(t *testing.T) {
+	rows := []catalogRow{
+		{ChannelID: 1, ChannelName: "A", ModelName: "claude-sonnet", Weight: 10, Tier: "primary"},
+		{ChannelID: 1, ChannelName: "A", ModelName: "gemini-pro", Weight: 10, Tier: "primary"},
+		{ChannelID: 1, ChannelName: "A", ModelName: "gpt-4o", Weight: 10, Tier: "primary"},
+		{ChannelID: 1, ChannelName: "A", ModelName: "kling-video", Weight: 10, Tier: "primary"},
+	}
+	// 三个 Key：11 显式绑定 claude-sonnet；12 显式绑定 gemini-pro；13 无任何绑定（通配）
+	data := &catalogData{
+		rows:          rows,
+		keysByChannel: map[int64][]int64{1: {11, 12, 13}},
+		keysByChannelModel: map[int64]map[string][]int64{
+			1: {"claude-sonnet": {11}, "gemini-pro": {12}, "kling-video": {}},
+		},
+		boundKeys: map[int64]bool{11: true, 12: true},
+	}
+
+	// 显式绑定 ∪ 通配（保持 priority 序）
+	assert.Equal(t, []int64{11, 13}, data.keyIDsForModel(1, "claude-sonnet"))
+	assert.Equal(t, []int64{12, 13}, data.keyIDsForModel(1, "gemini-pro"))
+	// 无显式绑定的模型：仅通配 Key 服务（绑定行停用 = 未绑定，同样由通配兜底）
+	assert.Equal(t, []int64{13}, data.keyIDsForModel(1, "gpt-4o"))
+	assert.Equal(t, []int64{13}, data.keyIDsForModel(1, "kling-video"))
+
+	// 快照层：通配存在时所有模型均有可用 Key，行全部进快照
+	pol := dispatch.DefaultRoutingPolicy()
+	c := NewCatalog(
+		func() *dispatch.RoutingPolicy { return pol },
+		func(_ context.Context) (*catalogData, error) { return data, nil },
+		nil,
+	)
+	c.Rebuild(context.Background())
+	assert.Len(t, c.Snapshot(context.Background(), 0, "kling-video", nil), 1)
+	assert.Len(t, c.Snapshot(context.Background(), 0, "claude-sonnet", nil), 1)
+	assert.Equal(t, []int64{11, 13}, c.Snapshot(context.Background(), 0, "claude-sonnet", nil)[0].KeyIDs)
+
+	// 无通配 Key（全部 Key 都有显式绑定）：未绑定的模型无可用 Key → 该行不进快照
+	noWildcard := &catalogData{
+		rows:          rows,
+		keysByChannel: map[int64][]int64{1: {11, 12}},
+		keysByChannelModel: map[int64]map[string][]int64{
+			1: {"claude-sonnet": {11}, "gemini-pro": {12}},
+		},
+		boundKeys: map[int64]bool{11: true, 12: true},
+	}
+	assert.Empty(t, noWildcard.keyIDsForModel(1, "gpt-4o"))
+	c2 := NewCatalog(
+		func() *dispatch.RoutingPolicy { return pol },
+		func(_ context.Context) (*catalogData, error) { return noWildcard, nil },
+		nil,
+	)
+	c2.Rebuild(context.Background())
+	assert.Len(t, c2.Snapshot(context.Background(), 0, "gpt-4o", nil), 0)
+	assert.Len(t, c2.Snapshot(context.Background(), 0, "claude-sonnet", nil), 1)
+	assert.Equal(t, []int64{11}, c2.Snapshot(context.Background(), 0, "claude-sonnet", nil)[0].KeyIDs)
+}
+
+// TestCatalog_KeyUpstreamModelLookup Key 级上游模型名覆盖查询
+func TestCatalog_KeyUpstreamModelLookup(t *testing.T) {
+	data := &catalogData{
+		rows:          []catalogRow{{ChannelID: 1, ModelName: "claude-sonnet", Weight: 10, Tier: "primary"}},
+		keysByChannel: map[int64][]int64{1: {11}},
+		keyUpstreamModel: map[int64]map[string]string{
+			11: {"claude-sonnet": "claude-sonnet-4-20250514"},
+		},
+	}
+	pol := dispatch.DefaultRoutingPolicy()
+	c := NewCatalog(
+		func() *dispatch.RoutingPolicy { return pol },
+		func(_ context.Context) (*catalogData, error) { return data, nil },
+		nil,
+	)
+	c.Rebuild(context.Background())
+	v, ok := c.KeyUpstreamModel(11, "claude-sonnet")
+	assert.True(t, ok)
+	assert.Equal(t, "claude-sonnet-4-20250514", v)
+	_, ok = c.KeyUpstreamModel(11, "gpt-4o")
+	assert.False(t, ok)
+	_, ok = c.KeyUpstreamModel(99, "claude-sonnet")
+	assert.False(t, ok)
+}

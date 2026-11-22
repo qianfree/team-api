@@ -141,6 +141,7 @@ type UsageRecord struct {
 	ApiKeyID         int64
 	ProjectID        int64 // 通过 API Key 关联的项目 ID
 	ChannelID        int64
+	ChannelKeyID     int64 // 实际使用的渠道 Key（凭证级归因；0=未知）
 	ModelName        string
 	RelayMode        int
 	PromptTokens     int

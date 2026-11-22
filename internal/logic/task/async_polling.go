@@ -197,7 +197,7 @@ func handleTimedOutTasks(ctx context.Context) {
 		if !usageLogDeferred {
 			var ch *common.ChannelBasicInfo
 			if t.ChannelID > 0 {
-				ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+				ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 			}
 			recordTaskUsage(t, ch, false, "task timed out", nil)
 		}
@@ -239,7 +239,7 @@ func handleUnsettledTasks(ctx context.Context) {
 				} else if claimed {
 					var ch *common.ChannelBasicInfo
 					if t.ChannelID > 0 {
-						ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+						ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 					}
 					success := t.Status == "SUCCESS"
 					errMsg := ""
@@ -263,7 +263,7 @@ func handleUnsettledTasks(ctx context.Context) {
 			// 渠道信息复用：重解析 token/素材计量需要渠道类型，补写用量日志需要渠道名/类型
 			var ch *common.ChannelBasicInfo
 			if t.ChannelID > 0 {
-				ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+				ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 			}
 			// token 用量与素材计量从已持久化的终态上游响应体（t.Data，与首次轮询解析同一份
 			// 原始 body）重解析回收——任务行无 token 列，重放进程拿不到首次轮询的解析结果；
@@ -306,7 +306,7 @@ func handleUnsettledTasks(ctx context.Context) {
 				} else if claimed {
 					var ch *common.ChannelBasicInfo
 					if t.ChannelID > 0 {
-						ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+						ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 					}
 					recordTaskUsage(t, ch, false, t.FailReason, nil)
 				}
@@ -356,7 +356,7 @@ func handleUnsettledSyncImage(ctx context.Context, t *common.AsyncTask) {
 		} else if claimed {
 			var ch *common.ChannelBasicInfo
 			if t.ChannelID > 0 {
-				ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+				ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 			}
 			recordTaskUsage(t, ch, true, "", settleResult)
 		}
@@ -377,7 +377,7 @@ func handleUnsettledSyncImage(ctx context.Context, t *common.AsyncTask) {
 	} else if claimed {
 		var ch *common.ChannelBasicInfo
 		if t.ChannelID > 0 {
-			ch, _ = DefaultAsyncProvider.GetChannelByID(ctx, t.ChannelID)
+			ch, _ = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, t.ChannelID, t.ChannelKeyID)
 		}
 		recordTaskUsage(t, ch, false, t.FailReason, nil)
 	}
@@ -421,12 +421,36 @@ func processPlatformTasks(ctx context.Context, platform string, tasks []*common.
 	}
 }
 
-// processChannelTasks 处理同一渠道的任务
+// processChannelTasks 处理同一渠道的任务。
+// 多 Key：先按提交时的 channel_key_id 分组再取凭证——不同分组 Key 互相看不到对方
+// 的任务，用错 Key 轮询会 404「任务不存在」并误判失败；keyID=0 的存量任务归入主 Key 组。
 func processChannelTasks(ctx context.Context, channelID int64, tasks []*common.AsyncTask) {
-	// 获取渠道信息
-	channel, err := DefaultAsyncProvider.GetChannelByID(ctx, channelID)
+	keyGroups := make(map[int64][]*common.AsyncTask)
+	for _, t := range tasks {
+		keyGroups[t.ChannelKeyID] = append(keyGroups[t.ChannelKeyID], t)
+	}
+	if len(keyGroups) == 1 {
+		// 单 Key 组（含全部 keyID=0 的存量任务）：保持原路径，一次渠道查询
+		processChannelTasksForKey(ctx, channelID, -1, tasks)
+		return
+	}
+	for keyID, group := range keyGroups {
+		processChannelTasksForKey(ctx, channelID, keyID, group)
+	}
+}
+
+// processChannelTasksForKey 处理同一渠道、同一凭证组任务（keyID<0 表示不指定）
+func processChannelTasksForKey(ctx context.Context, channelID int64, keyID int64, tasks []*common.AsyncTask) {
+	// 获取渠道信息（keyID>0 时按提交 Key 解密凭证）
+	var channel *common.ChannelBasicInfo
+	var err error
+	if keyID > 0 {
+		channel, err = DefaultAsyncProvider.GetChannelByIDWithKey(ctx, channelID, keyID)
+	} else {
+		channel, err = DefaultAsyncProvider.GetChannelByID(ctx, channelID)
+	}
 	if err != nil || channel == nil {
-		g.Log().Warningf(ctx, "poll: get channel %d: %v", channelID, err)
+		g.Log().Warningf(ctx, "poll: get channel %d (key=%d): %v", channelID, keyID, err)
 		return
 	}
 
@@ -982,20 +1006,21 @@ func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicIn
 	}
 
 	record := &common.UsageRecord{
-		TenantID:    task.TenantID,
-		UserID:      task.UserID,
-		ApiKeyID:    task.ApiKeyID,
-		ChannelID:   task.ChannelID,
-		ChannelName: channelName,
-		ChannelType: channelType,
-		ModelName:   task.ModelName,
-		RelayMode:   relayMode,
-		RequestType: 3, // async
-		LatencyMs:   float64(latencyMs),
-		IsStream:    false,
-		Success:     success,
-		RequestID:   task.RequestID,
-		Status:      status,
+		TenantID:     task.TenantID,
+		UserID:       task.UserID,
+		ApiKeyID:     task.ApiKeyID,
+		ChannelID:    task.ChannelID,
+		ChannelKeyID: task.ChannelKeyID,
+		ChannelName:  channelName,
+		ChannelType:  channelType,
+		ModelName:    task.ModelName,
+		RelayMode:    relayMode,
+		RequestType:  3, // async
+		LatencyMs:    float64(latencyMs),
+		IsStream:     false,
+		Success:      success,
+		RequestID:    task.RequestID,
+		Status:       status,
 		// 模型列与同步链路对齐：requested_model 为用户请求模型（任务行即请求模型），
 		// upstream_model 为渠道映射后的上游模型（提交时持久化于任务行）。
 		// 此前两列全空，租户端按回显模型筛选时任务行不可见

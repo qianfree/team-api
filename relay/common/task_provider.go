@@ -41,6 +41,10 @@ type TaskDataProvider interface {
 
 	// GetChannelByID 获取渠道基本信息
 	GetChannelByID(ctx context.Context, channelID int64) (*ChannelBasicInfo, error)
+
+	// GetChannelByIDWithKey 获取渠道基本信息，keyID>0 时按指定渠道 Key 解密
+	// （多 Key：任务轮询须用提交时的 Key；指定 Key 不可用时回退主 Key）
+	GetChannelByIDWithKey(ctx context.Context, channelID, keyID int64) (*ChannelBasicInfo, error)
 }
 
 // StoredArtifact 任务产物内容读取句柄（调用方负责 Close）。
@@ -88,6 +92,9 @@ type AsyncTask struct {
 	UserID    int64 `json:"user_id"`
 	ApiKeyID  int64 `json:"api_key_id"`
 	ChannelID int64 `json:"channel_id"`
+	// ChannelKeyID 提交时调度选中的渠道 Key（凭证级归因 + 轮询/产物下载按它取，
+	// 避免多 Key 分组凭证错配——不同分组 Key 互相看不到对方的任务）；0=未知/存量
+	ChannelKeyID int64 `json:"channel_key_id"`
 
 	ModelName     string `json:"model_name"`
 	UpstreamModel string `json:"upstream_model,omitempty"`

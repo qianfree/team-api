@@ -1,6 +1,7 @@
 package dispatchadapter
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"slices"
@@ -60,7 +61,39 @@ type catalogRow struct {
 // catalogData 一次完整加载的目录数据。
 type catalogData struct {
 	rows          []catalogRow
-	keysByChannel map[int64][]int64 // channelID → active Key ID 列表（升序）
+	keysByChannel map[int64][]int64 // channelID → active Key ID 列表（priority DESC, id ASC）
+	// Key×模型绑定（chn_channel_key_models，enabled 且已映射；model_name='' 占位行不参与调度）：
+	keysByChannelModel map[int64]map[string][]int64 // channelID → model → 显式绑定的 keyID
+	boundKeys          map[int64]bool               // 有任一显式绑定记录的 keyID；其余 active Key = 通配（服务全部模型）
+	keyUpstreamModel   map[int64]map[string]string  // keyID → model → 按 Key 覆盖的上游模型名
+}
+
+// keyIDsForModel 计算某 (channel, model) 的可用 Key 序列（保持 priority DESC, id ASC 顺序）：
+// 显式绑定集合 ∪ 通配 Key（未绑定任何模型的 active Key）。结果为空 = 该模型在此渠道不可用。
+// 零值兼容：catalogData 未填绑定字段（单测注入）时，全部 Key 视为通配，行为与改造前一致。
+func (d *catalogData) keyIDsForModel(channelID int64, model string) []int64 {
+	all := d.keysByChannel[channelID]
+	explicit := d.keysByChannelModel[channelID][model]
+	if len(explicit) == 0 {
+		out := make([]int64, 0, len(all))
+		for _, id := range all {
+			if !d.boundKeys[id] {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	explicitSet := make(map[int64]struct{}, len(explicit))
+	for _, id := range explicit {
+		explicitSet[id] = struct{}{}
+	}
+	out := make([]int64, 0, len(explicit)+len(all))
+	for _, id := range all {
+		if _, ok := explicitSet[id]; ok || !d.boundKeys[id] {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // catalogLoader 目录加载函数（可注入假实现做单测）。
@@ -75,6 +108,7 @@ type snapshotIndex struct {
 	meta          map[int64]map[string]ChannelMeta // channelID → model → 转发元数据
 	strict        map[int64]int                    // 严格容量渠道 → max_concurrency（供 R4 降级查询）
 	channelModels map[int64][]string               // channelID → 服务的模型列表（维护 cron 用）
+	keyUpstream   map[int64]map[string]string      // keyID → model → 按 Key 覆盖的上游模型名
 }
 
 // Catalog 实现 dispatch.CatalogPort：渠道目录内存快照，定时刷新 + pub/sub 失效。
@@ -105,6 +139,7 @@ func NewCatalog(policy func() *dispatch.RoutingPolicy, load catalogLoader, runti
 		meta:          map[int64]map[string]ChannelMeta{},
 		strict:        map[int64]int{},
 		channelModels: map[int64][]string{},
+		keyUpstream:   map[int64]map[string]string{},
 	})
 	return c
 }
@@ -142,6 +177,19 @@ func (c *Catalog) StrictLookup(channelID int64) (bool, int) {
 	idx := c.current.Load()
 	maxConc, ok := idx.strict[channelID]
 	return ok, maxConc
+}
+
+// KeyUpstreamModel 查询某 Key×模型 的上游模型名覆盖（chn_channel_key_models.upstream_model，
+// enabled 且已映射的行）。ok=false 表示无覆盖，沿用渠道×模型级 meta.UpstreamModel。
+// 内存快照读取，热路径零 DB 访问（解析优先级：key_models > abilities > 平台模型名）。
+func (c *Catalog) KeyUpstreamModel(keyID int64, model string) (string, bool) {
+	idx := c.current.Load()
+	if m, ok := idx.keyUpstream[keyID]; ok {
+		if v, ok2 := m[model]; ok2 {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 // ChannelModels 返回渠道 → 服务模型列表的副本（维护 cron 遍历用）。
@@ -379,6 +427,7 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 		meta:          make(map[int64]map[string]ChannelMeta),
 		strict:        make(map[int64]int),
 		channelModels: make(map[int64][]string),
+		keyUpstream:   data.keyUpstreamModel,
 	}
 	// 同一渠道的运行时读值按 (channel, model) 缓存，避免同轮重复读
 	type rtKey struct {
@@ -389,6 +438,14 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 	degraded, carried := 0, 0
 
 	for _, row := range data.rows {
+		// Key×模型过滤：渠道有 active Key 但该模型无任何可用 Key（显式绑定 ∪ 通配为空）
+		// 时不进快照，避免「选得中但取不到 Key」的候选白白消耗一轮尝试预算
+		// （NoChannelDiag 计数不虚高）。渠道整体无 Key 的行保持进快照（KeyIDs 空，
+		// 与改造前行为一致——pickKey 失败走 roundExclude，渠道级诊断仍可见）。
+		keyIDs := data.keyIDsForModel(row.ChannelID, row.ModelName)
+		if len(keyIDs) == 0 && len(data.keysByChannel[row.ChannelID]) > 0 {
+			continue
+		}
 		rk := rtKey{row.ChannelID, row.ModelName}
 		rt, ok := rtCache[rk]
 		if !ok {
@@ -423,7 +480,7 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			Breaker:           rt.Breaker,
 			ModelBreaker:      rt.ModelBreaker,
 			RampElapsedMs:     rampElapsed(now, rt.RecoveredMs, row.CreatedAtMs, rampWindowMs),
-			KeyIDs:            data.keysByChannel[row.ChannelID],
+			KeyIDs:            keyIDs,
 			StrictCapacity:    row.StrictCapacity,
 			SupportsResponses: row.SupportsResponses,
 			ChatViaResponses:  row.ChatViaResponses,
@@ -516,23 +573,72 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 	type keyRow struct {
 		ID        int64 `json:"id"`
 		ChannelID int64 `json:"channel_id"`
+		Priority  int   `json:"priority"`
 	}
 	var keys []keyRow
 	err = dao.ChnChannelKeys.Ctx(ctx).
 		Where("status", "active").
-		Fields("id, channel_id").
+		Fields("id, channel_id, priority").
 		Scan(&keys)
 	if err != nil {
 		return nil, err
 	}
+	// Key 选取序 = (priority DESC, id ASC)，与调度 pickKey「数组序取第一个可用」及
+	// 管理面 getChannelKey 兜底口径同源；SQL 无序时排序兜底（单测注入乱序数据）
+	slices.SortStableFunc(keys, func(a, b keyRow) int {
+		if a.Priority != b.Priority {
+			return b.Priority - a.Priority
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 	keysByChannel := make(map[int64][]int64)
 	for _, k := range keys {
 		keysByChannel[k.ChannelID] = append(keysByChannel[k.ChannelID], k.ID)
 	}
-	for id := range keysByChannel {
-		slices.Sort(keysByChannel[id])
+
+	// Key×模型绑定（enabled 且已映射；model_name='' 为拉取未映射占位行，不参与调度）
+	type keyModelRow struct {
+		KeyID         int64  `json:"key_id"`
+		ChannelID     int64  `json:"channel_id"`
+		ModelName     string `json:"model_name"`
+		UpstreamModel string `json:"upstream_model"`
 	}
-	return &catalogData{rows: rows, keysByChannel: keysByChannel}, nil
+	var keyModels []keyModelRow
+	err = dao.ChnChannelKeyModels.Ctx(ctx).
+		Where("enabled", true).
+		WhereNot("model_name", "").
+		Fields("key_id, channel_id, model_name, upstream_model").
+		Scan(&keyModels)
+	if err != nil {
+		return nil, err
+	}
+	keysByChannelModel := make(map[int64]map[string][]int64)
+	boundKeys := make(map[int64]bool)
+	keyUpstream := make(map[int64]map[string]string)
+	for _, km := range keyModels {
+		m, ok := keysByChannelModel[km.ChannelID]
+		if !ok {
+			m = make(map[string][]int64)
+			keysByChannelModel[km.ChannelID] = m
+		}
+		m[km.ModelName] = append(m[km.ModelName], km.KeyID)
+		boundKeys[km.KeyID] = true
+		if km.UpstreamModel != "" {
+			um, ok := keyUpstream[km.KeyID]
+			if !ok {
+				um = make(map[string]string)
+				keyUpstream[km.KeyID] = um
+			}
+			um[km.ModelName] = km.UpstreamModel
+		}
+	}
+	return &catalogData{
+		rows:               rows,
+		keysByChannel:      keysByChannel,
+		keysByChannelModel: keysByChannelModel,
+		boundKeys:          boundKeys,
+		keyUpstreamModel:   keyUpstream,
+	}, nil
 }
 
 func containsID(ids []int64, id int64) bool {

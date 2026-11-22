@@ -62,6 +62,7 @@ type transferJob struct {
 	UserID       int64
 	PluginKey    string
 	ChannelID    int64 // 相对 URL 解析与 channel-bearer 鉴权下载用
+	ChannelKeyID int64 // 提交时调度选中的渠道 Key（channel-bearer 下载按它取；0=主 Key。恢复路径未填，回退主 Key）
 	Artifacts    []rcommon.TaskArtifact
 }
 
@@ -143,6 +144,7 @@ func EnqueueTransfer(ctx context.Context, task *rcommon.AsyncTask, artifacts []r
 		UserID:       task.UserID,
 		PluginKey:    strings.TrimPrefix(task.Platform, "js:"),
 		ChannelID:    task.ChannelID,
+		ChannelKeyID: task.ChannelKeyID,
 		Artifacts:    artifacts,
 	}
 	status := statusPending
@@ -385,7 +387,7 @@ func downloadArtifact(ctx context.Context, rawURL string, job *transferJob, art 
 		client = channelDownloadClient
 	}
 	target := sourceTarget{URL: rawURL, Auth: art.SourceAuth, FromChannel: fromChannel}
-	resp, err := doSourceRequest(ctx, client, target, job.ChannelID)
+	resp, err := doSourceRequest(ctx, client, target, job.ChannelID, job.ChannelKeyID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -449,13 +451,13 @@ func resolveSource(ctx context.Context, channelID int64, rawURL, auth string) (s
 }
 
 // doSourceRequest 发起产物 GET（按需注入渠道鉴权），非 200 关闭响应体并报错。
-func doSourceRequest(ctx context.Context, client *http.Client, target sourceTarget, channelID int64) (*http.Response, error) {
+func doSourceRequest(ctx context.Context, client *http.Client, target sourceTarget, channelID, channelKeyID int64) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 	if err != nil {
 		return nil, err
 	}
 	if target.Auth == "channel-bearer" {
-		apiKey, kErr := loadChannelKey(ctx, channelID)
+		apiKey, kErr := loadChannelKey(ctx, channelID, channelKeyID)
 		if kErr != nil {
 			return nil, fmt.Errorf("渠道密钥不可用: %w", kErr)
 		}
@@ -588,17 +590,27 @@ func loadChannelBase(ctx context.Context, channelID int64) (string, error) {
 // loadChannelKey 渠道首个可用密钥（AES 解密，口径对齐 async_provider.getChannelApiKey）。
 // 多 Key 下按调度同源顺序（priority DESC, id ASC）取主 Key；任务链路 channel_key_id
 // 持久化（P1）落地后改为优先按任务记录的 Key 取。
-func loadChannelKey(ctx context.Context, channelID int64) (string, error) {
-	enc, err := g.DB().Model("chn_channel_keys").Ctx(ctx).
-		Where("channel_id", channelID).Where("status", "active").
-		Order("priority DESC, id ASC").Fields("encrypted_key").Value()
+func loadChannelKey(ctx context.Context, channelID, channelKeyID int64) (string, error) {
+	q := g.DB().Model("chn_channel_keys").Ctx(ctx).
+		Where("channel_id", channelID).Where("status", "active")
+	if channelKeyID > 0 {
+		// 多 Key：按任务提交时的 Key 取（分组凭证错配会 404）；指定 Key 不可用回退主 Key
+		if v, kErr := q.Clone().Where("id", channelKeyID).Fields("encrypted_key").Value(); kErr == nil && v.String() != "" {
+			return decryptChannelKeyCipher(ctx, v.String())
+		}
+	}
+	enc, err := q.Order("priority DESC, id ASC").Fields("encrypted_key").Value()
 	if err != nil {
 		return "", err
 	}
-	cipher := enc.String()
-	if cipher == "" {
+	if enc.String() == "" {
 		return "", fmt.Errorf("渠道无可用密钥")
 	}
+	return decryptChannelKeyCipher(ctx, enc.String())
+}
+
+// decryptChannelKeyCipher 解密渠道密钥密文（loadChannelKey 两条取 Key 路径共用）
+func decryptChannelKeyCipher(ctx context.Context, cipher string) (string, error) {
 	hexKey := g.Cfg().MustGet(ctx, "crypto.encryptionKey").String()
 	key, err := uc.GetEncryptionKey(hexKey)
 	if err != nil {

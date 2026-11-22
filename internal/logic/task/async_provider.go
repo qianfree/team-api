@@ -42,6 +42,7 @@ func asyncTaskFromEntity(row *entity.TskModelTasks) *common.AsyncTask {
 		UserID:          row.UserId,
 		ApiKeyID:        row.ApiKeyId,
 		ChannelID:       row.ChannelId,
+		ChannelKeyID:    row.ChannelKeyId,
 		ModelName:       row.ModelName,
 		UpstreamModel:   row.UpstreamModel,
 		PreDeductAmount: row.PreDeductAmount,
@@ -108,6 +109,7 @@ func (p *AsyncProvider) CreateTask(ctx context.Context, task *common.AsyncTask) 
 		UserId:          task.UserID,
 		ApiKeyId:        task.ApiKeyID,
 		ChannelId:       task.ChannelID,
+		ChannelKeyId:    task.ChannelKeyID,
 		ModelName:       task.ModelName,
 		UpstreamModel:   task.UpstreamModel,
 		PreDeductAmount: task.PreDeductAmount,
@@ -360,6 +362,51 @@ func (p *AsyncProvider) GetChannelByID(ctx context.Context, channelID int64) (*c
 		ApiKey:   apiKey,
 		Settings: row.Settings,
 	}, nil
+}
+
+// GetChannelByIDWithKey 获取渠道基本信息，keyID>0 时按指定渠道 Key 解密。
+// 多 Key 渠道：任务轮询必须用提交时的 Key——不同分组 Key 互相看不到对方的任务，
+// 用错 Key 轮询会 404「任务不存在」并误判失败。指定 Key 不可用（被删/禁用）时
+// 回退主 Key，避免任务永远无人轮询（30 分钟超时网兜底）。
+func (p *AsyncProvider) GetChannelByIDWithKey(ctx context.Context, channelID, keyID int64) (*common.ChannelBasicInfo, error) {
+	info, err := p.GetChannelByID(ctx, channelID)
+	if err != nil || info == nil || keyID <= 0 {
+		return info, err
+	}
+	apiKey, keyErr := getChannelApiKeyByID(ctx, keyID, channelID)
+	if keyErr != nil {
+		g.Log().Warningf(ctx, "[AsyncProvider] GetChannelByIDWithKey: key %d unusable for channel %d, fallback to primary: %v", keyID, channelID, keyErr)
+		return info, nil // 指定 Key 不可用：回退主 Key（info.ApiKey 已是主 Key）
+	}
+	info.ApiKey = apiKey
+	return info, nil
+}
+
+// getChannelApiKeyByID 按 keyID 取渠道 Key 明文（双键校验归属渠道，防跨渠道取 Key）
+func getChannelApiKeyByID(ctx context.Context, keyID, channelID int64) (string, error) {
+	type keyRow struct {
+		ID           int64  `json:"id"`
+		EncryptedKey string `json:"encrypted_key"`
+	}
+	var key *keyRow
+	err := dao.ChnChannelKeys.Ctx(ctx).
+		Where("id", keyID).
+		Where("channel_id", channelID).
+		Where("status", "active").
+		Fields("id, encrypted_key").
+		Scan(&key)
+	if err != nil || key == nil {
+		return "", fmt.Errorf("no active key %d for channel %d", keyID, channelID)
+	}
+	dao.ChnChannelKeys.Ctx(ctx).
+		Where("id", key.ID).
+		Data(do.ChnChannelKeys{LastUsedAt: gtime.Now()}).
+		Update()
+	decrypted, err := crypto.DecryptString(relay.GetEncryptionKey(), key.EncryptedKey)
+	if err != nil {
+		return "", fmt.Errorf("decrypt key failed: %w", err)
+	}
+	return decrypted, nil
 }
 
 // RecoverTaskUsage 从任务终态快照恢复用量摘要（TaskUsageRecoverer 可选能力，查询端点展示用）。

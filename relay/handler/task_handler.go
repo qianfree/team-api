@@ -492,6 +492,7 @@ func HandleTaskSubmit(
 		UserID:          rc.UserID,
 		ApiKeyID:        rc.ApiKeyID,
 		ChannelID:       channelMeta.ChannelID,
+		ChannelKeyID:    channelMeta.KeyID,
 		ModelName:       modelName,
 		UpstreamModel:   channelMeta.UpstreamModelName,
 		PreDeductAmount: preDeductAmount,

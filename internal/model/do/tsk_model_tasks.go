@@ -39,4 +39,5 @@ type TskModelTasks struct {
 	RequestId       any         // 任务提交时的原始请求 ID（req_xxxxx），关联 aud_request_logs.request_id
 	Deleted         any         // 软删除标记：true 表示已被客户端删除，查询/下载按不存在处理（计费与审计记录保留）
 	DeletedAt       *gtime.Time // 软删除时间
+	ChannelKeyId    any         // 提交时调度选中的渠道 Key（chn_channel_keys.id）；轮询/产物下载按它取凭证，避免多 Key 分组错配；0=未知（存量，回退主 Key）
 }

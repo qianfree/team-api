@@ -58,3 +58,12 @@ func (c *ControllerV1) ChannelOptions(ctx context.Context, req *v1.ChannelOption
 func (c *ControllerV1) ChannelKeyUpdate(ctx context.Context, req *v1.ChannelKeyUpdateReq) (res *v1.ChannelKeyUpdateRes, err error) {
 	return service.Admin().UpdateChannelKey(ctx, req)
 }
+func (c *ControllerV1) ChannelKeyModelsSet(ctx context.Context, req *v1.ChannelKeyModelsSetReq) (res *v1.ChannelKeyModelsSetRes, err error) {
+	return service.Admin().SetChannelKeyModels(ctx, req)
+}
+func (c *ControllerV1) ChannelKeyModelsGet(ctx context.Context, req *v1.ChannelKeyModelsGetReq) (res *v1.ChannelKeyModelsGetRes, err error) {
+	return service.Admin().GetChannelKeyModels(ctx, req)
+}
+func (c *ControllerV1) ChannelKeyModelDelete(ctx context.Context, req *v1.ChannelKeyModelDeleteReq) (res *v1.ChannelKeyModelDeleteRes, err error) {
+	return service.Admin().DeleteChannelKeyModel(ctx, req)
+}

@@ -421,6 +421,7 @@ func recordRealtimeUsage(
 		ApiKeyID:         rc.ApiKeyID,
 		ProjectID:        rc.ProjectID,
 		ChannelID:        selection.ChannelID,
+		ChannelKeyID:     selection.KeyID,
 		ChannelName:      selection.ChannelName,
 		ChannelType:      selection.ChannelType,
 		ModelName:        modelName,

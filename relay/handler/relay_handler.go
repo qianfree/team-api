@@ -592,6 +592,7 @@ func settleSuccessfulRequest(
 		ApiKeyID:         rc.ApiKeyID,
 		ProjectID:        rc.ProjectID,
 		ChannelID:        selection.ChannelID,
+		ChannelKeyID:     selection.KeyID,
 		ModelName:        v.modelName,
 		RelayMode:        int(v.relayMode),
 		PromptTokens:     totalInput,
@@ -1470,6 +1471,7 @@ func recordFailedUsage(ctx context.Context, provider common.DataProvider, rc *Re
 	record.UpstreamRequestID = upstreamRequestID
 	if selection != nil {
 		record.ChannelID = selection.ChannelID
+		record.ChannelKeyID = selection.KeyID
 		record.ChannelName = selection.ChannelName
 		record.ChannelType = selection.ChannelType
 		record.UpstreamModel = selection.UpstreamModelName
@@ -1503,6 +1505,7 @@ func recordFailedUsageWithTokens(ctx context.Context, provider common.DataProvid
 	record.UpstreamRequestID = upstreamRequestID
 	if selection != nil {
 		record.ChannelID = selection.ChannelID
+		record.ChannelKeyID = selection.KeyID
 		record.ChannelName = selection.ChannelName
 		record.ChannelType = selection.ChannelType
 		record.UpstreamModel = selection.UpstreamModelName
@@ -1547,6 +1550,7 @@ func recordChannelError(rc *RelayContext, selection *common.ChannelSelection, mo
 
 	event := map[string]any{
 		"channel_id":     selection.ChannelID,
+		"channel_key_id": selection.KeyID,
 		"channel_name":   selection.ChannelName,
 		"channel_type":   selection.ChannelType,
 		"provider":       constant.ProviderType(selection.ChannelType).String(),

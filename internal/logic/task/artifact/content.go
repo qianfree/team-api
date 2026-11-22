@@ -176,7 +176,7 @@ func openFromSource(ctx context.Context, task *rcommon.AsyncTask, row *artifactR
 		if target.FromChannel {
 			client = channelProxyClient
 		}
-		resp, err := doSourceRequest(ctx, client, target, task.ChannelID)
+		resp, err := doSourceRequest(ctx, client, target, task.ChannelID, task.ChannelKeyID)
 		if err != nil {
 			return nil, fmt.Errorf("回源失败: %w", err)
 		}

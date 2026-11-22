@@ -220,6 +220,53 @@ type ChannelKeyUpdateReq struct {
 // ChannelKeyUpdateRes 更新渠道 Key 响应
 type ChannelKeyUpdateRes struct{}
 
+// ChannelKeyModelsItem Key 的模型范围行（一行 = 该 Key 可服务的一个平台模型）
+type ChannelKeyModelsItem struct {
+	ID            int64  `json:"id"`
+	ModelName     string `json:"model_name" dc:"平台模型名；空串=拉取到但未映射的占位行（不参与调度）"`
+	UpstreamModel string `json:"upstream_model" dc:"按 Key 覆盖上游模型名（同一平台模型在不同分组的上游名可能不同）；空=沿用 chn_abilities.upstream_model"`
+	Enabled       bool   `json:"enabled" d:"true" dc:"该 Key 是否服务该模型"`
+}
+
+// ChannelKeyModelsSetReq 设置某 Key 的模型范围（整表替换该 Key 的已映射行）
+type ChannelKeyModelsSetReq struct {
+	g.Meta    `path:"/channels/{channel_id}/keys/{key_id}/models" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置 Key 模型范围"`
+	ChannelID int64                  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID     int64                  `json:"key_id" in:"path" v:"required" dc:"Key ID"`
+	Models    []ChannelKeyModelsItem `json:"models" dc:"已映射行列表；空数组=清空该 Key 的全部绑定（变为通配，服务渠道全部模型）。未映射占位行不受影响"`
+}
+
+// ChannelKeyModelsSetRes 设置 Key 模型范围响应
+type ChannelKeyModelsSetRes struct {
+	// NoKeyModels 设置后渠道上「无任何 Key 服务」的模型（abilities 有、但所有 Key 都
+	// 有显式绑定且不含它）——警告不阻止（允许预留未拉取的新模型），后台标黄展示
+	NoKeyModels []string `json:"no_key_models"`
+}
+
+// ChannelKeyModelsGetReq 获取某 Key 的模型范围
+type ChannelKeyModelsGetReq struct {
+	g.Meta    `path:"/channels/{channel_id}/keys/{key_id}/models" method:"get" mime:"json" tags:"管理后台-渠道" summary:"获取 Key 模型范围"`
+	ChannelID int64 `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID     int64 `json:"key_id" in:"path" v:"required" dc:"Key ID"`
+}
+
+// ChannelKeyModelsGetRes 获取 Key 模型范围响应
+type ChannelKeyModelsGetRes struct {
+	List     []ChannelKeyModelsItem `json:"list"`
+	Wildcard bool                   `json:"wildcard"` // true=该 Key 无任何已映射行（通配，服务渠道全部模型）
+}
+
+// ChannelKeyModelDeleteReq 删除 Key 的单条模型绑定
+type ChannelKeyModelDeleteReq struct {
+	g.Meta    `path:"/channels/{channel_id}/keys/{key_id}/models/{model_id}" method:"delete" mime:"json" tags:"管理后台-渠道" summary:"删除 Key 模型绑定"`
+	ChannelID int64 `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID     int64 `json:"key_id" in:"path" v:"required" dc:"Key ID"`
+	ModelID   int64 `json:"model_id" in:"path" v:"required" dc:"key_models 行 ID"`
+}
+
+// ChannelKeyModelDeleteRes 删除 Key 模型绑定响应
+type ChannelKeyModelDeleteRes struct{}
+
 // ChannelAbilityBatchReq 批量设置渠道模型能力
 type ChannelAbilityBatchReq struct {
 	g.Meta    `path:"/channels/{channel_id}/abilities" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置渠道模型能力"`
