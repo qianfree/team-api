@@ -28,4 +28,5 @@ type ChnErrorEvents struct {
 	IsFinal       bool        `json:"is_final"       orm:"is_final"       description:"是否为最终错误（非中间重试失败）"`                                                                     // 是否为最终错误（非中间重试失败）
 	LatencyMs     float64     `json:"latency_ms"     orm:"latency_ms"     description:"请求耗时（毫秒）"`                                                                             // 请求耗时（毫秒）
 	CreatedAt     *gtime.Time `json:"created_at"     orm:"created_at"     description:"错误发生时间"`                                                                               // 错误发生时间
+	ChannelKeyId  int64       `json:"channel_key_id" orm:"channel_key_id" description:"报错的渠道 Key（chn_channel_keys.id）；0=未知（存量/未归因）"`                                          // 报错的渠道 Key（chn_channel_keys.id）；0=未知（存量/未归因）
 }

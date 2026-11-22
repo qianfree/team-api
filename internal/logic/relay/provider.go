@@ -1098,12 +1098,15 @@ func (p *DataProviderImpl) MaterializeSelection(ctx context.Context, channelID, 
 	}, nil
 }
 
-// getChannelKey 获取渠道的 API Key（每渠道仅一个 Key）
+// getChannelKey 获取渠道的 API Key（keyID=0 的回退路径：无调度上下文时取「第一个可用」）。
+// 多 Key 下按调度同源顺序（priority DESC, id ASC）保证确定性；正确性修复在 P1——
+// 届时按 (channel, model) 从 catalog 快照解析（chn_channel_key_models 落地后）。
 func getChannelKey(ctx context.Context, channelID int64) (string, error) {
 	var key *channelKeyRow
 	err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", channelID).
 		Where("status", "active").
+		Order("priority DESC, id ASC").
 		Fields("id, encrypted_key, key_type, token_expires_at").
 		Scan(&key)
 	if err != nil || key == nil {

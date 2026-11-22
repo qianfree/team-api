@@ -42,6 +42,10 @@ type ChnChannelsColumns struct {
 	AutoDisabled             string // 是否被自动禁用：0=否, 1=是（由连续失败触发）
 	Tier                     string // 调度层级：primary=首选 secondary=备用 reserve=保底
 	StrictCapacity           string // 严格容量：true 时 Redis 故障期间使用实例级保守并发限额（fail-closed），用于高成本/严格配额渠道；false 为 fail-open
+	AutoDisabledAt           string // 何时被自动禁用（恢复 cron 的冷静期计时起点；人工停用必须同时置 auto_disabled=0 防止 cron 拉起）
+	AutoRecoverAttempts      string // 自动恢复累计尝试次数，达上限（5）后停止自动恢复转人工；稳定 24h 后由维护 cron 清零
+	AutoRecoverNextAt        string // 下次允许自动恢复探测的时间（指数退避：5/15/30/60/120 分钟）
+	LastRecoveredAt          string // 最近一次自动恢复成功时刻；「稳定 24h 清零 attempts」的计时锚点
 }
 
 // chnChannelsColumns holds the columns for the table chn_channels.
@@ -67,6 +71,10 @@ var chnChannelsColumns = ChnChannelsColumns{
 	AutoDisabled:             "auto_disabled",
 	Tier:                     "tier",
 	StrictCapacity:           "strict_capacity",
+	AutoDisabledAt:           "auto_disabled_at",
+	AutoRecoverAttempts:      "auto_recover_attempts",
+	AutoRecoverNextAt:        "auto_recover_next_at",
+	LastRecoveredAt:          "last_recovered_at",
 }
 
 // NewChnChannelsDao creates and returns a new DAO object for table data access.

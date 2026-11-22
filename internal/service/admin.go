@@ -158,9 +158,12 @@ type (
 		DeleteChannel(ctx context.Context, req *v1.ChannelDeleteReq) (*v1.ChannelDeleteRes, error)
 		// GetChannelDetail 获取渠道详情
 		GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq) (*v1.ChannelDetailRes, error)
-		// AddChannelKey 添加渠道 API Key（已废弃：每渠道仅支持一个 Key）
+		// AddChannelKey 添加渠道 API Key（多 Key：一个渠道可挂多个分组凭证，
+		// 每个 Key 可通过 Key 管理绑定模型子集 chn_channel_key_models；无绑定 = 服务渠道全部模型）
 		AddChannelKey(ctx context.Context, req *v1.ChannelKeyCreateReq) (*v1.ChannelKeyCreateRes, error)
-		// DeleteChannelKey 删除渠道 API Key
+		// UpdateChannelKey 更新渠道 Key（改名 / 启停 / 调优先级 / 轮换密钥 / 重置冷却）
+		UpdateChannelKey(ctx context.Context, req *v1.ChannelKeyUpdateReq) (*v1.ChannelKeyUpdateRes, error)
+		// DeleteChannelKey 删除渠道 Key（级联清理 key_models；最后一个 Key 不允许删，避免渠道无凭证）
 		DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteReq) (*v1.ChannelKeyDeleteRes, error)
 		// SetChannelAbilities 设置渠道模型能力
 		SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error)
@@ -372,7 +375,7 @@ type (
 		// JSPluginDryRun 上传前试运行：编译 / 钩子齐备性 / 跨插件冲突预检 / 样例执行 /
 		// 静态 lint（见 jsplugin.DryRun）。不落库、不发布 generation、不发真实 HTTP，
 		// 所有失败都体现在检查项里，接口本身始终成功返回。
-		JSPluginDryRun(_ context.Context, req *v1.JSPluginDryRunReq) (*v1.JSPluginDryRunRes, error)
+		JSPluginDryRun(ctx context.Context, req *v1.JSPluginDryRunReq) (*v1.JSPluginDryRunRes, error)
 		// JSPluginTemplate 模板下载：内置 golden 参考实现源码（作者抄它起步，删掉不需要的钩子）。
 		JSPluginTemplate(_ context.Context, _ *v1.JSPluginTemplateReq) (*v1.JSPluginTemplateRes, error)
 		JSPluginActivate(ctx context.Context, req *v1.JSPluginActivateReq) (*v1.JSPluginActivateRes, error)

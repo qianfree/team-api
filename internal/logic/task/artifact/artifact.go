@@ -586,10 +586,12 @@ func loadChannelBase(ctx context.Context, channelID int64) (string, error) {
 }
 
 // loadChannelKey 渠道首个可用密钥（AES 解密，口径对齐 async_provider.getChannelApiKey）。
+// 多 Key 下按调度同源顺序（priority DESC, id ASC）取主 Key；任务链路 channel_key_id
+// 持久化（P1）落地后改为优先按任务记录的 Key 取。
 func loadChannelKey(ctx context.Context, channelID int64) (string, error) {
 	enc, err := g.DB().Model("chn_channel_keys").Ctx(ctx).
 		Where("channel_id", channelID).Where("status", "active").
-		Order("id").Fields("encrypted_key").Value()
+		Order("priority DESC, id ASC").Fields("encrypted_key").Value()
 	if err != nil {
 		return "", err
 	}

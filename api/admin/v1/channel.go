@@ -67,24 +67,32 @@ type ChannelOptionItem struct {
 	Status string `json:"status"`
 }
 
+// ChannelKeyInput 创建渠道时的 Key 入参（多 Key）
+type ChannelKeyInput struct {
+	Name     string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
+	ApiKey   string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
+	Priority int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
+}
+
 // ChannelCreateReq 创建渠道请求
 type ChannelCreateReq struct {
 	g.Meta                  `path:"/channels" method:"post" mime:"json" tags:"管理后台-渠道" summary:"创建渠道"`
-	Name                    string `json:"name" v:"required|length:1,100#请输入渠道名|渠道名长度1-100" dc:"渠道名称"`
-	Type                    int    `json:"type" v:"required|min:1#请选择供应商类型" dc:"供应商类型"`
-	BaseURL                 string `json:"base_url" dc:"API 基础地址（留空使用供应商默认地址）"`
-	BaseURLType             string `json:"base_url_type" v:"in:,root,versioned" dc:"base_url 填写形态：留空=自动（以供应商已知版本段结尾时自动剥离）、root=域名站点根、versioned=已含版本前缀（如 /v1、/v1beta）"`
-	ApiKey                  string `json:"api_key" v:"required#请输入 API Key" dc:"API Key"`
-	Priority                int    `json:"priority" d:"0" dc:"优先级"`
-	Weight                  int    `json:"weight" d:"100" v:"between:0,100" dc:"权重"`
-	MaxConcurrency          int    `json:"max_concurrency" d:"100" v:"min:0" dc:"最大并发请求数（0=按上游 429 水位自动估算）"`
-	Tier                    string `json:"tier" d:"primary" v:"in:primary,secondary,reserve" dc:"调度层级：primary=首选 secondary=备用 reserve=保底"`
-	StrictCapacity          bool   `json:"strict_capacity" d:"false" dc:"严格容量：Redis 故障时实例级保守限额（fail-closed），用于高成本渠道"`
-	TestModel               string `json:"test_model" dc:"测试模型名"`
-	Remark                  string `json:"remark" dc:"备注"`
-	UseProxy                bool   `json:"use_proxy" d:"false" dc:"启用代理"`
-	WebSearchToGoogleSearch bool   `json:"web_search_to_google_search" d:"false" dc:"web_search→googleSearch 映射（Gemini 渠道，搜索按次另行计价）"`
-	PluginKey               string `json:"plugin_key" dc:"绑定的 JS 插件标识（type=43 JS 任务插件渠道必填，其余类型忽略）"`
+	Name                    string            `json:"name" v:"required|length:1,100#请输入渠道名|渠道名长度1-100" dc:"渠道名称"`
+	Type                    int               `json:"type" v:"required|min:1#请选择供应商类型" dc:"供应商类型"`
+	BaseURL                 string            `json:"base_url" dc:"API 基础地址（留空使用供应商默认地址）"`
+	BaseURLType             string            `json:"base_url_type" v:"in:,root,versioned" dc:"base_url 填写形态：留空=自动（以供应商已知版本段结尾时自动剥离）、root=域名站点根、versioned=已含版本前缀（如 /v1、/v1beta）"`
+	ApiKey                  string            `json:"api_key" dc:"API Key（单 Key 快捷入参，与 keys 二选一）"`
+	Keys                    []ChannelKeyInput `json:"keys" dc:"多 Key 入参（与 api_key 二选一，优先使用；每个 Key 可通过 Key 管理绑定模型子集）"`
+	Priority                int               `json:"priority" d:"0" dc:"优先级"`
+	Weight                  int               `json:"weight" d:"100" v:"between:0,100" dc:"权重"`
+	MaxConcurrency          int               `json:"max_concurrency" d:"100" v:"min:0" dc:"最大并发请求数（0=按上游 429 水位自动估算）"`
+	Tier                    string            `json:"tier" d:"primary" v:"in:primary,secondary,reserve" dc:"调度层级：primary=首选 secondary=备用 reserve=保底"`
+	StrictCapacity          bool              `json:"strict_capacity" d:"false" dc:"严格容量：Redis 故障时实例级保守限额（fail-closed），用于高成本渠道"`
+	TestModel               string            `json:"test_model" dc:"测试模型名"`
+	Remark                  string            `json:"remark" dc:"备注"`
+	UseProxy                bool              `json:"use_proxy" d:"false" dc:"启用代理"`
+	WebSearchToGoogleSearch bool              `json:"web_search_to_google_search" d:"false" dc:"web_search→googleSearch 映射（Gemini 渠道，搜索按次另行计价）"`
+	PluginKey               string            `json:"plugin_key" dc:"绑定的 JS 插件标识（type=43 JS 任务插件渠道必填，其余类型忽略）"`
 }
 
 // ChannelCreateRes 创建渠道响应
@@ -168,14 +176,18 @@ type ChannelDetailRes struct {
 	// 表现为"健康分正常、探测也正常，但就是无可用渠道"。
 	KeyCooldownRemaining int    `json:"key_cooldown_remaining"`
 	TokenExpiresAt       string `json:"token_expires_at"`
+	// Keys 渠道全部 Key（多 Key；顺序 = 调度选取顺序 priority DESC, id ASC）。
+	// 兼容期保留上方单 Key 字段（取第一个 Key），前端切换到 Keys 后移除。
+	Keys []ChannelKeyItem `json:"keys"`
 }
 
 // ChannelKeyCreateReq 添加渠道 Key 请求
 type ChannelKeyCreateReq struct {
 	g.Meta    `path:"/channels/{channel_id}/keys" method:"post" mime:"json" tags:"管理后台-渠道" summary:"添加渠道 Key"`
 	ChannelID int64  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
-	Name      string `json:"name" dc:"Key 别名"`
-	ApiKey    string `json:"api_key" v:"required" dc:"API Key 原值"`
+	Name      string `json:"name" dc:"Key 别名（建议填分组语义：官方 / 逆向 / 稳定F5），留空自动编号"`
+	ApiKey    string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值"`
+	Priority  int    `json:"priority" d:"0" dc:"选取优先级：大者优先；相同则按创建顺序"`
 }
 
 // ChannelKeyDeleteReq 删除渠道 Key 请求
@@ -192,6 +204,21 @@ type ChannelKeyDeleteRes struct{}
 type ChannelKeyCreateRes struct {
 	ID int64 `json:"id"`
 }
+
+// ChannelKeyUpdateReq 更新渠道 Key 请求（改名 / 启停 / 调优先级 / 轮换密钥 / 重置冷却）
+type ChannelKeyUpdateReq struct {
+	g.Meta        `path:"/channels/{channel_id}/keys/{key_id}" method:"put" mime:"json" tags:"管理后台-渠道" summary:"更新渠道 Key"`
+	ChannelID     int64   `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID         int64   `json:"key_id" in:"path" v:"required" dc:"Key ID"`
+	Name          *string `json:"name" dc:"Key 别名（留空不更新）"`
+	Status        *string `json:"status" v:"in:active,disabled" dc:"状态（留空不更新）"`
+	Priority      *int    `json:"priority" dc:"选取优先级（留空不更新）"`
+	ApiKey        *string `json:"api_key" dc:"轮换密钥原值（留空不更新；轮换后自动清除该 Key 冷却）"`
+	ResetCooldown bool    `json:"reset_cooldown" d:"false" dc:"重置该 Key 的凭证冷却"`
+}
+
+// ChannelKeyUpdateRes 更新渠道 Key 响应
+type ChannelKeyUpdateRes struct{}
 
 // ChannelAbilityBatchReq 批量设置渠道模型能力
 type ChannelAbilityBatchReq struct {
@@ -251,6 +278,9 @@ type ChannelKeyItem struct {
 	ApiKey         string `json:"api_key"`
 	Status         string `json:"status"`
 	KeyType        string `json:"key_type"`
+	Priority       int    `json:"priority"`     // 选取优先级：大者优先，相同按 id 升序（列表顺序即调度选取顺序）
+	LastUsedAt     string `json:"last_used_at"` // 最近使用时间（空=从未使用，冷备 Key 可见性）
+	LastError      string `json:"last_error"`   // 最近一次错误（空=无记录）
 	TokenExpiresAt string `json:"token_expires_at"`
 	CreatedAt      string `json:"created_at"`
 	// CooldownRemaining 凭证冷却剩余秒数（0=未冷却），含义见 ChannelDetailRes.KeyCooldownRemaining

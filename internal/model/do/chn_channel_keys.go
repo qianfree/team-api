@@ -23,4 +23,5 @@ type ChnChannelKeys struct {
 	KeyType        any         // Key 类型：apikey（传统静态密钥）/ oauth（OAuth 令牌）
 	TokenExpiresAt *gtime.Time // OAuth access_token 过期时间（仅 key_type=oauth 时有值）
 	UpdatedAt      *gtime.Time // 更新时间
+	Priority       any         // 同渠道内 Key 选取优先级：大者优先；相同时按 id 升序。空/0 即默认「选第一个可用」
 }

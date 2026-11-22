@@ -30,4 +30,5 @@ type ChnErrorEvents struct {
 	IsFinal       any         // 是否为最终错误（非中间重试失败）
 	LatencyMs     any         // 请求耗时（毫秒）
 	CreatedAt     *gtime.Time // 错误发生时间
+	ChannelKeyId  any         // 报错的渠道 Key（chn_channel_keys.id）；0=未知（存量/未归因）
 }

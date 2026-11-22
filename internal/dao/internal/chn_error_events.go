@@ -39,6 +39,7 @@ type ChnErrorEventsColumns struct {
 	IsFinal       string // 是否为最终错误（非中间重试失败）
 	LatencyMs     string // 请求耗时（毫秒）
 	CreatedAt     string // 错误发生时间
+	ChannelKeyId  string // 报错的渠道 Key（chn_channel_keys.id）；0=未知（存量/未归因）
 }
 
 // chnErrorEventsColumns holds the columns for the table chn_error_events.
@@ -61,6 +62,7 @@ var chnErrorEventsColumns = ChnErrorEventsColumns{
 	IsFinal:       "is_final",
 	LatencyMs:     "latency_ms",
 	CreatedAt:     "created_at",
+	ChannelKeyId:  "channel_key_id",
 }
 
 // NewChnErrorEventsDao creates and returns a new DAO object for table data access.

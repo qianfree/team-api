@@ -73,4 +73,5 @@ type BilUsageLogs struct {
 	UpstreamRequestId     any         // 上游请求ID：对话=上游响应头请求ID（X-Oneapi-Request-Id等），任务=上游任务ID；排障反查用
 	ToolUsage             any         // 服务端/云端工具调用计数（工具名→次数，如 {"web_search": 3}）；无工具调用为 NULL
 	ToolSurchargeCost     any         // 工具调用附加费合计（按次收费，固定单次计费不乘租户/时段乘数，已含在 total_cost 中）
+	ChannelKeyId          any         // 本次请求实际使用的渠道 Key（chn_channel_keys.id）；0=未知（存量）
 }

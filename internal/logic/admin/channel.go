@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -385,19 +386,8 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 		return nil, err
 	}
 
-	// 加密并创建 Key
-	encKey := relay.GetEncryptionKey()
-	encrypted, err := uc.EncryptString(encKey, req.ApiKey)
-	if err != nil {
-		return nil, gerror.Wrapf(err, "encrypt api key failed")
-	}
-	_, err = dao.ChnChannelKeys.Ctx(ctx).Insert(do.ChnChannelKeys{
-		ChannelId:    id,
-		Name:         "default",
-		EncryptedKey: encrypted,
-		Status:       "active",
-	})
-	if err != nil {
+	// 加密并创建 Key（多 Key 入参优先；单 Key 兼容走 api_key 快捷入参）
+	if err := createChannelKeys(ctx, id, req); err != nil {
 		return nil, err
 	}
 
@@ -409,6 +399,46 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 	InvalidateChannelOptionsCache(ctx)
 
 	return &v1.ChannelCreateRes{ID: id}, nil
+}
+
+// createChannelKeys 创建渠道时落 Key：keys 入参优先，无则回退单 Key api_key 快捷入参。
+// Key 名留空自动编号（default / key-2 / key-3 …），优先级沿用入参（默认 0 = 按创建顺序）。
+func createChannelKeys(ctx context.Context, channelID int64, req *v1.ChannelCreateReq) error {
+	inputs := req.Keys
+	if len(inputs) == 0 {
+		if req.ApiKey == "" {
+			return common.NewBusinessError(400, "请输入 API Key")
+		}
+		inputs = []v1.ChannelKeyInput{{ApiKey: req.ApiKey}}
+	}
+	encKey := relay.GetEncryptionKey()
+	for i, k := range inputs {
+		if k.ApiKey == "" {
+			return common.NewBusinessError(400, "请输入 API Key")
+		}
+		name := strings.TrimSpace(k.Name)
+		if name == "" {
+			if i == 0 {
+				name = "default"
+			} else {
+				name = fmt.Sprintf("key-%d", i+1)
+			}
+		}
+		encrypted, err := uc.EncryptString(encKey, k.ApiKey)
+		if err != nil {
+			return gerror.Wrapf(err, "encrypt api key failed")
+		}
+		if _, err := dao.ChnChannelKeys.Ctx(ctx).Insert(do.ChnChannelKeys{
+			ChannelId:    channelID,
+			Name:         name,
+			EncryptedKey: encrypted,
+			Status:       "active",
+			Priority:     k.Priority,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateChannel 更新渠道
@@ -543,6 +573,15 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 
 	// 更新 Key（如果提供了新的 API Key）
 	if req.ApiKey != nil && *req.ApiKey != "" {
+		// 多 Key 渠道禁止走整体换 Key：下方 Where(channel_id) 会覆盖该渠道全部 Key 的密文
+		// （A 稿风险 6）。单 Key 渠道保留原地换（keyID 不变）；多 Key 用 Key 管理接口按 key_id 轮换。
+		keyCount, cerr := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ID).Count()
+		if cerr != nil {
+			return nil, cerr
+		}
+		if keyCount > 1 {
+			return nil, common.NewBusinessError(400, "该渠道存在多个 Key，请通过 Key 管理接口按 Key 轮换")
+		}
 		encKey := relay.GetEncryptionKey()
 		encrypted, err := uc.EncryptString(encKey, *req.ApiKey)
 		if err != nil {
@@ -583,6 +622,9 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 func (s *sAdmin) DeleteChannel(ctx context.Context, req *v1.ChannelDeleteReq) (*v1.ChannelDeleteRes, error) {
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ID).Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.ChnChannelKeyModels.Ctx(ctx).Where("channel_id", req.ID).Delete(); err != nil {
 			return err
 		}
 		if _, err := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ID).Delete(); err != nil {
@@ -643,23 +685,44 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		typeName = fmt.Sprintf("Unknown(%d)", ch.Type)
 	}
 
-	// 查询 Key 信息
-	var keyInfo *struct {
+	// 查询 Key 列表（多 Key；顺序 = 调度选取顺序 priority DESC, id ASC）
+	var keyRows []struct {
 		ID             int64       `json:"id"`
 		KeyType        string      `json:"key_type"`
 		Status         string      `json:"status"`
 		Name           string      `json:"name"`
+		Priority       int         `json:"priority"`
 		TokenExpiresAt *gtime.Time `json:"token_expires_at"`
 	}
 	err = dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", req.ID).
-		Fields("id, key_type, status, name, token_expires_at").
-		Scan(&keyInfo)
+		Fields("id, key_type, status, name, priority, token_expires_at").
+		Order("priority DESC, id ASC").
+		Scan(&keyRows)
 	if err != nil {
 		return nil, err
 	}
-	if keyInfo == nil {
+	if len(keyRows) == 0 {
 		return nil, common.NewNotFoundError("密钥")
+	}
+	first := keyRows[0]
+	keys := make([]v1.ChannelKeyItem, len(keyRows))
+	for i, k := range keyRows {
+		item := v1.ChannelKeyItem{
+			ID:                k.ID,
+			Name:              k.Name,
+			Status:            k.Status,
+			KeyType:           k.KeyType,
+			Priority:          k.Priority,
+			CooldownRemaining: dispatchadapter.CredentialCooldownRemaining(ctx, k.ID),
+		}
+		if item.KeyType == "" {
+			item.KeyType = "apikey"
+		}
+		if k.TokenExpiresAt != nil {
+			item.TokenExpiresAt = k.TokenExpiresAt.String()
+		}
+		keys[i] = item
 	}
 
 	settings := relay.ParseChannelSettings(ch.Settings)
@@ -689,10 +752,11 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		CreatedAt:               ch.CreatedAt.String(),
 		UpdatedAt:               ch.UpdatedAt.String(),
 		HealthScore:             ch.HealthScore,
-		KeyType:                 keyInfo.KeyType,
-		KeyStatus:               keyInfo.Status,
-		KeyName:                 keyInfo.Name,
-		KeyCooldownRemaining:    dispatchadapter.CredentialCooldownRemaining(ctx, keyInfo.ID),
+		KeyType:                 first.KeyType,
+		KeyStatus:               first.Status,
+		KeyName:                 first.Name,
+		KeyCooldownRemaining:    dispatchadapter.CredentialCooldownRemaining(ctx, first.ID),
+		Keys:                    keys,
 	}
 	if rs, ok := channelRuntimeStates()[req.ID]; ok {
 		res.BreakerState = int(rs.Breaker)
@@ -703,24 +767,157 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 	if res.KeyType == "" {
 		res.KeyType = "apikey"
 	}
-	if keyInfo.TokenExpiresAt != nil {
-		res.TokenExpiresAt = keyInfo.TokenExpiresAt.String()
+	if first.TokenExpiresAt != nil {
+		res.TokenExpiresAt = first.TokenExpiresAt.String()
 	}
 
 	return res, nil
 }
 
-// AddChannelKey 添加渠道 API Key（已废弃：每渠道仅支持一个 Key）
+// AddChannelKey 添加渠道 API Key（多 Key：一个渠道可挂多个分组凭证，
+// 每个 Key 可通过 Key 管理绑定模型子集 chn_channel_key_models；无绑定 = 服务渠道全部模型）
 func (s *sAdmin) AddChannelKey(ctx context.Context, req *v1.ChannelKeyCreateReq) (*v1.ChannelKeyCreateRes, error) {
-	return nil, common.NewBusinessError(400, "每渠道仅支持一个 Key，请通过编辑渠道更新 Key")
+	n, err := dao.ChnChannels.Ctx(ctx).Where("id", req.ChannelID).Count()
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, common.NewBusinessError(404, "渠道不存在")
+	}
+
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		// 留空自动编号 key-2 / key-3 …（避开存量 default 命名）
+		cnt, cerr := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ChannelID).Count()
+		if cerr != nil {
+			return nil, cerr
+		}
+		name = fmt.Sprintf("key-%d", cnt+1)
+	}
+	dup, err := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ChannelID).Where("name", name).Count()
+	if err != nil {
+		return nil, err
+	}
+	if dup > 0 {
+		return nil, common.NewBusinessError(400, "Key 名称已存在："+name)
+	}
+
+	encKey := relay.GetEncryptionKey()
+	encrypted, err := uc.EncryptString(encKey, req.ApiKey)
+	if err != nil {
+		return nil, gerror.Wrapf(err, "encrypt api key failed")
+	}
+	id, err := dao.ChnChannelKeys.Ctx(ctx).InsertAndGetId(do.ChnChannelKeys{
+		ChannelId:    req.ChannelID,
+		Name:         name,
+		EncryptedKey: encrypted,
+		Status:       "active",
+		Priority:     req.Priority,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// 新 Key 进入调度目录（无 key_models 记录 = 通配，服务渠道全部模型）
+	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
+	return &v1.ChannelKeyCreateRes{ID: id}, nil
 }
 
-// DeleteChannelKey 删除渠道 API Key
-func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteReq) (*v1.ChannelKeyDeleteRes, error) {
-	_, err := dao.ChnChannelKeys.Ctx(ctx).
+// UpdateChannelKey 更新渠道 Key（改名 / 启停 / 调优先级 / 轮换密钥 / 重置冷却）
+func (s *sAdmin) UpdateChannelKey(ctx context.Context, req *v1.ChannelKeyUpdateReq) (*v1.ChannelKeyUpdateRes, error) {
+	n, err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("id", req.KeyID).
 		Where("channel_id", req.ChannelID).
-		Delete()
+		Count()
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, common.NewBusinessError(404, "Key 不存在")
+	}
+
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			return nil, common.NewBusinessError(400, "Key 名称不能为空")
+		}
+		dup, derr := dao.ChnChannelKeys.Ctx(ctx).
+			Where("channel_id", req.ChannelID).
+			Where("name", name).
+			WhereNot("id", req.KeyID).
+			Count()
+		if derr != nil {
+			return nil, derr
+		}
+		if dup > 0 {
+			return nil, common.NewBusinessError(400, "Key 名称已存在："+name)
+		}
+	}
+
+	data := g.Map{}
+	if req.Name != nil {
+		data["name"] = strings.TrimSpace(*req.Name)
+	}
+	if req.Status != nil {
+		data["status"] = *req.Status
+	}
+	if req.Priority != nil {
+		data["priority"] = *req.Priority
+	}
+	if req.ApiKey != nil && *req.ApiKey != "" {
+		encKey := relay.GetEncryptionKey()
+		encrypted, eerr := uc.EncryptString(encKey, *req.ApiKey)
+		if eerr != nil {
+			return nil, gerror.Wrapf(eerr, "encrypt api key failed")
+		}
+		// g.Map 而非 do 结构体：token_expires_at 需写回 NULL、last_error 清空（口径同 UpdateChannel 换 Key）
+		data["encrypted_key"] = encrypted
+		data["key_type"] = "apikey"
+		data["token_expires_at"] = nil
+		data["last_error"] = ""
+	}
+	if len(data) > 0 {
+		if _, err = dao.ChnChannelKeys.Ctx(ctx).
+			Where("id", req.KeyID).
+			Where("channel_id", req.ChannelID).
+			Data(data).
+			Update(); err != nil {
+			return nil, err
+		}
+	}
+
+	// 轮换密钥 / 显式重置：清除该 Key 凭证冷却（冷却按 keyID 打标，
+	// 不清除则新密钥被调度器跳过到 TTL 到期）
+	if (req.ApiKey != nil && *req.ApiKey != "") || req.ResetCooldown {
+		dispatchadapter.ClearCredentialCooldownByKey(ctx, req.KeyID)
+	}
+	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
+	return nil, nil
+}
+
+// DeleteChannelKey 删除渠道 Key（级联清理 key_models；最后一个 Key 不允许删，避免渠道无凭证）
+func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteReq) (*v1.ChannelKeyDeleteRes, error) {
+	cnt, err := dao.ChnChannelKeys.Ctx(ctx).Where("channel_id", req.ChannelID).Count()
+	if err != nil {
+		return nil, err
+	}
+	if cnt <= 1 {
+		return nil, common.NewBusinessError(400, "渠道至少保留一个 Key；如需移除整个渠道请删除渠道")
+	}
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := dao.ChnChannelKeyModels.Ctx(ctx).
+			Where("key_id", req.KeyID).
+			Where("channel_id", req.ChannelID).
+			Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.ChnChannelKeys.Ctx(ctx).
+			Where("id", req.KeyID).
+			Where("channel_id", req.ChannelID).
+			Delete(); err != nil {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -768,6 +965,7 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 		Name           string      `json:"name"`
 		Status         string      `json:"status"`
 		KeyType        string      `json:"key_type"`
+		Priority       int         `json:"priority"`
 		TokenExpiresAt *gtime.Time `json:"token_expires_at"`
 		LastUsedAt     *gtime.Time `json:"last_used_at"`
 		LastError      string      `json:"last_error"`
@@ -776,8 +974,8 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 
 	err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", req.ChannelID).
-		Fields("id, name, status, key_type, token_expires_at, last_used_at, last_error, created_at").
-		OrderDesc("id").
+		Fields("id, name, status, key_type, priority, token_expires_at, last_used_at, last_error, created_at").
+		Order("priority DESC, id ASC").
 		Scan(&keys)
 	if err != nil {
 		return nil, err
@@ -790,8 +988,13 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 			Name:              k.Name,
 			Status:            k.Status,
 			KeyType:           k.KeyType,
+			Priority:          k.Priority,
+			LastError:         k.LastError,
 			CreatedAt:         k.CreatedAt.String(),
 			CooldownRemaining: dispatchadapter.CredentialCooldownRemaining(ctx, k.ID),
+		}
+		if k.LastUsedAt != nil {
+			item.LastUsedAt = k.LastUsedAt.String()
 		}
 		if item.KeyType == "" {
 			item.KeyType = "apikey"

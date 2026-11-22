@@ -396,9 +396,12 @@ func getChannelApiKey(ctx context.Context, channelID int64) (string, error) {
 	}
 
 	var key *keyRow
+	// 多 Key 下按调度同源顺序（priority DESC, id ASC）取主 Key，保证确定性；
+	// 正确性修复随任务链路 channel_key_id 持久化（P1）落地
 	err := dao.ChnChannelKeys.Ctx(ctx).
 		Where("channel_id", channelID).
 		Where("status", "active").
+		Order("priority DESC, id ASC").
 		Fields("id, encrypted_key").
 		Scan(&key)
 	if err != nil || key == nil {

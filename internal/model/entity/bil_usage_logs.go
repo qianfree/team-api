@@ -72,4 +72,5 @@ type BilUsageLogs struct {
 	UpstreamRequestId     string          `json:"upstream_request_id"      orm:"upstream_request_id"      description:"上游请求ID：对话=上游响应头请求ID（X-Oneapi-Request-Id等），任务=上游任务ID；排障反查用"`                               // 上游请求ID：对话=上游响应头请求ID（X-Oneapi-Request-Id等），任务=上游任务ID；排障反查用
 	ToolUsage             string          `json:"tool_usage"               orm:"tool_usage"               description:"服务端/云端工具调用计数（工具名→次数，如 {\"web_search\": 3}）；无工具调用为 NULL"`                                  // 服务端/云端工具调用计数（工具名→次数，如 {"web_search": 3}）；无工具调用为 NULL
 	ToolSurchargeCost     decimal.Decimal `json:"tool_surcharge_cost"      orm:"tool_surcharge_cost"      description:"工具调用附加费合计（按次收费，固定单次计费不乘租户/时段乘数，已含在 total_cost 中）"`                                        // 工具调用附加费合计（按次收费，固定单次计费不乘租户/时段乘数，已含在 total_cost 中）
+	ChannelKeyId          int64           `json:"channel_key_id"           orm:"channel_key_id"           description:"本次请求实际使用的渠道 Key（chn_channel_keys.id）；0=未知（存量）"`                                           // 本次请求实际使用的渠道 Key（chn_channel_keys.id）；0=未知（存量）
 }
