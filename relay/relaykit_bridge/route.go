@@ -31,7 +31,87 @@ func KitFormat(f constant.RelayFormat) types.RelayFormat {
 //   - Claude 入站 + 供应商另挂 Anthropic 兼容端点：上游实际说 Claude（同格式 → 无转换）；
 //   - UseResponsesAPI：chat 入站经 /v1/responses 桥接（渠道 ChatViaResponses 配置）；
 //   - Responses 入站 + 上游原生支持 Responses：保持 Responses 直连（同格式 → 无转换）。
+//
+// EndpointKeyOf 入站格式 → 协议端点 key（非 chat 族返回空）。
+func EndpointKeyOf(f constant.RelayFormat) string {
+	switch f {
+	case constant.RelayFormatClaude:
+		return common.ProtocolKeyClaudeMessages
+	case constant.RelayFormatGemini:
+		return common.ProtocolKeyGemini
+	case constant.RelayFormatResponses:
+		return common.ProtocolKeyResponses
+	case constant.RelayFormatOpenAI:
+		return common.ProtocolKeyOpenAIChat
+	}
+	return ""
+}
+
+// FormatOfProtocolKey 协议 key → 上游格式；ok=false 表示未知 key。
+func FormatOfProtocolKey(key string) (constant.RelayFormat, bool) {
+	switch key {
+	case common.ProtocolKeyOpenAIChat:
+		return constant.RelayFormatOpenAI, true
+	case common.ProtocolKeyClaudeMessages:
+		return constant.RelayFormatClaude, true
+	case common.ProtocolKeyGemini:
+		return constant.RelayFormatGemini, true
+	case common.ProtocolKeyResponses:
+		return constant.RelayFormatResponses, true
+	}
+	return constant.RelayFormatOpenAI, false
+}
+
+// AdjudicatedProtocolKey 新裁决链的目标协议 key（""=未启用/未裁决/非 chat 族，
+// protoendpoint.Wrap 据此判断是否包装）。
+func AdjudicatedProtocolKey(info *common.RelayInfo) string {
+	_, key, ok := adjudicate(info)
+	if !ok {
+		return ""
+	}
+	return key
+}
+
+// adjudicate 新裁决链（A 稿 §3.3.3）：
+//
+//	⓪ 专有 mode 门禁（embeddings/rerank/audio/images 不进链，adaptor 原生处理）
+//	惰性边界：未启用新配置的渠道整链不生效（存量零行为变更）
+//	① 原生直连：入站协议 ∈ native_protocols 且端点已配
+//	② 主协议：模型 > 渠道默认；未配端点 = 该渠道不支持该协议（不猜默认路径，
+//	  交回存量逻辑由候选排除兜底——配置错误表现为明确不支持而非上游 404）
+func adjudicate(info *common.RelayInfo) (constant.RelayFormat, string, bool) {
+	if info == nil || info.ChannelMeta == nil {
+		return constant.RelayFormatOpenAI, "", false
+	}
+	if !isConvertibleRelayMode(info.RelayMode) {
+		return constant.RelayFormatOpenAI, "", false
+	}
+	m := info.ChannelMeta
+	if !m.ProtocolAdopted() {
+		return constant.RelayFormatOpenAI, "", false
+	}
+	// ① 原生直连
+	if inKey := EndpointKeyOf(info.InboundFormat); inKey != "" && m.NativeProtocolHit(inKey) {
+		return info.InboundFormat, inKey, true
+	}
+	// ② 主协议
+	main := m.MainProtocolKey()
+	if main == "" || !m.EndpointConfigured(main) {
+		return constant.RelayFormatOpenAI, "", false
+	}
+	f, ok := FormatOfProtocolKey(main)
+	if !ok {
+		return constant.RelayFormatOpenAI, "", false
+	}
+	return f, main, true
+}
+
 func EffectiveUpstreamFormat(info *common.RelayInfo) constant.RelayFormat {
+	// 第 0 步（二期 P2）：已启用新配置的渠道按配置裁决（含专有 mode 门禁与惰性边界）；
+	// 收编过渡期 chat_via_responses 桥由 ② 承接（upstream_protocol=responses 派生）
+	if f, _, ok := adjudicate(info); ok {
+		return f
+	}
 	// 取模型维度的原生格式：Vertex 是模型名驱动的双协议上游（Gemini / Claude），
 	// 按渠道类型判会落到 openai 并让矩阵把体转成 chat 发到原生端点
 	upstream := helper.ProviderNativeFormatFor(info)

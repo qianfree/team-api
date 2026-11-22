@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"github.com/qianfree/team-api/relay/channel"
+	"github.com/qianfree/team-api/relay/channel/protoendpoint"
 	"github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/override"
@@ -48,6 +49,8 @@ func HandleResponsesLifecycle(ctx context.Context, method string, responseID str
 	}
 
 	info := buildLifecycleRelayInfo(rc, selection)
+	// 端点包装器（二期 P2）：info 就绪后按目标协议委托（未启用新配置的渠道原样返回）
+	adaptor = protoendpoint.Wrap(adaptor, info)
 	info.RequestURLPath = "/responses/" + responseID
 	// 守卫：路由记录只产生于 UpstreamSpeaksResponses 渠道，此处防御 chat-only 渠道
 	//（GetRequestURL 会返回 /v1/chat/completions 导致拼错 URL）

@@ -40,6 +40,45 @@ type ChannelMeta struct {
 	ProtocolEndpoints map[string]ProtocolEndpoint // 协议端点配置
 }
 
+// ── 新裁决链方法（二期 P2，A 稿 §3.3.3；key 为 ProtocolKey* 常量）──
+
+// ProtocolAdopted 是否已启用新裁决链：default_protocol 或 protocol_endpoints 任一配置。
+// false = 整链惰性，走存量 ProviderNativeFormatFor 逻辑（存量零行为变更的实现边界）。
+func (m *ChannelMeta) ProtocolAdopted() bool {
+	return m != nil && (m.DefaultProtocol != "" || len(m.ProtocolEndpoints) > 0)
+}
+
+// NativeProtocolHit 入站协议命中模型原生集合（native_protocols）且该协议端点已配置
+// （仅「路径可用」不够——模型必须显式声明才会原生直连，A 稿 §3.3.4）。
+func (m *ChannelMeta) NativeProtocolHit(key string) bool {
+	if m == nil || key == "" {
+		return false
+	}
+	for _, p := range m.NativeProtocols {
+		if p == key {
+			return m.EndpointConfigured(key)
+		}
+	}
+	return false
+}
+
+// MainProtocolKey 主协议 key：模型 upstream_protocol > 渠道 default_protocol；空 = 未定。
+func (m *ChannelMeta) MainProtocolKey() string {
+	if m == nil {
+		return ""
+	}
+	if m.UpstreamProtocol != "" {
+		return m.UpstreamProtocol
+	}
+	return m.DefaultProtocol
+}
+
+// EndpointConfigured 某协议端点是否已配置（default 模式允许无 value）。
+func (m *ChannelMeta) EndpointConfigured(key string) bool {
+	_, ok := m.ProtocolEndpoints[key]
+	return ok
+}
+
 // UpstreamSpeaksResponses 上游（针对当前模型）是否原生支持 Responses 协议：
 // supports_responses 或 chat_via_responses 任一为真即成立——后者定义上就是
 // "上游只有 /v1/responses"，responses 入站在其上同样应直连而非转 chat。

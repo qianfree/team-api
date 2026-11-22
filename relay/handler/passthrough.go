@@ -4,6 +4,7 @@ import (
 	"github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/helper"
+	"github.com/qianfree/team-api/relay/relaykit_bridge"
 )
 
 // canPassThrough 判断当前请求是否可以直连转发（跳过协议转换和参数改写）
@@ -75,6 +76,15 @@ func canPassThrough(info *common.RelayInfo) bool {
 // 注意：chat_via_responses（responses-only 桥接渠道）的 chat 入站由 canPassThrough
 // 前置硬排除——chat 体必须经 relaykit chat→Responses 转换后才能发 /v1/responses。
 func inboundMatchesChannelNative(info *common.RelayInfo) bool {
+	// 新裁决链（二期 P2）：已启用新配置的渠道以「入站协议 ∈ native_protocols 且端点
+	// 已配」为原生匹配判据（配置了入站格式端点 ⇒ 视为原生匹配）；其余一律走转换路径。
+	// 判定与 EffectiveUpstreamFormat 第 0 步同源（bridge.adjudicate），口径一致。
+	if info.ChannelMeta.ProtocolAdopted() {
+		if inKey := relaykit_bridge.EndpointKeyOf(info.InboundFormat); inKey != "" {
+			return info.ChannelMeta.NativeProtocolHit(inKey)
+		}
+		return false
+	}
 	if info.ChannelMeta.UpstreamSpeaksResponses() {
 		return info.InboundFormat == constant.RelayFormatResponses
 	}

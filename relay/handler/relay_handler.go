@@ -20,6 +20,7 @@ import (
 	relaylogic "github.com/qianfree/team-api/internal/logic/relay"
 	tenantlogic "github.com/qianfree/team-api/internal/logic/tenant"
 	"github.com/qianfree/team-api/relay/channel"
+	"github.com/qianfree/team-api/relay/channel/protoendpoint"
 	"github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/helper"
@@ -928,7 +929,9 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 			tr.ChannelName = selection.ChannelName
 		}
 
-		adaptor := channel.GetAdaptor(selection.ChannelType)
+		// 端点包装器（二期 P2）：已启用新裁决链的渠道按目标协议委托原生 adaptor，
+		// 未启用的渠道原样返回（protoendpoint.Wrap 自判）
+		adaptor := protoendpoint.Wrap(channel.GetAdaptor(selection.ChannelType), info)
 		if adaptor == nil {
 			g.Log().Errorf(ctx, "[RelayHandler] No adaptor found for channelType: %d", selection.ChannelType)
 			if billing != nil && preDeductAmount > 0 {
