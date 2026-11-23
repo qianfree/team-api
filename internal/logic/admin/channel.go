@@ -980,12 +980,14 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 			// 合并导入：ON CONFLICT (channel_id, model_name) 只更新映射名（传入非空时）
 			for _, ab := range req.Abilities {
 				if _, err := g.DB().Exec(ctx,
-					`INSERT INTO chn_abilities (channel_id, model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, created_at, updated_at)
-					 VALUES (?, ?, ?, true, 1.0, false, false, now(), now())
+					`INSERT INTO chn_abilities (channel_id, model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, upstream_protocol, native_protocols, created_at, updated_at)
+					 VALUES (?, ?, ?, true, 1.0, false, false, ?, ?::jsonb, now(), now())
 					 ON CONFLICT (channel_id, model_name) DO UPDATE SET
 					   upstream_model = CASE WHEN EXCLUDED.upstream_model <> '' THEN EXCLUDED.upstream_model ELSE chn_abilities.upstream_model END,
+					   upstream_protocol = CASE WHEN EXCLUDED.upstream_protocol <> '' THEN EXCLUDED.upstream_protocol ELSE chn_abilities.upstream_protocol END,
+					   native_protocols = CASE WHEN jsonb_array_length(EXCLUDED.native_protocols) > 0 THEN EXCLUDED.native_protocols ELSE chn_abilities.native_protocols END,
 					   updated_at = now()`,
-					req.ChannelID, ab.ModelName, ab.UpstreamModel); err != nil {
+					req.ChannelID, ab.ModelName, ab.UpstreamModel, ab.UpstreamProtocol, marshalNativeProtocols(ab.NativeProtocols)); err != nil {
 					return err
 				}
 			}
@@ -1023,6 +1025,8 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 					CostRatio:         costRatio,
 					SupportsResponses: ab.SupportsResponses,
 					ChatViaResponses:  ab.ChatViaResponses,
+					UpstreamProtocol:  ab.UpstreamProtocol,
+					NativeProtocols:   marshalNativeProtocols(ab.NativeProtocols),
 				}); err != nil {
 					return err
 				}
@@ -1435,6 +1439,8 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 		CostRatio         float64 `json:"cost_ratio" orm:"cost_ratio"`
 		SupportsResponses bool    `json:"supports_responses" orm:"supports_responses"`
 		ChatViaResponses  bool    `json:"chat_via_responses" orm:"chat_via_responses"`
+		UpstreamProtocol  string  `json:"upstream_protocol" orm:"upstream_protocol"`
+		NativeProtocols   string  `json:"native_protocols" orm:"native_protocols"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -1472,6 +1478,8 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 			CostRatio:         a.CostRatio,
 			SupportsResponses: a.SupportsResponses,
 			ChatViaResponses:  a.ChatViaResponses,
+			UpstreamProtocol:  a.UpstreamProtocol,
+			NativeProtocols:   parseNativeProtocols(a.NativeProtocols),
 		}
 
 		// 填充健康数据
@@ -1836,4 +1844,16 @@ func (s *sAdmin) ExportChannels(ctx context.Context, req *v1.ChannelExportReq) (
 			hasCursor = true
 		}
 	})
+}
+
+// marshalNativeProtocols []string → JSONB 字符串（空为 '[]'）
+func marshalNativeProtocols(list []string) string {
+	if len(list) == 0 {
+		return "[]"
+	}
+	b, err := json.Marshal(list)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }
