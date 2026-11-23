@@ -221,6 +221,8 @@ var Registry = []SettingDef{
 		Description: "两轮自动探测之间的间隔，保存后即时生效。探测是串行的（每渠道最多 30 秒），渠道多或上游超时多时单轮耗时会变长；上一轮未结束时下一轮自动跳过，因此间隔不宜小于「渠道数 × 30 秒」"},
 	{Key: "channel_auto_disable_enabled", Type: SettingTypeBool, Default: "false", Category: "channel",
 		Label: "渠道自动禁用", Description: "渠道熔断持续超过路由策略 breaker.autoDisableAfterSeconds（默认 10 分钟）未恢复时自动禁用"},
+	{Key: "channel_endpoint_probe_enabled", Type: SettingTypeBool, Default: "false", Category: "channel",
+		Label: "协议端点探测（L2）", Description: "对配置了 protocol_endpoints 的渠道按端点各发一次最小请求（用测试模型）。端点级故障仅记日志，不触发禁用/熔断。观察期默认关闭"},
 	{Key: "channel_auto_recover_enabled", Type: SettingTypeBool, Default: "true", Category: "channel",
 		Label: "自动禁用自动恢复", Description: "自动禁用 10 分钟后用主 Key 探测，通过则自动恢复（复位熔断+爬坡放量）；失败按 5/15/30/60/120 分钟退避重试，累计 5 次停止转人工。仅作用于自动禁用的渠道，手动停用不受影响。恢复成功通知模板：channel_auto_recovered"},
 	{Key: "channel_routing_policy", Type: SettingTypeJSON, Default: "", Category: "channel",

@@ -9,6 +9,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/dao"
 	"github.com/qianfree/team-api/internal/logic/admin"
+	"github.com/qianfree/team-api/internal/logic/common"
 )
 
 // AutoTestChannels 自动测试所有活跃渠道（禁用渠道不自动探测，
@@ -43,6 +44,10 @@ func AutoTestChannels(ctx context.Context) {
 	for _, ch := range channels {
 		if probeOneChannel(ctx, ch.ID, ch.Name) {
 			successCount++
+			// L2 端点探测（A 稿 §4.6.3）：仅在 L1 通过后执行；独立开关默认关（观察期）
+			if common.Config().GetBool(ctx, "channel_endpoint_probe_enabled") {
+				admin.ProbeChannelEndpoints(ctx, ch.ID)
+			}
 		} else {
 			failCount++
 		}
