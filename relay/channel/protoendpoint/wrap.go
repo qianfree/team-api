@@ -79,7 +79,10 @@ func (e *endpointAdaptor) GetChannelName() string { return e.inner.GetChannelNam
 func (e *endpointAdaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	switch e.ep.Mode {
 	case "", "default":
-		return e.target.GetRequestURL(info)
+		// default 模式按协议 key 自建官方路径（P2b 切换：URL 不再依赖 target adaptor
+		// 的标志位逻辑——openai adaptor 的 /v1/responses 分支读 UseResponsesAPI，
+		// 删码后该依赖必须已切断）。路径模板与各官方 adaptor 口径一致。
+		return e.officialURL(info)
 	case "path":
 		base := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 		if base == "" {
@@ -93,6 +96,27 @@ func (e *endpointAdaptor) GetRequestURL(info *common.RelayInfo) (string, error) 
 		return fillEndpointTemplate(e.ep.Value, info), nil
 	}
 	return e.target.GetRequestURL(info)
+}
+
+// officialURL 按协议 key 产出官方标准路径（base 已由 catalog 归一化为站点根）
+func (e *endpointAdaptor) officialURL(info *common.RelayInfo) (string, error) {
+	base := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
+	if base == "" {
+		return "", fmt.Errorf("channel base_url is empty (protocol %s)", e.key)
+	}
+	switch e.key {
+	case common.ProtocolKeyOpenAIChat:
+		return base + "/v1/chat/completions", nil
+	case common.ProtocolKeyResponses:
+		return base + "/v1/responses", nil
+	case common.ProtocolKeyEmbeddings:
+		return base + "/v1/embeddings", nil
+	case common.ProtocolKeyClaudeMessages:
+		return base + "/v1/messages", nil
+	case common.ProtocolKeyGemini:
+		return base + "/v1beta/models/" + info.GetUpstreamModelName() + ":" + geminiMethodOf(info), nil
+	}
+	return "", fmt.Errorf("no official path template for protocol %s", e.key)
 }
 
 // fillEndpointTemplate 填充端点模板变量（{model}/{method}）
