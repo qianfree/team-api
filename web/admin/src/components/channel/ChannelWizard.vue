@@ -242,6 +242,7 @@ import {
 	providerDefaultURLs,
 	tierOptions,
 } from '@/constants/channel'
+import { payloadOf } from '@/composables/useChannelKeys'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 
 type KeyDraft = { name: string; api_key: string; priority: number; source_kind: string }
@@ -511,8 +512,10 @@ async function submit() {
  */
 async function importModels(channelId: number | string) {
 	try {
+		// 拦截器返回完整 axios response：载荷在 res.data.data（见 useChannelKeys.payloadOf）。
+		// 此前少取一层 → remote 恒为空 → 按名称对不上 Key → 导入静默跳过，渠道建出来却没有模型
 		const res: any = await request.get(`/admin/channels/${channelId}/keys`)
-		const remote: { id: number; name: string }[] = res?.data?.list ?? []
+		const remote: { id: number; name: string }[] = payloadOf(res).list ?? []
 		let imported = 0
 		let failedGroups = 0
 		for (const g of probeGroups.value) {

@@ -68,7 +68,8 @@ export function useChannelKeys(channelId: string) {
 		keysLoading.value = true
 		try {
 			const res: any = await request.get(`/admin/channels/${channelId}/keys`)
-			keys.value = res?.data?.list ?? []
+			// 拦截器返回完整 axios response：信封在 res.data，载荷在 res.data.data
+			keys.value = payloadOf(res).list ?? []
 			// 清理已删除 Key 的缓存，避免 coverage 里出现幽灵来源
 			const alive = new Set(keys.value.map(k => k.id))
 			for (const id of Object.keys(keyModels.value)) {
@@ -82,9 +83,10 @@ export function useChannelKeys(channelId: string) {
 	async function loadKeyModels(keyId: number) {
 		try {
 			const res: any = await request.get(`/admin/channels/${channelId}/keys/${keyId}/models`)
+			const data = payloadOf(res)
 			keyModels.value[keyId] = {
-				list: res?.data?.list ?? [],
-				wildcard: !!res?.data?.wildcard,
+				list: data.list ?? [],
+				wildcard: !!data.wildcard,
 			}
 		} catch {
 			keyModels.value[keyId] = null
@@ -205,3 +207,16 @@ export function useChannelKeys(channelId: string) {
 }
 
 export type ChannelKeysStore = ReturnType<typeof useChannelKeys>
+
+/**
+ * 从 request 的返回值里取出统一响应的 data 载荷。
+ *
+ * request 的响应拦截器在成功时返回完整 axios response，即 `{ data: { code, message, data } }`。
+ * 载荷缺失时返回 {}，避免再出现「少取一层拿到 undefined、被 ?? 吞成空数组」的静默失败
+ *（响应类型是 any，TypeScript 拦不住）。
+ */
+export function payloadOf(res: any): any {
+	const envelope = res?.data ?? res
+	// 仅认信封的 data；不要回落成整个信封（data:null 时会把 code/message 当载荷）
+	return envelope && typeof envelope === 'object' && 'data' in envelope ? (envelope.data ?? {}) : {}
+}

@@ -190,6 +190,7 @@ import { Message } from '@arco-design/web-vue'
 import { IconInfoCircle } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { keyDotColor, keySourceColor, keySourceLabel } from '@/constants/channel'
+import { payloadOf } from '@/composables/useChannelKeys'
 import type { ChannelKey, ChannelKeysStore, KeyModelRow } from '@/composables/useChannelKeys'
 
 const props = defineProps<{ channelId: string; abilities: string[]; store: ChannelKeysStore }>()
@@ -323,10 +324,12 @@ async function fetchUpstream(k: ChannelKey) {
   fetchingKeyId.value = k.id
   try {
     const res: any = await request.get(`/admin/channels/${props.channelId}/upstream_models`, { params: { key_id: k.id } })
-    const list: { id: string }[] = res?.data?.list ?? []
+    // 拦截器返回完整 axios response：载荷在 res.data.data（见 useChannelKeys.payloadOf）
+    const data = payloadOf(res)
+    const list: { id: string }[] = data.list ?? []
     if (list.length === 0) {
-      const groups = res?.data?.groups ?? []
-      const err = groups.find((g: any) => g.error)?.error
+      const groups: any[] = data.groups ?? []
+      const err = groups.find(g => g.error)?.error
       Message.warning(err ? `拉取失败：${err}` : '上游未返回模型')
       return
     }
