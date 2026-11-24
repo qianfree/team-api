@@ -300,8 +300,9 @@ func (a *Adaptor) DoResponse(ctx context.Context, resp *http.Response, info *com
 		return a.handleResponsesInboundNonStream(ctx, resp, info, writer)
 	}
 
-	// Chat Completions via Responses API 桥接
-	if info.UseResponsesAPI {
+	// Chat Completions via Responses API 桥接（P2b 切换：旧标志位 ∨ 新链格式判定——
+	// 收编渠道两臂同真（迁移派生等价），非收编渠道仅旧臂生效，行为零变更）
+	if responsesBridgeActive(info) {
 		g.Log().Infof(ctx, "[OpenAI.Adaptor.DoResponse] Chat via Responses bridge (stream=%v)", info.IsStream)
 		if info.IsStream {
 			return a.handleChatViaResponsesStream(ctx, resp, info, writer)
