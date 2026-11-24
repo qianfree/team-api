@@ -73,3 +73,18 @@ func (c *ControllerV1) ChannelModelMerge(ctx context.Context, req *v1.ChannelMod
 func (c *ControllerV1) ChannelProbeModels(ctx context.Context, req *v1.ChannelProbeModelsReq) (res *v1.ChannelProbeModelsRes, err error) {
 	return service.Admin().ProbeUpstreamModels(ctx, req)
 }
+func (c *ControllerV1) ChannelModelProtocolsSet(ctx context.Context, req *v1.ChannelModelProtocolsSetReq) (res *v1.ChannelModelProtocolsSetRes, err error) {
+	return service.Admin().ChannelModelProtocolsSet(ctx, req)
+}
+func (c *ControllerV1) ChannelProtocolsGet(ctx context.Context, req *v1.ChannelProtocolsGetReq) (res *v1.ChannelProtocolsGetRes, err error) {
+	return service.Admin().ChannelProtocolsGet(ctx, req)
+}
+func (c *ControllerV1) ChannelProtocolsSet(ctx context.Context, req *v1.ChannelProtocolsSetReq) (res *v1.ChannelProtocolsSetRes, err error) {
+	return service.Admin().ChannelProtocolsSet(ctx, req)
+}
+func (c *ControllerV1) ChannelEndpointProbe(ctx context.Context, req *v1.ChannelEndpointProbeReq) (res *v1.ChannelEndpointProbeRes, err error) {
+	return service.Admin().ChannelEndpointProbe(ctx, req)
+}
+func (c *ControllerV1) ChannelKeyTrend(ctx context.Context, req *v1.ChannelKeyTrendReq) (res *v1.ChannelKeyTrendRes, err error) {
+	return service.Admin().GetChannelKeyTrend(ctx, req)
+}

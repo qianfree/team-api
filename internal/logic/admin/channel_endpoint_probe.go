@@ -25,6 +25,12 @@ type EndpointProbeOutcome struct {
 // 禁用/渠道级熔断（探测失败仅记日志——简化实现，写熔断待端点观测数据证明必要后接入）。
 // 自由函数供探测 cron 调用（不入 service 接口）。
 func ProbeChannelEndpoints(ctx context.Context, channelID int64) []EndpointProbeOutcome {
+	return ProbeChannelEndpointsFiltered(ctx, channelID, nil)
+}
+
+// ProbeChannelEndpointsFiltered 只探测 protocols 指定的端点（空=全部已配置端点）。
+// 端点面板的行内「测试」用它，避免点一行却把五个端点全打一遍（每个都是一次真实上游请求）。
+func ProbeChannelEndpointsFiltered(ctx context.Context, channelID int64, protocols []string) []EndpointProbeOutcome {
 	var ch *struct {
 		ID        int64  `json:"id"`
 		Name      string `json:"name"`
@@ -41,6 +47,10 @@ func ProbeChannelEndpoints(ctx context.Context, channelID int64) []EndpointProbe
 	if len(settings.ProtocolEndpoints) == 0 || ch.TestModel == "" {
 		return nil
 	}
+	only := make(map[string]bool, len(protocols))
+	for _, p := range protocols {
+		only[p] = true
+	}
 	apiKey, err := testChannelMainKey(ctx, channelID)
 	if err != nil {
 		g.Log().Warningf(ctx, "[EndpointProbe] 渠道 %s (%d) 取主 Key 失败: %v", ch.Name, ch.ID, err)
@@ -50,6 +60,9 @@ func ProbeChannelEndpoints(ctx context.Context, channelID int64) []EndpointProbe
 
 	outcomes := make([]EndpointProbeOutcome, 0, len(settings.ProtocolEndpoints))
 	for key, ep := range settings.ProtocolEndpoints {
+		if len(only) > 0 && !only[key] {
+			continue
+		}
 		o := EndpointProbeOutcome{Protocol: key}
 		var res testResult
 		switch key {

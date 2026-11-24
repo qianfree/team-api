@@ -238,12 +238,22 @@ type (
 		// TRUNCATE 不返回行数，故先取删除前条数作为反馈。表无数据库级外键，TRUNCATE 安全。
 		// 注意异步写入器（DefaultChannelErrorWriter）清空后继续写入新事件，属预期行为。
 		ChannelErrorClear(ctx context.Context, _ *v1.ChannelErrorClearReq) (*v1.ChannelErrorClearRes, error)
+		// GetChannelKeyTrend 按 Key 聚合请求量 / 成功率 / 延迟
+		GetChannelKeyTrend(ctx context.Context, req *v1.ChannelKeyTrendReq) (*v1.ChannelKeyTrendRes, error)
 		// ChannelOAuthAuthURL 生成 OAuth 授权链接
 		ChannelOAuthAuthURL(ctx context.Context, req *v1.ChannelOAuthAuthURLReq) (*v1.ChannelOAuthAuthURLRes, error)
 		// ChannelOAuthExchange OAuth 授权码换取令牌
 		ChannelOAuthExchange(ctx context.Context, req *v1.ChannelOAuthExchangeReq) (*v1.ChannelOAuthExchangeRes, error)
 		// ChannelOAuthRefresh 手动刷新 OAuth 令牌
 		ChannelOAuthRefresh(ctx context.Context, req *v1.ChannelOAuthRefreshReq) (*v1.ChannelOAuthRefreshRes, error)
+		// ChannelProtocolsGet 读取渠道协议端点配置
+		ChannelProtocolsGet(ctx context.Context, req *v1.ChannelProtocolsGetReq) (*v1.ChannelProtocolsGetRes, error)
+		// ChannelProtocolsSet 全量替换渠道协议端点配置
+		ChannelProtocolsSet(ctx context.Context, req *v1.ChannelProtocolsSetReq) (*v1.ChannelProtocolsSetRes, error)
+		// ChannelEndpointProbe 按配置的端点逐个探测（复用 L2 探测，不写熔断/健康）
+		ChannelEndpointProbe(ctx context.Context, req *v1.ChannelEndpointProbeReq) (*v1.ChannelEndpointProbeRes, error)
+		// ChannelModelProtocolsSet 逐模型覆盖协议配置（不影响定价 / 上架 / Key 绑定）
+		ChannelModelProtocolsSet(ctx context.Context, req *v1.ChannelModelProtocolsSetReq) (*v1.ChannelModelProtocolsSetRes, error)
 		// TestChannel 测试渠道可用性（发送最小请求验证）。
 		// 不限制渠道状态：禁用中的渠道也允许手动测试，便于管理员在启用放流量前确认已恢复；
 		// 自动探测 cron 只查 active 渠道，禁用渠道不会被自动探测。

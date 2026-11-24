@@ -310,6 +310,94 @@ type ChannelModelMergeRes struct {
 	NoKeyModels []string `json:"no_key_models"`
 }
 
+// ProtocolEndpointItem 单个协议端点的配置（二期 P2）
+//
+// Mode/Auth 的取值与 relay/common.ValidateProtocolSettings 的校验口径一致；
+// 这里显式声明而不是复用 relay 层类型，是为了让 api 层不依赖 relay 包。
+type ProtocolEndpointItem struct {
+	Mode  string `json:"mode" v:"in:,default,path,url" dc:"default=官方默认路径；path=相对渠道域名的路径；url=完整地址"`
+	Value string `json:"value" dc:"path/url 模式下必填；支持 {model}/{method} 模板，gemini 必须含 {model}"`
+	Auth  string `json:"auth" v:"in:,inherit,bearer,x-api-key,x-goog-api-key" dc:"鉴权方式：inherit/空=沿用渠道类型默认"`
+}
+
+// ChannelModelProtocolItem 单个模型的协议配置（二期 P2）
+type ChannelModelProtocolItem struct {
+	ModelName        string   `json:"model_name" v:"required#请指定模型" dc:"平台模型名（必须在渠道模型目录里）"`
+	UpstreamProtocol string   `json:"upstream_protocol" dc:"主协议（转换目标）：空=继承渠道 default_protocol；openai_chat/claude_messages/gemini/responses"`
+	NativeProtocols  []string `json:"native_protocols" dc:"可原生直连的协议集合：入站协议命中且端点已配则同协议直连，否则转主协议"`
+}
+
+// ChannelModelProtocolsSetReq 设置模型的协议配置（按模型逐条覆盖，不影响定价/上架/绑定）
+//
+// 独立于 PUT /abilities：那张表是整表替换语义（含定价与上架），多一个协议字段就会被
+// 「某个不知道协议字段的老调用方」顺手清零。逐条覆盖把影响面限制在被改的那几个模型上。
+type ChannelModelProtocolsSetReq struct {
+	g.Meta     `path:"/channels/{channel_id}/model_protocols" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置模型协议配置"`
+	ChannelID  int64                     `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	ModelItems []ChannelModelProtocolItem `json:"items" v:"required|min-length:1#请选择要设置的模型" dc:"逐模型的协议配置"`
+}
+
+type ChannelModelProtocolsSetRes struct {
+	Updated int `json:"updated"`
+	// Warnings 保存成功但会让部分能力静默失效的组合（如勾了 messages 原生但未配该端点）
+	Warnings []string `json:"warnings"`
+}
+
+// ChannelProtocolsGetReq 读取渠道的模型级协议配置
+//
+// 单独成一个接口而不是塞进渠道详情：settings 的写入是「读旧值→合并→回写」，
+// 多个写入口各自读旧值会互相覆盖，协议配置单独全量替换最安全。
+type ChannelProtocolsGetReq struct {
+	g.Meta    `path:"/channels/{channel_id}/protocols" method:"get" mime:"json" tags:"管理后台-渠道" summary:"渠道协议端点配置"`
+	ChannelID int64 `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+}
+
+type ChannelProtocolsGetRes struct {
+	// DefaultProtocol 渠道默认主协议（空=未启用新裁决链）
+	DefaultProtocol string `json:"default_protocol"`
+	// ProtocolEndpoints 已配置的协议端点（key 为 openai_chat/claude_messages/gemini/responses/embeddings）
+	ProtocolEndpoints map[string]ProtocolEndpointItem `json:"protocol_endpoints"`
+	// Allowed 该渠道类型是否允许配置（白名单：OpenAI 兼容 / New API / Sub2API）
+	Allowed bool `json:"allowed"`
+}
+
+// ChannelProtocolsSetReq 全量替换渠道的模型级协议配置
+//
+// 语义是「替换」而不是「合并」：未列出的协议视为未配置。这样前端能表达「删掉 messages 端点」，
+// 也不会因为漏传某个 key 而留下半截配置。
+type ChannelProtocolsSetReq struct {
+	g.Meta            `path:"/channels/{channel_id}/protocols" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置渠道协议端点"`
+	ChannelID         int64                            `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	DefaultProtocol   string                           `json:"default_protocol" dc:"渠道默认主协议；空=未启用新裁决链（走存量逻辑）"`
+	ProtocolEndpoints map[string]ProtocolEndpointItem `json:"protocol_endpoints" dc:"协议端点全量配置"`
+}
+
+type ChannelProtocolsSetRes struct {
+	// Warnings 不会阻止保存、但会让部分能力静默失效的配置组合（如模型勾了 messages 原生但未配 messages 端点）
+	Warnings []string `json:"warnings"`
+}
+
+// ChannelEndpointProbeReq 按协议端点逐个探测（复用 L2 探测逻辑，不写熔断/健康）
+type ChannelEndpointProbeReq struct {
+	g.Meta    `path:"/channels/{channel_id}/endpoint_probe" method:"post" mime:"json" tags:"管理后台-渠道" summary:"按协议端点探测"`
+	ChannelID int64 `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	// Protocols 只探测这些协议（端点面板的行内「测试」）；空=探测全部已配置端点
+	Protocols []string `json:"protocols" dc:"限定探测的协议 key；空=全部"`
+}
+
+// ChannelEndpointProbeItem 单协议探测结果
+type ChannelEndpointProbeItem struct {
+	Protocol string `json:"protocol"`
+	Success  bool   `json:"success"`
+	Error    string `json:"error,omitempty"`
+}
+
+type ChannelEndpointProbeRes struct {
+	Results []ChannelEndpointProbeItem `json:"results"`
+	// Message 无法探测时的原因（未配置端点 / 未设置测试模型 / 取不到可用 Key）
+	Message string `json:"message,omitempty"`
+}
+
 // ChannelProbeModelsReq 创建渠道前探测上游模型列表（不落库）
 //
 // 创建向导第 3 步用：渠道还没创建、Key 还没有 ID，无法走 /channels/{id}/upstream_models，
@@ -356,6 +444,10 @@ type AbilityItem struct {
 	CostRatio         float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
 	SupportsResponses bool    `json:"supports_responses" d:"false" dc:"支持 OpenAI Responses 协议（/v1/responses 原生直连，responses 入站软偏好）"`
 	ChatViaResponses  bool    `json:"chat_via_responses" d:"false" dc:"上游仅有 Responses 协议（responses-only），chat 入站经桥接发送 /v1/responses"`
+	// 模型级协议（二期 P2，只读输出）：写入口是 PUT /channels/{id}/model_protocols，
+	// 不走本接口——本接口是整表替换，多一个字段就会被执行老调用的代码顺手清零。
+	UpstreamProtocol string   `json:"upstream_protocol" dc:"主协议（转换目标）：空=继承渠道默认"`
+	NativeProtocols  []string `json:"native_protocols" dc:"可原生直连的协议集合"`
 	// 模型级健康状态（从 Redis 实时读取）
 	HealthScore  *float64 `json:"health_score" dc:"健康分 0-100，null=无数据"`
 	SuccEWMA     *float64 `json:"succ_ewma" dc:"成功率 EWMA 0-1"`
@@ -436,6 +528,38 @@ type HealthTrendPoint struct {
 	HealthScore int64   `json:"health_score"`
 	SuccessRate float64 `json:"success_rate"`
 	LatencyMs   int64   `json:"latency_ms"`
+}
+
+// ChannelKeyTrendReq 按渠道 Key 维度的请求质量趋势
+//
+// 与 GET /health_trend 的区别：那张表（chn_health_snapshots）只有渠道级快照，没有 Key/模型维度，
+// 无法回溯历史。多 Key 场景下「哪个分组 Key 在恶化」是排障的第一问题，所以从用量日志按 Key 聚合。
+type ChannelKeyTrendReq struct {
+	g.Meta `path:"/channels/{id}/key_trend" method:"get" mime:"json" tags:"管理后台-渠道" summary:"渠道按 Key 的趋势"`
+	ID     int64 `json:"id" in:"path" v:"required" dc:"渠道ID"`
+	Hours  int   `json:"hours" d:"24" v:"between:1,168" dc:"查询时长(小时)"`
+}
+
+type ChannelKeyTrendRes struct {
+	// BucketMinutes 聚合粒度（随时长自动选择，前端据此显示横轴刻度）
+	BucketMinutes int `json:"bucket_minutes"`
+	Series        []KeyTrendSeries `json:"series"`
+}
+
+// KeyTrendSeries 单个 Key 的时序（KeyID=0 表示未归因的存量请求）
+type KeyTrendSeries struct {
+	KeyID   int64           `json:"key_id"`
+	KeyName string          `json:"key_name"`
+	Total   int64           `json:"total"`
+	Success int64           `json:"success"`
+	Points  []KeyTrendPoint `json:"points"`
+}
+
+type KeyTrendPoint struct {
+	BucketAt    string  `json:"bucket_at"`
+	Requests    int64   `json:"requests"`
+	SuccessRate float64 `json:"success_rate" dc:"成功率 0-100"`
+	LatencyMs   int64   `json:"latency_ms" dc:"平均延迟（仅成功请求）"`
 }
 
 // ChannelExportReq 导出渠道列表请求

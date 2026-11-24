@@ -18,6 +18,12 @@ var protocolConfigAllowedTypes = map[int]bool{
 	int(constant.ProviderSub2API): true,
 }
 
+// ProtocolConfigAllowed 该渠道类型是否允许配置模型级协议（default_protocol / protocol_endpoints）。
+// 管理后台据此决定端点面板是可用还是只读提示。
+func ProtocolConfigAllowed(channelType int) bool {
+	return protocolConfigAllowedTypes[channelType]
+}
+
 // ValidateProtocolSettings 校验渠道 settings 中的模型级协议配置。
 // 返回 nil 表示无配置或配置合法；未启用（无 default_protocol 且无端点）的渠道不做类型准入检查。
 func ValidateProtocolSettings(channelType int, s ChannelSettings) error {
@@ -69,6 +75,12 @@ func ValidateProtocolSettings(channelType int, s ChannelSettings) error {
 		}
 	}
 	return nil
+}
+
+// IsChatProtocolKey 是否是对话族协议 key（openai_chat / claude_messages / gemini / responses）。
+// embeddings 不在其中：非对话模式不进裁决链，只能作为端点地址配置的预留项。
+func IsChatProtocolKey(key string) bool {
+	return isChatProtocolKey(key)
 }
 
 func isChatProtocolKey(key string) bool {
