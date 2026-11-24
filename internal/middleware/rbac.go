@@ -57,7 +57,15 @@ var adminPermissionRules = []permissionRule{
 	{method: "PUT", prefix: "/api/admin/channels/", suffix: "/abilities", perm: "channel:edit"},
 	{method: "POST", prefix: "/api/admin/channels/", suffix: "/models/merge", perm: "channel:edit"},
 	{method: "POST", prefix: "/api/admin/channels/probe_models", suffix: "", perm: "channel:create"},
+	// 模型级协议（二期 P2）：显式声明而非依赖下方 PUT /channels/ 宽前缀兜底，
+	// 避免日后调整兜底规则时协议配置的权限被静默改变
+	{method: "GET", prefix: "/api/admin/channels/", suffix: "/protocols", perm: "channel:view"},
+	{method: "PUT", prefix: "/api/admin/channels/", suffix: "/protocols", perm: "channel:edit"},
+	{method: "PUT", prefix: "/api/admin/channels/", suffix: "/model_protocols", perm: "channel:edit"},
+	// 端点探测会向上游发真实请求（消耗额度），与渠道测试同级
+	{method: "POST", prefix: "/api/admin/channels/", suffix: "/endpoint_probe", perm: "channel:test"},
 	{method: "GET", prefix: "/api/admin/channels/", suffix: "/health_trend", perm: "channel:view"},
+	{method: "GET", prefix: "/api/admin/channels/", suffix: "/key_trend", perm: "channel:view"},
 	{method: "PUT", prefix: "/api/admin/channels/", perm: "channel:edit"},
 	{method: "DELETE", prefix: "/api/admin/channels/", perm: "channel:delete"},
 	// Channel OAuth helper endpoints
