@@ -47,6 +47,7 @@ import { computed, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { protocolLabel } from '@/constants/channel'
+import { payloadOf } from '@/composables/useChannelKeys'
 
 const props = defineProps<{
 	visible: boolean
@@ -109,7 +110,8 @@ async function load() {
 	loadError.value = ''
 	try {
 		const res: any = await request.get(`/admin/channels/${props.channelId}/protocols`)
-		const data = res?.data ?? {}
+		// 拦截器返回完整 axios response：载荷在 res.data.data，写成 res?.data 拿到的是信封
+		const data = payloadOf(res)
 		if (data.allowed === false) {
 			loadError.value = '该渠道类型不支持模型级协议配置，保存会被拒绝'
 		}
@@ -152,7 +154,7 @@ async function submit() {
 				},
 			],
 		})
-		const warnings: string[] = res?.data?.warnings ?? []
+		const warnings: string[] = payloadOf(res).warnings ?? []
 		Message.success('协议配置已保存')
 		if (warnings.length) {
 			// 保存成功但有静默失配：不阻断，提示出来让运营自己决定要不要补端点

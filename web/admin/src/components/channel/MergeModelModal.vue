@@ -45,6 +45,7 @@ import { computed, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { suggestPlatformModel } from '@/utils/modelAlias'
+import { payloadOf } from '@/composables/useChannelKeys'
 
 const props = defineProps<{
 	visible: boolean
@@ -101,7 +102,9 @@ async function submit() {
 		const res: any = await request.post(`/admin/channels/${props.channelId}/models/merge`, {
 			items: [{ from_model: props.modelName, to_model: to }],
 		})
-		const result = res?.data?.results?.[0]
+		// 拦截器返回完整 axios response：载荷在 res.data.data，少取一层会让 result 恒为 undefined，
+		// 归并实际成功但提示里丢掉「改了哪些绑定 / 合并了几条重复」
+		const result = payloadOf(res).results?.[0]
 		if (result?.error) {
 			Message.error(`归并失败：${result.error}`)
 			return false

@@ -139,6 +139,7 @@ import { Message } from '@arco-design/web-vue'
 import { IconQuestionCircle } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { protocolAuthOptions, protocolMetaMap, protocolMetas, providerTypeName } from '@/constants/channel'
+import { payloadOf } from '@/composables/useChannelKeys'
 
 const props = defineProps<{ channelId: string; channelType: number }>()
 
@@ -212,7 +213,10 @@ async function load() {
 	loading.value = true
 	try {
 		const res: any = await request.get(`/admin/channels/${props.channelId}/protocols`)
-		const data = res?.data ?? {}
+		// 拦截器返回完整 axios response：载荷在 res.data.data。写成 res?.data 拿到的是信封，
+		// protocol_endpoints 恒为 undefined → 面板永远显示「一个端点都没配」，
+		// 此时点保存会把已有端点配置整表覆盖成空
+		const data = payloadOf(res)
 		allowed.value = data.allowed !== false
 		// 分层准入：端点全类型可配；默认主协议仅白名单类型（后端 default_protocol_allowed）
 		defaultProtocolAllowed.value = data.default_protocol_allowed !== false
@@ -249,7 +253,7 @@ async function probeOne(key: string) {
 	probing.value = key
 	try {
 		const res: any = await request.post(`/admin/channels/${props.channelId}/endpoint_probe`, { protocols: [key] })
-		const data = res?.data ?? {}
+		const data = payloadOf(res)
 		if (data.message) {
 			Message.warning(data.message)
 			return
@@ -266,7 +270,7 @@ async function probeAll() {
 	probingAll.value = true
 	try {
 		const res: any = await request.post(`/admin/channels/${props.channelId}/endpoint_probe`, {})
-		const data = res?.data ?? {}
+		const data = payloadOf(res)
 		if (data.message) {
 			Message.warning(data.message)
 			return
@@ -332,7 +336,7 @@ async function save() {
 			default_protocol: defaultProtocol.value,
 			protocol_endpoints: endpoints,
 		})
-		warnings.value = res?.data?.warnings ?? []
+		warnings.value = payloadOf(res).warnings ?? []
 		Message.success('端点配置已保存（调度目录已刷新）')
 		await load()
 	} catch {

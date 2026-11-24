@@ -442,16 +442,19 @@ async function probeModels() {
 			const i = cursor++
 			const k = items[i]
 			const keyName = k.name.trim() || `分组${i + 1}`
-				try {
-					// use_proxy 必须随探测传入：渠道尚未创建，后端读不到其 settings，
-					// 不传则创建前探测恒为直连（国内访问官方域名会失败）
-					const res: any = await request.post('/admin/channels/probe_models', {
-						type: form.type,
-						base_url: form.base_url,
-						api_key: k.api_key.trim(),
-						use_proxy: form.use_proxy,
-					})
-				const d = res?.data ?? {}
+			try {
+				// use_proxy 必须随探测传入：渠道尚未创建，后端读不到其 settings，
+				// 不传则创建前探测恒为直连（国内访问官方域名会失败）
+				const res: any = await request.post('/admin/channels/probe_models', {
+					type: form.type,
+					base_url: form.base_url,
+					api_key: k.api_key.trim(),
+					use_proxy: form.use_proxy,
+				})
+				// 拦截器返回完整 axios response：载荷在 res.data.data（见 useChannelKeys.payloadOf）。
+				// 写成 res?.data 拿到的是信封 {code,message,data}，d.list 恒为 undefined
+				// → 每组都渲染成「0 个模型」，上游明明返回了列表
+				const d = payloadOf(res)
 				results[i] = {
 					keyName,
 					list: Array.isArray(d.list) ? d.list : [],
@@ -491,7 +494,9 @@ async function submit() {
 		}))
 		const { keys: _keys, ...rest } = form
 		const res: any = await request.post('/admin/channels', { ...rest, keys })
-		const id = res?.data?.id ?? res?.id
+		// 同上的信封取值：写成 res?.data?.id 恒为 undefined → 探测结果永远不导入，
+		// 渠道建出来但一个模型都没有（模型预览页还显示着 N 个模型，落差更迷惑）
+		const id = payloadOf(res).id as number | undefined
 		Message.success(`渠道已创建（${keys.length} 个 Key）`)
 		if (id && totalModels.value > 0) {
 			await importModels(id)

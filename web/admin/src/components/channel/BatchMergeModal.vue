@@ -104,6 +104,7 @@ import { Message, Modal } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { buildMergeCandidates, type MergeCandidate } from '@/utils/modelAlias'
+import { payloadOf } from '@/composables/useChannelKeys'
 
 const props = defineProps<{
 	visible: boolean
@@ -229,7 +230,9 @@ async function submit() {
 	submitting.value = true
 	try {
 		const res: any = await request.post(`/admin/channels/${props.channelId}/models/merge`, { items })
-		const results: any[] = res?.data?.results ?? []
+		// 拦截器返回完整 axios response：载荷在 res.data.data，少取一层会让 results 恒为空数组
+		// → 明明全部归并成功却一条成功提示都不弹，失败项也永远不会被汇总
+		const results: any[] = payloadOf(res).results ?? []
 		const failures = results.filter(r => r.error)
 		const okCount = results.length - failures.length
 		if (okCount > 0) Message.success(`已归并 ${okCount} 项模型名`)
