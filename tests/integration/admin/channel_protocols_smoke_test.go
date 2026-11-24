@@ -132,4 +132,47 @@ func TestChannelProtocolsSmoke(t *testing.T) {
 	if cleared.DefaultProtocol != "" || len(cleared.ProtocolEndpoints) != 0 {
 		t.Errorf("清空后仍有协议配置：%q %v", cleared.DefaultProtocol, cleared.ProtocolEndpoints)
 	}
+
+	// ── 6. 准入按字段分层：非白名单类型（DeepSeek=8）端点可存、带主协议被拒 ──
+	// 收编迁移给全部渠道类型写了端点，若端点也设白名单，这些渠道会落入
+	// 「端点已生效但面板保存被拒」的矛盾（见迁移 000036）
+	dsResp := client.Post("/api/admin/channels", map[string]any{
+		"name":     fmt.Sprintf("协议冒烟渠道DS %s", suffix),
+		"type":     8,
+		"api_key":  "sk-smoke-ds-" + suffix,
+		"base_url": "https://api.deepseek.com",
+	})
+	dsResp.AssertSuccess(t)
+	dsID := dsResp.GetID(t)
+	defer client.Delete(fmt.Sprintf("/api/admin/channels/%d", dsID))
+
+	dsGet := client.Get(fmt.Sprintf("/api/admin/channels/%d/protocols", dsID), nil)
+	dsGet.AssertSuccess(t)
+	var dsMeta struct {
+		Allowed                bool `json:"allowed"`
+		DefaultProtocolAllowed bool `json:"default_protocol_allowed"`
+	}
+	dsGet.DecodeData(t, &dsMeta)
+	if !dsMeta.Allowed {
+		t.Errorf("非白名单类型应允许配置端点（allowed 应为 true）")
+	}
+	if dsMeta.DefaultProtocolAllowed {
+		t.Errorf("DeepSeek 不在 default_protocol 白名单内，default_protocol_allowed 应为 false")
+	}
+
+	// 仅端点：应成功
+	dsSet := client.Put(fmt.Sprintf("/api/admin/channels/%d/protocols", dsID), map[string]any{
+		"protocol_endpoints": map[string]any{
+			"responses": map[string]any{"mode": "default", "auth": "bearer"},
+		},
+	})
+	dsSet.AssertSuccess(t)
+	// 带主协议：应被拒（防短路其原生格式推导）
+	dsBad := client.Put(fmt.Sprintf("/api/admin/channels/%d/protocols", dsID), map[string]any{
+		"default_protocol":   "openai_chat",
+		"protocol_endpoints": map[string]any{"openai_chat": map[string]any{"mode": "default"}},
+	})
+	if dsBad.Code == 0 {
+		t.Errorf("非白名单类型配置 default_protocol 应被拒绝")
+	}
 }

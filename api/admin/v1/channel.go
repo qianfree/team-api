@@ -288,8 +288,8 @@ type ChannelModelMergeItem struct {
 // 全过程单事务，避免「abilities 已改名、key_models 未改」导致子集校验失败、模型短暂不可用。
 type ChannelModelMergeReq struct {
 	g.Meta    `path:"/channels/{channel_id}/models/merge" method:"post" mime:"json" tags:"管理后台-渠道" summary:"归并渠道模型名"`
-	ChannelID int64                  `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
-	KeyID     int64                  `json:"key_id" d:"0" dc:"仅归并指定 Key 的绑定；0=全部 Key"`
+	ChannelID int64                   `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	KeyID     int64                   `json:"key_id" d:"0" dc:"仅归并指定 Key 的绑定；0=全部 Key"`
 	Items     []ChannelModelMergeItem `json:"items" v:"required|min-length:1#请选择要归并的模型" dc:"归并项"`
 }
 
@@ -297,9 +297,9 @@ type ChannelModelMergeReq struct {
 type ChannelModelMergeItemResult struct {
 	FromModel    string `json:"from_model"`
 	ToModel      string `json:"to_model"`
-	MovedKeys    int    `json:"moved_keys"`     // 改指向的绑定数
-	MergedDup    int    `json:"merged_dup"`     // 与同 Key 已有目标绑定重复而被合并的数量
-	AliasRemoved bool   `json:"alias_removed"`  // FromModel 已无引用并从 abilities 删除
+	MovedKeys    int    `json:"moved_keys"`      // 改指向的绑定数
+	MergedDup    int    `json:"merged_dup"`      // 与同 Key 已有目标绑定重复而被合并的数量
+	AliasRemoved bool   `json:"alias_removed"`   // FromModel 已无引用并从 abilities 删除
 	Error        string `json:"error,omitempty"` // 单项失败原因（其余项继续）
 }
 
@@ -333,7 +333,7 @@ type ChannelModelProtocolItem struct {
 // 「某个不知道协议字段的老调用方」顺手清零。逐条覆盖把影响面限制在被改的那几个模型上。
 type ChannelModelProtocolsSetReq struct {
 	g.Meta     `path:"/channels/{channel_id}/model_protocols" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置模型协议配置"`
-	ChannelID  int64                     `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	ChannelID  int64                      `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
 	ModelItems []ChannelModelProtocolItem `json:"items" v:"required|min-length:1#请选择要设置的模型" dc:"逐模型的协议配置"`
 }
 
@@ -357,8 +357,12 @@ type ChannelProtocolsGetRes struct {
 	DefaultProtocol string `json:"default_protocol"`
 	// ProtocolEndpoints 已配置的协议端点（key 为 openai_chat/claude_messages/gemini/responses/embeddings）
 	ProtocolEndpoints map[string]ProtocolEndpointItem `json:"protocol_endpoints"`
-	// Allowed 该渠道类型是否允许配置（白名单：OpenAI 兼容 / New API / Sub2API）
+	// Allowed 该渠道类型是否允许配置协议端点（全部类型均允许；保留字段兼容前端）
 	Allowed bool `json:"allowed"`
+	// DefaultProtocolAllowed 该渠道类型是否允许配置渠道默认主协议
+	//（白名单：OpenAI 兼容 / New API / Sub2API）。false 时前端应禁用「默认协议」下拉，
+	// 但端点仍可编辑——准入按字段分层
+	DefaultProtocolAllowed bool `json:"default_protocol_allowed"`
 }
 
 // ChannelProtocolsSetReq 全量替换渠道的模型级协议配置
@@ -367,8 +371,8 @@ type ChannelProtocolsGetRes struct {
 // 也不会因为漏传某个 key 而留下半截配置。
 type ChannelProtocolsSetReq struct {
 	g.Meta            `path:"/channels/{channel_id}/protocols" method:"put" mime:"json" tags:"管理后台-渠道" summary:"设置渠道协议端点"`
-	ChannelID         int64                            `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
-	DefaultProtocol   string                           `json:"default_protocol" dc:"渠道默认主协议；空=未启用新裁决链（走存量逻辑）"`
+	ChannelID         int64                           `json:"channel_id" in:"path" v:"required" dc:"渠道ID"`
+	DefaultProtocol   string                          `json:"default_protocol" dc:"渠道默认主协议；空=未启用新裁决链（走存量逻辑）"`
 	ProtocolEndpoints map[string]ProtocolEndpointItem `json:"protocol_endpoints" dc:"协议端点全量配置"`
 }
 
@@ -542,7 +546,7 @@ type ChannelKeyTrendReq struct {
 
 type ChannelKeyTrendRes struct {
 	// BucketMinutes 聚合粒度（随时长自动选择，前端据此显示横轴刻度）
-	BucketMinutes int `json:"bucket_minutes"`
+	BucketMinutes int              `json:"bucket_minutes"`
 	Series        []KeyTrendSeries `json:"series"`
 }
 

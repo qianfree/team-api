@@ -204,9 +204,6 @@ export const protocolAuthOptions = [
   { label: 'x-goog-api-key', value: 'x-goog-api-key' },
 ]
 
-// 允许配置模型级协议的渠道类型（与后端 protocolConfigAllowedTypes 一致）
-export const protocolConfigAllowedTypes = [1, 41, 42]
-
-export function isProtocolConfigAllowed(channelType: number): boolean {
-  return protocolConfigAllowedTypes.includes(channelType)
-}
+// 协议配置准入按字段分层，由后端判定、面板只消费其结果（不在前端维护白名单，避免两处漂移）：
+//   protocol_endpoints  → 全部渠道类型可配（GET /protocols 的 allowed）
+//   default_protocol    → 仅 OpenAI 兼容 / New API / Sub2API（GET /protocols 的 default_protocol_allowed）

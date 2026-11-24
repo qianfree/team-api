@@ -9,19 +9,30 @@ import (
 	"github.com/qianfree/team-api/relay/constant"
 )
 
-// protocolConfigAllowedTypes 允许配置 default_protocol/protocol_endpoints 的渠道类型白名单：
-// MainProtocol 短路存量原生格式推导（Vertex 双协议 / 六家 Claude 端点 / multinative 桥），
-// 这些类型配置后行为不可预期，禁用。openai 兼容中转类（1/41/42）是本机制的目标场景。
-var protocolConfigAllowedTypes = map[int]bool{
+// defaultProtocolAllowedTypes 允许配置 default_protocol 的渠道类型白名单。
+//
+// 准入按字段分层：
+//   - default_protocol 会经裁决②的 MainProtocol 短路存量原生格式推导（Vertex 按模型名
+//     二分、六家 Claude 兼容端点、multinative 桥），这些类型配置后行为不可预期 → 限 1/41/42；
+//   - protocol_endpoints 只是「路径可用」，必须模型显式声明 native_protocols 才会生效
+//     （裁决①），不触碰主协议推导 → 对全部渠道类型放开。收编派生（迁移 000034 规则 6a/6c）
+//     覆盖全部渠道类型，若端点也设白名单，非白名单渠道会落入「端点已生效但面板保存被拒」的矛盾。
+var defaultProtocolAllowedTypes = map[int]bool{
 	int(constant.ProviderOpenAI):  true,
 	int(constant.ProviderNewAPI):  true,
 	int(constant.ProviderSub2API): true,
 }
 
-// ProtocolConfigAllowed 该渠道类型是否允许配置模型级协议（default_protocol / protocol_endpoints）。
-// 管理后台据此决定端点面板是可用还是只读提示。
+// ProtocolConfigAllowed 该渠道类型是否允许配置协议端点（protocol_endpoints）。
+// 全部类型均允许（见 defaultProtocolAllowedTypes 的分层说明）。
 func ProtocolConfigAllowed(channelType int) bool {
-	return protocolConfigAllowedTypes[channelType]
+	return true
+}
+
+// DefaultProtocolAllowed 该渠道类型是否允许配置渠道默认主协议（default_protocol）。
+// 管理后台据此决定端点面板的「默认协议」下拉是否可用。
+func DefaultProtocolAllowed(channelType int) bool {
+	return defaultProtocolAllowedTypes[channelType]
 }
 
 // ValidateProtocolSettings 校验渠道 settings 中的模型级协议配置。
@@ -31,8 +42,9 @@ func ValidateProtocolSettings(channelType int, s ChannelSettings) error {
 	if !adopted {
 		return nil
 	}
-	if !protocolConfigAllowedTypes[channelType] {
-		return fmt.Errorf("该渠道类型（%d）不支持配置模型级协议（当前支持 OpenAI 兼容 / New API / Sub2API）", channelType)
+	// 类型准入只针对 default_protocol（见 defaultProtocolAllowedTypes）
+	if s.DefaultProtocol != "" && !defaultProtocolAllowedTypes[channelType] {
+		return fmt.Errorf("该渠道类型（%d）不支持配置默认主协议（仅 OpenAI 兼容 / New API / Sub2API）；可配置协议端点", channelType)
 	}
 	if s.DefaultProtocol != "" {
 		if !isChatProtocolKey(s.DefaultProtocol) {

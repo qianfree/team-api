@@ -27,15 +27,30 @@
 						<template #content>
 							<div style="line-height: 1.8; max-width: 320px;">
 								未声明原生协议的模型，请求一律转换成这个协议发出。<br>
-								留空 = 不启用新裁决链，按渠道类型走存量逻辑（新渠道不要留空）。
+								留空 = 不启用主协议裁决，按渠道类型走存量格式推导（新渠道不要留空）。
 							</div>
 						</template>
 						<IconQuestionCircle class="cursor-help" />
 					</ATooltip>
 				</div>
-				<ASelect v-model="defaultProtocol" size="small" style="width: 200px;" :options="defaultProtocolOptions" />
+				<ASelect
+					v-model="defaultProtocol"
+					size="small"
+					style="width: 200px;"
+					:options="defaultProtocolOptions"
+					:disabled="!defaultProtocolAllowed"
+				/>
 				<span class="hint-text">{{ defaultProtocolHint }}</span>
 			</div>
+
+			<!-- 准入按字段分层：default_protocol 会短路原生格式推导（Vertex 按模型名二分、
+			     六家 Claude 兼容端点等），仅限 OpenAI 兼容 / New API / Sub2API；协议端点只是
+			     「路径可用」，须模型显式声明才生效，对全部类型开放 -->
+			<AAlert v-if="!defaultProtocolAllowed" type="info" :show-icon="true" style="margin-bottom: 12px;">
+				「默认主协议」仅 OpenAI 兼容 / New API / Sub2API 渠道可配置——{{ channelTypeName }}
+				渠道的请求格式由其原生推导决定，强行指定会让协议判定短路、请求与响应两侧错配。
+				下方协议端点仍可配置，但只在模型显式勾选了对应原生协议时才生效。
+			</AAlert>
 
 			<div class="endpoint-grid">
 				<div class="grid-head">启用</div>
@@ -156,6 +171,9 @@ const results = ref<Record<string, { success: boolean; error?: string }>>({})
 
 const channelTypeName = computed(() => providerTypeName[props.channelType] || `type ${props.channelType}`)
 
+/** 默认主协议是否可配：仅 OpenAI 兼容 / New API / Sub2API（后端 default_protocol_allowed） */
+const defaultProtocolAllowed = ref(true)
+
 /** 只允许把「已启用」的对话族协议设为主协议，避免出现指向空端点的配置 */
 const defaultProtocolOptions = computed(() => {
 	const opts = [{ label: '未设置（走存量逻辑）', value: '' }]
@@ -196,6 +214,8 @@ async function load() {
 		const res: any = await request.get(`/admin/channels/${props.channelId}/protocols`)
 		const data = res?.data ?? {}
 		allowed.value = data.allowed !== false
+		// 分层准入：端点全类型可配；默认主协议仅白名单类型（后端 default_protocol_allowed）
+		defaultProtocolAllowed.value = data.default_protocol_allowed !== false
 		defaultProtocol.value = data.default_protocol || ''
 		rows.value = buildRows(data.protocol_endpoints || {}, defaultProtocol.value)
 	} catch {

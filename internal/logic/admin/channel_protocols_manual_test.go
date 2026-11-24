@@ -8,6 +8,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
@@ -117,15 +118,35 @@ func TestChannelProtocols_ReadWrite(t *testing.T) {
 		t.Errorf("default_protocol 指向未配置的端点时必须报错")
 	}
 
-	// 类型白名单：claude 原生类型（14）不允许
+	// 类型准入按字段分层：claude 原生类型（14）不在 default_protocol 白名单内
 	if _, err = g.DB().Exec(ctx, `UPDATE chn_channels SET type=14 WHERE id=?`, protocolTestChannelID); err != nil {
 		t.Fatalf("switch type: %v", err)
 	}
+	// 仅端点：允许（收编迁移给全部渠道类型写端点，端点须模型显式声明才生效）
 	if _, err = s.ChannelProtocolsSet(ctx, &v1.ChannelProtocolsSetReq{
 		ChannelID:         protocolTestChannelID,
+		ProtocolEndpoints: map[string]v1.ProtocolEndpointItem{"responses": {Mode: "default", Auth: "bearer"}},
+	}); err != nil {
+		t.Errorf("非白名单类型（14）仅配置端点应允许，实际报错: %v", err)
+	}
+	if raw := settingsRaw(t); !strings.Contains(raw, `"responses"`) {
+		t.Errorf("端点未落库: %s", raw)
+	}
+	// 带主协议：拒绝（default_protocol 会短路其原生格式推导）
+	if _, err = s.ChannelProtocolsSet(ctx, &v1.ChannelProtocolsSetReq{
+		ChannelID:         protocolTestChannelID,
+		DefaultProtocol:   "openai_chat",
 		ProtocolEndpoints: map[string]v1.ProtocolEndpointItem{"openai_chat": {Mode: "default"}},
 	}); err == nil {
-		t.Errorf("非白名单类型（14）必须拒绝配置")
+		t.Errorf("非白名单类型（14）配置 default_protocol 必须拒绝")
+	}
+	// GET 暴露分层标记
+	got2, err := s.ChannelProtocolsGet(ctx, &v1.ChannelProtocolsGetReq{ChannelID: protocolTestChannelID})
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if !got2.Allowed || got2.DefaultProtocolAllowed {
+		t.Errorf("分层标记错误: allowed=%v default_protocol_allowed=%v", got2.Allowed, got2.DefaultProtocolAllowed)
 	}
 }
 

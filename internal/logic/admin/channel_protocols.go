@@ -53,9 +53,10 @@ func (s *sAdmin) ChannelProtocolsGet(ctx context.Context, req *v1.ChannelProtoco
 	}
 	settings := relay.ParseChannelSettings(ch.Settings)
 	res := &v1.ChannelProtocolsGetRes{
-		DefaultProtocol:   settings.DefaultProtocol,
-		ProtocolEndpoints: make(map[string]v1.ProtocolEndpointItem, len(settings.ProtocolEndpoints)),
-		Allowed:           rcommon.ProtocolConfigAllowed(ch.Type),
+		DefaultProtocol:        settings.DefaultProtocol,
+		ProtocolEndpoints:      make(map[string]v1.ProtocolEndpointItem, len(settings.ProtocolEndpoints)),
+		Allowed:                rcommon.ProtocolConfigAllowed(ch.Type),
+		DefaultProtocolAllowed: rcommon.DefaultProtocolAllowed(ch.Type),
 	}
 	for key, ep := range settings.ProtocolEndpoints {
 		res.ProtocolEndpoints[key] = v1.ProtocolEndpointItem{Mode: ep.Mode, Value: ep.Value, Auth: ep.Auth}
@@ -69,8 +70,10 @@ func (s *sAdmin) ChannelProtocolsSet(ctx context.Context, req *v1.ChannelProtoco
 	if err != nil {
 		return nil, err
 	}
+	// 类型准入按字段分层：端点对全部类型开放，default_protocol 的类型限制由
+	// ValidateProtocolSettings 判定（非白名单类型带主协议才报错）
 	if !rcommon.ProtocolConfigAllowed(ch.Type) {
-		return nil, common.NewBusinessError(400, "该渠道类型不支持配置模型级协议（仅 OpenAI 兼容 / New API / Sub2API）")
+		return nil, common.NewBusinessError(400, "该渠道类型不支持配置协议端点")
 	}
 
 	// 读旧值只是为了保留其它 settings 字段（timeout / 代理 / 调试开关等），
