@@ -979,9 +979,13 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 		if req.MergeMode {
 			// 合并导入：ON CONFLICT (channel_id, model_name) 只更新映射名（传入非空时）
 			for _, ab := range req.Abilities {
+				// 新行一律 enabled=false（未上架）：导入只记录「上游有这个模型」这一事实，
+				// 上架是运营的独立决策，须在模型目录里定价后再开。此前硬编码 true，
+				// 导致点一次「拉取模型」就把几十个没有定价的模型直接对外上架
+				//（未定价模型的请求会被计费预扣拒绝）。
 				if _, err := g.DB().Exec(ctx,
 					`INSERT INTO chn_abilities (channel_id, model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, upstream_protocol, native_protocols, created_at, updated_at)
-					 VALUES (?, ?, ?, true, 1.0, false, false, ?, ?::jsonb, now(), now())
+					 VALUES (?, ?, ?, false, 1.0, false, false, ?, ?::jsonb, now(), now())
 					 ON CONFLICT (channel_id, model_name) DO UPDATE SET
 					   upstream_model = CASE WHEN EXCLUDED.upstream_model <> '' THEN EXCLUDED.upstream_model ELSE chn_abilities.upstream_model END,
 					   upstream_protocol = CASE WHEN EXCLUDED.upstream_protocol <> '' THEN EXCLUDED.upstream_protocol ELSE chn_abilities.upstream_protocol END,
