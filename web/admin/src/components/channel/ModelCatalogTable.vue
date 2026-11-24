@@ -80,6 +80,22 @@
 				<span v-else class="text-xs" style="color: var(--color-text-3);">—</span>
 			</template>
 
+			<template #protocol="{ record }">
+				<div class="proto-cell">
+					<ATag v-if="record.upstream_protocol" size="small" color="arcoblue">
+						主 {{ protocolLabel[record.upstream_protocol] || record.upstream_protocol }}
+					</ATag>
+					<ATag v-else size="small">继承默认</ATag>
+					<ATag
+						v-for="n in record.native_protocols || []"
+						:key="n"
+						size="small"
+						color="green"
+					>{{ protocolLabel[n] || n }}</ATag>
+					<AButton type="text" size="mini" class="model-merge" @click="emit('protocol', record)">配置</AButton>
+				</div>
+			</template>
+
 			<template #cost="{ record }">
 				<AInputNumber
 					:model-value="record.cost_ratio ?? 1"
@@ -146,7 +162,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TableColumnData } from '@arco-design/web-vue'
-import { keyDotColor, keySourceLabel } from '@/constants/channel'
+import { keyDotColor, keySourceLabel, protocolLabel } from '@/constants/channel'
 import { buildMergeCandidates } from '@/utils/modelAlias'
 import type { ChannelKeysStore, ModelSource } from '@/composables/useChannelKeys'
 
@@ -161,6 +177,7 @@ const emit = defineEmits<{
 	(e: 'test', modelName: string): void
 	(e: 'remove', record: any): void
 	(e: 'merge', record: any): void
+	(e: 'protocol', record: any): void
 	(e: 'batchMerge'): void
 	(e: 'gotoList', modelName?: string): void
 }>()
@@ -199,13 +216,14 @@ const rows = computed(() => {
 })
 
 const columns: TableColumnData[] = [
-	{ title: '平台模型', dataIndex: 'model_name', slotName: 'model', width: 280 },
-	{ title: '来源', slotName: 'sources', width: 150 },
+	{ title: '平台模型', dataIndex: 'model_name', slotName: 'model', width: 240 },
+	{ title: '来源', slotName: 'sources', width: 130 },
+	{ title: '协议', slotName: 'protocol', width: 210 },
 	{ title: '成本比例', slotName: 'cost', width: 120 },
-	{ title: '上游模型名', slotName: 'upstream', width: 200 },
+	{ title: '上游模型名', slotName: 'upstream', width: 180 },
 	{ title: '上架', slotName: 'enabled', width: 70 },
-	{ title: '状态', slotName: 'status', width: 110 },
-	{ title: '操作', slotName: 'ops', width: 130, fixed: 'right' },
+	{ title: '状态', slotName: 'status', width: 100 },
+	{ title: '操作', slotName: 'ops', width: 110, fixed: 'right' },
 ]
 
 function sourcesOf(modelName: string): ModelSource[] {
@@ -274,6 +292,12 @@ function onCostChange(record: any, value: any) {
 }
 .model-merge:hover {
 	color: rgb(var(--primary-6));
+}
+.proto-cell {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
 }
 .src-group {
 	display: inline-flex;

@@ -127,10 +127,86 @@ export const keySourceColor: Record<string, string> = {
 }
 
 // 协议展示名：key_models.upstream_protocol 与渠道 settings.default_protocol 共用。
-// 一期后端只存储不消费，前端仅做展示，避免出现原始字段名。
 export const protocolLabel: Record<string, string> = {
   openai_chat: 'chat',
   claude_messages: 'messages',
   gemini: 'gemini',
   responses: 'responses',
+  embeddings: 'embeddings',
+}
+
+// === 协议端点（二期 P2）===
+
+export interface ProtocolMeta {
+  key: string
+  label: string
+  /** default 模式实际会打到的路径（面板「默认」状态用灰字展示，避免运营猜） */
+  defaultPath: string
+  /** 是否参与协议裁决（对话族）；embeddings 目前只作地址预留 */
+  adjudicated: boolean
+  /** 该协议的原生鉴权习惯，作为「沿用渠道」的实际效果提示 */
+  nativeAuth: string
+  desc: string
+}
+
+// 顺序即面板行顺序，与后端 protocolPanelOrder 一致
+export const protocolMetas: ProtocolMeta[] = [
+  {
+    key: 'openai_chat',
+    label: 'chat-completions',
+    defaultPath: '/v1/chat/completions',
+    adjudicated: true,
+    nativeAuth: 'Bearer',
+    desc: '对话默认通道：未声明原生协议的模型一律转到这里',
+  },
+  {
+    key: 'claude_messages',
+    label: 'messages',
+    defaultPath: '/v1/messages',
+    adjudicated: true,
+    nativeAuth: 'x-api-key + anthropic-version',
+    desc: 'Claude Code 等客户端的原生通道',
+  },
+  {
+    key: 'gemini',
+    label: 'gemini',
+    defaultPath: '/v1beta/models/{model}:{method}',
+    adjudicated: true,
+    nativeAuth: 'x-goog-api-key',
+    desc: 'Gemini 原生通道；自定义地址必须含 {model}',
+  },
+  {
+    key: 'responses',
+    label: 'responses',
+    defaultPath: '/v1/responses',
+    adjudicated: true,
+    nativeAuth: 'Bearer',
+    desc: 'Codex 类客户端；未配置时带 previous_response_id 的请求会直接失败',
+  },
+  {
+    key: 'embeddings',
+    label: 'embeddings',
+    defaultPath: '/v1/embeddings',
+    adjudicated: false,
+    nativeAuth: 'Bearer',
+    desc: '非对话模式不进裁决链，此处仅作地址预留（暂不生效）',
+  },
+]
+
+export const protocolMetaMap: Record<string, ProtocolMeta> = {}
+protocolMetas.forEach(m => { protocolMetaMap[m.key] = m })
+
+// 鉴权选项：空 = 沿用渠道类型默认
+export const protocolAuthOptions = [
+  { label: '沿用渠道', value: '' },
+  { label: 'Bearer', value: 'bearer' },
+  { label: 'x-api-key', value: 'x-api-key' },
+  { label: 'x-goog-api-key', value: 'x-goog-api-key' },
+]
+
+// 允许配置模型级协议的渠道类型（与后端 protocolConfigAllowedTypes 一致）
+export const protocolConfigAllowedTypes = [1, 41, 42]
+
+export function isProtocolConfigAllowed(channelType: number): boolean {
+  return protocolConfigAllowedTypes.includes(channelType)
 }

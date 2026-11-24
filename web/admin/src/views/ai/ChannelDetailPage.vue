@@ -10,8 +10,10 @@ import ChannelKeysPanel from './ChannelKeysPanel.vue'
 import ModelCatalogTable from '@/components/channel/ModelCatalogTable.vue'
 import MergeModelModal from '@/components/channel/MergeModelModal.vue'
 import BatchMergeModal from '@/components/channel/BatchMergeModal.vue'
+import EndpointSettingsPanel from '@/components/channel/EndpointSettingsPanel.vue'
+import ModelProtocolModal from '@/components/channel/ModelProtocolModal.vue'
 import { useChannelKeys } from '@/composables/useChannelKeys'
-import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, filterProviderOption, baseURLTypeOptions, keyDotColor } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
 
@@ -655,6 +657,10 @@ async function handleAddAbility(done: (closed: boolean) => void) {
 const trendLoading = ref(false)
 const trendData = ref<any[]>([])
 const trendHours = ref(24)
+// 维度：channel = 健康分快照（渠道级）；key = 用量日志按 Key 聚合（渠道级快照没有 Key 维度）
+const trendDim = ref<'channel' | 'key'>('channel')
+const keyTrendSeries = ref<any[]>([])
+const keyTrendBucketMinutes = ref(0)
 let trendChart: echarts.ECharts | null = null
 let resizeTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -717,7 +723,75 @@ function renderTrendChart() {
 
 function handleTrendHoursChange(val: string | number | boolean) {
   trendHours.value = Number(val)
-  fetchHealthTrend()
+  if (trendDim.value === 'key') fetchKeyTrend()
+  else fetchHealthTrend()
+}
+
+function handleTrendDimChange(val: string | number | boolean) {
+  trendDim.value = String(val) === 'key' ? 'key' : 'channel'
+  // 切换维度必须清空旧图：两张图的轴与序列数量都不同，直接 setOption 会残留上一个维度的序列
+  trendChart?.clear()
+  if (trendDim.value === 'key') fetchKeyTrend()
+  else fetchHealthTrend()
+}
+
+function successRateOf(s: any): string {
+  if (!s?.total) return '0'
+  return (Math.round((s.success / s.total) * 1000) / 10).toFixed(1)
+}
+
+async function fetchKeyTrend() {
+  trendLoading.value = true
+  try {
+    const res: any = await request.get(`/admin/channels/${channelId}/key_trend`, { params: { hours: trendHours.value } })
+    const data = res.data?.data || res.data || {}
+    keyTrendSeries.value = Array.isArray(data.series) ? data.series : []
+    keyTrendBucketMinutes.value = Number(data.bucket_minutes) || 0
+    nextTick(() => renderKeyTrendChart())
+  } catch {
+    keyTrendSeries.value = []
+  } finally {
+    trendLoading.value = false
+  }
+}
+
+function renderKeyTrendChart() {
+  const el = document.getElementById('health-trend-chart')
+  if (!el) return
+  if (!trendChart) trendChart = echarts.init(el)
+  if (keyTrendSeries.value.length === 0) {
+    trendChart.clear()
+    return
+  }
+  // 各 Key 的桶边界一致：取并集排序即可，缺失点用 null 断开（connectNulls 连上避免碎线）
+  const buckets = [...new Set(keyTrendSeries.value.flatMap((s: any) => s.points.map((p: any) => p.bucket_at)))].sort() as string[]
+  const label = (t: string) => {
+    // 后端给的是本地时间串，按桶粒度决定显示到分还是到小时
+    return keyTrendBucketMinutes.value >= 60 ? t.slice(11, 16) : t.slice(5, 16).replace('T', ' ')
+  }
+  trendChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      valueFormatter: (v: any) => (v === null || v === undefined ? '无数据' : `${v}%`),
+    },
+    legend: { type: 'scroll', bottom: 0 },
+    grid: { left: 50, right: 24, top: 30, bottom: 60 },
+    xAxis: { type: 'category', data: buckets.map(label), axisLabel: { fontSize: 11 } },
+    yAxis: { type: 'value', name: '成功率 %', min: 0, max: 100, splitLine: { show: false } },
+    series: keyTrendSeries.value.map((s: any, i: number) => ({
+      name: s.key_name,
+      type: 'line',
+      smooth: true,
+      showSymbol: false,
+      connectNulls: true,
+      emphasis: { focus: 'series' },
+      itemStyle: { color: keyDotColor(i) },
+      data: buckets.map((b: string) => {
+        const p = s.points.find((x: any) => x.bucket_at === b)
+        return p ? p.success_rate : null
+      }),
+    })),
+  }, true)
 }
 
 // === Tab 4: Debug Logs（渠道调试日志） ===
@@ -729,10 +803,20 @@ const debugTotal = ref(0)
 const debugFilter = reactive({
   request_id: '',
   model_name: '',
+  key_id: undefined as number | undefined,
   only_error: false,
   dateRange: undefined as string[] | undefined,
 })
 const debugStats = ref<{ total: number; total_bytes: number; oldest_at: string } | null>(null)
+
+// 渠道 Key 筛选项与名称：复用 Key 面板的数据源（同一实例），避免调试日志另发一次请求。
+// 注意与上面的 debugKeyOptions 区分——那个是「租户 API Key」（调试目标过滤）。
+const debugChannelKeyOptions = computed(() =>
+  channelKeysStore.keys.value.map(k => ({ label: `${k.name}（#${k.id}）`, value: k.id })),
+)
+function debugKeyName(id: number): string {
+  return channelKeysStore.keys.value.find(k => k.id === id)?.name || ''
+}
 const debugSwitchLoading = ref(false)
 
 // 详情抽屉
@@ -762,6 +846,7 @@ async function fetchDebugLogs() {
     const params: Record<string, any> = { page: debugPage.value, page_size: debugPageSize }
     if (debugFilter.request_id) params.request_id = debugFilter.request_id
     if (debugFilter.model_name) params.model_name = debugFilter.model_name
+    if (debugFilter.key_id) params.key_id = debugFilter.key_id
     if (debugFilter.only_error) params.only_error = true
     if (debugFilter.dateRange && debugFilter.dateRange.length === 2) {
       params.start_date = debugFilter.dateRange[0]
@@ -788,6 +873,7 @@ function handleDebugFilter() {
 function resetDebugFilter() {
   debugFilter.request_id = ''
   debugFilter.model_name = ''
+  debugFilter.key_id = undefined
   debugFilter.only_error = false
   debugFilter.dateRange = undefined
   debugPage.value = 1
@@ -1101,6 +1187,16 @@ const debugColumns: TableColumnData[] = [
   { title: '时间', dataIndex: 'created_at', width: 165, render: ({ record }) => h('span', { style: 'font-size:12px' }, String(record.created_at || '').replace('T', ' ').slice(0, 19)) },
   { title: '模型', dataIndex: 'model_name', width: 160, ellipsis: true, tooltip: true },
   {
+    title: '渠道 Key', dataIndex: 'channel_key_id', width: 130, ellipsis: true, tooltip: true,
+    // 0 = 未归因：改造前的存量记录，或该渠道没有 Key 快照（单 Key 时代）
+    render: ({ record }) => {
+      const id = Number(record.channel_key_id || 0)
+      if (!id) return h('span', { style: 'color: var(--color-text-4); font-size: 12px' }, '未归因')
+      const name = debugKeyName(id)
+      return h('span', { style: 'font-size: 12px' }, name ? `${name}（#${id}）` : `#${id}`)
+    },
+  },
+  {
     title: '尝试', dataIndex: 'retry_index', width: 75,
     render: ({ record }) => h(Tag, {
       color: record.is_final ? 'green' : 'orange', size: 'small',
@@ -1163,8 +1259,15 @@ onBeforeUnmount(() => {
 
 function onTabChange(key: string) {
   if (key === 'catalog' && abilitiesData.value.length === 0) fetchAbilities()
-  if (key === 'health_trend' && trendData.value.length === 0) fetchHealthTrend()
+  if (key === 'health_trend') {
+    if (trendDim.value === 'key') {
+      if (keyTrendSeries.value.length === 0) fetchKeyTrend()
+    } else if (trendData.value.length === 0) {
+      fetchHealthTrend()
+    }
+  }
   if (key === 'debug_logs') {
+    if (channelKeysStore.keys.value.length === 0) void channelKeysStore.loadKeys()
     if (debugLogs.value.length === 0) fetchDebugLogs()
     initDebugTarget()
   }
@@ -1251,6 +1354,20 @@ function openBatchMerge() {
   batchMergeVisible.value = true
 }
 
+// === 模型协议配置（二期 P2）===
+// 只改协议两个字段，不动定价/上架/绑定：所以走独立接口而不是整表 PUT /abilities。
+const protocolVisible = ref(false)
+const protocolModel = ref({ name: '', upstream: '', natives: [] as string[] })
+
+function openProtocolModal(record: any) {
+  protocolModel.value = {
+    name: record.model_name,
+    upstream: record.upstream_protocol || '',
+    natives: Array.isArray(record.native_protocols) ? [...record.native_protocols] : [],
+  }
+  protocolVisible.value = true
+}
+
 /** 从模型目录跳到模型清单：切 Tab 并展开第一个能服务该模型的 Key */
 function onGotoModelList(modelName?: string) {
   activeTab.value = 'models'
@@ -1321,7 +1438,8 @@ function formatHeaders(headers: Record<string, string>): string {
 
     <ASpin :loading="loading" class="w-full">
       <template v-if="detail">
-        <ATabs v-model:active-key="activeTab" @change="onTabChange">
+        <!-- lazyload：端点设置/健康趋势/调试日志都有 onMounted 请求，不 lazy 会一次打满 -->
+        <ATabs v-model:active-key="activeTab" lazy-load @change="onTabChange">
           <!-- Tab 1: 模型清单（按 Key 分组，默认视图） -->
           <!-- 为什么不做「模型 × Key 矩阵勾选」：一个 Key 能否服务某模型由上游分组决定，
                做成可切换的布尔值会让运营以为能「授权」，配了也发不通，只会在调度时 404。 -->
@@ -1428,6 +1546,7 @@ function formatHeaders(headers: Record<string, string>): string {
               @test="openModelTest"
               @remove="onCatalogRemove"
               @merge="onCatalogMerge"
+              @protocol="openProtocolModal"
               @batch-merge="openBatchMerge"
               @goto-list="onGotoModelList"
             />
@@ -1457,10 +1576,23 @@ function formatHeaders(headers: Record<string, string>): string {
             </ACollapse>
           </ATabPane>
 
+          <!-- Tab: 端点设置（渠道级协议端点，二期 P2） -->
+          <ATabPane key="endpoints" title="端点设置">
+            <EndpointSettingsPanel
+              v-if="detail"
+              :channel-id="channelId"
+              :channel-type="detail.type"
+            />
+          </ATabPane>
+
           <!-- Tab 3: Health Trend -->
           <ATabPane key="health_trend" title="健康趋势">
             <ACard :bordered="false" style="padding-bottom: 16px;">
-              <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                <RadioGroup type="button" :model-value="trendDim" @change="handleTrendDimChange">
+                  <Radio value="channel">渠道</Radio>
+                  <Radio value="key">按 Key</Radio>
+                </RadioGroup>
                 <RadioGroup type="button" :model-value="trendHours" @change="handleTrendHoursChange">
                   <Radio :value="1">1h</Radio>
                   <Radio :value="6">6h</Radio>
@@ -1468,8 +1600,22 @@ function formatHeaders(headers: Record<string, string>): string {
                   <Radio :value="72">72h</Radio>
                 </RadioGroup>
               </div>
+
+              <!-- 按 Key 的汇总：图上看趋势，这里看总量与谁在拖后腿 -->
+              <div v-if="trendDim === 'key' && keyTrendSeries.length" class="key-trend-summary">
+                <div v-for="(s, i) in keyTrendSeries" :key="s.key_id" class="kt-chip">
+                  <span class="kt-dot" :style="{ background: keyDotColor(i) }" />
+                  <span class="kt-name">{{ s.key_name }}</span>
+                  <span class="kt-meta">{{ s.total }} 次 · {{ successRateOf(s) }}%</span>
+                </div>
+              </div>
+
               <ASpin :loading="trendLoading" style="width: 100%;">
                 <div id="health-trend-chart" style="width: 100%; height: 400px;"></div>
+                <div v-if="trendDim === 'key' && !trendLoading && !keyTrendSeries.length" class="kt-empty">
+                  该时间窗口内没有用量记录。按 Key 的趋势来自用量日志（`bil_usage_logs`），
+                  只有在请求实际走过后才有数据；新渠道或长时间无流量时这里是空的。
+                </div>
               </ASpin>
             </ACard>
           </ATabPane>
@@ -1580,6 +1726,15 @@ function formatHeaders(headers: Record<string, string>): string {
               <div class="flex items-center flex-wrap mb-3" style="gap: 8px;">
                 <Input v-model="debugFilter.request_id" placeholder="Request ID" size="small" style="width: 200px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <Input v-model="debugFilter.model_name" placeholder="模型名" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
+                <ASelect
+                  v-model="debugFilter.key_id"
+                  :options="debugChannelKeyOptions"
+                  placeholder="渠道 Key"
+                  size="small"
+                  allow-clear
+                  style="width: 150px"
+                  @change="handleDebugFilter"
+                />
                 <DatePicker
                   :model-value="debugFilter.dateRange"
                   range
@@ -1599,7 +1754,7 @@ function formatHeaders(headers: Record<string, string>): string {
                 :data="debugLogs"
                 :loading="debugLoading"
                 :bordered="false"
-                :scroll-x="1380"
+                :scroll-x="1510"
                 size="small"
                 row-key="id"
                 :pagination="{
@@ -1884,6 +2039,16 @@ function formatHeaders(headers: Record<string, string>): string {
       @done="onMerged"
     />
 
+    <!-- 模型协议配置：主协议 + 原生直连集合 -->
+    <ModelProtocolModal
+      v-model:visible="protocolVisible"
+      :channel-id="channelId"
+      :model-name="protocolModel.name"
+      :current-upstream="protocolModel.upstream"
+      :current-natives="protocolModel.natives"
+      @done="fetchAbilities"
+    />
+
     <!-- Debug Log Detail Drawer -->
     <ADrawer v-model:visible="showDebugDetail" title="调试日志详情" :width="880" unmount-on-close>
       <ASpin :loading="debugDetailLoading" style="width: 100%; display: block;">
@@ -2117,4 +2282,34 @@ function formatHeaders(headers: Record<string, string>): string {
 }
 .upstream-item-tag.is-warn { color: var(--color-warning-6); border-color: var(--color-warning-3); }
 .upstream-empty { font-size: 12px; color: var(--color-text-3); padding: 12px 0; text-align: center; }
+
+/* 按 Key 趋势的汇总条：图看趋势，这里看谁的量大、谁在拖后腿 */
+.key-trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.kt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-fill-1);
+  font-size: 12px;
+  line-height: 18px;
+}
+.kt-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.kt-name { color: var(--color-text-1); }
+.kt-meta { color: var(--color-text-3); }
+.kt-empty {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
 </style>
