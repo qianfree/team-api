@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -185,7 +186,9 @@ func (s *sAdmin) ProbeUpstreamModels(ctx context.Context, req *v1.ChannelProbeMo
 	}
 
 	start := time.Now()
-	list, protocol, err := fetchUpstreamModelList(ctx, pt, baseURL, strings.TrimSpace(req.ApiKey), false)
+	// 代理口径与「渠道测试」「创建后拉取模型」一致，取调用方传入值（向导的启用代理开关）；
+	// 此前硬编码 false，国内环境访问官方域名直连不通
+	list, protocol, err := fetchUpstreamModelList(ctx, pt, baseURL, strings.TrimSpace(req.ApiKey), req.UseProxy)
 	elapsed := time.Since(start).Milliseconds()
 	if err != nil {
 		return &v1.ChannelProbeModelsRes{Protocol: protocol, ElapsedMs: elapsed, Error: err.Error()}, nil
@@ -253,8 +256,7 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, protocol, common.NewBadRequestError(fmt.Sprintf(
-			"上游返回 HTTP %d：%s（可手动填写模型名）", resp.StatusCode, truncateStr(strings.TrimSpace(string(raw)), 200)))
+		return nil, protocol, common.NewBadRequestError(upstreamModelsDeniedMessage(resp.StatusCode, raw))
 	}
 
 	list := parseUpstreamModelList(raw)
@@ -263,6 +265,55 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 			"上游未返回可识别的模型列表（可能不支持该接口），请手动填写模型名")
 	}
 	return list, protocol, nil
+}
+
+// upstreamModelsDeniedMessage 把上游对模型列表接口的拒绝翻译成运营可据以行动的提示。
+//
+// 只做「翻译」，不改变探测行为。返回结构固定为：一句话原因 + 下一步怎么办，
+// 上游原始 message 保留在括号里供对照。各状态码的建议来自实测的中转站行为：
+//
+//	401/403  Key 无效，或 Key 所属分组无权调用 /v1/models——中转站普遍按分组授权接口，
+//	         图像/视频等专项分组往往只开放具体生成接口、不开放模型列表（同站点不同 Key 表现不同）
+//	404      地址拼接不上，或该上游（如阿里百炼专属实例）没有标准模型列表接口
+//	429      上游限流，稍后重试
+func upstreamModelsDeniedMessage(statusCode int, body []byte) string {
+	// 上游错误信封里的 message（兼容 OpenAI error.message / 通用 message / error 字符串）
+	var env struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &env)
+	upstreamMsg := strings.TrimSpace(env.Error.Message)
+	if upstreamMsg == "" {
+		upstreamMsg = strings.TrimSpace(env.Message)
+	}
+	if len(upstreamMsg) > 160 {
+		upstreamMsg = upstreamMsg[:160] + "…"
+	}
+
+	var advice string
+	switch {
+	case statusCode == http.StatusUnauthorized:
+		// 401 是 Key 自身的问题（无效/过期），与分组权限无关——别把运营引向分组配置
+		advice = "该 Key 无效或已过期，请检查 Key 是否填对、是否仍有效；也可跳过本步，创建后手动填写模型名"
+	case statusCode == http.StatusForbidden:
+		// 403：Key 认证通过但无权访问——中转站普遍按分组授权接口，专项分组（图像/视频等）
+		// 往往只开放具体生成接口、不开放模型列表（同站点不同 Key 表现不同）
+		advice = "Key 有效但无权调用模型列表接口，通常是该 Key 所属分组未开放此接口（图像/视频等专项分组常见）；可跳过本步，创建后手动填写模型名"
+	case statusCode == http.StatusNotFound:
+		// 不先入为主让运营改地址：实测多数 404 是上游本身没有标准模型列表接口
+		advice = "该地址下没有模型列表接口，可能是上游不提供（如部分厂商的专属实例），也可能是地址不对；可跳过本步手动填写模型名"
+	case statusCode == http.StatusTooManyRequests:
+		advice = "上游限流，稍后重试，或直接跳过本步"
+	default:
+		advice = "可跳过本步，创建后手动填写模型名"
+	}
+	if upstreamMsg != "" {
+		return fmt.Sprintf("上游拒绝（HTTP %d）：%s。%s", statusCode, upstreamMsg, advice)
+	}
+	return fmt.Sprintf("上游返回 HTTP %d。%s", statusCode, advice)
 }
 
 // joinModelsURL 拼接模型列表地址。

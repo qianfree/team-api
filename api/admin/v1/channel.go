@@ -411,6 +411,10 @@ type ChannelProbeModelsReq struct {
 	Type    int    `json:"type" v:"required|min:1#请选择供应商类型" dc:"供应商类型"`
 	BaseURL string `json:"base_url" dc:"API 基础地址；留空使用供应商默认地址"`
 	ApiKey  string `json:"api_key" v:"required#请输入 API Key" dc:"API Key 原值（仅本次探测使用，不落库）"`
+	// UseProxy 是否经系统代理（sys_options channel_proxy_url）发起探测。
+	// 渠道尚不存在、读不到其 settings.use_proxy，须由向导显式传入——否则国内环境访问
+	// 官方域名（OpenAI / Anthropic / Gemini）直连不通，创建前探测必然失败。
+	UseProxy bool `json:"use_proxy" d:"false" dc:"经系统代理探测（与向导的「启用代理」开关保持一致）"`
 }
 
 // ChannelProbeModelsRes 探测结果

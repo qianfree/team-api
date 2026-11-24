@@ -441,12 +441,15 @@ async function probeModels() {
 			const i = cursor++
 			const k = items[i]
 			const keyName = k.name.trim() || `分组${i + 1}`
-			try {
-				const res: any = await request.post('/admin/channels/probe_models', {
-					type: form.type,
-					base_url: form.base_url,
-					api_key: k.api_key.trim(),
-				})
+				try {
+					// use_proxy 必须随探测传入：渠道尚未创建，后端读不到其 settings，
+					// 不传则创建前探测恒为直连（国内访问官方域名会失败）
+					const res: any = await request.post('/admin/channels/probe_models', {
+						type: form.type,
+						base_url: form.base_url,
+						api_key: k.api_key.trim(),
+						use_proxy: form.use_proxy,
+					})
 				const d = res?.data ?? {}
 				results[i] = {
 					keyName,
