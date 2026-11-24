@@ -18,6 +18,7 @@ type ChannelDebugLogListReq struct {
 	PageSize       int    `json:"page_size" in:"query" d:"20" v:"min:1|max:100" dc:"每页数量"`
 	RequestID      string `json:"request_id" in:"query" dc:"请求ID精确筛选"`
 	ModelName      string `json:"model_name" in:"query" dc:"模型名模糊筛选"`
+	KeyID          *int64 `json:"key_id" in:"query" dc:"按渠道 Key 筛选（0/空=不限）"`
 	UpstreamStatus *int   `json:"upstream_status" in:"query" dc:"上游状态码筛选"`
 	ClientStatus   *int   `json:"client_status" in:"query" dc:"客户端状态码筛选"`
 	IsStream       *bool  `json:"is_stream" in:"query" dc:"是否流式"`

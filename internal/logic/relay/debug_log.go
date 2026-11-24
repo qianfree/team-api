@@ -32,6 +32,7 @@ func submitDebugLog(_ context.Context, record *relaycommon.DebugLogRecord) {
 		ChannelId:            record.ChannelID,
 		ChannelName:          record.ChannelName,
 		ChannelType:          record.ChannelType,
+		ChannelKeyId:         record.ChannelKeyID,
 		RequestId:            record.RequestID,
 		TenantId:             record.TenantID,
 		UserId:               record.UserID,

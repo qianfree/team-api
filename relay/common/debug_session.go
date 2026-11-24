@@ -58,6 +58,7 @@ func (s *DebugSession) BeginAttempt(selection *ChannelSelection, modelName, rela
 		channelID:     selection.ChannelID,
 		channelName:   selection.ChannelName,
 		channelType:   selection.ChannelType,
+		channelKeyID:  selection.KeyID,
 		modelName:     modelName,
 		upstreamModel: selection.UpstreamModelName,
 		relayMode:     relayModeStr,
@@ -76,6 +77,7 @@ func (s *DebugSession) BeginTaskAttempt(meta *ChannelMeta, modelName, relayModeS
 		channelID:     meta.ChannelID,
 		channelName:   meta.ChannelName,
 		channelType:   meta.ChannelType,
+		channelKeyID:  meta.KeyID,
 		modelName:     modelName,
 		upstreamModel: meta.UpstreamModelName,
 		relayMode:     relayModeStr,
@@ -93,6 +95,7 @@ type DebugAttempt struct {
 	channelID     int64
 	channelName   string
 	channelType   int
+	channelKeyID  int64
 	modelName     string
 	upstreamModel string
 	relayMode     string
@@ -192,6 +195,7 @@ func (a *DebugAttempt) buildRecord(isFinal bool, totalLatencyMs, firstTokenMs in
 		ChannelID:     a.channelID,
 		ChannelName:   a.channelName,
 		ChannelType:   a.channelType,
+		ChannelKeyID:  a.channelKeyID,
 		RequestID:     s.requestID,
 		TenantID:      s.tenantID,
 		UserID:        s.userID,

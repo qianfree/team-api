@@ -52,4 +52,5 @@ type ChnDebugLogs struct {
 	ClientRespBytes      any         // 段4 响应体原始字节数
 	CreatedAt            *gtime.Time // 创建时间
 	Conversion           any         // 协议转换信息 JSON：client_format 客户端协议 / upstream_format 上游协议 / chain 请求侧转换链 / bridge 桥接方式（responses_api|responses_direct|pass_through，空=常规转换）
+	ChannelKeyId         any         // 本次尝试实际使用的渠道 Key（chn_channel_keys.id）；0=未知（存量记录 / 该渠道无 Key 快照）
 }

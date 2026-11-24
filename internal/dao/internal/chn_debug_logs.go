@@ -61,6 +61,7 @@ type ChnDebugLogsColumns struct {
 	ClientRespBytes      string // 段4 响应体原始字节数
 	CreatedAt            string // 创建时间
 	Conversion           string // 协议转换信息 JSON：client_format 客户端协议 / upstream_format 上游协议 / chain 请求侧转换链 / bridge 桥接方式（responses_api|responses_direct|pass_through，空=常规转换）
+	ChannelKeyId         string // 本次尝试实际使用的渠道 Key（chn_channel_keys.id）；0=未知（存量记录 / 该渠道无 Key 快照）
 }
 
 // chnDebugLogsColumns holds the columns for the table chn_debug_logs.
@@ -105,6 +106,7 @@ var chnDebugLogsColumns = ChnDebugLogsColumns{
 	ClientRespBytes:      "client_resp_bytes",
 	CreatedAt:            "created_at",
 	Conversion:           "conversion",
+	ChannelKeyId:         "channel_key_id",
 }
 
 // NewChnDebugLogsDao creates and returns a new DAO object for table data access.

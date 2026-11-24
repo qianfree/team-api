@@ -15,7 +15,7 @@ import (
 )
 
 // debugLogListFields 列表查询字段：元数据 + 四段体积（octet_length），绝不 SELECT body 列
-const debugLogListFields = "id, channel_id, channel_name, channel_type, request_id, tenant_id, user_id, api_key_id, " +
+const debugLogListFields = "id, channel_id, channel_name, channel_type, channel_key_id, request_id, tenant_id, user_id, api_key_id, " +
 	"model_name, upstream_model, relay_mode, inbound_path, upstream_url, is_stream, retry_index, is_final, " +
 	"upstream_status_code, client_status_code, error, upstream_latency_ms, total_latency_ms, first_token_ms, conversion, " +
 	"octet_length(client_req_body) AS client_req_body_size, " +
@@ -42,6 +42,10 @@ func (s *sAdmin) ChannelDebugLogList(ctx context.Context, req *v1.ChannelDebugLo
 	if req.ModelName != "" {
 		conditions = append(conditions, "model_name ILIKE ?")
 		args = append(args, "%"+req.ModelName+"%")
+	}
+	if req.KeyID != nil && *req.KeyID > 0 {
+		conditions = append(conditions, "channel_key_id = ?")
+		args = append(args, *req.KeyID)
 	}
 	if req.UpstreamStatus != nil {
 		conditions = append(conditions, "upstream_status_code = ?")

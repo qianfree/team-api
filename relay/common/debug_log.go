@@ -8,6 +8,8 @@ type DebugLogRecord struct {
 	ChannelID     int64
 	ChannelName   string
 	ChannelType   int
+	// ChannelKeyID 本次尝试实际使用的渠道 Key（多 Key 归因；0=未知）
+	ChannelKeyID  int64
 	RequestID     string
 	TenantID      int64
 	UserID        int64
