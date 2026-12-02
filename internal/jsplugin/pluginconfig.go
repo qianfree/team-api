@@ -3,6 +3,7 @@ package jsplugin
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strconv"
 	"strings"
 
@@ -272,14 +273,51 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 		return s, nil
 	case "int":
 		switch n := v.(type) {
-		case float64:
+		case json.Number:
+			// GoFrame ghttp 解析 JSON 请求体时启用了 UseNumber，map[string]any 里的数字是 json.Number 而非 float64
+			i, err := n.Int64()
+			if err != nil {
+				return "", gerror.Newf("需要整数，得到 %q", n.String())
+			}
+			return strconv.FormatInt(i, 10), nil
+		case int:
+			return strconv.Itoa(n), nil
+		case int64:
+			return strconv.FormatInt(n, 10), nil
+		case int32:
 			return strconv.FormatInt(int64(n), 10), nil
+		case int16:
+			return strconv.FormatInt(int64(n), 10), nil
+		case int8:
+			return strconv.FormatInt(int64(n), 10), nil
+		case uint:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint64:
+			return strconv.FormatUint(n, 10), nil
+		case uint32:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint16:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint8:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case float64:
+			if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n {
+				return "", gerror.Newf("需要整数，得到 %v", n)
+			}
+			return strconv.FormatInt(int64(n), 10), nil
+		case float32:
+			f := float64(n)
+			if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f {
+				return "", gerror.Newf("需要整数，得到 %v", n)
+			}
+			return strconv.FormatInt(int64(f), 10), nil
 		case string:
 			// 字符串形态必须是合法整数——原样入库会让 parseConfigValue 静默归 0
-			if _, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64); err != nil {
+			trimmed := strings.TrimSpace(n)
+			if _, err := strconv.ParseInt(trimmed, 10, 64); err != nil {
 				return "", gerror.Newf("需要整数，得到 %q", n)
 			}
-			return strings.TrimSpace(n), nil
+			return trimmed, nil
 		default:
 			return "", gerror.New("需要整数")
 		}

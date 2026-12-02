@@ -1036,3 +1036,19 @@ pgsql 驱动的 `TableFields` 要实时查 `pg_attribute` 系统表（`'表名':
 **正确做法（重申）**：状态码+内容一次写入（`WriteStatus(code, content)`）或 `WriteHeader(code)` 后写内容；**新写任何直写 Response 的 handler 前，先 grep 本清单**。本次由 `/pjs` 分发器的 HTTP 层单测（`internal/handler/relay/jsdispatcher_test.go`）首次捕获——渲染钩子输出经真实 gf 服务器断言响应体，此前各层测试（httptest.Recorder 直调）都无法暴露该类缓冲污染。
 
 排查信号：响应体以 `OK`/`Not Found` 等状态文本开头；`<img>` 加载二进制端点失败但 HTTP 200。
+
+### 2026-12-03：GoFrame ghttp 解析 JSON 请求体启用 UseNumber，导致 `map[string]any` 内数字类型断言 `float64` 失败
+
+**问题**：管理后台保存 JS 插件配置时，前端提交 `{"config": {"default_seconds": 5}}`（`type: "int"`），后端却报错 `配置项 "default_seconds": 需要整数`。单测传 `float64(5)` 全部通过，但真实 HTTP 请求必败。
+
+**原因**：GoFrame v2 的 `ghttp.Request` 在解析 JSON 请求体时（`ghttp_request_param.go`）调用 `json.UnmarshalUseNumber(body, &r.bodyMap)`，因此绑定到 `Req` 结构体里的 `map[string]any` 字段时，JSON 数字的运行时类型是 **`json.Number`**，而不是标准库 `encoding/json.Unmarshal` 默认的 `float64`。`internal/jsplugin/pluginconfig.go` 的 `configValueFromAny` 在 `case "int":` 中只断言了 `float64` 和 `string`，`json.Number("5")` 直接落入 `default` 分支报错。
+
+**修复方式**：`internal/jsplugin/pluginconfig.go` 的 `configValueFromAny` 补齐 `json.Number`（经 `Int64()` 严格校验整数）、Go 原生整型及 `float64`/`float32`（同时拒绝小数与 NaN/Inf）分支，并在 `internal/jsplugin/pluginconfig_test.go` 新增 `TestConfigValueFromAny_GoFrameHTTPBinding` 走真实 `ghttp` 服务器做回归校验。
+
+**正确做法（通用规则）**：
+
+- **凡从 GoFrame HTTP 请求绑定的 `map[string]any` / `g.Map` 中读取 JSON 数值，禁止只断言 `float64`**——实际拿到的是 `json.Number`。应显式处理 `json.Number`（`n.Int64()` / `n.Float64()`），或使用 `gconv` 做安全转换（需要严格拒绝小数/非法字符串时显式做类型分派）。
+- 仅用纯 Go `float64` 构造输入的单元测试无法暴露 `ghttp` 的 `UseNumber` 行为差异，涉及 `map[string]any` 请求体的校验逻辑应补充 `json.Number` 或真实 `ghttp` 绑定测试。
+
+排查信号：接口收到合法 JSON 数字却报类型错误；单测传 `float64` 通过、前端/curl 真实调用必败。
+
