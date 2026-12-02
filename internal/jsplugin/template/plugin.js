@@ -10,9 +10,12 @@
 //   GET  {base}/v1/golden/fetch?task_id=  → 音乐 {status, data:{audio_url}, clips, tier, error?}
 //                                           视频 {status, data:{video_url}, seconds, size, error?}
 //
-// 契约要点（1.4.0）：
+// 契约要点（1.5.0）：
 //   - meta.models = 插件支持的【上游模型名】。平台模型名由渠道模型路由/映射决定，
 //     同一上游模型可被多个插件声明（跨插件可重名），请求归哪个插件由渠道绑定决定。
+//   - 默认声明 meta.modelsFromConfig = "extra_models" 及对应 config 项：管理员在后台
+//     配置即可添加自定义/新增上游模型，无需修改插件源码重新上传；钩子对未收录在硬编码
+//     表里的扩展上游模型须走宽容放行与默认档回落路径（不做封闭白名单拦截）。
 //   - 用量只报宿主固定词汇（output_seconds/resolution/output_count/input_image_count/
 //     input_video_seconds/input_audio_seconds/input_tokens/output_tokens/generate_audio），
 //     怎么计价由宿主模型定价决定——插件对价格一无所知。
@@ -21,8 +24,8 @@ export const meta = {
   apiVersion: 1,
   key: "golden",
   name: "Golden 示例插件",
-  version: "1.4.0",
-  description: "契约 v1 参考实现：音乐/视频双模型、原生路由 + 标准视频端点双入口、上游模型校验、宿主用量词汇、产物声明、配置项",
+  version: "1.5.0",
+  description: "契约 v1 参考实现：音乐/视频双模型、原生路由 + 标准视频端点双入口、扩展自定义模型、上游模型校验、宿主用量词汇、产物声明、配置项",
   icon: "text",
   author: "qianfree",
   models: ["golden_music", "golden_video"],
@@ -34,7 +37,14 @@ export const meta = {
   // 标准端点可承接的参考素材角色（references[].role）：网关在调用解码钩子前拦截
   // 未声明角色；缺省仅 first_frame。视频插件按上游能力声明
   referenceRoles: ["first_frame", "last_frame"],
+  // 扩展上游模型（默认推荐声明）：管理员在后台插件配置填入自定义/新增上游模型名，
+  // 运行时自动并入有效清单（meta.models ∪ extra_models），无需改源码重新上传
+  modelsFromConfig: "extra_models",
   config: [
+    {
+      key: "extra_models", label: "扩展上游模型", type: "text", group: "模型",
+      description: "每行一个上游模型名（支持换行或逗号分隔），保存后并入支持清单，配合渠道模型映射使用；未收录型号按默认规则透传",
+    },
     { key: "fallback_url", label: "备用上游地址", type: "string", group: "上游", description: "主渠道失败时兜底" },
     { key: "api_key", label: "厂商密钥", type: "string", encrypted: true, group: "凭据" },
     { key: "max_clips", label: "单次上限", type: "int", default: 4, halfWidth: true },
@@ -48,21 +58,24 @@ export const meta = {
 
 // ── 提交链 ────────────────────────────────────────────────
 
-// 原生路由解码：action 决定模型（MUSIC/LYRICS → 音乐，VIDEO → 视频）
+// 原生路由解码：action 决定形态（MUSIC/LYRICS → 音乐，VIDEO → 视频）；
+// 若请求体显式指定平台/自定义模型名则原样回显，缺省回落对应默认模型名
 export function decodeRequest(ctx) {
   const action = String(((ctx.params || {}).action || "")).toUpperCase();
   if (action === "VIDEO") {
     const body = Object.assign({}, ctx.body || {});
     if (!String(body.prompt || "").trim()) throw new Error("field prompt is required");
     body.action = "VIDEO";
-    return { kind: "submit", model: "golden_video", requestBody: body };
+    const model = String(body.model || "").trim() || "golden_video";
+    return { kind: "submit", model: model, requestBody: body };
   }
   if (action !== "MUSIC" && action !== "LYRICS") {
     throw new Error("invalid_action: " + action);
   }
   const body = Object.assign({}, ctx.body || {});
   body.action = action;
-  return { kind: "submit", model: "golden_music", requestBody: body };
+  const model = String(body.model || "").trim() || "golden_music";
+  return { kind: "submit", model: model, requestBody: body };
 }
 
 // 标准视频端点解码（meta.standardVideos 指向）：/v1/videos 与 /v1/video/generations
@@ -117,8 +130,10 @@ export function decodeVideos(ctx) {
 }
 
 // validateRequest（可选）：渠道选定后、预扣前调用，ctx.upstreamModel 是渠道映射后的
-// 上游模型名（宿主已校验它 ∈ meta.models）。按上游型号的参数约束在此校验——decode
-// 阶段只知道平台模型名。抛错 = 400（未预扣）；返回 {requestBody} 可修正归一请求体。
+// 上游模型名（宿主已校验它 ∈ meta.models ∪ modelsFromConfig 扩展）。按上游型号的参数
+// 约束在此校验——decode 阶段只知道平台模型名。只拦截已知型号的跨类型/档位错配，
+// 经 extra_models 新增的未收录扩展模型默认走宽容放行路径（参数合法性交由上游校验）。
+// 抛错 = 400（未预扣）；返回 {requestBody} 可修正归一请求体。
 export function validateRequest(ctx) {
   const body = ctx.body || {};
   const upstream = String(ctx.upstreamModel || ctx.model || "");

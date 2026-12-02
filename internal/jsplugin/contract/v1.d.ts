@@ -105,10 +105,11 @@ export interface Meta {
    */
   referenceRoles?: string[];
   /**
-   * 扩展上游模型承载配置键（可选）：该 config 键的值（换行/逗号分隔或 JSON 数组，
-   * 去重后 ≤100 个）运行时并入支持清单（有效清单 = models ∪ 配置扩展）。
-   * 上游新增模型在管理后台改配置即可。指向的键须在 config 中声明、类型为
-   * text/string/json、不允许加密。
+   * 扩展上游模型承载配置键（推荐默认声明为 `"extra_models"`）：该 config 键的值
+   * （换行/逗号分隔或 JSON 数组，去重后 ≤100 个）运行时并入支持清单
+   * （有效清单 = models ∪ 配置扩展）。上游新增或自定义模型在管理后台改配置即可；
+   * 钩子对未收录在硬编码表里的扩展型号应走宽容放行与默认档回落路径。
+   * 指向的键须在 config 中声明、类型为 text/string/json、不允许加密。
    */
   modelsFromConfig?: string;
   /** 展示图标："text" / "text:<label ≤4字符>" 文字头像，或图标名；不允许 data:/http 链接 */

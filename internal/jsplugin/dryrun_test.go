@@ -138,7 +138,7 @@ func TestDryRunBuiltinsFullChain(t *testing.T) {
 			}
 		}
 		// 渲染钩子仅源自原生路由：零路由（纯标准端点，如 teamapi）无 sample-render 项
-		required := []string{"lint-host-api", "lint-module-state", "sample-parse-submit", "sample-query"}
+		required := []string{"lint-host-api", "lint-module-state", "models-extension", "sample-parse-submit", "sample-query"}
 		if len(report.Manifest.Routes) > 0 {
 			required = append(required, "sample-render")
 		}
@@ -501,5 +501,34 @@ func TestDryRunStandardEndpoint(t *testing.T) {
 	byName = dryRunChecksByName(t, DryRun(dryRunFixturePlugin("dryrun-sv-none", "dryrun_sv_none_model")))
 	if c := byName["standard-endpoint"]; c.Status != dryRunPass {
 		t.Errorf("非视频插件期望 pass，实际 %s: %s", c.Status, c.Detail)
+	}
+}
+
+// TestDryRunModelsExtension 扩展模型配置能力检查两档：
+//   - 声明 modelsFromConfig（指向 config 中的合法 text 字段）→ pass
+//   - 未声明 → warn（提醒支持后台添加自定义模型，不阻断刻意锁定清单的插件）
+//   - golden 模板（作者抄写范本）必须声明 → pass
+func TestDryRunModelsExtension(t *testing.T) {
+	declared := strings.Replace(dryRunFixturePlugin("dryrun-ext-ok", "dryrun_ext_ok_model"),
+		"routes: [{ method: \"POST\", path: \"/create\", type: \"submit\" }],",
+		"routes: [{ method: \"POST\", path: \"/create\", type: \"submit\" }],\n"+
+			"\tmodelsFromConfig: \"extra_models\",\n"+
+			"\tconfig: [{ key: \"extra_models\", label: \"扩展上游模型\", type: \"text\" }],", 1)
+	byName := dryRunChecksByName(t, DryRun(declared))
+	if c := byName["models-extension"]; c.Status != dryRunPass {
+		t.Errorf("声明 modelsFromConfig 期望 pass，实际 %s: %s", c.Status, c.Detail)
+	}
+
+	missing := dryRunChecksByName(t, DryRun(dryRunFixturePlugin("dryrun-ext-miss", "dryrun_ext_miss_model")))
+	c := missing["models-extension"]
+	if c.Status != dryRunWarn || !strings.Contains(c.Detail, "modelsFromConfig") {
+		t.Errorf("未声明期望 warn 且提示 modelsFromConfig，实际 %s: %s", c.Status, c.Detail)
+	}
+	if missing["compile"].Status != dryRunPass {
+		t.Errorf("未声明 modelsFromConfig 不应影响编译: %s", missing["compile"].Detail)
+	}
+
+	if c := dryRunChecksByName(t, DryRun(dryRunGoldenSource(t)))["models-extension"]; c.Status != dryRunPass {
+		t.Errorf("golden 模板应声明扩展模型入口，实际 %s: %s", c.Status, c.Detail)
 	}
 }

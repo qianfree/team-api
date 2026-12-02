@@ -20,6 +20,7 @@ import (
 //   - lint-module-state   静态：模块作用域可变状态（实例跨租户复用，命中 = warn）
 //   - hooks               钩子齐备性（必选钩子缺失 = fail；渲染钩子缺失 = warn 走默认透传）
 //   - standard-endpoint   标准视频端点（声明缺钩子 = fail；声明则以通用任务体样例执行；疑似视频插件未声明 = warn）
+//   - models-extension    扩展模型支持（声明 modelsFromConfig = pass；未声明 = warn，提醒允许后台添加自定义上游模型）
 //   - sample-decode       样例请求执行 decode 钩子并校验返回契约
 //   - sample-build        样例执行 buildSubmitRequest 并校验返回契约
 //   - sample-validate     样例执行 validateRequest（可选钩子）并校验返回契约
@@ -122,7 +123,7 @@ func DryRun(source string) *DryRunReport {
 
 	report.Checks = append(report.Checks, dryRunHookCompleteness(m, has))
 	stdChk, stdDecoded := dryRunStandardEndpoint(ctx, pool, m, has)
-	report.Checks = append(report.Checks, stdChk)
+	report.Checks = append(report.Checks, stdChk, dryRunModelsExtension(m))
 
 	// 样例执行：缺钩子的环节直接跳过（hooks 项已 fail，不重复报）。
 	// 解码起点二选一：原生路由 decode（有 submit/dynamic 路由），或标准端点
@@ -300,6 +301,28 @@ func dryRunStandardEndpoint(ctx context.Context, pool *PluginPool, m *contract.M
 	}
 	return DryRunCheck{Name: "standard-endpoint", Status: dryRunPass,
 		Detail: "未声明 standardVideos（仅 /pjs 原生路由入口）"}, nil
+}
+
+// ---------------------------------------------------------------------------
+// 扩展模型配置能力
+// ---------------------------------------------------------------------------
+
+// dryRunModelsExtension 检查插件是否声明 meta.modelsFromConfig 以允许管理员在后台
+// 添加自定义/新增上游模型：已声明（编译期已校验 config 键合法性）→ pass；未声明 → warn
+// （不阻断刻意锁定模型清单的插件上传，但在试运行与 AI 生成校验中给出提醒）。
+func dryRunModelsExtension(m *contract.Manifest) DryRunCheck {
+	if m.ModelsFromConfig != "" {
+		return DryRunCheck{
+			Name:   "models-extension",
+			Status: dryRunPass,
+			Detail: fmt.Sprintf("已声明扩展上游模型配置项 %q，支持后台添加自定义模型", m.ModelsFromConfig),
+		}
+	}
+	return DryRunCheck{
+		Name:   "models-extension",
+		Status: dryRunWarn,
+		Detail: `未声明 meta.modelsFromConfig：上游新增或自定义模型需改源码重新上传，建议声明 modelsFromConfig: "extra_models" 并在 config 中添加对应 text 型字段（钩子对未收录型号走宽容放行）`,
+	}
 }
 
 // ---------------------------------------------------------------------------
