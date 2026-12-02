@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	relaycommon "github.com/qianfree/team-api/relay/common"
@@ -49,37 +50,48 @@ func doTestHTTPRequest(ctx context.Context, method, reqURL string, headers map[s
 	return client.Do(req)
 }
 
+const (
+	// maxTestResponseBytes 检测结果中保留的响应原文上限。
+	// 检测弹窗要把上游返回体看清楚才能定位问题：旧版截断到 500 字节，稍正常一点的
+	// chat 响应都超长，被切成半段 JSON 后前端 JSON.parse 必然失败，最终只剩一行原文
+	// 糊在一起，既看不全也看不出结构。
+	maxTestResponseBytes = 32 * 1024
+	// maxTestErrorBytes 错误摘要上限：错误行只给管理员看个大概，完整原文在响应区
+	maxTestErrorBytes = 500
+)
+
 // executeTest 封装通用的测试请求执行和结果处理逻辑
 func executeTest(ctx context.Context, method, reqURL string, headers map[string]string, body []byte, useProxy bool) testResult {
 	maskedHdrs := maskHeaders(headers)
 	bodyStr := string(body)
+	reqDetail := buildReqDetail(method, reqURL, maskedHdrs, bodyStr)
 
 	resp, err := doTestHTTPRequest(ctx, method, reqURL, headers, body, useProxy)
 	if err != nil {
 		return testResult{
 			Error:   fmt.Sprintf("请求失败: %v", err),
-			Request: buildReqDetail(method, reqURL, maskedHdrs, bodyStr),
+			Request: reqDetail,
 		}
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(resp.Body)
+	// 只读到上限 +1 字节：异常上游（网关错误页、HTML 报错页）可能返回超大响应体，
+	// 全量读取白白吃内存；多读的 1 字节用于判断响应是否真的超限
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxTestResponseBytes+1))
 	respStr := string(respBody)
+	response, truncated := clipUTF8(respStr, maxTestResponseBytes)
 
+	result := testResult{
+		Success:           resp.StatusCode == 200,
+		StatusCode:        resp.StatusCode,
+		Response:          response,
+		ResponseTruncated: truncated,
+		Request:           reqDetail,
+	}
 	if resp.StatusCode != 200 {
-		return testResult{
-			Success:  false,
-			Error:    fmt.Sprintf("HTTP %d: %s", resp.StatusCode, truncateStr(respStr, 500)),
-			Response: truncateStr(respStr, 500),
-			Request:  buildReqDetail(method, reqURL, maskedHdrs, bodyStr),
-		}
+		result.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, truncateStr(respStr, maxTestErrorBytes))
 	}
-
-	return testResult{
-		Success:  true,
-		Response: truncateStr(respStr, 500),
-		Request:  buildReqDetail(method, reqURL, maskedHdrs, bodyStr),
-	}
+	return result
 }
 
 func testOpenAI(ctx context.Context, baseURL, apiKey, modelName string, useProxy bool) testResult {
@@ -182,10 +194,24 @@ func maskKey(key string) string {
 	return key[:4] + "****" + key[len(key)-4:]
 }
 
-// truncateStr 截断字符串
-func truncateStr(s string, maxLen int) string {
+// clipUTF8 按字节上限截断字符串，并回退到 rune 边界，避免把多字节 UTF-8 字符切成乱码。
+// 返回截断后的字符串与是否发生截断。
+func clipUTF8(s string, maxLen int) (string, bool) {
 	if len(s) <= maxLen {
+		return s, false
+	}
+	cut := maxLen
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut], true
+}
+
+// truncateStr 截断字符串并追加省略标记（同样回退 rune 边界，中文错误信息不会被切坏）
+func truncateStr(s string, maxLen int) string {
+	clip, truncated := clipUTF8(s, maxLen)
+	if !truncated {
 		return s
 	}
-	return s[:maxLen] + "..."
+	return clip + "..."
 }
