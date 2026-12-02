@@ -150,6 +150,37 @@ const billingModeLabel: Record<string, string> = {
 	formula: '表达式',
 }
 
+// 流结束原因：client_gone（流中途断开，客户端已收到部分输出，需排查网关/网络）与
+// client_gone_no_response（首字节前断开，客户端未收到任何输出——多为客户端后台任务
+// 超时或用户提前取消，排障方向在客户端）是两种不同形态，前者才值得告警
+const streamEndReasonLabel: Record<string, string> = {
+	done: '正常结束',
+	client_gone: '客户端断开·流中途',
+	client_gone_no_response: '客户端断开·未输出',
+	timeout: '上游超时中断',
+	upstream_truncated: '上游截断',
+	handler_stop: '传输中止',
+	scanner_err: '流解析错误',
+	ping_fail: '保活失败',
+	eof: '异常结束',
+	panic: '处理异常',
+	error: '错误',
+}
+
+const streamEndReasonColor: Record<string, string> = {
+	done: 'green',
+	client_gone: 'red',
+	client_gone_no_response: 'gray',
+	timeout: 'orange',
+	upstream_truncated: 'red',
+	handler_stop: 'orange',
+	scanner_err: 'red',
+	ping_fail: 'orange',
+	eof: 'orange',
+	panic: 'red',
+	error: 'red',
+}
+
 const billingModeColor: Record<string, string> = {
 	token: 'gray',
 	per_request: 'blue',
@@ -975,7 +1006,7 @@ const { exporting, exportFile } = useExport({
 						</template>
 						<span class="summary-dot">·</span>
 						<span>{{ formatTime(detailLog.created_at) }}</span>
-						<a-tag v-if="detailLog.stream_end_reason" :color="detailLog.stream_end_reason === 'done' ? 'green' : 'gray'" size="small">{{ detailLog.stream_end_reason }}</a-tag>
+						<a-tag v-if="detailLog.stream_end_reason" :color="streamEndReasonColor[detailLog.stream_end_reason] || 'gray'" size="small">{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}</a-tag>
 					</div>
 				</div>
 

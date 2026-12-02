@@ -223,8 +223,8 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 			if endErr == nil {
 				endErr = err
 			}
-			// 客户端已不可达，不写 terminal/[DONE]
-			setEndReason(common.StreamEndReasonClientGone, endErr)
+			// 客户端已不可达，不写 terminal/[DONE]；MarkClientGone 按首字节前后区分形态
+			info.MarkClientGone(endErr)
 			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
 			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredTextLen)
 			return capturedUsage, true, common.ErrStreamInterrupted

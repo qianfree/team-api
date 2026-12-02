@@ -377,7 +377,7 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 		g.Log().Warningf(context.Background(),
 			"[ResponsesUpstreamStream] 写入客户端失败 request_id=%s writeErr=%v ctx.Err=%v",
 			info.RequestID, writeErr, ctx.Err())
-		info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, writeErr)
+		info.MarkClientGone(writeErr)
 		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
 		return &usage, common.ErrStreamInterrupted
 	}
@@ -387,7 +387,7 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 		case <-ctx.Done():
 			// 未完成的半帧尚未出网，丢弃即可
 			frame.Discard()
-			info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+			info.MarkClientGone(ctx.Err())
 			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
 			helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
 			return &usage, common.ErrStreamInterrupted

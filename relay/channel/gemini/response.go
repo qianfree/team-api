@@ -143,7 +143,7 @@ func (a *Adaptor) handleGeminiNativeStream(ctx context.Context, resp *http.Respo
 		case <-ctx.Done():
 			// 未完成的半帧尚未出网，丢弃即可
 			frame.Discard()
-			info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+			info.MarkClientGone(ctx.Err())
 			// 流中断：返回已累计的 usage（Gemini 每个 chunk 携带累计值），输入缺失用请求侧估算补齐
 			interruptedUsage := geminiUsageToCommon(&totalUsage)
 			interruptedUsage.SetToolCount(geminiSearchToolKey, searchCount)
@@ -167,7 +167,7 @@ func (a *Adaptor) handleGeminiNativeStream(ctx context.Context, resp *http.Respo
 
 				if data == "[DONE]" {
 					if werr := frame.WriteLine(outputLine); werr != nil {
-						info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, werr)
+						info.MarkClientGone(werr)
 						break
 					}
 					// [DONE] 后直接收尾，须冲刷缓冲，否则这一行发不出去
@@ -199,7 +199,7 @@ func (a *Adaptor) handleGeminiNativeStream(ctx context.Context, resp *http.Respo
 
 			// 输出 SSE 行（解包后的），遇帧分隔空行整帧写出
 			if werr := frame.WriteLine(outputLine); werr != nil {
-				info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, werr)
+				info.MarkClientGone(werr)
 				break
 			}
 		}

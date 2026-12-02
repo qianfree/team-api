@@ -378,3 +378,50 @@ data: {"type":"message_stop"}
 		t.Error("output should not contain [DONE] after client disconnect")
 	}
 }
+
+// readerFunc 把函数适配为 io.Reader（控制上游吐数据的时机）。
+type readerFunc func(p []byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// TestConvertStreamViaRelaykit_ClientGoneBeforeFirstChunk 复现线上「首字节前断开」形态：
+// 上游迟迟未吐任何数据（长 TTFB），客户端在等待响应头期间自行 abort（如 Claude Code
+// 离开摘要的 ~10s 预算）。此时结束原因必须是 client_gone_no_response 而非笼统的
+// client_gone——首字节前断开排障方向在客户端，与流中途断开（网关/网络）完全不同。
+func TestConvertStreamViaRelaykit_ClientGoneBeforeFirstChunk(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	info := newStreamTestRelayInfo(constant.ProviderClaude, constant.RelayFormatOpenAI)
+	info.SetEstimatePromptTokens(42)
+
+	// 上游先卡住不吐数据，客户端取消后再放出一个 chunk——模拟「响应头已回、
+	// 首个数据块到达时客户端早已不在」的时序
+	body := readerFunc(func(p []byte) (int, error) {
+		cancel()
+		copy(p, "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":10}}}\n\n")
+		return 60, nil
+	})
+
+	rec := httptest.NewRecorder()
+	usage, ok, err := convertStreamViaRelaykit(ctx, info, body, rec)
+	if !ok {
+		t.Fatal("expected ok=true (handled), got false")
+	}
+	if !errors.Is(err, common.ErrStreamInterrupted) {
+		t.Fatalf("err = %v, want common.ErrStreamInterrupted", err)
+	}
+	if reason := info.StreamStatus.GetEndReason(); reason != common.StreamEndReasonClientGoneNoResponse {
+		t.Fatalf("end reason = %q, want %q (首字节前断开)", reason, common.StreamEndReasonClientGoneNoResponse)
+	}
+	if !info.StreamStatus.IsPartialStreamEnd() {
+		t.Fatal("IsPartialStreamEnd = false, want true")
+	}
+	// 客户端一个字节都没收到
+	if rec.Body.Len() != 0 {
+		t.Errorf("客户端不应收到任何字节, got %d bytes", rec.Body.Len())
+	}
+	if usage == nil || usage.PromptTokens != 42 {
+		t.Errorf("usage 输入应按请求侧估算补齐(42), got %+v", usage)
+	}
+}

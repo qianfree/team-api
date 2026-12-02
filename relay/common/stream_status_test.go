@@ -12,10 +12,12 @@ import (
 func TestIsPartialStreamEnd_ReasonCoverage(t *testing.T) {
 	partialReasons := []StreamEndReason{
 		StreamEndReasonClientGone,
+		StreamEndReasonClientGoneNoResponse,
 		StreamEndReasonScannerErr,
 		StreamEndReasonTimeout,
 		StreamEndReasonPingFail,
 		StreamEndReasonHandlerStop,
+		StreamEndReasonUpstreamTruncated,
 	}
 	for _, reason := range partialReasons {
 		s := NewStreamStatus()

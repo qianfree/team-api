@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -265,6 +266,40 @@ func (info *RelayInfo) SetFirstResponseTime() {
 	if info.FirstResponseTime.IsZero() {
 		info.FirstResponseTime = time.Now()
 	}
+}
+
+// MarkClientGone 记录客户端断开的流结束原因，按是否已向客户端写出过输出区分两种形态：
+//   - FirstResponseTime 未设置 → client_gone_no_response（首字节前断开，客户端未收到任何输出）；
+//   - 已设置 → client_gone（流中途断开，已输出部分内容）。
+//
+// 两种形态的排障方向不同（前者查客户端，后者查网关/网络），且都需要按流中断部分结算
+// （IsPartialStreamEnd 均为 true）。所有检测到客户端断开的代码路径应统一走本方法，
+// 不要直接 SetEndReason(StreamEndReasonClientGone)。
+func (info *RelayInfo) MarkClientGone(err error) {
+	if info == nil || info.StreamStatus == nil {
+		return
+	}
+	if info.FirstResponseTime.IsZero() {
+		info.StreamStatus.SetEndReason(StreamEndReasonClientGoneNoResponse, err)
+		return
+	}
+	info.StreamStatus.SetEndReason(StreamEndReasonClientGone, err)
+}
+
+// AnnotateClientGoneText 给客户端断开的哨兵错误补充形态标注文案，供调试日志与
+// 转发追踪展示（哨兵原文「stream interrupted by client disconnect」无法区分客户端
+// 为何断开，历史上多次误导排障方向）。非哨兵错误原样返回 err.Error()。
+func (info *RelayInfo) AnnotateClientGoneText(err error) string {
+	if err == nil {
+		return ""
+	}
+	if !errors.Is(err, ErrStreamInterrupted) {
+		return err.Error()
+	}
+	if info != nil && info.FirstResponseTime.IsZero() {
+		return err.Error() + "（首字节前断开，客户端未收到任何输出；常见于客户端后台任务超时或用户提前取消）"
+	}
+	return err.Error() + "（流中途断开，客户端已收到部分输出）"
 }
 
 // LatencyMs 返回首字节延迟（毫秒）

@@ -150,6 +150,37 @@ const billingSourceLabel: Record<string, string> = {
 	task: '异步任务',
 }
 
+// 流结束原因：client_gone（流中途断开，客户端已收到部分输出）与 client_gone_no_response
+//（首字节前断开，客户端未收到任何输出——多为客户端后台任务超时或用户提前取消）是两种
+// 不同形态，前者红色值得关注，后者灰色属客户端自身行为
+const streamEndReasonLabel: Record<string, string> = {
+	done: '正常结束',
+	client_gone: '客户端断开·流中途',
+	client_gone_no_response: '客户端断开·未输出',
+	timeout: '上游超时中断',
+	upstream_truncated: '上游截断',
+	handler_stop: '传输中止',
+	scanner_err: '流解析错误',
+	ping_fail: '保活失败',
+	eof: '异常结束',
+	panic: '处理异常',
+	error: '错误',
+}
+
+const streamEndReasonClass: Record<string, string> = {
+	done: 'bg-emerald-100 text-emerald-800',
+	client_gone: 'bg-red-100 text-red-700',
+	client_gone_no_response: 'bg-gray-100 text-gray-600',
+	timeout: 'bg-amber-100 text-amber-700',
+	upstream_truncated: 'bg-red-100 text-red-700',
+	handler_stop: 'bg-amber-100 text-amber-700',
+	scanner_err: 'bg-red-100 text-red-700',
+	ping_fail: 'bg-amber-100 text-amber-700',
+	eof: 'bg-amber-100 text-amber-700',
+	panic: 'bg-red-100 text-red-700',
+	error: 'bg-red-100 text-red-700',
+}
+
 // 统计汇总（表格左下角）：与列表共用筛选条件；筛选未变化时不重复请求
 const summary = ref<{ total_cost: number; total_output_tokens: number; cache_read_ratio: number } | null>(null)
 let lastSummaryFilters = ''
@@ -824,8 +855,8 @@ onMounted(() => {
 						</div>
 						<div v-if="detailLog.stream_end_reason" class="flex justify-between">
 							<span class="text-gray-500">流结束原因</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="detailLog.stream_end_reason === 'done' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-800'">
-								{{ detailLog.stream_end_reason }}
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-gray-100 text-gray-600'">
+								{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}
 							</span>
 						</div>
 					</div>
