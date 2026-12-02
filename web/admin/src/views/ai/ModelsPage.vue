@@ -4,13 +4,18 @@ import { useRouter } from 'vue-router'
 import {
   Tag, Button, Space, Popconfirm, Message, Tooltip,
 } from '@arco-design/web-vue'
+import {
+  IconPlus, IconUpload, IconDownload, IconSearch, IconRefresh,
+} from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ModelPricingModal from '@/components/ModelPricingModal.vue'
 import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
+import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { vendorOptions, vendorLabelMap, vendorTagColor, filterVendorOption } from '@/constants/vendor'
 import { modelCategoryOptions, modelCategoryLabelMap as categoryTagLabel, modelCategoryTagColor as categoryTagColor } from '@/constants/modelCategory'
@@ -221,7 +226,7 @@ function channelSummary(row: any): string {
   return names.join('、') || '—'
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '模型标识', dataIndex: 'model_id', width: 180, ellipsis: true },
   { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true },
@@ -323,6 +328,26 @@ const columns: TableColumnData[] = [
   },
 ]
 
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_models', baseColumns, {
+  lockedKeys: ['actions'],
+  extraWidth: 48,
+})
+
 async function fetchData() {
   loading.value = true
   try {
@@ -352,6 +377,17 @@ async function fetchData() {
 function handleFilter() {
   pagination.current = 1
   fetchData()
+}
+
+function resetFilters() {
+  filterCategory.value = null
+  filterVendor.value = null
+  filterStatus.value = null
+  filterPricingStatus.value = null
+  filterRecommended.value = null
+  filterIsNew.value = null
+  filterSearch.value = ''
+  handleFilter()
 }
 
 function openCreate() {
@@ -684,36 +720,46 @@ function resetImport() {
   <div class="page-table">
     <PageHeader title="模型管理" description="管理 AI 模型配置">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建模型</AButton>
-        <AButton
-          type="outline"
-          :disabled="selectedRowKeys.length === 0"
-          :loading="exportingJson"
-          @click="exportJson"
-        >
-          导出配置{{ selectedRowKeys.length > 0 ? ` (${selectedRowKeys.length})` : '' }}
+        <AButton type="primary" @click="openCreate">
+          <template #icon><IconPlus /></template>
+          新建模型
         </AButton>
-        <AButton type="outline" @click="openImportModal">导入配置</AButton>
-        <AButton type="outline" @click="router.push({ name: 'AdminModelToolPricing' })">工具价格</AButton>
-        <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出报表</AButton>
-          <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
-          </template>
-        </ADropdown>
+        <AButton type="outline" @click="openImportModal">
+          <template #icon><IconUpload /></template>
+          导入配置
+        </AButton>
+        <ADivider direction="vertical" class="!mx-1" />
+        <AButton
+          type="text"
+          class="!text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+          @click="router.push({ name: 'AdminModelToolPricing' })"
+        >
+          工具价格
+        </AButton>
       </template>
     </PageHeader>
 
     <!-- Filters -->
-    <ACard :bordered="false" class="mb-4">
-      <ASpace wrap>
+    <ACard :bordered="false" class="mb-3" :body-style="{ padding: '14px 16px' }">
+      <div class="flex flex-wrap items-center gap-2">
+        <AInput
+          v-model="filterSearch"
+          placeholder="搜索模型标识 / 显示名..."
+          allow-clear
+          class="!w-56"
+          @keydown.enter="handleFilter"
+          @clear="handleFilter"
+        >
+          <template #prefix>
+            <IconSearch class="text-[var(--color-text-3)]" />
+          </template>
+        </AInput>
         <ASelect
           v-model="filterCategory"
           :options="categoryOptions"
           placeholder="分类"
           allow-clear
-          style="width: 140px"
+          class="!w-32"
           @change="handleFilter"
         />
         <ASelect
@@ -723,7 +769,7 @@ function resetImport() {
           allow-clear
           allow-search
           :filter-option="filterVendorOption"
-          style="width: 150px"
+          class="!w-36"
           @change="handleFilter"
         />
         <ASelect
@@ -731,7 +777,7 @@ function resetImport() {
           :options="statusOptions"
           placeholder="状态"
           allow-clear
-          style="width: 120px"
+          class="!w-28"
           @change="handleFilter"
         />
         <ASelect
@@ -739,7 +785,7 @@ function resetImport() {
           :options="pricingStatusOptions"
           placeholder="定价状态"
           allow-clear
-          style="width: 120px"
+          class="!w-28"
           @change="handleFilter"
         />
         <ASelect
@@ -747,7 +793,7 @@ function resetImport() {
           :options="recommendedOptions"
           placeholder="广场推荐位"
           allow-clear
-          style="width: 130px"
+          class="!w-32"
           @change="handleFilter"
         />
         <ASelect
@@ -755,34 +801,86 @@ function resetImport() {
           :options="isNewOptions"
           placeholder="广场上新位"
           allow-clear
-          style="width: 130px"
+          class="!w-32"
           @change="handleFilter"
         />
-        <AInput
-          v-model="filterSearch"
-          placeholder="搜索模型名..."
-          allow-clear
-          style="width: 200px"
-          @keydown.enter="handleFilter"
-          @clear="handleFilter"
-        />
-        <AButton @click="handleFilter">搜索</AButton>
-      </ASpace>
+        <div class="ml-auto flex items-center gap-2">
+          <AButton type="primary" @click="handleFilter">
+            <template #icon><IconSearch /></template>
+            搜索
+          </AButton>
+          <AButton @click="resetFilters">
+            <template #icon><IconRefresh /></template>
+            重置
+          </AButton>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <span class="text-xs text-[var(--color-text-3)]">
+          已选 <strong class="font-semibold text-[var(--color-text-1)]">{{ selectedRowKeys.length }}</strong> 项
+        </span>
+        <div class="flex items-center gap-0.5">
+          <AButton
+            type="text"
+            size="small"
+            class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+            :disabled="selectedRowKeys.length === 0"
+            :loading="exportingJson"
+            @click="exportJson"
+          >
+            <template #icon><IconDownload /></template>
+            导出配置{{ selectedRowKeys.length > 0 ? ` (${selectedRowKeys.length})` : '' }}
+          </AButton>
+          <ADropdown trigger="hover">
+            <AButton
+              type="text"
+              size="small"
+              class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+              :loading="exporting"
+            >
+              <template #icon><IconDownload /></template>
+              导出报表
+            </AButton>
+            <template #content>
+              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
+              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            </template>
+          </ADropdown>
+          <TableColumnSetting
+            button-type="text"
+            button-size="mini"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1500 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
         row-key="id"
         :row-selection="{ type: 'checkbox', showCheckedAll: true }"
         :selected-keys="selectedRowKeys"
         :card-fields="[]"
         @selection-change="handleSelectionChange"
+        @column-resize="setColumnWidth"
       >
         <!-- 卡片头部：模型标识 + 状态（精简，不含显示名/分类） -->
         <template #card-header="{ row }">
