@@ -90,7 +90,7 @@ func StreamScannerHandler(
 			case <-stopChan:
 				return
 			case <-ctx.Done():
-				info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+				info.MarkClientGone(ctx.Err())
 				return
 			default:
 			}
@@ -138,7 +138,7 @@ func StreamScannerHandler(
 			case <-stopChan:
 				return
 			case <-ctx.Done():
-				info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+				info.MarkClientGone(ctx.Err())
 				return
 			}
 		}
@@ -214,7 +214,7 @@ func StreamScannerHandler(
 		case <-stopChan:
 			goto shutdown
 		case <-ctx.Done():
-			info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+			info.MarkClientGone(ctx.Err())
 			goto shutdown
 		case <-resetChan:
 			// scanner 每读一行都通知重置

@@ -19,7 +19,9 @@ import (
 //   - lint-host-api       静态：utils.* 宿主 API 用法（不存在的成员、utils.log() 直调、fetch 非单对象参数 = fail）
 //   - lint-module-state   静态：模块作用域可变状态（实例跨租户复用，命中 = warn）
 //   - hooks               钩子齐备性（必选钩子缺失 = fail；渲染钩子缺失 = warn 走默认透传）
-//   - standard-endpoint   标准视频端点（声明缺钩子 = fail；声明则以通用任务体样例执行；疑似视频插件未声明 = warn）
+//   - standard-endpoint   标准视频端点声明（声明缺钩子 = fail；疑似视频插件未声明 = warn；声明且导出 = pass）
+//   - sample-standard-endpoint 标准端点解码样例（已声明 standardVideos 时执行；样例被拒 = warn，不透出给 AI 自动修）
+//   - models-extension    扩展模型支持（声明 modelsFromConfig = pass；未声明 = warn，提醒允许后台添加自定义上游模型）
 //   - sample-decode       样例请求执行 decode 钩子并校验返回契约
 //   - sample-build        样例执行 buildSubmitRequest 并校验返回契约
 //   - sample-validate     样例执行 validateRequest（可选钩子）并校验返回契约
@@ -121,13 +123,17 @@ func DryRun(source string) *DryRunReport {
 	has := inst.HasHook
 
 	report.Checks = append(report.Checks, dryRunHookCompleteness(m, has))
-	stdChk, stdDecoded := dryRunStandardEndpoint(ctx, pool, m, has)
+	stdChk, stdSampleChk, stdDecoded := dryRunStandardEndpoint(ctx, pool, m, has)
 	report.Checks = append(report.Checks, stdChk)
+	if stdSampleChk != nil {
+		report.Checks = append(report.Checks, *stdSampleChk)
+	}
+	report.Checks = append(report.Checks, dryRunModelsExtension(m))
 
 	// 样例执行：缺钩子的环节直接跳过（hooks 项已 fail，不重复报）。
 	// 解码起点二选一：原生路由 decode（有 submit/dynamic 路由），或标准端点
 	// standardVideos 解码（纯标准端点插件——routes 省略时的唯一提交入口；解码
-	// 样例已在 standard-endpoint 项执行，此处复用结果驱动下游环节）。
+	// 样例已在 sample-standard-endpoint 项执行，此处复用结果驱动下游环节）。
 	var taskData json.RawMessage
 	route, hasDecodeRoute := dryRunFirstDecodeRoute(m)
 	var decoded *contract.DecodeResult
@@ -278,28 +284,55 @@ func dryRunHookCompleteness(m *contract.Manifest, has func(string) bool) DryRunC
 // 标准视频端点能力
 // ---------------------------------------------------------------------------
 
-// dryRunStandardEndpoint 标准视频端点能力检查（视频插件的常见缺陷：未声明
+// dryRunStandardEndpoint 标准视频端点声明检查（视频插件的常见缺陷：未声明
 // meta.standardVideos，模型无法经 /v1/videos 与 /v1/video/generations 提交）：
 //   - 声明 standardVideos 但钩子未导出 → fail：标准端点提交时调用必失败（声明即承诺）
+//   - 已声明且导出 → pass，并以通用任务体样例实际执行解码钩子——样例结果在独立的
+//     sample-standard-endpoint 项报告（声明类与样例类 warn 的可操作性不同，见
+//     dryRunSampleStandard 注释）
 //   - 未声明且 referenceRoles 含视频类角色 → warn：疑似视频插件缺标准端点声明
 //   - 其余 → pass
 //
-// 第二返回值为解码样例结果（通过时非 nil）——纯标准端点插件的样例链以此为起点。
-func dryRunStandardEndpoint(ctx context.Context, pool *PluginPool, m *contract.Manifest, has func(string) bool) (DryRunCheck, *contract.DecodeResult) {
+// 第二返回值为样例检查（已声明且导出时非 nil），第三返回值为解码样例结果（通过时
+// 非 nil）——纯标准端点插件的样例链以此为起点。
+func dryRunStandardEndpoint(ctx context.Context, pool *PluginPool, m *contract.Manifest, has func(string) bool) (DryRunCheck, *DryRunCheck, *contract.DecodeResult) {
 	if m.StandardVideos != "" {
 		if !has(m.StandardVideos) {
 			return DryRunCheck{Name: "standard-endpoint", Status: dryRunFail,
-				Detail: fmt.Sprintf("meta.standardVideos 声明为 %q 但插件未导出该钩子（标准端点提交必失败）", m.StandardVideos)}, nil
+				Detail: fmt.Sprintf("meta.standardVideos 声明为 %q 但插件未导出该钩子（标准端点提交必失败）", m.StandardVideos)}, nil, nil
 		}
-		// 声明且导出：以通用任务体样例实际执行解码钩子
-		return dryRunSampleStandard(ctx, pool, m)
+		sampleChk, decoded := dryRunSampleStandard(ctx, pool, m)
+		return DryRunCheck{Name: "standard-endpoint", Status: dryRunPass,
+			Detail: fmt.Sprintf("已声明并导出 %q，模型可经 /v1/videos 与 /v1/video/generations 提交", m.StandardVideos)}, &sampleChk, decoded
 	}
 	if len(m.ReferenceRoles) > 0 {
 		return DryRunCheck{Name: "standard-endpoint", Status: dryRunWarn,
-			Detail: "声明了 referenceRoles 但未声明 meta.standardVideos：referenceRoles 只对标准视频端点生效，模型将无法经 /v1/videos 与 /v1/video/generations 提交（仅 /pjs 原生路由），请确认"}, nil
+			Detail: "声明了 referenceRoles 但未声明 meta.standardVideos：referenceRoles 只对标准视频端点生效，模型将无法经 /v1/videos 与 /v1/video/generations 提交（仅 /pjs 原生路由），请确认"}, nil, nil
 	}
 	return DryRunCheck{Name: "standard-endpoint", Status: dryRunPass,
-		Detail: "未声明 standardVideos（仅 /pjs 原生路由入口）"}, nil
+		Detail: "未声明 standardVideos（仅 /pjs 原生路由入口）"}, nil, nil
+}
+
+// ---------------------------------------------------------------------------
+// 扩展模型配置能力
+// ---------------------------------------------------------------------------
+
+// dryRunModelsExtension 检查插件是否声明 meta.modelsFromConfig 以允许管理员在后台
+// 添加自定义/新增上游模型：已声明（编译期已校验 config 键合法性）→ pass；未声明 → warn
+// （不阻断刻意锁定模型清单的插件上传，但在试运行与 AI 生成校验中给出提醒）。
+func dryRunModelsExtension(m *contract.Manifest) DryRunCheck {
+	if m.ModelsFromConfig != "" {
+		return DryRunCheck{
+			Name:   "models-extension",
+			Status: dryRunPass,
+			Detail: fmt.Sprintf("已声明扩展上游模型配置项 %q，支持后台添加自定义模型", m.ModelsFromConfig),
+		}
+	}
+	return DryRunCheck{
+		Name:   "models-extension",
+		Status: dryRunWarn,
+		Detail: `未声明 meta.modelsFromConfig：上游新增或自定义模型需改源码重新上传，建议声明 modelsFromConfig: "extra_models" 并在 config 中添加对应 text 型字段（钩子对未收录型号走宽容放行）`,
+	}
 }
 
 // ---------------------------------------------------------------------------

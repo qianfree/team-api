@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 )
 
 // === 租户用量与账单 ===
@@ -76,3 +77,74 @@ type TenantUsageLogsExportReq struct {
 }
 
 type TenantUsageLogsExportRes struct{}
+
+// === 租户用量日志异步导出任务（支持最高 5000 万条） ===
+
+type TenantUsageLogsExportTaskCreateReq struct {
+	g.Meta      `path:"/usage-logs/export-tasks" method:"post" mime:"json" tags:"租户控制台-用量" summary:"创建用量日志异步导出任务"`
+	Format      string `json:"format" d:"xlsx" v:"in:csv,xlsx" dc:"导出格式：xlsx / csv"`
+	Username    string `json:"username" dc:"用户名（模糊匹配）"`
+	Model       string `json:"model" dc:"模型标识"`
+	Status      string `json:"status" dc:"状态"`
+	RequestType int    `json:"request_type" dc:"请求类型"`
+	StartDate   string `json:"start_date" v:"required" dc:"开始时间（必填，跨度不超过 366 天）"`
+	EndDate     string `json:"end_date" dc:"结束时间（为空默认至今）"`
+}
+
+type TenantUsageLogsExportTaskCreateRes struct {
+	TaskID int64 `json:"task_id" dc:"异步导出任务ID"`
+}
+
+type TenantUsageExportTaskItem struct {
+	ID              int64       `json:"id"`
+	Name            string      `json:"name"`
+	Status          string      `json:"status"`
+	Format          string      `json:"format"`
+	StartDate       string      `json:"start_date"`
+	EndDate         string      `json:"end_date"`
+	Stage           string      `json:"stage"`
+	ExportedRows    int64       `json:"exported_rows"`
+	PartCount       int         `json:"part_count"`
+	Truncated       bool        `json:"truncated"`
+	Currency        string      `json:"currency"`
+	TotalActualCost string      `json:"total_actual_cost"`
+	Filename        string      `json:"filename"`
+	FileSize        int64       `json:"file_size"`
+	ErrorMessage    string      `json:"error_message"`
+	StartedAt       *gtime.Time `json:"started_at"`
+	FinishedAt      *gtime.Time `json:"finished_at"`
+	CreatedAt       *gtime.Time `json:"created_at"`
+}
+
+type TenantUsageLogsExportTaskListReq struct {
+	g.Meta   `path:"/usage-logs/export-tasks" method:"get" mime:"json" tags:"租户控制台-用量" summary:"用量日志异步导出任务列表"`
+	Page     int `json:"page" in:"query" d:"1"`
+	PageSize int `json:"page_size" in:"query" d:"10"`
+}
+
+type TenantUsageLogsExportTaskListRes struct {
+	List     []*TenantUsageExportTaskItem `json:"list"`
+	Total    int                          `json:"total"`
+	Page     int                          `json:"page"`
+	PageSize int                          `json:"page_size"`
+}
+
+type TenantUsageLogsExportTaskCancelReq struct {
+	g.Meta `path:"/usage-logs/export-tasks/{id}/cancel" method:"post" mime:"json" tags:"租户控制台-用量" summary:"取消用量日志异步导出任务"`
+	ID     int64 `json:"id" in:"path" v:"min:1" dc:"任务ID"`
+}
+
+type TenantUsageLogsExportTaskCancelRes struct{}
+
+type TenantUsageLogsExportTaskDownloadReq struct {
+	g.Meta `path:"/usage-logs/export-tasks/{id}/download" method:"get" mime:"json" tags:"租户控制台-用量" summary:"下载用量日志异步导出结果"`
+	ID     int64 `json:"id" in:"path" v:"min:1" dc:"任务ID"`
+	Stream int   `json:"stream" in:"query" dc:"1=直接流式返回ZIP二进制（本地存储模式使用）"`
+}
+
+type TenantUsageLogsExportTaskDownloadRes struct {
+	Direct      bool   `json:"direct" dc:"true=对象存储预签名直连下载，false=需带凭证走流式端点"`
+	DownloadURL string `json:"download_url" dc:"下载链接"`
+	Filename    string `json:"filename" dc:"下载文件名"`
+	FileSize    int64  `json:"file_size" dc:"文件大小(字节)"`
+}

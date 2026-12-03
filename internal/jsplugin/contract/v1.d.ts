@@ -53,7 +53,7 @@ export interface ConfigField {
   options?: string[];
   required?: boolean;
   description?: string;
-  /** 敏感字段：AES-256-GCM 存储、界面掩码、空值=保持；不允许 default */
+  /** 敏感字段：AES-256-GCM 存储、界面掩码、空值=保持；不允许 default；仅支持 string/text 类型 */
   encrypted?: boolean;
   /** 配置界面按组渲染小节 */
   group?: string;
@@ -105,10 +105,11 @@ export interface Meta {
    */
   referenceRoles?: string[];
   /**
-   * 扩展上游模型承载配置键（可选）：该 config 键的值（换行/逗号分隔或 JSON 数组，
-   * 去重后 ≤100 个）运行时并入支持清单（有效清单 = models ∪ 配置扩展）。
-   * 上游新增模型在管理后台改配置即可。指向的键须在 config 中声明、类型为
-   * text/string/json、不允许加密。
+   * 扩展上游模型承载配置键（推荐默认声明为 `"extra_models"`）：该 config 键的值
+   * （换行/逗号分隔或 JSON 数组，去重后 ≤100 个）运行时并入支持清单
+   * （有效清单 = models ∪ 配置扩展）。上游新增或自定义模型在管理后台改配置即可；
+   * 钩子对未收录在硬编码表里的扩展型号应走宽容放行与默认档回落路径。
+   * 指向的键须在 config 中声明、类型为 text/string/json、不允许加密。
    */
   modelsFromConfig?: string;
   /** 展示图标："text" / "text:<label ≤4字符>" 文字头像，或图标名；不允许 data:/http 链接 */
@@ -424,8 +425,8 @@ export interface RenderResult {
 
 export interface TaskPlugin {
   meta: Meta;
-  /** submit 意图；dynamic 路由可返回查询意图（DecodeQueryResult） */
-  decodeRequest(ctx: DecodeContext): DecodeResult | DecodeQueryResult;
+  /** submit 意图；dynamic 路由可返回查询意图（DecodeQueryResult）。声明 routes 的插件必选；纯标准端点插件（仅 meta.standardVideos、无 routes）可省略 */
+  decodeRequest?(ctx: DecodeContext): DecodeResult | DecodeQueryResult;
   /**
    * 标准端点解码（可选，钩子名由 meta.standardVideos 指向）：把 /v1/videos 与
    * /v1/video/generations 的通用任务体映射为原生 requestBody，返回形态与

@@ -46,6 +46,76 @@ type TaskResult struct {
 	Error   string
 }
 
+type taskContextKey struct{}
+
+// TaskIDFromContext 从任务 handler 的 ctx 中获取当前 tsk_tasks.id（非任务上下文返回 0）。
+func TaskIDFromContext(ctx context.Context) int64 {
+	if ctx == nil {
+		return 0
+	}
+	if id, ok := ctx.Value(taskContextKey{}).(int64); ok {
+		return id
+	}
+	return 0
+}
+
+// UpdateTaskProgress 刷新运行中任务的进度 JSON 与 updated_at 心跳，
+// 既向前端实时反馈进度，也避免长时间导出任务被 MarkStuckTasksFailed 误判超时。
+func UpdateTaskProgress(ctx context.Context, taskID int64, progress any) error {
+	if taskID <= 0 {
+		return nil
+	}
+	progressJSON, err := json.Marshal(progress)
+	if err != nil {
+		return err
+	}
+	_, err = dao.TskTasks.Ctx(ctx).
+		Where("id", taskID).
+		Where("status", StatusRunning).
+		Data(do.TskTasks{
+			Result:    progressJSON,
+			UpdatedAt: gtime.Now(),
+		}).Update()
+	return err
+}
+
+// IsTaskCancelled 检查任务是否已被用户取消（供长任务周期性中断退出）。
+func IsTaskCancelled(ctx context.Context, taskID int64) bool {
+	if taskID <= 0 {
+		return false
+	}
+	val, err := dao.TskTasks.Ctx(ctx).
+		Where("id", taskID).
+		Fields("status").
+		Value()
+	if err != nil || val.IsNil() {
+		return false
+	}
+	return val.String() == string(StatusCancelled)
+}
+
+// IsTaskActive 检查任务当前是否仍处于 running 状态。
+// 长任务在拿到稀缺资源（如导出并发槽位）后、以及批量循环的关键节点，除取消
+// （IsTaskCancelled）外还应校验本状态：任务若已被 MarkStuckTasksFailed 回收为
+// failed，继续执行只会在结束时被 status=running 的结果更新静默丢弃。
+// 查询失败按仍存活处理，避免 DB 抖动误杀长任务（回收器同样查不动库，口径一致）。
+func IsTaskActive(ctx context.Context, taskID int64) bool {
+	if taskID <= 0 {
+		return false
+	}
+	val, err := dao.TskTasks.Ctx(ctx).
+		Where("id", taskID).
+		Fields("status").
+		Value()
+	if err != nil {
+		return true
+	}
+	if val.IsNil() {
+		return false
+	}
+	return val.String() == string(StatusRunning)
+}
+
 // HandlerFunc is the function signature for task handlers.
 type HandlerFunc func(ctx context.Context, payload json.RawMessage) (any, error)
 
@@ -161,8 +231,9 @@ func ExecuteTask(ctx context.Context, taskID int64) (err error) {
 		return failTask(ctx, taskID, fmt.Sprintf("handler %q not registered", task.Handler))
 	}
 
-	// Execute handler
-	result, execErr := handler(ctx, task.Payload)
+	// Execute handler（注入 taskID 供长任务写心跳进度与检查取消态）
+	execCtx := context.WithValue(ctx, taskContextKey{}, taskID)
+	result, execErr := handler(execCtx, task.Payload)
 
 	// Record result
 	var resultJSON []byte
@@ -171,10 +242,15 @@ func ExecuteTask(ctx context.Context, taskID int64) (err error) {
 	}
 
 	if execErr != nil {
+		// 若任务在运行中途已被用户主动取消，保留 cancelled 状态不再覆盖为 failed/pending
+		if IsTaskCancelled(ctx, taskID) {
+			return nil
+		}
 		// Check if should retry
 		if task.RetryCount < task.MaxRetries {
 			_, _ = dao.TskTasks.Ctx(ctx).
 				Where("id", taskID).
+				Where("status", StatusRunning).
 				Data(do.TskTasks{
 					Status:       StatusPending,
 					RetryCount:   task.RetryCount + 1,
@@ -186,9 +262,10 @@ func ExecuteTask(ctx context.Context, taskID int64) (err error) {
 		return failTask(ctx, taskID, execErr.Error())
 	}
 
-	// Success
+	// Success（限定 status=running 避免覆盖运行期间被取消的任务）
 	_, err = dao.TskTasks.Ctx(ctx).
 		Where("id", taskID).
+		Where("status", StatusRunning).
 		Data(do.TskTasks{
 			Status:     StatusSucceeded,
 			Result:     resultJSON,
@@ -205,6 +282,7 @@ func ExecuteTask(ctx context.Context, taskID int64) (err error) {
 func failTask(ctx context.Context, taskID int64, errMsg string) error {
 	_, err := dao.TskTasks.Ctx(ctx).
 		Where("id", taskID).
+		Where("status", StatusRunning).
 		Data(do.TskTasks{
 			Status:       StatusFailed,
 			ErrorMessage: errMsg,

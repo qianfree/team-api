@@ -104,7 +104,11 @@ var adminPermissionRules = []permissionRule{
 	{method: "GET", path: "/api/admin/usage-logs", perm: "billing:view"},
 	{method: "GET", path: "/api/admin/usage-logs/summary", perm: "billing:view"},
 	{method: "GET", path: "/api/admin/usage-logs/export", perm: "billing:export"},
-	// 用量日志详情（/usage-logs/{id}）：前缀兜底匹配，summary/export/cleanup 等精确规则优先
+	{method: "POST", path: "/api/admin/usage-logs/export-tasks", perm: "billing:export"},
+	{method: "GET", path: "/api/admin/usage-logs/export-tasks", perm: "billing:export"},
+	{method: "POST", prefix: "/api/admin/usage-logs/export-tasks/", suffix: "/cancel", perm: "billing:export"},
+	{method: "GET", prefix: "/api/admin/usage-logs/export-tasks/", suffix: "/download", perm: "billing:export"},
+	// 用量日志详情（/usage-logs/{id}）：前缀兜底匹配，summary/export/export-tasks/cleanup 等精确规则优先
 	{method: "GET", prefix: "/api/admin/usage-logs/", perm: "billing:view"},
 	{method: "GET", path: "/api/admin/transactions", perm: "billing:view"},
 	{method: "GET", path: "/api/admin/wallets", perm: "billing:view"},

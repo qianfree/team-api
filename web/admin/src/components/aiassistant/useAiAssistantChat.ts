@@ -616,7 +616,20 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         lastRoundHadValidate = true
         await revalidateMerged(part)
         if (!part.report) return '校验服务暂不可用，请稍后重试。'
-        if (part.report.ok) return '校验通过（与插件上传自检同口径），可以收尾。'
+        if (part.report.ok) {
+          // 仅透出静态/声明类 warn（不透出 sample-* 固定样例被入参校验拒绝的 warn，避免误导模型删校验）
+          const actionableWarns = (part.report.checks || []).filter(
+            (c) =>
+              c.status === 'warn' &&
+              (c.name === 'models-extension' || c.name === 'standard-endpoint' || c.name === 'lint-module-state'),
+          )
+          if (!actionableWarns.length) return '校验通过（与插件上传自检同口径），可以收尾。'
+          const lines: string[] = [
+            '校验通过（与插件上传自检同口径），但有以下声明/静态警告建议顺手处理（如需求明确要求如此可忽略并直接收尾）：',
+          ]
+          for (const c of actionableWarns) lines.push(`- [warn] ${c.name}: ${c.detail}`)
+          return lines.join('\n')
+        }
         const lines: string[] = ['校验未通过（与插件上传自检同口径）：']
         for (const c of part.report.checks || []) lines.push(`- [${c.status}] ${c.name}: ${c.detail}`)
         return lines.join('\n')

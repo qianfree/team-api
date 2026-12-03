@@ -449,33 +449,49 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 	if err := common.ValidateDateTimeParam(req.EndDate, "结束时间"); err != nil {
 		return nil, err
 	}
-	// 导出护栏：时间窗必填且不超上限（与管理后台导出同一规则）
-	if err := common.ValidateExportTimeWindow(req.StartDate, req.EndDate, common.UsageLogExportMaxWindowDays); err != nil {
+	// 同步导出规则：时间跨度严格小于 10 天且记录数小于 30 万条；超出由前端自动分流到后台异步导出
+	if err := billing.ValidateUsageSyncExportWindow(req.StartDate, req.EndDate); err != nil {
 		return nil, err
 	}
 
 	tenantID := middleware.GetTenantID(ctx)
 	userID := middleware.GetUserID(ctx)
 	role := middleware.GetUserRole(ctx)
+	currency := billing.Currency(ctx)
+	scope := billing.UsageExportScopeTenant
 
-	columns := []export.Column{
-		{Field: "id", Header: "ID"},
-		{Field: "username", Header: "用户名"},
-		{Field: "model_display_name", Header: "模型显示名称"},
-		{Field: "model_name", Header: "模型标识"},
-		{Field: "request_type", Header: "请求类型"},
-		{Field: "input_tokens", Header: "输入Token"},
-		{Field: "output_tokens", Header: "输出Token"},
-		{Field: "tool_surcharge_cost", Header: "工具附加费"},
-		{Field: "total_cost", Header: "费用"},
-		{Field: "status", Header: "状态"},
-		{Field: "created_at", Header: "创建时间"},
+	endDisplay := req.EndDate
+	if endDisplay == "" {
+		endDisplay = "至今"
+	}
+	meta := []export.SummaryKV{
+		{Label: "时间范围", Value: fmt.Sprintf("%s ~ %s", req.StartDate, endDisplay), Type: export.ColString},
+	}
+	if req.Username != "" && role != "member" {
+		meta = append(meta, export.SummaryKV{Label: "用户名筛选", Value: req.Username, Type: export.ColString})
+	}
+	if req.Model != "" {
+		meta = append(meta, export.SummaryKV{Label: "模型筛选", Value: req.Model, Type: export.ColString})
+	}
+	if req.Status != "" {
+		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(req.Status), Type: export.ColString})
+	}
+	if req.RequestType > 0 {
+		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(req.RequestType), Type: export.ColString})
 	}
 
+	acc := billing.NewUsageExportSummaryAccumulator(scope, currency, meta)
+
 	config := export.Config{
-		Format:   req.Format,
-		Filename: "用量日志_" + gtime.Now().Format("Ymd_His"),
-		Columns:  columns,
+		Format:         req.Format,
+		Filename:       "用量对账单_" + gtime.Now().Format("Ymd_His"),
+		SheetName:      "用量明细",
+		Columns:        billing.UsageExportColumns(scope),
+		MaxRows:        billing.UsageExportSyncMaxRows,
+		CSVMaxRows:     billing.UsageExportSyncMaxRows,
+		FreezeHeader:   true,
+		EnableFooter:   true,
+		SummaryBuilder: acc.BuildSummarySheet,
 	}
 
 	where, args := buildTenantUsageLogFilter(tenantUsageLogFilter{
@@ -490,7 +506,7 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 		EndDate:     req.EndDate,
 	})
 
-	fromClause := "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id LEFT JOIN mdl_models mdl ON u.model_name = mdl.model_id"
+	fromClause := "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id"
 
 	return nil, export.GenericExport(ctx, config, func(yield func(map[string]any) bool) {
 		// keyset（游标）翻页替代 OFFSET：OFFSET 每翻一批都要重新扫过并丢弃前面的
@@ -499,9 +515,7 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 		// 且避免时间戳做游标时亚秒精度在驱动往返中丢失导致的跳行/重行。
 		var cursorID int64
 		for {
-			dataSQL := `SELECT u.id, COALESCE(t.username, '') AS username, COALESCE(mdl.model_name, '') AS model_display_name, u.model_name, u.request_type,
-			        u.input_tokens, u.output_tokens, u.tool_surcharge_cost, COALESCE(NULLIF(u.actual_cost, 0), u.total_cost) AS total_cost, u.status, u.created_at
-			 FROM ` + fromClause + ` WHERE ` + where
+			dataSQL := "SELECT " + billing.UsageExportTenantSelectFields + " FROM " + fromClause + " WHERE " + where
 			exportArgs := append([]any{}, args...)
 			if cursorID > 0 {
 				dataSQL += " AND u.id < ?"
@@ -514,30 +528,119 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 				return
 			}
 			for _, row := range result {
-				m := make(map[string]any, len(row))
-				for k, v := range row {
-					switch raw := v.Val().(type) {
-					case []byte:
-						s := string(raw)
-						if f, err := strconv.ParseFloat(s, 64); err == nil {
-							m[k] = f
-						} else {
-							m[k] = s
-						}
-					default:
-						m[k] = raw
-					}
-				}
-				if !yield(m) {
+				parsed := billing.ParseUsageExportRecord(row, currency, scope)
+				if !yield(parsed.ToMap(scope)) {
 					return
 				}
-				cursorID = row["id"].Int64()
+				acc.Add(parsed)
+				cursorID = parsed.ID
 			}
 			if len(result) < 1000 {
 				break
 			}
 		}
 	})
+}
+
+// CreateUsageLogExportTask 创建租户用量日志异步导出任务（支持最高 5000 万条，ZIP 分片 + 对账汇总）。
+func (s *sTenant) CreateUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskCreateReq) (*v1.TenantUsageLogsExportTaskCreateRes, error) {
+	tenantID := middleware.GetTenantID(ctx)
+	userID := middleware.GetUserID(ctx)
+	role := middleware.GetUserRole(ctx)
+
+	taskID, err := billing.SubmitUsageLogExportTask(ctx, billing.UsageLogExportPayload{
+		Source:      "tenant",
+		Scope:       string(billing.UsageExportScopeTenant),
+		Format:      req.Format,
+		TenantID:    tenantID,
+		OwnerUserID: userID,
+		OwnerRole:   role,
+		StartDate:   req.StartDate,
+		EndDate:     req.EndDate,
+		Username:    req.Username,
+		Model:       req.Model,
+		Status:      req.Status,
+		RequestType: req.RequestType,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantUsageLogsExportTaskCreateRes{TaskID: taskID}, nil
+}
+
+// ListUsageLogExportTasks 查询租户用量日志异步导出任务列表（强制 tenant_id 及 member 个人隔离）。
+func (s *sTenant) ListUsageLogExportTasks(ctx context.Context, req *v1.TenantUsageLogsExportTaskListReq) (*v1.TenantUsageLogsExportTaskListRes, error) {
+	tenantID := middleware.GetTenantID(ctx)
+	userID := middleware.GetUserID(ctx)
+	role := middleware.GetUserRole(ctx)
+	page, pageSize := common.NormalizePagination(req.Page, req.PageSize)
+
+	items, total, err := billing.ListUsageLogExportTasks(ctx, "tenant", tenantID, userID, role, page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]*v1.TenantUsageExportTaskItem, 0, len(items))
+	for _, it := range items {
+		list = append(list, &v1.TenantUsageExportTaskItem{
+			ID:              it.ID,
+			Name:            it.Name,
+			Status:          it.Status,
+			Format:          it.Format,
+			StartDate:       it.StartDate,
+			EndDate:         it.EndDate,
+			Stage:           it.Stage,
+			ExportedRows:    it.ExportedRows,
+			PartCount:       it.PartCount,
+			Truncated:       it.Truncated,
+			Currency:        it.Currency,
+			TotalActualCost: it.TotalActualCost,
+			Filename:        it.Filename,
+			FileSize:        it.FileSize,
+			ErrorMessage:    it.ErrorMessage,
+			StartedAt:       it.StartedAt,
+			FinishedAt:      it.FinishedAt,
+			CreatedAt:       it.CreatedAt,
+		})
+	}
+	return &v1.TenantUsageLogsExportTaskListRes{
+		List:     list,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
+}
+
+// CancelUsageLogExportTask 取消租户用量日志异步导出任务。
+func (s *sTenant) CancelUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskCancelReq) (*v1.TenantUsageLogsExportTaskCancelRes, error) {
+	tenantID := middleware.GetTenantID(ctx)
+	userID := middleware.GetUserID(ctx)
+	role := middleware.GetUserRole(ctx)
+	if err := billing.CancelUsageLogExportTask(ctx, req.ID, "tenant", tenantID, userID, role); err != nil {
+		return nil, err
+	}
+	return &v1.TenantUsageLogsExportTaskCancelRes{}, nil
+}
+
+// DownloadUsageLogExportTask 下载租户用量日志异步导出结果。
+func (s *sTenant) DownloadUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskDownloadReq) (*v1.TenantUsageLogsExportTaskDownloadRes, error) {
+	tenantID := middleware.GetTenantID(ctx)
+	userID := middleware.GetUserID(ctx)
+	role := middleware.GetUserRole(ctx)
+
+	localPath := fmt.Sprintf("/tenant/usage-logs/export-tasks/%d/download?stream=1", req.ID)
+	info, err := billing.DownloadUsageLogExportTask(ctx, req.ID, "tenant", tenantID, userID, role, req.Stream == 1, localPath)
+	if err != nil {
+		return nil, err
+	}
+	if info == nil {
+		return nil, nil
+	}
+	return &v1.TenantUsageLogsExportTaskDownloadRes{
+		Direct:      info.Direct,
+		DownloadURL: info.DownloadURL,
+		Filename:    info.Filename,
+		FileSize:    info.FileSize,
+	}, nil
 }
 
 // ExportWalletTransactions exports the tenant wallet transactions as CSV or Excel.

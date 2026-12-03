@@ -7,10 +7,12 @@ interface UseExportOptions {
 	getFilters?: () => Record<string, any>
 }
 
+export type ExportFileResult = 'ok' | 'fallback_async' | 'error'
+
 export function useExport(options: UseExportOptions) {
 	const exporting = ref(false)
 
-	async function exportFile(format: 'csv' | 'xlsx') {
+	async function exportFile(format: 'csv' | 'xlsx', silentFallbackError = false): Promise<ExportFileResult> {
 		exporting.value = true
 		try {
 			const params: Record<string, any> = {
@@ -21,7 +23,9 @@ export function useExport(options: UseExportOptions) {
 				params,
 				responseType: 'blob',
 				timeout: 300000,
-			})
+				// 超限引导等错误体是 JSON：由下方自行解析提示，避免拦截器把 Blob 当网络异常盲报
+				_suppressErrorMsg: true,
+			} as any)
 
 			const blob = response.data instanceof Blob
 				? response.data
@@ -32,11 +36,16 @@ export function useExport(options: UseExportOptions) {
 				const text = await blob.text()
 				try {
 					const json = JSON.parse(text)
-					Message.error(json.message || '导出失败')
+					const msg: string = json.message || '导出失败'
+					if (msg.includes('后台异步导出')) {
+						if (!silentFallbackError) Message.info(msg)
+						return 'fallback_async'
+					}
+					Message.error(msg)
 				} catch {
 					Message.error('导出失败')
 				}
-				return
+				return 'error'
 			}
 
 			// Extract filename from Content-Disposition
@@ -63,8 +72,25 @@ export function useExport(options: UseExportOptions) {
 			URL.revokeObjectURL(url)
 
 			Message.success('导出成功')
-		} catch {
-			// Error already handled by interceptor for most cases
+			return 'ok'
+		} catch (err: any) {
+			// responseType:'blob' 时非 2xx 的响应体是 Blob 而非解析后的 JSON，需读文本解析统一响应体
+			let msg = ''
+			const errData = err?.response?.data
+			if (errData instanceof Blob) {
+				try {
+					msg = JSON.parse(await errData.text())?.message || ''
+				} catch {
+					// 非 JSON 响应体，走通用提示
+				}
+			} else if (errData?.message) {
+				msg = String(errData.message)
+			}
+			if (msg.includes('后台异步导出')) {
+				return 'fallback_async'
+			}
+			Message.error(msg || '导出失败')
+			return 'error'
 		} finally {
 			exporting.value = false
 		}

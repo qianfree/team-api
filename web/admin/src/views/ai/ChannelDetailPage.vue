@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch, DatePicker } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -149,6 +149,20 @@ async function deleteChannel() {
 // === Tab 2: Model Abilities ===
 const abilitiesLoading = ref(false)
 const abilitiesData = ref<any[]>([])
+// 记录最近一次与后端同步的能力配置快照，用于判断是否存在尚未落库的内联编辑
+const savedAbilitiesSnapshot = ref('')
+const abilitySaving = ref(false)
+const abilitySavePending = ref(false)
+const togglingAbilityKey = ref<string | null>(null)
+const openingTestModel = ref<string | null>(null)
+const resettingHealthModel = ref<string | null>(null)
+const deletingAbilityId = ref<number | null>(null)
+const addingAbility = ref(false)
+
+const hasUnsavedAbilities = computed(() => {
+  if (!savedAbilitiesSnapshot.value) return false
+  return serializeAbilities(abilitiesData.value) !== savedAbilitiesSnapshot.value
+})
 
 const abilityColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
@@ -156,15 +170,28 @@ const abilityColumns: TableColumnData[] = [
 
   // 配置操作列
   {
-    title: '上游模型名', dataIndex: 'upstream_model', width: 200,
+    title: '上游模型名', dataIndex: 'upstream_model', width: 220,
     render({ record }) {
-      return h(Input, {
-        modelValue: record.upstream_model || '',
-        size: 'mini',
-        placeholder: '留空则同名',
-        'onUpdate:modelValue': (v: string) => handleUpstreamModelChange(record, v),
-        onChange: () => scheduleAbilitySave('上游模型名已更新'),
-      })
+      const upstream = record.upstream_model || record.model_name
+      const shared = (upstreamUsage.value.get(upstream) || []).filter((n: string) => n !== record.model_name)
+      return h('div', { style: 'display: flex; align-items: center; gap: 6px' }, [
+        h(Input, {
+          modelValue: record.upstream_model || '',
+          size: 'mini',
+          placeholder: '留空则同名',
+          'onUpdate:modelValue': (v: string) => handleUpstreamModelChange(record, v),
+          onChange: () => scheduleAbilitySave('上游模型名已更新'),
+        }),
+        // 同一上游模型被多个平台模型共用时给出提示：这是合法配置（上游一个聚合名、平台按档位拆名），
+        // 标出来是为了让运营一眼认出「这行不是配错了」
+        shared.length
+          ? h(Tag, {
+            size: 'small',
+            color: 'arcoblue',
+            title: `与本渠道的 ${shared.join('、')} 共用同一上游模型`,
+          }, () => `共用 ×${shared.length + 1}`)
+          : null,
+      ])
     },
   },
   {
@@ -183,9 +210,12 @@ const abilityColumns: TableColumnData[] = [
   {
     title: 'Responses 协议', dataIndex: 'supports_responses', width: 110,
     render({ record }) {
+      const key = `${record.id}:supports_responses`
       return h(Switch, {
         modelValue: !!record.supports_responses,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'supports_responses', Boolean(v)),
       })
     },
@@ -193,9 +223,12 @@ const abilityColumns: TableColumnData[] = [
   {
     title: 'Chat 经 Responses', dataIndex: 'chat_via_responses', width: 120,
     render({ record }) {
+      const key = `${record.id}:chat_via_responses`
       return h(Switch, {
         modelValue: !!record.chat_via_responses,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'chat_via_responses', Boolean(v)),
       })
     },
@@ -204,9 +237,12 @@ const abilityColumns: TableColumnData[] = [
     title: '启用', dataIndex: 'enabled', width: 80,
     render({ record }) {
       // 用开关而非文字标签：一眼能看出这是可切换项，而不是只读状态
+      const key = `${record.id}:enabled`
       return h(Switch, {
         modelValue: !!record.enabled,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleAbility(record, Boolean(v)),
       })
     },
@@ -235,19 +271,34 @@ const abilityColumns: TableColumnData[] = [
   {
     title: '操作', dataIndex: 'actions', width: 210, fixed: 'right',
     render({ record }) {
+      const isOpeningTest = openingTestModel.value === record.model_name
+      const isResetting = resettingHealthModel.value === record.model_name
+      const isDeleting = deletingAbilityId.value === record.id
       return h('div', { style: 'display: flex; gap: 8px' }, [
         h(Button, {
           size: 'mini',
           type: 'outline',
+          loading: isOpeningTest,
+          disabled: openingTestModel.value !== null || isDeleting,
           onClick: () => openModelTest(record.model_name),
         }, () => '测试'),
         h(Button, {
           size: 'mini',
+          loading: isResetting,
+          disabled: isResetting || resettingHealthModel.value !== null || isDeleting || (!record.health_score && record.breaker_state === null),
           onClick: () => handleResetModelHealth(record),
-          disabled: !record.health_score && record.breaker_state === null,
         }, () => '重置健康'),
-        h(Popconfirm, { content: '确定移除该能力？', onOk: () => handleDeleteAbility(record.id) }, () =>
-          h(Button, { size: 'mini', status: 'danger' }, () => '移除')
+        h(Popconfirm, {
+          content: '确定移除该能力？',
+          disabled: abilitySaving.value || deletingAbilityId.value !== null,
+          onOk: () => handleDeleteAbility(record.id),
+        }, () =>
+          h(Button, {
+            size: 'mini',
+            status: 'danger',
+            loading: isDeleting,
+            disabled: abilitySaving.value || deletingAbilityId.value !== null,
+          }, () => '移除')
         ),
       ])
     },
@@ -258,7 +309,16 @@ const abilityColumns: TableColumnData[] = [
 const showModelTestModal = ref(false)
 const autoTestModel = ref<string | null>(null)
 
-function openModelTest(modelName: string) {
+async function openModelTest(modelName: string) {
+  if (openingTestModel.value) return
+  // 有内联编辑尚未落库（防抖等待中）时先刷写：测试请求按上游模型名路由，
+  // 拿旧值测试会误导排查结论
+  if (hasUnsavedAbilities.value) {
+    openingTestModel.value = modelName
+    const ok = await flushAbilitySave()
+    openingTestModel.value = null
+    if (!ok) return
+  }
   autoTestModel.value = modelName
   showModelTestModal.value = true
 }
@@ -273,7 +333,25 @@ async function fetchAbilities() {
   try {
     const res: any = await request.get(`/admin/channels/${channelId}/abilities`)
     abilitiesData.value = res.data?.data?.list || res.data?.list || []
+    savedAbilitiesSnapshot.value = serializeAbilities(abilitiesData.value)
   } catch { abilitiesData.value = [] } finally { abilitiesLoading.value = false }
+}
+
+// serializeAbilities 生成能力表的数据指纹（仅含提交字段），用于脏检查：
+// 页面展示字段（健康分/熔断态等）会被后台任务刷新，不能参与比较
+function serializeAbilities(list: any[]): string {
+  return JSON.stringify(abilityPayload(list).abilities)
+}
+
+// submitAbilities 提交能力整表并同步快照（唯一落库入口）
+async function submitAbilities(list: any[]): Promise<boolean> {
+  try {
+    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(list))
+    savedAbilitiesSnapshot.value = serializeAbilities(list)
+    return true
+  } catch {
+    return false // error handled by interceptor
+  }
 }
 
 // abilityPayload 组装能力批量提交体（cost_ratio / 协议开关必须随行提交，否则会被重置为默认值）
@@ -292,25 +370,60 @@ function abilityPayload(list: any[]) {
 }
 
 async function handleToggleAbility(ab: any, value: boolean) {
+  if (abilitySaving.value || togglingAbilityKey.value !== null) return
+  const key = `${ab.id}:enabled`
+  togglingAbilityKey.value = key
   const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, enabled: value } : a)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  // 提交失败时不回写 newList，开关按受控 modelValue 保持原状态
+  if (await submitAbilities(newList)) {
     abilitiesData.value = newList
     Message.success(value ? '模型已启用' : '模型已禁用')
-  } catch { /* error handled by interceptor */ }
+  }
+  togglingAbilityKey.value = null
 }
 
 // 能力表内联编辑：成本比例输入过程中 600ms 防抖整表提交；
 // 上游模型名仅失焦/回车时提交（避免逐字保存）。提交体 abilityPayload 已包含 upstream_model。
+// 防抖等待中的修改在离开页面/切换 Tab/点行内操作时由 flushAbilitySave 强制落库，不会静默丢失。
 let abilitySaveTimer: any = null
 function scheduleAbilitySave(successMsg: string) {
+  abilitySavePending.value = true
   clearTimeout(abilitySaveTimer)
   abilitySaveTimer = setTimeout(async () => {
-    try {
-      await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(abilitiesData.value))
-      Message.success(successMsg)
-    } catch { /* error handled by interceptor */ }
+    abilitySaveTimer = null
+    abilitySaving.value = true
+    if (await submitAbilities(abilitiesData.value)) Message.success(successMsg)
+    abilitySavePending.value = false
+    abilitySaving.value = false
   }, 600)
+}
+
+// flushAbilitySave 取消防抖立即保存（返回是否成功；无待存修改时直接成功）
+async function flushAbilitySave(): Promise<boolean> {
+  if (!abilitySaveTimer) return true
+  clearTimeout(abilitySaveTimer)
+  abilitySaveTimer = null
+  abilitySaving.value = true
+  const ok = await submitAbilities(abilitiesData.value)
+  if (ok) Message.success('能力配置已保存')
+  abilitySavePending.value = false
+  abilitySaving.value = false
+  return ok
+}
+
+// 工具栏「保存修改」按钮：有未落库的内联修改时出现，点击立即刷写防抖中的修改
+async function handleManualSaveAbilities() {
+  if (abilitySaving.value) return
+  if (abilitySaveTimer) {
+    await flushAbilitySave()
+    return
+  }
+  if (hasUnsavedAbilities.value) {
+    abilitySaving.value = true
+    const ok = await submitAbilities(abilitiesData.value)
+    if (ok) Message.success('能力配置已保存')
+    abilitySaving.value = false
+  }
 }
 
 function handleCostRatioChange(record: any, value: number) {
@@ -325,21 +438,28 @@ function handleUpstreamModelChange(record: any, value: string) {
 
 // 协议能力开关（supports_responses / chat_via_responses）：即时整表提交
 async function handleToggleProtoFlag(ab: any, flag: 'supports_responses' | 'chat_via_responses', value: boolean) {
+  if (abilitySaving.value || togglingAbilityKey.value !== null) return
+  const key = `${ab.id}:${flag}`
+  togglingAbilityKey.value = key
   const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, [flag]: value } : a)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  if (await submitAbilities(newList)) {
     abilitiesData.value = newList
     Message.success(flag === 'supports_responses' ? 'Responses 协议支持已更新' : 'Chat 经 Responses 已更新')
-  } catch { /* error handled by interceptor */ }
+  }
+  togglingAbilityKey.value = null
 }
 
 async function handleDeleteAbility(id: number) {
+  if (deletingAbilityId.value !== null) return
+  // 先落库防抖中的内联修改：整表 PUT 会以本地数据为准，不刷写会把待存修改连同被删行一起提交
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  deletingAbilityId.value = id
   const newList = abilitiesData.value.filter(a => a.id !== id)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  if (await submitAbilities(newList)) {
     Message.success('能力已移除')
     fetchAbilities()
-  } catch { /* error handled by interceptor */ }
+  }
+  deletingAbilityId.value = null
 }
 
 // 新增：健康徽章渲染函数
@@ -368,6 +488,10 @@ function renderHealthBadge(record: any) {
 
 // 新增：重置模型级健康
 async function handleResetModelHealth(record: any) {
+  if (resettingHealthModel.value) return
+  // 重置成功后 fetchAbilities 会整表覆盖本地数据：先落库防抖中的内联修改，否则会被静默丢弃
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  resettingHealthModel.value = record.model_name
   try {
     await request.post(`/admin/channels/${channelId}/reset-health`, {
       model_name: record.model_name,
@@ -376,23 +500,27 @@ async function handleResetModelHealth(record: any) {
     fetchAbilities()
   } catch {
     // error handled by interceptor
+  } finally {
+    resettingHealthModel.value = null
   }
 }
 
 // === 添加模型能力弹窗 ===
-// 待添加模型只有一份数据源 pendingModelNames（元素 = 上游模型名）：手动输入、粘贴、
-// 从渠道列表点选都落到这个数组。平台模型名（映射）挂在 platformNameOverrides 上，
-// 未改写即与上游同名——映射在弹窗内的「待添加清单」逐行就地填写，提交时一次落库，
-// 不必先添加、关窗，再回能力表里逐行改。
+// 交互模型：一条能力 = 一个「平台模型名」（唯一键是 渠道 × 平台模型名），上游模型名只是
+// 这一行的属性——可留空（视为同名），也可以让多个平台模型共用同一个上游模型名（上游只
+// 暴露一个聚合模型、平台侧按档位或计价拆成多个名字时就是这么配的）。
+// 录入有两条路径，都落到同一份清单：① 手输/粘贴平台模型名；②「从上游获取」点选上游模型
+// （平台名默认取上游名，保留批量导入的便捷）。列在清单内就地改写，一次提交落库。
 const showAddAbilityModal = ref(false)
 const modelsList = ref<any[]>([])
 
-const pendingModelNames = ref<string[]>([])
+// 待添加清单（唯一数据源）：key 只用于行渲染稳定，platform 才是能力唯一键
+type PendingAbilityRow = { key: number, platform: string, upstream: string }
+const pendingList = ref<PendingAbilityRow[]>([])
+let pendingKeySeq = 0
 // 标签输入区自绘（不用 AInputTag）：它内部另存一份 tag 状态、不监听外部数组变化，
-// 从列表点选/取消时 UI 会滞后一拍。自绘后数组就是唯一数据源，点列表立刻同步。
+// 从列表点选/取消时 UI 会滞后一拍。自绘后清单就是唯一数据源。
 const tagInputText = ref('')
-// 上游名 → 平台名的改写；没有 key 表示「与上游同名」
-const platformNameOverrides = reactive<Record<string, string>>({})
 const tagFieldFocused = ref(false)
 const tagInputRef = ref<HTMLInputElement>()
 
@@ -404,8 +532,33 @@ const upstreamKeyword = ref('')
 const upstreamPanelOpen = ref(false)
 
 const existingModelNames = computed(() => new Set(abilitiesData.value.map(a => a.model_name)))
-// 已被本渠道某条能力占用的上游模型名（含映射过的 upstream_model），上游列表据此标「已配置」
+// 已被本渠道某条能力使用的上游模型名（含留空回落成平台名的行）。仅用于上游列表上的
+// 「已配置」提示，不表示该上游名不能再被其他平台模型复用——上游名可以一对多。
 const existingUpstreamNames = computed(() => new Set(abilitiesData.value.map(a => a.upstream_model || a.model_name)))
+// 上游模型名 → 使用它的平台模型名列表。多条能力共用同一上游模型是合法配置
+// （上游只暴露一个聚合名、平台侧按档位或计价拆成多个名字），表格据此标「共用 ×N」。
+const upstreamUsage = computed(() => {
+  const m = new Map<string, string[]>()
+  for (const a of abilitiesData.value) {
+    const u = a.upstream_model || a.model_name
+    const list = m.get(u) || []
+    if (!list.includes(a.model_name)) list.push(a.model_name)
+    m.set(u, list)
+  }
+  return m
+})
+// 表头汇总：有多少条能力挂在「被复用的上游模型」上（同一上游名被 2+ 个平台模型共用）。
+// 这是合法且常见的配置（上游只暴露一个聚合名、平台侧按档位拆名），单独点出来避免运营误以为是脏数据。
+const upstreamReuseCount = computed(() => {
+  const byUpstream = new Map<string, number>()
+  for (const a of abilitiesData.value) {
+    const u = a.upstream_model || a.model_name
+    byUpstream.set(u, (byUpstream.get(u) || 0) + 1)
+  }
+  let n = 0
+  for (const c of byUpstream.values()) if (c > 1) n += c
+  return n
+})
 // 平台模型库（/admin/models/options，含 active + deprecated）里的模型名。上游独有的模型名不在其中，
 // 这类模型加了能力也上不了架、算不出价，在弹窗里明确提示而不是默默加进去。
 // deprecated 模型网关仍放行（GetModelMapping 只拒 offline），必须算作「已收录」，否则会被误标。
@@ -431,26 +584,15 @@ function isDeprecatedModel(name: string): boolean {
 // 平台模型名下拉候选（AutoComplete 自带按输入过滤）
 const platformModelOptions = computed(() => [...activeModelNames.value])
 
-function platformNameOf(upstream: string): string {
-  const v = platformNameOverrides[upstream]
-  return v && v.trim() ? v.trim() : upstream
-}
-
-function setPlatformName(upstream: string, value: string) {
-  const v = (value || '').trim()
-  if (!v || v === upstream) delete platformNameOverrides[upstream]
-  else platformNameOverrides[upstream] = v
-}
-
-// 上游名不在平台模型库时，推断一个平台统一名作为映射建议：
+// 上游名不在平台模型库时，推断一个平台统一名作为建议：
 // 1) 去掉 vendor/ 前缀后命中（如 openai/gpt-4o → gpt-4o）；
 // 2) 最长前缀命中且其后紧跟分隔符（如 gpt-4o-2024-08-06 → gpt-4o；有 gpt-4o-mini 时 gpt-4o-mini-xxx 取更长的 gpt-4o-mini）。
 // 只给建议、不自动改写——日期快照版与平台名是否等价要由运营判断。
-function suggestPlatformName(upstream: string): string {
-  if (!modelsList.value.length || platformModelNames.value.has(upstream)) return ''
+function suggestPlatformName(name: string): string {
+  if (!modelsList.value.length || platformModelNames.value.has(name)) return ''
   const set = activeModelNames.value
-  const base = upstream.includes('/') ? upstream.slice(upstream.lastIndexOf('/') + 1) : upstream
-  if (base !== upstream && set.has(base)) return base
+  const base = name.includes('/') ? name.slice(name.lastIndexOf('/') + 1) : name
+  if (base !== name && set.has(base)) return base
   let best = ''
   for (const id of set) {
     if (id.length > best.length && base.length > id.length && base.startsWith(id) && /[-_.:@]/.test(base[id.length])) best = id
@@ -458,32 +600,38 @@ function suggestPlatformName(upstream: string): string {
   return best
 }
 
-type PendingRow = { upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string }
+// 清单行状态按平台名判定：平台名是本渠道能力的唯一键；
+// 上游名重复是合法的（多个平台模型共用同一上游模型），这里不判重。
+type PendingRow = { key: number, upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string }
 
-// 待添加清单：每行一个上游模型及其映射，状态按「平台名」判定（能力唯一键是 渠道×平台模型名）
 const pendingRows = computed<PendingRow[]>(() => {
+  // 只统计「本次会新增」的行是否撞名：已存在的行本身会被跳过，不该把同名的另一行也判成重复
   const count = new Map<string, number>()
-  for (const u of pendingModelNames.value) {
-    const p = platformNameOf(u)
-    count.set(p, (count.get(p) || 0) + 1)
+  for (const r of pendingList.value) {
+    if (!r.platform || existingModelNames.value.has(r.platform)) continue
+    count.set(r.platform, (count.get(r.platform) || 0) + 1)
   }
-  return pendingModelNames.value.map(u => {
-    const platform = platformNameOf(u)
+  return pendingList.value.map(r => {
+    const platform = r.platform.trim()
+    const upstream = r.upstream.trim()
     let status: PendingRow['status'] = ''
-    if (existingModelNames.value.has(platform)) status = 'exists'
+    if (!platform) status = 'dup' // 平台名清空 = 这行不合法，先用同一状态拦住提交
+    else if (existingModelNames.value.has(platform)) status = 'exists'
     else if ((count.get(platform) || 0) > 1) status = 'dup'
     else if (isUncataloged(platform)) status = 'uncataloged'
     else if (isDeprecatedModel(platform)) status = 'deprecated'
     const suggestion = status === 'uncataloged' ? suggestPlatformName(platform) : ''
-    return { upstream: u, platform, mapped: platform !== u, status, suggestion }
+    return { key: r.key, upstream, platform, mapped: !!upstream && upstream !== platform, status, suggestion }
   })
 })
 
 const suggestableRows = computed(() => pendingRows.value.filter(r => r.suggestion))
 const addableCount = computed(() => pendingRows.value.filter(r => r.status !== 'exists' && r.status !== 'dup').length)
+// 平台名清空的行单独给出提示，避免和「平台名重复」混为一谈
+const blankRowCount = computed(() => pendingRows.value.filter(r => !r.platform).length)
 
 function applyAllSuggestions() {
-  for (const r of suggestableRows.value) setPlatformName(r.upstream, r.suggestion)
+  for (const r of suggestableRows.value) setRowPlatform(r.key, r.suggestion)
 }
 
 const filteredUpstreamModels = computed(() => {
@@ -492,29 +640,60 @@ const filteredUpstreamModels = computed(() => {
   return upstreamModels.value.filter(m => m.id.toLowerCase().includes(kw))
 })
 
-function isPending(name: string): boolean {
-  return pendingModelNames.value.includes(name)
-}
-
-// 列表点击 = 加入 / 移出标签输入框，选中状态直接由标签数组决定，
-// 不额外维护一份勾选表，避免两边不同步。
+// 上游列表点击语义 = 「以该上游模型新增一条能力」，每次点击都追加一行，从不撤销（撤销用清单里的移除）。
+//   · 该上游还没进清单 → 新增一行，平台名默认取上游名（保留批量导入的便捷）
+//   · 该上游已在清单里 → 再新增一行，平台名留空待填（这就是「多个平台模型共用同一上游」）
 function toggleUpstreamModel(id: string) {
-  if (existingUpstreamNames.value.has(id)) return
-  const idx = pendingModelNames.value.indexOf(id)
-  if (idx >= 0) {
-    pendingModelNames.value.splice(idx, 1)
-    delete platformNameOverrides[id]
-  } else pendingModelNames.value.push(id)
+  const reused = upstreamPendingCount(id) > 0
+  const key = ++pendingKeySeq
+  pendingList.value.push({ key, platform: reused ? '' : id, upstream: id })
+  // 平台名待填的行直接把焦点送进输入框，省掉「先找到这一行再点一下」
+  if (reused) focusPlatformInput(key)
 }
 
-// 按分隔符把一段文本拆成多个模型名加进标签区。
-// 不把 "/" 当分隔符——vendor/model 这类模型名会被拆坏。
+// 平台模型名输入框实例表：新增/复制行后把焦点送到待填的那一行
+const platformInputs = new Map<number, any>()
+function bindPlatformInput(key: number, el: any) {
+  if (el) platformInputs.set(key, el)
+  else platformInputs.delete(key)
+}
+function focusPlatformInput(key: number) {
+  nextTick(() => platformInputs.get(key)?.focus?.())
+}
+
+// 上游列表上的标记：该上游模型是否已被本渠道的能力占用 / 是否已进待添加清单。
+// 「已配置」只是提示可复用，不阻止再加（多个平台名共用同一上游是正常配置）。
+function upstreamMatchedBy(id: string): boolean {
+  return existingUpstreamNames.value.has(id)
+}
+
+function upstreamPendingCount(id: string): number {
+  return pendingList.value.filter(r => (r.upstream.trim() || r.platform.trim()) === id).length
+}
+
+function isUpstreamPending(id: string): boolean {
+  return upstreamPendingCount(id) > 0
+}
+
+function setRowPlatform(key: number, value: string) {
+  const row = pendingList.value.find(r => r.key === key)
+  if (row) row.platform = value || ''
+}
+
+// 上游模型名留空表示「与平台模型名相同」，与后端语义一致
+function setRowUpstream(key: number, value: string) {
+  const row = pendingList.value.find(r => r.key === key)
+  if (row) row.upstream = value || ''
+}
+
+// 新增行：手输/粘贴进来的名字塞进「平台模型名」，上游名默认同名。
+// 带 "/" 的名字（vendor/model 形态）更像上游叫法，留在上游列、平台列交给运营或建议。
 function addPendingNames(raw: string): number {
   let added = 0
   for (const piece of raw.split(/[\s,，;；、]+/)) {
     const name = piece.trim()
-    if (!name || pendingModelNames.value.includes(name)) continue
-    pendingModelNames.value.push(name)
+    if (!name || pendingList.value.some(r => r.platform.trim() === name)) continue
+    pendingList.value.push({ key: ++pendingKeySeq, platform: name, upstream: name })
     added++
   }
   return added
@@ -542,9 +721,17 @@ function handleTagPaste(e: ClipboardEvent) {
   addPendingNames(text)
 }
 
-function removePendingName(name: string) {
-  pendingModelNames.value = pendingModelNames.value.filter(n => n !== name)
-  delete platformNameOverrides[name]
+function removePendingRow(key: number) {
+  pendingList.value = pendingList.value.filter(r => r.key !== key)
+}
+
+// 「再复制一行」：以同一上游模型新增一条能力，平台名清空等运营填。
+// 把「多个本地模型映射到同一上游模型」从隐式技巧变成一眼可见的按钮。
+function duplicatePendingRow(row: PendingRow) {
+  const copy: PendingAbilityRow = { key: ++pendingKeySeq, platform: '', upstream: row.upstream || row.platform }
+  const idx = pendingList.value.findIndex(r => r.key === row.key)
+  pendingList.value.splice(idx + 1, 0, copy)
+  focusPlatformInput(copy.key)
 }
 
 function focusTagInput() {
@@ -587,8 +774,7 @@ async function toggleUpstreamPanel() {
 }
 
 function clearPendingModels() {
-  pendingModelNames.value = []
-  for (const k of Object.keys(platformNameOverrides)) delete platformNameOverrides[k]
+  pendingList.value = []
 }
 
 function resetAddAbility() {
@@ -617,30 +803,41 @@ function openAddAbilityModal() {
 }
 
 async function handleAddAbility(done: (closed: boolean) => void) {
+  if (addingAbility.value) return false
   // 输入框里还没回车的文本也算进来，用户输完直接点「确定」不会丢
   commitTagInput()
   const rows = pendingRows.value
   if (!rows.length) { Message.warning('请先输入模型名，或点「从渠道获取」选择'); return false }
-  if (rows.some(r => r.status === 'dup')) { Message.warning('多个上游模型映射到了同一个平台模型名，请调整后再提交'); return false }
+  if (blankRowCount.value) { Message.warning('有行的平台模型名为空，请填写或移除该行'); return false }
+  if (rows.some(r => r.status === 'dup')) { Message.warning('同一个平台模型名在清单里出现了多次，请调整后再提交'); return false }
 
-  // upstream_model 显式写入：留空虽然等价于「同名」，但之后在列表里改平台名时上游名会跟着变，容易打错上游。
+  // upstream_model 显式写入（留空同样会被后端当作「同名」，但写全便于之后回表核对）。
+  // 多条能力共用同一个上游模型是合法的：唯一键是「渠道 × 平台模型名」。
   const additions = rows
     .filter(r => r.status !== 'exists')
-    .map(r => ({ model_name: r.platform, upstream_model: r.upstream, enabled: true, cost_ratio: 1 }))
+    .map(r => ({ model_name: r.platform, upstream_model: r.upstream || r.platform, enabled: true, cost_ratio: 1 }))
   if (!additions.length) { Message.warning('这些模型都已在本渠道配置中'); return false }
 
+  // 合并前提是本地基线是最新值：先落库防抖中的内联修改
+  if (abilitySaveTimer && !(await flushAbilitySave())) return false
+
   const skipped = rows.length - additions.length
+  addingAbility.value = true
   try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload([...abilitiesData.value, ...additions]))
-    Message.success(
-      skipped > 0
-        ? `已添加 ${additions.length} 个模型能力，跳过 ${skipped} 个重复项`
-        : `已添加 ${additions.length} 个模型能力`,
-    )
-    done(true)
-    resetAddAbility()
-    fetchAbilities()
-  } catch { return false }
+    if (await submitAbilities([...abilitiesData.value, ...additions])) {
+      Message.success(
+        skipped > 0
+          ? `已添加 ${additions.length} 个模型能力，跳过 ${skipped} 个重复项`
+          : `已添加 ${additions.length} 个模型能力`,
+      )
+      done(true)
+      resetAddAbility()
+      fetchAbilities()
+    }
+    return false
+  } finally {
+    addingAbility.value = false
+  }
 }
 
 // === Tab 3: Health Trend ===
@@ -1148,12 +1345,38 @@ function statusCodeColor(code: number | null | undefined): string {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onWindowResize)
+  window.removeEventListener('beforeunload', onBeforeUnloadGuard)
   if (resizeTimer) clearTimeout(resizeTimer)
+  // 组件卸载（路由离开已被 onBeforeRouteLeave 拦截确认过）：防抖等待中的修改无法再
+  // 保存，只能取消定时器；确认弹窗里选「离开」的用户已知晓放弃修改
   if (abilitySaveTimer) clearTimeout(abilitySaveTimer)
   if (trendChart) { trendChart.dispose(); trendChart = null }
 })
 
+// 刷新/关闭浏览器前强制刷写防抖中的能力修改——beforeunload 的确认弹窗由浏览器接管
+function onBeforeUnloadGuard(e: BeforeUnloadEvent) {
+  if (!hasUnsavedAbilities.value) return
+  flushAbilitySave()
+  // returnValue 赋非空值触发浏览器原生的「离开此页面？」确认，给刷写留出时间
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+window.addEventListener('beforeunload', onBeforeUnloadGuard)
+
+// 离开路由前：防抖中的能力修改先刷写（等待完成）；仍在保存或刷写失败时弹确认，避免静默丢失
+onBeforeRouteLeave(async () => {
+  if (!hasUnsavedAbilities.value && !abilitySaveTimer) return true
+  if (abilitySaveTimer) {
+    const ok = await flushAbilitySave()
+    if (ok) return true
+  }
+  return window.confirm('能力配置正在保存或保存失败，离开将丢失未保存的修改，确定离开？')
+})
+
 function onTabChange(key: string) {
+  // 切走能力 Tab 时把防抖中的修改立即落库，避免用户以为已保存
+  if (activeTab.value === 'abilities' && key !== 'abilities' && abilitySaveTimer) flushAbilitySave()
   if (key === 'abilities' && abilitiesData.value.length === 0) fetchAbilities()
   if (key === 'health_trend' && trendData.value.length === 0) fetchHealthTrend()
   if (key === 'debug_logs') {
@@ -1357,11 +1580,27 @@ function formatHeaders(headers: Record<string, string>): string {
               <template #title>
                 <div class="flex items-center justify-between">
                   <span>模型能力配置</span>
-                  <AButton type="primary" @click="openAddAbilityModal">添加能力</AButton>
+                  <div class="flex items-center gap-3">
+                    <span v-if="abilitySavePending || hasUnsavedAbilities" style="color: #ff7d00; font-size: 13px">
+                      有未保存的修改{{ abilitySaving ? '，正在保存…' : '' }}
+                    </span>
+                    <AButton
+                      v-if="abilitySavePending || hasUnsavedAbilities"
+                      type="primary"
+                      status="warning"
+                      size="small"
+                      :loading="abilitySaving"
+                      @click="handleManualSaveAbilities"
+                    >保存修改</AButton>
+                    <AButton type="primary" :disabled="abilitySaving" @click="openAddAbilityModal">添加能力</AButton>
+                  </div>
                 </div>
               </template>
               <div class="flex items-center justify-between mb-4">
-                <span style="color: var(--color-text-3)">已配置 {{ abilitiesData.length }} 个模型能力</span>
+                <span style="color: var(--color-text-3)">
+                  已配置 {{ abilitiesData.length }} 个模型能力
+                  <template v-if="upstreamReuseCount">，其中 {{ upstreamReuseCount }} 个上游模型被多个平台模型共用</template>
+                </span>
               </div>
               <ATable
                 :columns="abilityColumns"
@@ -1680,26 +1919,26 @@ function formatHeaders(headers: Record<string, string>): string {
       </AForm>
     </AModal>
 
-    <!-- Add Ability Modal：选上游模型 → 待添加清单里就地填映射（上游名 → 平台名）→ 一次提交 -->
+    <!-- Add Ability Modal：清单以「平台模型名」为主语，上游模型名可选且可多处共用 -->
     <AModal
       v-model:visible="showAddAbilityModal"
       title="添加模型能力"
-      :width="820"
+      :width="900"
       :mask-closable="false"
       :on-before-ok="handleAddAbility"
-      :ok-text="addableCount ? `添加 ${addableCount} 个模型` : '确定'"
+      :ok-text="addableCount ? `添加 ${addableCount} 条能力` : '确定'"
       unmount-on-close
     >
       <div class="add-ability-body">
-        <!-- ① 录入：手输 / 粘贴 / 从渠道获取，均以「上游模型名」进入待添加清单 -->
+        <!-- ① 录入：手输/粘贴的平台模型名，或从上游列表点选上游模型 -->
         <div class="model-picker-row">
           <div class="tag-field" :class="{ 'is-focus': tagFieldFocused }" @click="focusTagInput">
             <input
               ref="tagInputRef"
               v-model="tagInputText"
               class="tag-field-input"
-              aria-label="上游模型名"
-              placeholder="输入上游模型名后回车，可一次粘贴多个（逗号 / 空格 / 换行分隔）"
+              aria-label="平台模型名"
+              placeholder="输入平台模型名后回车，可一次粘贴多个（逗号 / 空格 / 换行分隔）"
               @keydown="handleTagInputKeydown"
               @paste="handleTagPaste"
               @focus="tagFieldFocused = true"
@@ -1707,7 +1946,7 @@ function formatHeaders(headers: Record<string, string>): string {
             />
           </div>
           <AButton class="fetch-upstream-btn" :loading="upstreamLoading" @click="toggleUpstreamPanel">
-            {{ upstreamPanelOpen ? '收起列表' : '从渠道获取' }}
+            {{ upstreamPanelOpen ? '收起上游列表' : '从上游获取' }}
           </AButton>
         </div>
 
@@ -1716,7 +1955,7 @@ function formatHeaders(headers: Record<string, string>): string {
             <AInput v-model="upstreamKeyword" size="small" placeholder="搜索上游模型名" allow-clear style="width: 220px" />
             <AButton size="small" :loading="upstreamLoading" @click="loadUpstreamModels()">刷新</AButton>
             <span v-if="upstreamFetched && !upstreamError" class="upstream-meta">
-              上游 {{ upstreamModels.length }} 个模型，点击加入 / 移出待添加清单
+              上游 {{ upstreamModels.length }} 个模型；点一次新增一条能力，同一上游模型可点多次
             </span>
           </div>
 
@@ -1728,12 +1967,14 @@ function formatHeaders(headers: Record<string, string>): string {
                 v-for="m in filteredUpstreamModels"
                 :key="m.id"
                 class="upstream-item"
-                :class="{ 'is-existing': existingUpstreamNames.has(m.id), 'is-pending': isPending(m.id) }"
+                :class="{ 'is-existing': upstreamMatchedBy(m.id), 'is-pending': isUpstreamPending(m.id) }"
+                :title="upstreamMatchedBy(m.id) ? '本渠道已有能力使用该上游模型，点一下仍可再新增一条（平台模型名另填）' : '点击新增一条模型能力'"
                 @click="toggleUpstreamModel(m.id)"
               >
-                <span class="upstream-item-check" :class="{ 'is-on': isPending(m.id) }">{{ isPending(m.id) ? '✓' : '+' }}</span>
+                <span class="upstream-item-check" :class="{ 'is-on': isUpstreamPending(m.id) }">{{ upstreamPendingCount(m.id) || '+' }}</span>
                 <span class="upstream-item-name">{{ m.id }}</span>
-                <span v-if="existingUpstreamNames.has(m.id)" class="upstream-item-tag">已配置</span>
+                <span v-if="isUpstreamPending(m.id)" class="upstream-item-tag is-on">待添加 ×{{ upstreamPendingCount(m.id) }}</span>
+                <span v-else-if="upstreamMatchedBy(m.id)" class="upstream-item-tag">已配置，可复用</span>
                 <span v-else-if="isUncataloged(m.id)" class="upstream-item-tag is-warn">平台未收录</span>
                 <span v-else-if="isDeprecatedModel(m.id)" class="upstream-item-tag is-warn">已弃用</span>
               </div>
@@ -1743,11 +1984,11 @@ function formatHeaders(headers: Record<string, string>): string {
           </ASpin>
         </div>
 
-        <!-- ② 待添加清单：每行就地填写平台模型名（映射），留空 = 与上游同名 -->
+        <!-- ② 待添加清单：一行 = 一条能力。平台模型名是唯一键；上游模型名留空 = 同名，可多处重复 -->
         <div class="pending-section">
           <div class="pending-header">
-            <span class="pending-title">待添加 <b>{{ pendingRows.length }}</b> 个模型</span>
-            <span class="pending-sub">平台模型名留空即与上游同名，上游叫法不同时在此直接改写</span>
+            <span class="pending-title">待添加 <b>{{ pendingRows.length }}</b> 条能力</span>
+            <span class="pending-sub">一个上游模型可以供多条能力共用；上游模型名留空表示与平台模型名相同</span>
             <span class="upstream-toolbar-gap"></span>
             <AButton v-if="suggestableRows.length" type="text" size="mini" @click="applyAllSuggestions">
               应用全部建议映射（{{ suggestableRows.length }}）
@@ -1757,26 +1998,36 @@ function formatHeaders(headers: Record<string, string>): string {
 
           <div v-if="pendingRows.length" class="pending-list">
             <div class="pending-row pending-row-head">
-              <span>上游模型名</span>
-              <span></span>
               <span>平台模型名</span>
-              <span>状态</span>
               <span></span>
+              <span>上游模型名</span>
+              <span>状态</span>
+              <span class="pending-actions-head">操作</span>
             </div>
-            <div v-for="r in pendingRows" :key="r.upstream" class="pending-row" :class="{ 'is-skip': r.status === 'exists' }">
-              <span class="pending-upstream" :title="r.upstream">{{ r.upstream }}</span>
-              <span class="pending-arrow" :class="{ 'is-mapped': r.mapped }" aria-hidden="true">→</span>
+            <div v-for="r in pendingRows" :key="r.key" class="pending-row" :class="{ 'is-skip': r.status === 'exists' }">
               <AAutoComplete
-                :model-value="platformNameOverrides[r.upstream] || ''"
+                :ref="(el: any) => bindPlatformInput(r.key, el)"
+                :model-value="r.platform"
                 :data="platformModelOptions"
                 size="small"
                 allow-clear
-                :placeholder="r.upstream"
-                :aria-label="`${r.upstream} 的平台模型名`"
-                @update:model-value="(v: string) => setPlatformName(r.upstream, v)"
+                :status="!r.platform ? 'error' : undefined"
+                :placeholder="r.upstream || '平台模型名（必填）'"
+                :aria-label="`平台模型名（上游 ${r.upstream || '同名'}）`"
+                @update:model-value="(v: string) => setRowPlatform(r.key, v)"
+              />
+              <span class="pending-arrow" :class="{ 'is-mapped': r.mapped }" aria-hidden="true">→</span>
+              <AInput
+                :model-value="r.upstream"
+                size="small"
+                allow-clear
+                :placeholder="r.platform || '留空则同名'"
+                :aria-label="`${r.platform || '该行'} 的上游模型名`"
+                @update:model-value="(v: string) => setRowUpstream(r.key, v)"
               />
               <span class="pending-status">
-                <ATag v-if="r.status === 'exists'" size="small" color="gray">已配置，将跳过</ATag>
+                <ATag v-if="!r.platform" size="small" color="red">平台名不能为空</ATag>
+                <ATag v-else-if="r.status === 'exists'" size="small" color="gray">已配置，将跳过</ATag>
                 <ATag v-else-if="r.status === 'dup'" size="small" color="red">平台名重复</ATag>
                 <template v-else-if="r.status === 'uncataloged'">
                   <AButton
@@ -1784,8 +2035,8 @@ function formatHeaders(headers: Record<string, string>): string {
                     type="text"
                     size="mini"
                     class="pending-suggest"
-                    :title="`平台模型库未收录 ${r.platform}，点击映射到 ${r.suggestion}`"
-                    @click="setPlatformName(r.upstream, r.suggestion)"
+                    :title="`平台模型库未收录 ${r.platform}，点击改用 ${r.suggestion}`"
+                    @click="setRowPlatform(r.key, r.suggestion)"
                   >建议 → {{ r.suggestion }}</AButton>
                   <ATag v-else size="small" color="orange" title="平台模型库未收录：能力可配置，但无法定价与上架">平台未收录</ATag>
                 </template>
@@ -1797,10 +2048,19 @@ function formatHeaders(headers: Record<string, string>): string {
                 >已弃用</ATag>
                 <ATag v-else-if="r.mapped" size="small" color="arcoblue">已映射</ATag>
               </span>
-              <AButton type="text" size="mini" :aria-label="`移除 ${r.upstream}`" @click="removePendingName(r.upstream)">移除</AButton>
+              <span class="pending-actions">
+                <AButton
+                  type="text"
+                  size="mini"
+                  :aria-label="`以同一上游模型 ${r.upstream || r.platform} 再添加一条能力`"
+                  title="同一上游模型再加一条能力（平台模型名留空待填）"
+                  @click="duplicatePendingRow(r)"
+                >+ 再添一条</AButton>
+                <AButton type="text" size="mini" :aria-label="`移除第 ${r.key} 行`" @click="removePendingRow(r.key)">移除</AButton>
+              </span>
             </div>
           </div>
-          <div v-else class="pending-empty">还没有待添加的模型。在上方输入上游模型名，或点「从渠道获取」从上游列表中点选。</div>
+          <div v-else class="pending-empty">还没有待添加的能力。在上方输入平台模型名，或点「从上游获取」从上游模型列表中点选。</div>
         </div>
       </div>
     </AModal>
@@ -1904,7 +2164,7 @@ function formatHeaders(headers: Record<string, string>): string {
 }
 .pending-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 150px 48px;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 160px 132px;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
@@ -1922,14 +2182,9 @@ function formatHeaders(headers: Record<string, string>): string {
   padding-bottom: 4px;
 }
 .pending-row.is-skip { opacity: 0.55; }
-.pending-upstream {
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 12px;
-  color: var(--color-text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.pending-actions-head { text-align: right; }
+/* 「再添一条」是复用的主入口，默认显示；只有空白行才引导填写 */
+.pending-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .pending-arrow { text-align: center; color: var(--color-text-4); }
 .pending-arrow.is-mapped { color: rgb(var(--primary-6)); font-weight: 700; }
 .pending-status { min-width: 0; overflow: hidden; }
@@ -2014,8 +2269,8 @@ function formatHeaders(headers: Record<string, string>): string {
   background: var(--color-primary-light-1);
   border-color: var(--color-primary-light-3);
 }
-.upstream-item.is-existing { cursor: not-allowed; opacity: 0.55; }
-.upstream-item.is-existing:hover { background: transparent; }
+/* 「已配置」只是提示可复用，仍然可点（上游名允许一对多），所以只做弱化不做禁用 */
+.upstream-item.is-existing { opacity: 0.85; }
 /* 选中标记：未选是浅色 +，已选是主色 ✓，一行内就能看出哪些已进输入框 */
 .upstream-item-check {
   flex-shrink: 0;
@@ -2045,5 +2300,6 @@ function formatHeaders(headers: Record<string, string>): string {
   line-height: 16px;
 }
 .upstream-item-tag.is-warn { color: var(--color-warning-6); border-color: var(--color-warning-3); }
+.upstream-item-tag.is-on { color: rgb(var(--primary-6)); border-color: var(--color-primary-light-3); }
 .upstream-empty { font-size: 12px; color: var(--color-text-3); padding: 12px 0; text-align: center; }
 </style>

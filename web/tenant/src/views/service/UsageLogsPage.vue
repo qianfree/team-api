@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, h } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed, h } from 'vue'
 import type { DataTableColumns } from 'naive-ui'
-import { NButton, NInput, NSelect, NDropdown } from 'naive-ui'
+import { NButton, NInput, NSelect } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/common/Icon.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
@@ -12,6 +12,7 @@ import request from '@/utils/request'
 import { tableScrollX } from '@/utils/renderUtils'
 import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
+import { toast } from '@/utils/toast'
 
 // timestamp(ms) ↔ 后端字符串 YYYY-MM-DD HH:mm:ss
 function tsToStr(ts: number): string {
@@ -47,34 +48,269 @@ const filters = ref({
 	requestType: '',
 })
 
-// 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
-// stacking context 困住而被下方表格面板遮挡）
-const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
-]
+// 导出配置弹窗：自动分流（时间跨度 < 10 天且数量 < 30 万条 → 同步直下；否则自动转为后台异步导出，最高 5000 万条）
+const SYNC_EXPORT_MAX_DAYS = 10
+const SYNC_EXPORT_MAX_ROWS = 300000
 
-function handleExport(format: string | number) {
-	exportFile(format as 'csv' | 'xlsx')
+const exportModalVisible = ref(false)
+const exportFormat = ref<'csv' | 'xlsx'>('xlsx')
+
+interface TenantAsyncExportTask {
+	id: number
+	name: string
+	status: string
+	format: string
+	start_date: string
+	end_date: string
+	stage: string
+	exported_rows: number
+	part_count: number
+	truncated: boolean
+	currency: string
+	total_actual_cost: string
+	filename: string
+	file_size: number
+	error_message: string
+	created_at: string
 }
+
+function parseDateTimeMs(str?: string, isEnd = false): number | null {
+	if (!str) return null
+	const normalized = str.length === 10
+		? `${str}T${isEnd ? '23:59:59' : '00:00:00'}`
+		: str.replace(' ', 'T')
+	const ms = Date.parse(normalized)
+	return Number.isNaN(ms) ? null : ms
+}
+
+const exportSpanDays = computed(() => {
+	const startMs = parseDateTimeMs(filters.value.start_date, false)
+	if (startMs === null) return null
+	const endMs = filters.value.end_date ? parseDateTimeMs(filters.value.end_date, true) : Date.now()
+	if (endMs === null || endMs < startMs) return null
+	return (endMs - startMs) / (24 * 60 * 60 * 1000)
+})
+
+const shouldUseAsyncExport = computed(() => {
+	if (exportSpanDays.value !== null && exportSpanDays.value >= SYNC_EXPORT_MAX_DAYS) return true
+	if (total.value >= SYNC_EXPORT_MAX_ROWS) return true
+	return false
+})
+
+const asyncExportReason = computed(() => {
+	const reasons: string[] = []
+	if (exportSpanDays.value !== null && exportSpanDays.value >= SYNC_EXPORT_MAX_DAYS) {
+		reasons.push(`时间跨度 ${exportSpanDays.value.toFixed(1)} 天（≥ 10 天）`)
+	}
+	if (total.value >= SYNC_EXPORT_MAX_ROWS) {
+		reasons.push(`记录数 ${total.value.toLocaleString()} 条（≥ 30 万条）`)
+	}
+	return reasons.join('，')
+})
+
+const asyncExportTasks = ref<TenantAsyncExportTask[]>([])
+const asyncTasksLoading = ref(false)
+const asyncSubmitting = ref(false)
+const asyncDownloadingId = ref<number | null>(null)
+let asyncPollTimer: ReturnType<typeof setTimeout> | null = null
+// 连续失败计数：达到上限自动停止轮询，网络/服务异常时不反复触发全局错误提示
+let asyncPollFailures = 0
+
+const exportTaskStatusLabel: Record<string, string> = {
+	pending: '排队中',
+	running: '导出中',
+	succeeded: '已完成',
+	failed: '失败',
+	cancelled: '已取消',
+}
+
+const exportTaskStatusClass: Record<string, string> = {
+	pending: 'bg-blue-100 text-blue-700',
+	running: 'bg-amber-100 text-amber-800',
+	succeeded: 'bg-emerald-100 text-emerald-700',
+	failed: 'bg-red-100 text-red-700',
+	cancelled: 'bg-gray-100 text-gray-600',
+}
+
+function formatFileSize(bytes: number): string {
+	if (!bytes || bytes <= 0) return '—'
+	if (bytes < 1024) return `${bytes} B`
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+	if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+	return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+function stopAsyncPoll() {
+	if (asyncPollTimer) {
+		clearTimeout(asyncPollTimer)
+		asyncPollTimer = null
+	}
+	asyncPollFailures = 0
+}
+
+function ensureAsyncPoll() {
+	const hasActive = asyncExportTasks.value.some((t) => t.status === 'pending' || t.status === 'running')
+	if (hasActive && exportModalVisible.value) {
+		scheduleAsyncPoll()
+	} else {
+		stopAsyncPoll()
+	}
+}
+
+// 链式 setTimeout 而非 setInterval：单次请求慢于轮询间隔时不会叠加并发请求
+function scheduleAsyncPoll() {
+	if (asyncPollTimer) return
+	asyncPollTimer = setTimeout(async () => {
+		asyncPollTimer = null
+		if (await fetchAsyncExportTasks(true)) {
+			asyncPollFailures = 0
+		} else {
+			asyncPollFailures++
+		}
+		const hasActive = asyncExportTasks.value.some((t) => t.status === 'pending' || t.status === 'running')
+		if (hasActive && exportModalVisible.value && asyncPollFailures < 3) {
+			scheduleAsyncPoll()
+		}
+	}, 5000)
+}
+
+async function fetchAsyncExportTasks(silent = false): Promise<boolean> {
+	if (!silent) asyncTasksLoading.value = true
+	try {
+		const res: any = await request.get('/tenant/usage-logs/export-tasks', { params: { page: 1, page_size: 10 } })
+		asyncExportTasks.value = res.data?.data?.list || []
+		ensureAsyncPoll()
+		return true
+	} catch {
+		// 统一由拦截器提示
+		return false
+	} finally {
+		if (!silent) asyncTasksLoading.value = false
+	}
+}
+
+function buildExportFilterParams() {
+	const params: any = {
+		username: filters.value.username,
+		model: filters.value.model,
+		status: filters.value.status,
+		request_type: filters.value.requestType ? Number(filters.value.requestType) : undefined,
+	}
+	if (filters.value.start_date) {
+		params.start_date = filters.value.start_date
+	}
+	if (filters.value.end_date) {
+		params.end_date = filters.value.end_date
+	}
+	return params
+}
+
+function openExportModal() {
+	exportModalVisible.value = true
+	fetchAsyncExportTasks()
+}
+
+async function submitAsyncExport() {
+	if (!filters.value.start_date) {
+		toast.error('请先选择开始时间（异步导出时间跨度不超过 366 天）')
+		return
+	}
+	asyncSubmitting.value = true
+	try {
+		await request.post('/tenant/usage-logs/export-tasks', {
+			...buildExportFilterParams(),
+			format: exportFormat.value,
+		})
+		toast.success('已自动创建后台异步导出任务，完成后可直接在下方下载 ZIP')
+		await fetchAsyncExportTasks()
+	} catch {
+		// 统一由拦截器提示
+	} finally {
+		asyncSubmitting.value = false
+	}
+}
+
+async function handleUnifiedExport() {
+	if (!filters.value.start_date) {
+		toast.error('请先选择开始时间')
+		return
+	}
+	if (shouldUseAsyncExport.value) {
+		await submitAsyncExport()
+		return
+	}
+	// < 10 天且 < 30 万条：走同步直下；若服务端实际判定超限，自动无缝转交后台异步导出
+	const result = await exportFile(exportFormat.value, true)
+	if (result === 'ok') {
+		exportModalVisible.value = false
+	} else if (result === 'fallback_async') {
+		toast.info('当前导出量超过同步上限，已自动转为后台异步导出')
+		await submitAsyncExport()
+	}
+}
+
+async function cancelAsyncExportTask(taskId: number) {
+	try {
+		await request.post(`/tenant/usage-logs/export-tasks/${taskId}/cancel`)
+		toast.success('已取消导出任务')
+		await fetchAsyncExportTasks()
+	} catch {
+		// 统一由拦截器提示
+	}
+}
+
+async function downloadAsyncExportTask(task: TenantAsyncExportTask) {
+	asyncDownloadingId.value = task.id
+	try {
+		const res: any = await request.get(`/tenant/usage-logs/export-tasks/${task.id}/download`)
+		const info = res.data?.data
+		if (!info?.download_url) {
+			toast.error('获取下载链接失败')
+			return
+		}
+		if (info.direct) {
+			const a = document.createElement('a')
+			a.href = info.download_url
+			a.download = info.filename || task.filename || `usage_export_${task.id}.zip`
+			a.rel = 'noopener'
+			document.body.appendChild(a)
+			a.click()
+			document.body.removeChild(a)
+			toast.success('已开始下载')
+			return
+		}
+		const blobRes = await request.get(info.download_url, {
+			responseType: 'blob',
+			timeout: 600000,
+		})
+		const blob = blobRes.data instanceof Blob ? blobRes.data : new Blob([blobRes.data])
+		const url = URL.createObjectURL(blob)
+		const a = document.createElement('a')
+		a.href = url
+		a.download = info.filename || task.filename || `usage_export_${task.id}.zip`
+		document.body.appendChild(a)
+		a.click()
+		document.body.removeChild(a)
+		URL.revokeObjectURL(url)
+		toast.success('下载成功')
+	} catch {
+		// 统一由拦截器提示
+	} finally {
+		asyncDownloadingId.value = null
+	}
+}
+
+watch(exportModalVisible, (visible) => {
+	if (!visible) stopAsyncPoll()
+})
+
+onUnmounted(() => {
+	stopAsyncPoll()
+})
 
 const { exporting, exportFile } = useExport({
 	url: '/tenant/usage-logs/export',
-	getFilters: () => {
-		const params: any = {
-			username: filters.value.username,
-			model: filters.value.model,
-			status: filters.value.status,
-			request_type: filters.value.requestType,
-		}
-		if (filters.value.start_date) {
-			params.start_date = filters.value.start_date
-		}
-		if (filters.value.end_date) {
-			params.end_date = filters.value.end_date
-		}
-		return params
-	},
+	getFilters: () => buildExportFilterParams(),
 })
 
 // 详情弹窗：列表接口只返回表格展示字段，billing_summary / error_message /
@@ -148,6 +384,37 @@ const billingSourceLabel: Record<string, string> = {
 	plan: '套餐价',
 	// 历史值：2026-10 前失败/超时任务行曾写 "task"，现统一为定价来源语义；保留翻译供存量行展示，勿删
 	task: '异步任务',
+}
+
+// 流结束原因：client_gone（流中途断开，客户端已收到部分输出）与 client_gone_no_resp
+//（首字节前断开，客户端未收到任何输出——多为客户端后台任务超时或用户提前取消）是两种
+// 不同形态，前者红色值得关注，后者灰色属客户端自身行为
+const streamEndReasonLabel: Record<string, string> = {
+	done: '正常结束',
+	client_gone: '客户端断开·流中途',
+	client_gone_no_resp: '客户端断开·未输出',
+	timeout: '上游超时中断',
+	upstream_truncated: '上游截断',
+	handler_stop: '传输中止',
+	scanner_err: '流解析错误',
+	ping_fail: '保活失败',
+	eof: '异常结束',
+	panic: '处理异常',
+	error: '错误',
+}
+
+const streamEndReasonClass: Record<string, string> = {
+	done: 'bg-emerald-100 text-emerald-800',
+	client_gone: 'bg-red-100 text-red-700',
+	client_gone_no_resp: 'bg-gray-100 text-gray-600',
+	timeout: 'bg-amber-100 text-amber-700',
+	upstream_truncated: 'bg-red-100 text-red-700',
+	handler_stop: 'bg-amber-100 text-amber-700',
+	scanner_err: 'bg-red-100 text-red-700',
+	ping_fail: 'bg-amber-100 text-amber-700',
+	eof: 'bg-amber-100 text-amber-700',
+	panic: 'bg-red-100 text-red-700',
+	error: 'bg-red-100 text-red-700',
 }
 
 // 统计汇总（表格左下角）：与列表共用筛选条件；筛选未变化时不重复请求
@@ -560,15 +827,12 @@ onMounted(() => {
 							搜索
 						</button>
 						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
-						<span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true"></span>
-						<n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
-							<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading">
-								<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
-								<Icon v-else name="download" size="sm" />
-								导出
-								<Icon name="chevronDown" size="xs" />
-							</button>
-						</n-dropdown>
+						<span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true" />
+						<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading" @click="openExportModal">
+							<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
+							<Icon v-else name="download" size="sm" />
+							导出对账单
+						</button>
 					</div>
 				</form>
 			</div>
@@ -633,6 +897,124 @@ onMounted(() => {
 				/>
 			</div>
 		</div>
+
+		<!-- 导出对账单弹窗：选择导出格式，系统按时间跨度(<10天)与记录数(<30万条)自动分流同步直下或后台异步导出 -->
+		<n-modal v-model:show="exportModalVisible" preset="card" title="导出对账单" class="max-w-2xl" :bordered="false">
+			<div class="space-y-4">
+				<div
+					class="rounded-lg p-3 text-xs leading-relaxed"
+					:class="shouldUseAsyncExport ? 'bg-amber-50 text-amber-800' : 'bg-gray-50 text-gray-600'"
+				>
+					<p class="font-medium" :class="shouldUseAsyncExport ? 'text-amber-900' : 'text-gray-700'">
+						范围：{{ filters.start_date || '未选择开始时间' }} ~ {{ filters.end_date || '至今' }}（当前约 {{ total.toLocaleString() }} 条）
+					</p>
+					<p v-if="shouldUseAsyncExport" class="mt-1">
+						{{ asyncExportReason }}，系统将自动走<strong class="font-semibold">后台异步导出</strong>（最高 5000 万条，按所选格式分片 +《00_对账汇总.xlsx》打包为 ZIP）。
+					</p>
+					<p v-else class="mt-1">
+						符合同步导出条件（&lt; 10 天且 &lt; 30 万条），点击后将<strong class="font-semibold">立即直接下载</strong>。
+					</p>
+				</div>
+
+				<div>
+					<p class="mb-2 text-sm font-medium">导出格式</p>
+					<div class="grid grid-cols-2 gap-2">
+						<button
+							type="button"
+							class="rounded-lg border p-3 text-left transition-colors"
+							:class="exportFormat === 'xlsx' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'"
+							@click="exportFormat = 'xlsx'"
+						>
+							<span class="block text-sm font-medium">Excel (.xlsx)</span>
+							<span class="mt-0.5 block text-xs text-gray-500">
+								{{ shouldUseAsyncExport ? '异步按 20 万行/片生成 Excel + 汇总表打包 ZIP' : '含「对账汇总」页 + 明细页，推荐对账' }}
+							</span>
+						</button>
+						<button
+							type="button"
+							class="rounded-lg border p-3 text-left transition-colors"
+							:class="exportFormat === 'csv' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'"
+							@click="exportFormat = 'csv'"
+						>
+							<span class="block text-sm font-medium">CSV (.csv)</span>
+							<span class="mt-0.5 block text-xs text-gray-500">
+								{{ shouldUseAsyncExport ? '异步按 50 万行/片生成 CSV + 汇总表打包 ZIP（百万级推荐）' : '轻量通用格式，支持 Excel 打开不乱码' }}
+							</span>
+						</button>
+					</div>
+				</div>
+
+				<div class="flex justify-end gap-2">
+					<button type="button" class="btn btn-secondary btn-sm" @click="exportModalVisible = false">关闭</button>
+					<button type="button" class="btn btn-primary btn-sm" :disabled="exporting || asyncSubmitting" @click="handleUnifiedExport">
+						<Icon v-if="exporting || asyncSubmitting" name="refresh" size="sm" class="animate-spin" />
+						<Icon v-else name="download" size="sm" />
+						{{ shouldUseAsyncExport ? '提交后台异步导出' : '立即导出' }}
+					</button>
+				</div>
+
+				<div class="border-t border-gray-200 pt-3">
+					<div class="mb-2 flex items-center justify-between">
+						<span class="text-xs font-semibold text-gray-700">异步导出任务记录</span>
+						<button type="button" class="btn btn-secondary btn-xs" :disabled="asyncTasksLoading" @click="fetchAsyncExportTasks()">
+							刷新
+						</button>
+					</div>
+
+					<div class="max-h-60 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100">
+						<div v-if="asyncTasksLoading && asyncExportTasks.length === 0" class="py-6 text-center text-xs text-gray-400">
+							加载中…
+						</div>
+						<div v-else-if="asyncExportTasks.length === 0" class="py-5 text-center text-xs text-gray-400">
+							暂无后台导出任务
+						</div>
+						<div v-for="t in asyncExportTasks" :key="t.id" class="p-3 text-xs">
+							<div class="flex items-center justify-between gap-2">
+								<span class="font-medium text-gray-800">{{ t.name }}</span>
+								<div class="flex items-center gap-1.5">
+									<span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600">
+										{{ t.format || 'csv' }}
+									</span>
+									<span class="rounded px-2 py-0.5 text-[11px] font-medium" :class="exportTaskStatusClass[t.status] || 'bg-gray-100 text-gray-600'">
+										{{ exportTaskStatusLabel[t.status] || t.status }}
+									</span>
+								</div>
+							</div>
+							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-gray-500">
+								<span>已导出：{{ (t.exported_rows || 0).toLocaleString() }} 条</span>
+								<span v-if="t.part_count > 0">· {{ t.part_count }} 个分片</span>
+								<span v-if="t.file_size > 0">· {{ formatFileSize(t.file_size) }}</span>
+								<span v-if="t.stage === 'uploading' && t.status === 'running'" class="text-primary-600">· 正在上传压缩包…</span>
+								<span v-if="t.truncated" class="text-amber-600">· 已达 5000 万条上限</span>
+							</div>
+							<p v-if="t.error_message" class="mt-1 text-red-600">{{ t.error_message }}</p>
+							<div class="mt-2 flex items-center justify-between">
+								<span class="text-[11px] text-gray-400">{{ t.created_at }}</span>
+								<div class="flex items-center gap-2">
+									<button
+										v-if="t.status === 'pending' || t.status === 'running'"
+										type="button"
+										class="btn btn-secondary btn-xs"
+										@click="cancelAsyncExportTask(t.id)"
+									>
+										取消
+									</button>
+									<button
+										v-if="t.status === 'succeeded'"
+										type="button"
+										class="btn btn-primary btn-xs"
+										:disabled="asyncDownloadingId === t.id"
+										@click="downloadAsyncExportTask(t)"
+									>
+										{{ asyncDownloadingId === t.id ? '准备中…' : '下载 ZIP' }}
+									</button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</n-modal>
 
 		<!-- Token Tooltip -->
 		<Teleport to="body">
@@ -824,8 +1206,8 @@ onMounted(() => {
 						</div>
 						<div v-if="detailLog.stream_end_reason" class="flex justify-between">
 							<span class="text-gray-500">流结束原因</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="detailLog.stream_end_reason === 'done' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-800'">
-								{{ detailLog.stream_end_reason }}
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-gray-100 text-gray-600'">
+								{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}
 							</span>
 						</div>
 					</div>

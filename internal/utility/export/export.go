@@ -2,33 +2,95 @@ package export
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+)
+
+// ErrExportRowLimitExceeded 同步导出超过行数上限时返回（调用方或前端可据此自动转后台异步导出）。
+var ErrExportRowLimitExceeded = errors.New("export row limit exceeded")
+
+// ColumnType 定义导出列的单元格数据类型。
+// 默认值 ColString 保持与历史导出 100% 兼容；数值列显式声明类型后，
+// Excel 会按原生数值写入并配置数字格式，方便直接 SUM / 透视对账。
+type ColumnType int
+
+const (
+	ColString     ColumnType = iota // 文本（默认）：避免大整数转科学计数法
+	ColInt                          // 整数（Token、次数等）：Excel #,##0
+	ColMoney                        // 金额（本位币，6 位小数）：Excel 0.000000
+	ColMultiplier                   // 倍率（4 位小数）：Excel 0.0000
 )
 
 // Column defines one column in the exported file.
 type Column struct {
 	Field     string           // Key in the data map
 	Header    string           // Display header (Chinese)
+	Type      ColumnType       // Optional cell data type (default ColString)
+	Width     float64          // Optional Excel column width override
+	Summable  bool             // Excel 明细页底部是否纳入 SUM 合计行
 	Transform func(any) string // Optional value transformer
+}
+
+// SummaryKV 汇总页键值对（导出条件或核心统计指标）。
+type SummaryKV struct {
+	Label string
+	Value any
+	Type  ColumnType
+}
+
+// SummaryTable 汇总页分组统计表（如按模型汇总）。
+type SummaryTable struct {
+	Title   string
+	Columns []Column
+	Rows    []map[string]any
+}
+
+// SummarySheet Excel 对账汇总页配置。
+type SummarySheet struct {
+	SheetName string         // 默认 "对账汇总"
+	Title     string         // 顶部主标题
+	Meta      []SummaryKV    // 导出范围/筛选条件等元信息
+	Metrics   []SummaryKV    // 核心对账汇总指标
+	Tables    []SummaryTable // 分组汇总明细表
 }
 
 // Config holds the full export configuration.
 type Config struct {
-	Format   string   // "csv" or "xlsx"
-	Filename string   // Without extension
-	Columns  []Column // Ordered column definitions
-	MaxRows  int      // Safety cap for Excel (default 100000)
+	Format         string               // "csv" or "xlsx"
+	Filename       string               // Without extension
+	SheetName      string               // 明细 Sheet 名称（默认 "Sheet1"）
+	Columns        []Column             // Ordered column definitions
+	MaxRows        int                  // Safety cap for Excel (default 100000)
+	CSVMaxRows     int                  // Optional cap for CSV (default = GetMaxRows())
+	FreezeHeader   bool                 // Excel 冻结首行并开启自动筛选
+	EnableFooter   bool                 // Excel 明细页底部追加合计行
+	SummaryBuilder func() *SummarySheet // Excel 汇总页构建器（在所有明细行拉取完毕后调用）
 }
 
-// GetMaxRows returns the configured max rows or the default.
+// GetMaxRows returns the configured max rows for Excel or the default.
 func (c Config) GetMaxRows() int {
 	if c.MaxRows <= 0 {
 		return 100000
 	}
 	return c.MaxRows
+}
+
+// GetCSVMaxRows returns the configured max rows for CSV (defaults to GetMaxRows).
+func (c Config) GetCSVMaxRows() int {
+	if c.CSVMaxRows > 0 {
+		return c.CSVMaxRows
+	}
+	return c.GetMaxRows()
+}
+
+// GetSheetName returns the detail sheet name (defaults to "Sheet1").
+func (c Config) GetSheetName() string {
+	if c.SheetName != "" {
+		return c.SheetName
+	}
+	return "Sheet1"
 }
 
 // GenericExport handles format normalization and xlsx/csv branching.
@@ -47,32 +109,17 @@ func (c Config) GetMaxRows() int {
 func GenericExport(ctx context.Context, config Config, queryFn func(yield func(map[string]any) bool)) error {
 	r := g.RequestFromCtx(ctx)
 	config.Format = detectFormat(config.Format)
-	maxRows := config.GetMaxRows()
 
 	if config.Format == "xlsx" {
-		var (
-			data     []map[string]any
-			overflow bool
-		)
-		queryFn(func(row map[string]any) bool {
-			if len(data) >= maxRows {
-				overflow = true
-				return false
-			}
-			data = append(data, row)
-			return true
-		})
-		if overflow {
-			return gerror.Newf("数据量超过 %d 行，请缩小筛选范围后重试，或改用 CSV 格式导出", maxRows)
-		}
-		return WriteExcel(r, config, data)
+		return StreamExcel(r, config, queryFn)
 	}
 
+	csvMaxRows := config.GetCSVMaxRows()
 	truncated := false
 	capped := func(yield func(map[string]any) bool) {
 		rowCount := 0
 		queryFn(func(row map[string]any) bool {
-			if rowCount >= maxRows {
+			if rowCount >= csvMaxRows {
 				truncated = true
 				return false
 			}
@@ -81,7 +128,7 @@ func GenericExport(ctx context.Context, config Config, queryFn func(yield func(m
 		})
 		if truncated && len(config.Columns) > 0 {
 			yield(map[string]any{
-				config.Columns[0].Field: fmt.Sprintf("注意：已达到导出上限 %d 行，结果被截断，请缩小时间范围或筛选条件后分批导出", maxRows),
+				config.Columns[0].Field: fmt.Sprintf("注意：已达到同步导出上限 %d 行，结果被截断，请改用后台异步导出获取完整数据", csvMaxRows),
 			})
 		}
 	}

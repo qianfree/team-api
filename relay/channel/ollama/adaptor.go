@@ -276,7 +276,7 @@ func (a *Adaptor) handleGenerateStreamResponse(ctx context.Context, resp *http.R
 	for scanner.Scan() {
 		select {
 		case <-ctx.Done():
-			info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+			info.MarkClientGone(ctx.Err())
 			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
 			helper.ApplyInterruptedUsageFallback(info, &usage, transferredTextLen)
 			return &usage, common.ErrStreamInterrupted

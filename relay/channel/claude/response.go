@@ -148,7 +148,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 		g.Log().Warningf(context.Background(),
 			"[ClaudeNativeStream] DoResponse 入口 ctx 已取消，放弃写响应头 request_id=%s ctx.Err=%v",
 			info.RequestID, ctx.Err())
-		info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, ctx.Err())
+		info.MarkClientGone(ctx.Err())
 		return nil, common.ErrStreamInterrupted
 	}
 
@@ -171,7 +171,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 			"[ClaudeNativeStream] 写入客户端失败 request_id=%s writeErr=%v ctx.Err=%v elapsed=%v",
 			info.RequestID, writeErr, ctx.Err(), time.Since(info.StartTime))
 		cleanup()
-		info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, writeErr)
+		info.MarkClientGone(writeErr)
 		interruptedUsage := buildUsageFromClaude(&usage)
 		helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredTextLen)
 		return interruptedUsage, common.ErrStreamInterrupted
@@ -192,7 +192,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 				f.Flush()
 			}
 			cleanup()
-			info.StreamStatus.SetEndReason(common.StreamEndReasonClientGone, streamCtx.Err())
+			info.MarkClientGone(streamCtx.Err())
 			interruptedUsage := buildUsageFromClaude(&usage)
 			helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredTextLen)
 			return interruptedUsage, common.ErrStreamInterrupted

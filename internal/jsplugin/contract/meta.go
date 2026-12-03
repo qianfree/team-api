@@ -306,6 +306,22 @@ func ParseConfigModels(value any) ([]string, error) {
 	case nil:
 		return nil, nil
 	case string:
+		trimmed := strings.TrimSpace(v)
+		if strings.HasPrefix(trimmed, "[") {
+			// json 型扩展模型配置以 JSON 数组文本提交/落库（textarea 原文透传），
+			// 先按数组解析；解析失败再回退逗号/换行拆分的宽松语义（text 型）
+			var arr []any
+			if err := json.Unmarshal([]byte(trimmed), &arr); err == nil {
+				for _, item := range arr {
+					s, ok := item.(string)
+					if !ok {
+						return nil, gerror.Newf("扩展模型数组元素需为字符串，得到 %T", item)
+					}
+					raws = append(raws, s)
+				}
+				break
+			}
+		}
 		for _, part := range strings.FieldsFunc(v, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' || r == ';' }) {
 			raws = append(raws, part)
 		}

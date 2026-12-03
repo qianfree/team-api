@@ -1055,8 +1055,11 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 					interruptSettle = settleResult
 				}
 				recordFailedUsageWithTokens(provider, rc, selection, attempt, v.modelName, v.relayMode, v.isStream, err, streamUsage, interruptSettle, info.StreamStatus, info.UpstreamRequestID, v.reasoningEffort)
-				finalizeTrace(trace, rc, hop, false, attempt, selection, err.Error(), info.LatencyMs())
-				dbgAttempt.MarkFinal(err)
+				// 客户端断开的哨兵错误补充形态标注（首字节前/流中途）再落转发追踪与调试日志：
+				// 哨兵原文无归因价值，历史上多次误导排障方向（首字节前断开多源于客户端自身超时/取消）
+				errText := info.AnnotateClientGoneText(err)
+				finalizeTrace(trace, rc, hop, false, attempt, selection, errText, info.LatencyMs())
+				dbgAttempt.MarkFinal(errors.New(errText))
 				return usage, v.billingResult, err
 			}
 

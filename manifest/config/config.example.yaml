@@ -8,6 +8,13 @@ server:
   gracefulShutdownTimeout: 30
   # 请求体上限（默认 8MB）：需容纳 base64 内嵌参考图等大请求体到达 JS 插件解码层
   clientMaxBodySize: "64MB"
+  # 写超时禁用：流式 SSE 响应不能设超时上限（首字节前的长思考期会被 WriteTimeout 掐断）；
+  # 读超时保持注释：大请求体（内联 base64 媒体）上传可能较慢
+  # 注意：时长必须写成带单位的字符串（"120s"）——gf 对纯数值按纳秒解析，120 会变成 120ns
+  # writeTimeout: 0
+  # readTimeout: "120s"
+  # 空闲连接超时：仅作用于请求间 keep-alive，不影响进行中的流式响应；gf 默认 60s
+  idleTimeout: "120s"
 
 # Logger
 logger:

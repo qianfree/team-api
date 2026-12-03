@@ -139,19 +139,25 @@ func (s *sAdmin) TestChannel(ctx context.Context, req *v1.ChannelTestReq) (*v1.C
 	}
 
 	return &v1.ChannelTestRes{
-		Success:   result.Success,
-		Latency:   latencyMs,
-		ModelName: upstreamModel,
-		Error:     result.Error,
-		Request:   result.Request,
-		Response:  result.Response,
+		Success:           result.Success,
+		Latency:           latencyMs,
+		StatusCode:        result.StatusCode,
+		ModelName:         upstreamModel,
+		Error:             result.Error,
+		Request:           result.Request,
+		Response:          result.Response,
+		ResponseTruncated: result.ResponseTruncated,
 	}, nil
 }
 
 // testResult 测试结果
 type testResult struct {
-	Success  bool
-	Error    string
-	Response string
-	Request  *v1.ChannelTestReqDetail
+	Success bool
+	Error   string
+	// StatusCode 上游 HTTP 状态码，0 表示请求未发出（连接失败/超时）
+	StatusCode int
+	Response   string
+	// ResponseTruncated 响应原文超过 maxTestResponseBytes 被截断
+	ResponseTruncated bool
+	Request           *v1.ChannelTestReqDetail
 }

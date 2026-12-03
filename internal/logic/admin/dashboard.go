@@ -1396,36 +1396,59 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 	if err := validateUsageLogDateRange(req.StartDate, req.EndDate); err != nil {
 		return nil, err
 	}
-	if err := common.ValidateExportTimeWindow(req.StartDate, req.EndDate, common.UsageLogExportMaxWindowDays); err != nil {
+	// 同步导出规则：时间跨度严格小于 10 天且记录数小于 30 万条；超出由前端自动分流到后台异步导出
+	if err := billing.ValidateUsageSyncExportWindow(req.StartDate, req.EndDate); err != nil {
 		return nil, err
 	}
 
-	columns := []export.Column{
-		{Field: "id", Header: "ID"},
-		{Field: "tenant_name", Header: "租户名称"},
-		{Field: "username", Header: "用户名"},
-		{Field: "model_name", Header: "模型"},
-		{Field: "request_type", Header: "请求类型"},
-		{Field: "input_tokens", Header: "输入Token"},
-		{Field: "output_tokens", Header: "输出Token"},
-		{Field: "tool_surcharge_cost", Header: "工具附加费"},
-		{Field: "total_cost", Header: "费用"},
-		{Field: "status", Header: "状态"},
-		{Field: "request_id", Header: "请求ID"},
-		{Field: "upstream_request_id", Header: "上游请求ID"},
-		{Field: "created_at", Header: "创建时间"},
+	scope := billing.NormalizeUsageExportScope(req.Scope)
+	currency := billing.Currency(ctx)
+
+	scopeLabel := "运营全量版"
+	filenamePrefix := "用量日志_"
+	selectFields := billing.UsageExportAdminSelectFields
+	if scope == billing.UsageExportScopeCustomer {
+		scopeLabel = "客户对账版（已脱敏）"
+		filenamePrefix = "用量对账单_"
+		selectFields = billing.UsageExportTenantSelectFields
 	}
 
+	endDisplay := req.EndDate
+	if endDisplay == "" {
+		endDisplay = "至今"
+	}
+	meta := []export.SummaryKV{
+		{Label: "导出视角", Value: scopeLabel, Type: export.ColString},
+		{Label: "时间范围", Value: fmt.Sprintf("%s ~ %s", req.StartDate, endDisplay), Type: export.ColString},
+	}
+	if req.TenantID > 0 {
+		meta = append(meta, export.SummaryKV{Label: "租户ID筛选", Value: fmt.Sprintf("%d", req.TenantID), Type: export.ColString})
+	}
+	if req.Model != "" {
+		meta = append(meta, export.SummaryKV{Label: "模型筛选", Value: req.Model, Type: export.ColString})
+	}
+	if req.Status != "" {
+		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(req.Status), Type: export.ColString})
+	}
+	if req.RequestType > 0 {
+		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(req.RequestType), Type: export.ColString})
+	}
+
+	acc := billing.NewUsageExportSummaryAccumulator(scope, currency, meta)
+
 	config := export.Config{
-		Format:   req.Format,
-		Filename: "用量日志_" + gtime.Now().Format("Ymd_His"),
-		Columns:  columns,
+		Format:         req.Format,
+		Filename:       filenamePrefix + gtime.Now().Format("Ymd_His"),
+		SheetName:      "用量明细",
+		Columns:        billing.UsageExportColumns(scope),
+		MaxRows:        billing.UsageExportSyncMaxRows,
+		CSVMaxRows:     billing.UsageExportSyncMaxRows,
+		FreezeHeader:   true,
+		EnableFooter:   true,
+		SummaryBuilder: acc.BuildSummarySheet,
 	}
 
 	where, filterArgs := buildUsageLogFilter(req.AdminUsageLogFilter)
-
-	fromClause := "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_tenants tn ON u.tenant_id = tn.id"
-	selectFields := "u.id, COALESCE(tn.name, '') AS tenant_name, COALESCE(t.username, '') AS username, u.model_name, u.request_type, u.input_tokens, u.output_tokens, u.tool_surcharge_cost, COALESCE(NULLIF(u.actual_cost, 0), u.total_cost) AS total_cost, u.status, u.request_id, u.upstream_request_id, u.created_at"
 
 	return nil, export.GenericExport(ctx, config, func(yield func(map[string]any) bool) {
 		// keyset（游标）翻页替代 OFFSET：OFFSET 每翻一批都要重新扫过并丢弃前面的
@@ -1435,7 +1458,7 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 		// 时间戳做游标时亚秒精度在驱动往返中丢失导致的跳行/重行问题。
 		var cursorID int64
 		for {
-			sql := "SELECT " + selectFields + " FROM " + fromClause + where
+			sql := "SELECT " + selectFields + " FROM " + usageLogJoinedFrom + where
 			batchArgs := append([]any{}, filterArgs...)
 			if cursorID > 0 {
 				// 时间窗必填保证 where 非空，这里安全起见仍处理空 where 的情况
@@ -1454,34 +1477,110 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 				return
 			}
 			for _, row := range result {
-				createdAt := ""
-				if t, ok := row["created_at"]; ok {
-					createdAt = fmt.Sprintf("%v", t.Val())
-				}
-				if !yield(map[string]any{
-					"id":                  row["id"].Val(),
-					"tenant_name":         row["tenant_name"].Val(),
-					"username":            row["username"].Val(),
-					"model_name":          row["model_name"].Val(),
-					"request_type":        row["request_type"].Val(),
-					"input_tokens":        row["input_tokens"].Val(),
-					"output_tokens":       row["output_tokens"].Val(),
-					"tool_surcharge_cost": row["tool_surcharge_cost"].Val(),
-					"total_cost":          row["total_cost"].Val(),
-					"status":              row["status"].Val(),
-					"request_id":          row["request_id"].Val(),
-					"upstream_request_id": row["upstream_request_id"].Val(),
-					"created_at":          createdAt,
-				}) {
+				parsed := billing.ParseUsageExportRecord(row, currency, scope)
+				if !yield(parsed.ToMap(scope)) {
 					return
 				}
-				cursorID = row["id"].Int64()
+				acc.Add(parsed)
+				cursorID = parsed.ID
 			}
 			if len(result) < 1000 {
 				break
 			}
 		}
 	})
+}
+
+// CreateUsageLogExportTask 创建管理后台用量日志异步导出任务（支持最高 5000 万条，运营全量/客户脱敏双视角）。
+func (s *sAdmin) CreateUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskCreateReq) (*v1.AdminUsageLogExportTaskCreateRes, error) {
+	taskID, err := billing.SubmitUsageLogExportTask(ctx, billing.UsageLogExportPayload{
+		Source:            "admin",
+		Scope:             req.Scope,
+		Format:            req.Format,
+		TenantID:          req.TenantID,
+		OwnerUserID:       common.GetCtxUserID(ctx),
+		OwnerRole:         "admin",
+		StartDate:         req.StartDate,
+		EndDate:           req.EndDate,
+		Model:             req.Model,
+		Status:            req.Status,
+		RequestType:       req.RequestType,
+		FilterID:          req.ID,
+		FilterUserID:      req.UserID,
+		FilterAPIKeyID:    req.ApiKeyID,
+		FilterChannelID:   req.ChannelID,
+		UpstreamRequestID: req.UpstreamRequestId,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AdminUsageLogExportTaskCreateRes{TaskID: taskID}, nil
+}
+
+// ListUsageLogExportTasks 查询管理后台用量日志异步导出任务列表。
+func (s *sAdmin) ListUsageLogExportTasks(ctx context.Context, req *v1.AdminUsageLogExportTaskListReq) (*v1.AdminUsageLogExportTaskListRes, error) {
+	page, pageSize := common.NormalizePagination(req.Page, req.PageSize)
+
+	items, total, err := billing.ListUsageLogExportTasks(ctx, "admin", 0, common.GetCtxUserID(ctx), "admin", page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]*v1.AdminUsageExportTaskItem, 0, len(items))
+	for _, it := range items {
+		list = append(list, &v1.AdminUsageExportTaskItem{
+			ID:              it.ID,
+			Name:            it.Name,
+			Status:          it.Status,
+			Scope:           it.Scope,
+			Format:          it.Format,
+			StartDate:       it.StartDate,
+			EndDate:         it.EndDate,
+			Stage:           it.Stage,
+			ExportedRows:    it.ExportedRows,
+			PartCount:       it.PartCount,
+			Truncated:       it.Truncated,
+			Currency:        it.Currency,
+			TotalActualCost: it.TotalActualCost,
+			Filename:        it.Filename,
+			FileSize:        it.FileSize,
+			ErrorMessage:    it.ErrorMessage,
+			StartedAt:       it.StartedAt,
+			FinishedAt:      it.FinishedAt,
+			CreatedAt:       it.CreatedAt,
+		})
+	}
+	return &v1.AdminUsageLogExportTaskListRes{
+		List:     list,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
+}
+
+// CancelUsageLogExportTask 取消管理后台用量日志异步导出任务。
+func (s *sAdmin) CancelUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskCancelReq) (*v1.AdminUsageLogExportTaskCancelRes, error) {
+	if err := billing.CancelUsageLogExportTask(ctx, req.ID, "admin", 0, common.GetCtxUserID(ctx), "admin"); err != nil {
+		return nil, err
+	}
+	return &v1.AdminUsageLogExportTaskCancelRes{}, nil
+}
+
+// DownloadUsageLogExportTask 下载管理后台用量日志异步导出结果。
+func (s *sAdmin) DownloadUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskDownloadReq) (*v1.AdminUsageLogExportTaskDownloadRes, error) {
+	localPath := fmt.Sprintf("/admin/usage-logs/export-tasks/%d/download?stream=1", req.ID)
+	info, err := billing.DownloadUsageLogExportTask(ctx, req.ID, "admin", 0, common.GetCtxUserID(ctx), "admin", req.Stream == 1, localPath)
+	if err != nil {
+		return nil, err
+	}
+	if info == nil {
+		return nil, nil
+	}
+	return &v1.AdminUsageLogExportTaskDownloadRes{
+		Direct:      info.Direct,
+		DownloadURL: info.DownloadURL,
+		Filename:    info.Filename,
+		FileSize:    info.FileSize,
+	}, nil
 }
 
 // ExportBillingRecords exports billing records to CSV or Excel.

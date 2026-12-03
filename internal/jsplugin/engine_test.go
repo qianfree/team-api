@@ -44,6 +44,13 @@ func TestCompileGoldenManifest(t *testing.T) {
 	if m.StandardVideos != "decodeVideos" {
 		t.Fatalf("standardVideos 解析异常: %q", m.StandardVideos)
 	}
+	// 模板默认示范扩展模型：modelsFromConfig 指向 config 中的 extra_models text 型字段
+	if m.ModelsFromConfig != "extra_models" {
+		t.Fatalf("modelsFromConfig 解析异常: %q", m.ModelsFromConfig)
+	}
+	if field := m.ConfigFieldByKey("extra_models"); field == nil || field.Type != "text" || field.Encrypted {
+		t.Fatalf("config 应包含 extra_models text 型非加密字段: %+v", m.Config)
+	}
 	if len(m.Routes) != 2 || m.Routes[0].Type != contract.RouteTypeSubmit || m.Routes[1].Type != contract.RouteTypeQuery {
 		t.Fatalf("routes 解析异常: %+v", m.Routes)
 	}

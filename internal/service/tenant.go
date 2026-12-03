@@ -80,6 +80,14 @@ type (
 		UsageLogsSummary(ctx context.Context, req *v1.TenantUsageLogsSummaryReq) (*v1.TenantUsageLogsSummaryRes, error)
 		// ExportUsageLogs exports the tenant usage logs as CSV or Excel.
 		ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsExportReq) (*v1.TenantUsageLogsExportRes, error)
+		// CreateUsageLogExportTask 创建租户用量日志异步导出任务（支持最高 5000 万条，ZIP 分片 + 对账汇总）。
+		CreateUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskCreateReq) (*v1.TenantUsageLogsExportTaskCreateRes, error)
+		// ListUsageLogExportTasks 查询租户用量日志异步导出任务列表（强制 tenant_id 及 member 个人隔离）。
+		ListUsageLogExportTasks(ctx context.Context, req *v1.TenantUsageLogsExportTaskListReq) (*v1.TenantUsageLogsExportTaskListRes, error)
+		// CancelUsageLogExportTask 取消租户用量日志异步导出任务。
+		CancelUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskCancelReq) (*v1.TenantUsageLogsExportTaskCancelRes, error)
+		// DownloadUsageLogExportTask 下载租户用量日志异步导出结果。
+		DownloadUsageLogExportTask(ctx context.Context, req *v1.TenantUsageLogsExportTaskDownloadReq) (*v1.TenantUsageLogsExportTaskDownloadRes, error)
 		// ExportWalletTransactions exports the tenant wallet transactions as CSV or Excel.
 		ExportWalletTransactions(ctx context.Context, req *v1.TenantWalletTransactionsExportReq) (*v1.TenantWalletTransactionsExportRes, error)
 		// WalletFrozenItems 获取冻结明细

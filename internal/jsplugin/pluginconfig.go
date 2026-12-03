@@ -3,6 +3,7 @@ package jsplugin
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strconv"
 	"strings"
 
@@ -272,14 +273,70 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 		return s, nil
 	case "int":
 		switch n := v.(type) {
-		case float64:
+		case json.Number:
+			// GoFrame ghttp 解析 JSON 请求体时启用了 UseNumber，map[string]any 里的数字是 json.Number 而非 float64
+			i, err := n.Int64()
+			if err != nil {
+				return "", gerror.Newf("需要整数，得到 %q", n.String())
+			}
+			return strconv.FormatInt(i, 10), nil
+		case int:
+			return strconv.Itoa(n), nil
+		case int64:
+			return strconv.FormatInt(n, 10), nil
+		case int32:
 			return strconv.FormatInt(int64(n), 10), nil
+		case int16:
+			return strconv.FormatInt(int64(n), 10), nil
+		case int8:
+			return strconv.FormatInt(int64(n), 10), nil
+		case uint:
+			if uint64(n) > uint64(math.MaxInt) {
+				return "", gerror.Newf("整数超出范围，得到 %d", n)
+			}
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint64:
+			if n > uint64(math.MaxInt) {
+				return "", gerror.Newf("整数超出范围，得到 %d", n)
+			}
+			return strconv.FormatUint(n, 10), nil
+		case uint32:
+			if uint64(n) > uint64(math.MaxInt) {
+				return "", gerror.Newf("整数超出范围，得到 %d", n)
+			}
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint16:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case uint8:
+			return strconv.FormatUint(uint64(n), 10), nil
+		case float64:
+			if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n {
+				return "", gerror.Newf("需要整数，得到 %v", n)
+			}
+			// 强转越界会静默溢出（如 1e20、2^63 恰好等于 float64(MaxInt64) 向上取整值），必须在强转前拦截
+			if n < float64(math.MinInt64) || n >= float64(math.MaxInt64) {
+				return "", gerror.Newf("整数超出范围，得到 %v", n)
+			}
+			return strconv.FormatInt(int64(n), 10), nil
+		case float32:
+			f := float64(n)
+			if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f {
+				return "", gerror.Newf("需要整数，得到 %v", n)
+			}
+			if f < float64(math.MinInt64) || f >= float64(math.MaxInt64) {
+				return "", gerror.Newf("整数超出范围，得到 %v", n)
+			}
+			return strconv.FormatInt(int64(f), 10), nil
 		case string:
-			// 字符串形态必须是合法整数——原样入库会让 parseConfigValue 静默归 0
-			if _, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64); err != nil {
+			// 字符串形态必须是合法整数——原样入库会让 parseConfigValue 静默归 0；
+			// 且必须 FormatInt 归一化："+5"/"05" 能过 ParseInt，但不是合法 JSON 数字，
+			// 读取侧 parseConfigValue 用 json.Unmarshal 解析会失败并静默归 0
+			trimmed := strings.TrimSpace(n)
+			i, err := strconv.ParseInt(trimmed, 10, 64)
+			if err != nil {
 				return "", gerror.Newf("需要整数，得到 %q", n)
 			}
-			return strings.TrimSpace(n), nil
+			return strconv.FormatInt(i, 10), nil
 		default:
 			return "", gerror.New("需要整数")
 		}
@@ -304,6 +361,17 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 		}
 		return "", gerror.Newf("值 %q 不在选项内", s)
 	case "json":
+		// 字符串形态（前端 textarea 提交的 JSON 文本）必须透传而非 Marshal：
+		// json.Marshal(string) 会把 `["m1"]` 二次编码成字符串字面量，读取侧
+		// parseConfigValue 解出的将是一个字符串而非数组（json 型 modelsFromConfig
+		// 的扩展模型清单会被拆成带引号方括号的脏模型名）。
+		if s, ok := v.(string); ok {
+			trimmed := strings.TrimSpace(s)
+			if !json.Valid([]byte(trimmed)) {
+				return "", gerror.New("需要合法 JSON 文本")
+			}
+			return trimmed, nil
+		}
 		b, err := json.Marshal(v)
 		if err != nil {
 			return "", gerror.New("需要 JSON 值")

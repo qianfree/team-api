@@ -8,15 +8,23 @@ import (
 type StreamEndReason string
 
 const (
-	StreamEndReasonDone        StreamEndReason = "done"
-	StreamEndReasonTimeout     StreamEndReason = "timeout"
-	StreamEndReasonClientGone  StreamEndReason = "client_gone"
-	StreamEndReasonError       StreamEndReason = "error"
-	StreamEndReasonPanic       StreamEndReason = "panic"
-	StreamEndReasonHandlerStop StreamEndReason = "handler_stop" // dataHandler 调用了 Stop()（写客户端失败/上游 error 主动终止，按中断处理）
-	StreamEndReasonPingFail    StreamEndReason = "ping_fail"    // ping 写入失败
-	StreamEndReasonScannerErr  StreamEndReason = "scanner_err"  // bufio.Scanner 错误
-	StreamEndReasonEOF         StreamEndReason = "eof"          // scanner EOF 未收到 [DONE]
+	StreamEndReasonDone       StreamEndReason = "done"
+	StreamEndReasonTimeout    StreamEndReason = "timeout"
+	StreamEndReasonClientGone StreamEndReason = "client_gone"
+	// StreamEndReasonClientGoneNoResponse 客户端在收到任何输出前断开（首字节未写出）。
+	// 多为客户端自身行为：后台任务超时（如 Claude Code 的离开摘要带 ~10s 预算）、
+	// 用户在输出开始前取消、客户端连接被其本地环境切断——网关侧无输出损失，
+	// 与 client_gone（流中途断开，客户端已收到部分内容）的排障方向完全不同，
+	// 前者看客户端，后者才需要排查网关/网络。检测点请用 RelayInfo.MarkClientGone
+	// 自动区分两者，不要直接 SetEndReason(StreamEndReasonClientGone)。
+	// 注意：值会落 bil_usage_logs.stream_end_reason（VARCHAR(20)），新增枚举长度必须 ≤20。
+	StreamEndReasonClientGoneNoResponse StreamEndReason = "client_gone_no_resp"
+	StreamEndReasonError                StreamEndReason = "error"
+	StreamEndReasonPanic                StreamEndReason = "panic"
+	StreamEndReasonHandlerStop          StreamEndReason = "handler_stop" // dataHandler 调用了 Stop()（写客户端失败/上游 error 主动终止，按中断处理）
+	StreamEndReasonPingFail             StreamEndReason = "ping_fail"    // ping 写入失败
+	StreamEndReasonScannerErr           StreamEndReason = "scanner_err"  // bufio.Scanner 错误
+	StreamEndReasonEOF                  StreamEndReason = "eof"          // scanner EOF 未收到 [DONE]
 	// StreamEndReasonUpstreamTruncated 上游流在未给出任何完成信号（finish_reason / [DONE] /
 	// response.completed / message_stop）的情况下 EOF：上游崩溃、代理切断长连接、聚合器静默失败。
 	// 属流中断：客户端只拿到半截回答，按已转发部分结算并按上游故障上报调度。
@@ -82,7 +90,8 @@ func (s *StreamStatus) ErrorCount() int {
 // 竞态），流会被误判为正常结束、跳过中断计费兜底，导致 0 token / 0 费用结算。
 func (s *StreamStatus) IsPartialStreamEnd() bool {
 	r := s.GetEndReason()
-	return r == StreamEndReasonClientGone || r == StreamEndReasonScannerErr ||
+	return r == StreamEndReasonClientGone || r == StreamEndReasonClientGoneNoResponse ||
+		r == StreamEndReasonScannerErr ||
 		r == StreamEndReasonTimeout || r == StreamEndReasonPingFail ||
 		r == StreamEndReasonHandlerStop || r == StreamEndReasonUpstreamTruncated
 }

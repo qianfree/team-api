@@ -78,6 +78,8 @@ func TestJSPluginReferenceTemplate(t *testing.T) {
 		// 严禁铺垫 + 思考从简：推理模型的 reasoning 不回传历史，每轮在思考里起草完整
 		// 代码会形成「单轮数万 token 思考」的空转（agent loop 的成本失控源头）
 		"严禁铺垫", "思考从简",
+		// 默认支持扩展/自定义模型：modelsFromConfig + extra_models 配置项 + 未收录型号宽容放行
+		"默认支持扩展/自定义模型", "extra_models", "宽容",
 	} {
 		if !strings.Contains(ref, want) {
 			t.Fatalf("参考缺少 %q 的契约说明", want)

@@ -38,8 +38,11 @@ func (JSPluginSkill) Reference() string {
 - models：插件支持的【上游模型名】数组（非空）。平台模型名由渠道模型路由/映射决定，与插件无关；
   跨插件同名上游模型合法（同一模型由多家供应商提供，归属由渠道 plugin_key 决定），不做冲突预检。
   禁止声明 sharedModels / usageSchema（契约已移除，出现即编译失败）
-- modelsFromConfig（可选）：扩展上游模型承载配置键名（该键须在 config 中声明，type 为 text/string/json，
-  不可 encrypted）；其配置值（换行/逗号分隔或 JSON 数组）运行时并入支持清单，上游新增模型改配置即可
+- modelsFromConfig（默认必带，除非用户明确禁止扩展）：扩展上游模型承载配置键名，统一默认声明为
+  modelsFromConfig: "extra_models"，并在 config 中配套声明
+  { key: "extra_models", label: "扩展上游模型", type: "text", group: "模型", description: "每行一个上游模型名（支持换行/逗号分隔），保存后并入支持清单，配合渠道模型映射使用" }
+  （类型仅允许 text/string/json，不可 encrypted）；配置值运行时自动并入有效清单
+  （meta.models ∪ extra_models），管理员在后台添加自定义/新增上游模型无需改源码重新上传
 - fetchMode：batch | per_task（缺省 per_task）
 - routes（可选，与 standardVideos 至少声明其一）：[{method, path, type}]，method 大写，path 支持 :param 段，
   type ∈ submit | query | dynamic；可选 decode/render 字段声明钩子别名。纯标准端点插件（仅经 /v1/videos、
@@ -96,12 +99,16 @@ func (JSPluginSkill) Reference() string {
   {requestBody} 替换归一请求体（decode 出的型号中立中间体在此按上游型号定稿，修正值对下游
   estimateUsage / buildSubmitRequest / parseSubmitResponse 可见，与回填 state / immediate 可同时使用；
   写法见下方模板的 validateRequest，真实厂商实现可参考仓库内置插件 alibaba / doubao / hailuo）。
+  ⚠️ 扩展/自定义模型宽容原则：经 modelsFromConfig 登记的上游型号不在插件硬编码的已知型号表里——
+  只对已知型号校验档位、只拦截已知型号的跨类型/跨路由错配；未收录的扩展上游模型必须走宽容放行路径
+  （禁止用封闭白名单拒绝未知 upstreamModel，也不强制已知型号的分辨率/时长档位，参数合法性交由上游校验）。
   不导出则跳过
-- estimateUsage(ctx)：预扣口径的用量估算，返回宿主固定用量词汇的键值对象（见下方 usage 条目）
+- estimateUsage(ctx)：预扣口径的用量估算，返回宿主固定用量词汇的键值对象（见下方 usage 条目）；
+  若按型号查默认档位，未收录的扩展上游模型须回落到合理的默认档（不得因查表为空而抛错或返回 NaN）
 - buildSubmitRequest(ctx)：构造上游请求 {url, method, headers, body}；入参 ctx={body, params?, model,
   upstreamModel?, channelBaseUrl, apiKey?}；url 相对路径会拼接到渠道 baseUrl；
   上游模型名用 ctx.upstreamModel || ctx.model（渠道模型映射后的上游名，网关注入——
-  平台名与上游名不同时必须用 upstreamModel 发给上游）。
+  平台名与上游名不同时必须用 upstreamModel 发给上游；若按型号选端点或请求形态，未收录的扩展型号须有默认形态回落）。
   鉴权：build*Request 不声明 Authorization 头时网关自动注入 "Bearer <渠道密钥>"（提交与轮询同理），
   普通 Bearer 鉴权的上游不要声明该头、也不要为密钥另设 config 项；仅签名类厂商（JWT/HMAC）
   才用 ctx.apiKey 经 utils.crypto 计算后声明 Authorization 覆盖默认值
@@ -172,6 +179,11 @@ func (JSPluginSkill) Reference() string {
 - 必须基于下方 golden 模板的结构编写，meta 与钩子形状不得自创
 - 【安全】插件实例跨租户复用：禁止在模块作用域（顶层 let/var/const、闭包缓存）保存任何请求级/租户级数据，
   否则会泄漏给其他租户的请求；顶层只放常量声明，请求级状态用 state 透传
+- 【默认支持扩展/自定义模型】除非用户明确要求锁定模型列表，所有生成的插件必须默认支持通过配置添加自定义上游模型：
+  ① meta 声明 modelsFromConfig: "extra_models"，并在 meta.config 中添加对应 text 型配置项（group: "模型"，不可加密）；
+  ② validateRequest / estimateUsage / buildSubmitRequest / decode 钩子中不得用封闭白名单拒绝未收录在硬编码表里的
+  扩展上游模型——仅对已知型号校验档位及跨类型错配，未收录型号走宽容透传（参数交由上游校验，路由/形态/预扣估算回落默认档），
+  发往上游的模型名一律使用 ctx.upstreamModel || ctx.model，确保管理员在后台填入自定义模型即可开箱使用
 - 视频生成类插件必须声明 meta.standardVideos 并导出对应解码钩子（golden 的 golden_video
   模型 + decodeVideos 是完整示范），保证模型可同时经 /v1/videos 与 /v1/video/generations 提交；
   仅音乐/图片等无视频语义的插件不声明
@@ -201,7 +213,7 @@ func (JSPluginSkill) Reference() string {
   按 512 字符截断后透出给 API 调用方（OpenAI 兼容客户端），沿用 golden 模板的英文短句
   （如 "field prompt is required"），一句话说清是哪个字段、合法取值是什么
 
-六、golden 参考模板全文（结构范本：golden_music 音乐模型走原生路由，golden_video 视频模型示范 standardVideos 标准端点双入口）：
+六、golden 参考模板全文（结构范本：golden_music 音乐模型走原生路由，golden_video 视频模型示范 standardVideos 标准端点双入口，并示范 modelsFromConfig 扩展自定义上游模型）：
 `)
 	b.WriteString(jsplugin.TemplateSource())
 	return b.String()

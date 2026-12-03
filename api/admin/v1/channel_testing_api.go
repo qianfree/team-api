@@ -11,12 +11,14 @@ type ChannelTestReq struct {
 
 // ChannelTestRes 渠道测试响应
 type ChannelTestRes struct {
-	Success   bool                  `json:"success"`
-	Latency   int64                 `json:"latency_ms"`
-	ModelName string                `json:"model_name"`
-	Error     string                `json:"error,omitempty"`
-	Request   *ChannelTestReqDetail `json:"request,omitempty"`
-	Response  string                `json:"response,omitempty"`
+	Success           bool                  `json:"success"`
+	Latency           int64                 `json:"latency_ms"`
+	StatusCode        int                   `json:"status_code,omitempty" dc:"上游 HTTP 状态码（0 表示请求未发出）"`
+	ModelName         string                `json:"model_name"`
+	Error             string                `json:"error,omitempty"`
+	Request           *ChannelTestReqDetail `json:"request,omitempty"`
+	Response          string                `json:"response,omitempty"`
+	ResponseTruncated bool                  `json:"response_truncated,omitempty" dc:"响应原文是否超过保留上限被截断"`
 }
 
 // ChannelTestReqDetail 测试请求详情

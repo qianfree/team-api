@@ -30,6 +30,24 @@ func TestApplyStreamEndDiag_SentinelReplacedBySummary(t *testing.T) {
 	}
 }
 
+// TestApplyStreamEndDiag_ClientGoneNoResponse 首字节前断开（客户端后台任务超时/用户提前取消）
+// 的结束原因应原样落 stream_end_reason，供用量日志与前端区分于流中途断开。
+func TestApplyStreamEndDiag_ClientGoneNoResponse(t *testing.T) {
+	status := common.NewStreamStatus()
+	status.SetEndReason(common.StreamEndReasonClientGoneNoResponse, context.Canceled)
+
+	record := &common.UsageRecord{ErrorMessage: common.ErrStreamInterrupted.Error()}
+	applyStreamEndDiag(record, status, common.ErrStreamInterrupted)
+
+	if record.StreamEndReason != string(common.StreamEndReasonClientGoneNoResponse) {
+		t.Errorf("StreamEndReason = %q, want %q", record.StreamEndReason, common.StreamEndReasonClientGoneNoResponse)
+	}
+	want := "client_gone_no_resp: context canceled"
+	if record.ErrorMessage != want {
+		t.Errorf("ErrorMessage = %q, want %q", record.ErrorMessage, want)
+	}
+}
+
 // TestApplyStreamEndDiag_StatusCarriesErrorSummaryWins 状态本身带底层错误（如 handler_stop 的
 // 写客户端失败）时摘要信息量高于外层错误，直接以摘要作为 error_message。
 func TestApplyStreamEndDiag_StatusCarriesErrorSummaryWins(t *testing.T) {

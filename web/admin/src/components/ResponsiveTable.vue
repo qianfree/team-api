@@ -60,9 +60,11 @@ const props = withDefaults(
     loading?: boolean
     rowKey?: string
     scroll?: Record<string, number>
-    bordered?: boolean
+    bordered?: boolean | Record<string, boolean>
     stripe?: boolean
-    size?: 'small' | 'medium' | 'large'
+    size?: 'mini' | 'small' | 'medium' | 'large'
+    columnResizable?: boolean
+    stickyHeader?: boolean | number
     // 多选（仅桌面端生效；移动端卡片不渲染勾选）
     rowSelection?: Record<string, any>
     selectedKeys?: (string | number)[]
@@ -88,6 +90,9 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'selection-change': [keys: (string | number)[]]
+  'sorter-change': [dataIndex: string, direction: string]
+  'filter-change': [dataIndex: string, filteredValues: string[]]
+  'column-resize': [dataIndex: string, width: number]
 }>()
 
 const isMobile = useIsMobile(props.breakpoint)
@@ -170,15 +175,20 @@ function onRowClick(record: any, ev: MouseEvent) {
     :data="data"
     :loading="loading"
     :scroll="scroll"
-    :bordered="bordered"
+    :bordered="columnResizable && !bordered ? { headerCell: true } : bordered"
     :stripe="stripe"
     :size="size"
+    :column-resizable="columnResizable"
+    :sticky-header="stickyHeader"
     :pagination="false"
     :row-key="rowKey"
     :row-selection="rowSelection"
     :selected-keys="selectedKeys"
     :row-class="rowClassHandler"
     @selection-change="(keys: any) => emit('selection-change', keys)"
+    @sorter-change="(dataIndex: string, direction: string) => emit('sorter-change', dataIndex, direction)"
+    @filter-change="(dataIndex: string, filteredValues: string[]) => emit('filter-change', dataIndex, filteredValues)"
+    @column-resize="(dataIndex: string, width: number) => emit('column-resize', dataIndex, width)"
     @row-click="(record: any, ev: MouseEvent) => onRowClick(record, ev)"
   >
     <template v-for="name in tableSlotNames" :key="name" #[name]="slotProps">

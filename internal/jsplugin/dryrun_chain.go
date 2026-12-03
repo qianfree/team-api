@@ -178,8 +178,12 @@ func dryRunSampleValidate(ctx context.Context, pool *PluginPool, _ *contract.Man
 // （多模型插件常只有部分是视频模型，如 golden_music/golden_video），首个通过即 pass；
 // 编程错误/契约违规立即 fail；全部被拒为 warn。通过时返回解码结果（样例链起点，
 // 纯标准端点插件复用该结果驱动提交/轮询样例环节）。
+// 检查项名与 sample-decode / sample-build 等样例项对齐：声明类问题在 standard-endpoint
+// 项报告。两类 warn 的可操作性不同——前端 validate_code 只透出声明类 warn 供 AI 顺手
+// 处理；样例被拒的 warn 属「以真实请求验证」范畴，透出反而会误导 AI 删除合法的入参校验
+// （如 I2V 插件必填参考图对无图样例的拒绝）。
 func dryRunSampleStandard(ctx context.Context, pool *PluginPool, m *contract.Manifest) (DryRunCheck, *contract.DecodeResult) {
-	const name = "standard-endpoint"
+	const name = "sample-standard-endpoint"
 	hook := m.StandardVideos
 	var firstReject *DryRunCheck
 	for _, model := range m.Models {
