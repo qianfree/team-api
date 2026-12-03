@@ -53,7 +53,7 @@ export interface ConfigField {
   options?: string[];
   required?: boolean;
   description?: string;
-  /** 敏感字段：AES-256-GCM 存储、界面掩码、空值=保持；不允许 default */
+  /** 敏感字段：AES-256-GCM 存储、界面掩码、空值=保持；不允许 default；仅支持 string/text 类型 */
   encrypted?: boolean;
   /** 配置界面按组渲染小节 */
   group?: string;
@@ -425,8 +425,8 @@ export interface RenderResult {
 
 export interface TaskPlugin {
   meta: Meta;
-  /** submit 意图；dynamic 路由可返回查询意图（DecodeQueryResult） */
-  decodeRequest(ctx: DecodeContext): DecodeResult | DecodeQueryResult;
+  /** submit 意图；dynamic 路由可返回查询意图（DecodeQueryResult）。声明 routes 的插件必选；纯标准端点插件（仅 meta.standardVideos、无 routes）可省略 */
+  decodeRequest?(ctx: DecodeContext): DecodeResult | DecodeQueryResult;
   /**
    * 标准端点解码（可选，钩子名由 meta.standardVideos 指向）：把 /v1/videos 与
    * /v1/video/generations 的通用任务体映射为原生 requestBody，返回形态与

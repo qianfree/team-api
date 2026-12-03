@@ -80,8 +80,10 @@ async function runTest(modelName: string) {
 	try {
 		const res: any = await request.post(`/admin/channels/${props.channelId}/test`, { model_name: modelName })
 		const raw = res.data?.data ?? res.data
-		// 解析并归一化上游响应：解析失败只影响 AI 回复与用量展示，原文仍完整展示在响应区
-		const parsedResponse = parseUpstreamResponse(raw?.response)
+		// 截断的半截 JSON 无法可靠解析：跳过提取并在回复区显式标注，
+		// 避免管理员把「解析失败」误读成「上游没返回回复/用量」
+		const truncated = !!raw?.response_truncated
+		const parsedResponse = truncated ? null : parseUpstreamResponse(raw?.response)
 		results[modelName] = {
 			success: raw?.success ?? true,
 			latency_ms: raw?.latency_ms ?? 0,
@@ -377,6 +379,7 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 
 							<!-- 成功时显示 AI 回复 -->
 							<div v-if="activeResult.success && activeResult.content" class="test-reply">{{ activeResult.content }}</div>
+							<div v-else-if="activeResult.success && activeResult.response_truncated" class="test-reply" style="color: var(--color-text-3)">（响应超过 32KB 被截断，无法解析回复与用量，请查看下方响应原文）</div>
 							<div v-else-if="activeResult.success && !activeResult.content" class="test-reply" style="color: var(--color-text-3)">（AI 无文本回复内容）</div>
 
 							<!-- 失败时显示错误 -->

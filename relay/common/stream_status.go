@@ -17,7 +17,8 @@ const (
 	// 与 client_gone（流中途断开，客户端已收到部分内容）的排障方向完全不同，
 	// 前者看客户端，后者才需要排查网关/网络。检测点请用 RelayInfo.MarkClientGone
 	// 自动区分两者，不要直接 SetEndReason(StreamEndReasonClientGone)。
-	StreamEndReasonClientGoneNoResponse StreamEndReason = "client_gone_no_response"
+	// 注意：值会落 bil_usage_logs.stream_end_reason（VARCHAR(20)），新增枚举长度必须 ≤20。
+	StreamEndReasonClientGoneNoResponse StreamEndReason = "client_gone_no_resp"
 	StreamEndReasonError                StreamEndReason = "error"
 	StreamEndReasonPanic                StreamEndReason = "panic"
 	StreamEndReasonHandlerStop          StreamEndReason = "handler_stop" // dataHandler 调用了 Stop()（写客户端失败/上游 error 主动终止，按中断处理）

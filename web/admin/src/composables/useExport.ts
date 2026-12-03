@@ -23,7 +23,9 @@ export function useExport(options: UseExportOptions) {
 				params,
 				responseType: 'blob',
 				timeout: 300000,
-			})
+				// 超限引导等错误体是 JSON：由下方自行解析提示，避免拦截器把 Blob 当网络异常盲报
+				_suppressErrorMsg: true,
+			} as any)
 
 			const blob = response.data instanceof Blob
 				? response.data
@@ -72,11 +74,22 @@ export function useExport(options: UseExportOptions) {
 			Message.success('导出成功')
 			return 'ok'
 		} catch (err: any) {
-			const msg: string = err?.response?.data?.message || err?.message || ''
+			// responseType:'blob' 时非 2xx 的响应体是 Blob 而非解析后的 JSON，需读文本解析统一响应体
+			let msg = ''
+			const errData = err?.response?.data
+			if (errData instanceof Blob) {
+				try {
+					msg = JSON.parse(await errData.text())?.message || ''
+				} catch {
+					// 非 JSON 响应体，走通用提示
+				}
+			} else if (errData?.message) {
+				msg = String(errData.message)
+			}
 			if (msg.includes('后台异步导出')) {
 				return 'fallback_async'
 			}
-			// Error already handled by interceptor for most cases
+			Message.error(msg || '导出失败')
 			return 'error'
 		} finally {
 			exporting.value = false

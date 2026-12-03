@@ -386,7 +386,7 @@ func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
 // TestConvertStreamViaRelaykit_ClientGoneBeforeFirstChunk 复现线上「首字节前断开」形态：
 // 上游迟迟未吐任何数据（长 TTFB），客户端在等待响应头期间自行 abort（如 Claude Code
-// 离开摘要的 ~10s 预算）。此时结束原因必须是 client_gone_no_response 而非笼统的
+// 离开摘要的 ~10s 预算）。此时结束原因必须是 client_gone_no_resp 而非笼统的
 // client_gone——首字节前断开排障方向在客户端，与流中途断开（网关/网络）完全不同。
 func TestConvertStreamViaRelaykit_ClientGoneBeforeFirstChunk(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

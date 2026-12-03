@@ -94,6 +94,28 @@ func IsTaskCancelled(ctx context.Context, taskID int64) bool {
 	return val.String() == string(StatusCancelled)
 }
 
+// IsTaskActive 检查任务当前是否仍处于 running 状态。
+// 长任务在拿到稀缺资源（如导出并发槽位）后、以及批量循环的关键节点，除取消
+// （IsTaskCancelled）外还应校验本状态：任务若已被 MarkStuckTasksFailed 回收为
+// failed，继续执行只会在结束时被 status=running 的结果更新静默丢弃。
+// 查询失败按仍存活处理，避免 DB 抖动误杀长任务（回收器同样查不动库，口径一致）。
+func IsTaskActive(ctx context.Context, taskID int64) bool {
+	if taskID <= 0 {
+		return false
+	}
+	val, err := dao.TskTasks.Ctx(ctx).
+		Where("id", taskID).
+		Fields("status").
+		Value()
+	if err != nil {
+		return true
+	}
+	if val.IsNil() {
+		return false
+	}
+	return val.String() == string(StatusRunning)
+}
+
 // HandlerFunc is the function signature for task handlers.
 type HandlerFunc func(ctx context.Context, payload json.RawMessage) (any, error)
 

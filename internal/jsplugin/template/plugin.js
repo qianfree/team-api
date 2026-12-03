@@ -92,8 +92,8 @@ export function decodeVideos(ctx) {
   const raw = ctx.body && typeof ctx.body === "object" && !Array.isArray(ctx.body) ? ctx.body : {};
   const metadata = raw.metadata && typeof raw.metadata === "object" && !Array.isArray(raw.metadata) ? raw.metadata : {};
   const model = String(ctx.model || raw.model || "").trim() || "golden_video";
-  // 多形态插件用排除法挡住已知的非视频模型（白名单会误拒平台别名）
-  if (model === "golden_music") throw new Error("model golden_music does not support video endpoints");
+  // 注意：这里不做任何按模型名的拦截（白名单会误拒平台别名；多形态插件对已知
+  // 非视频型号的排除放 validateRequest，按渠道选定后的 upstreamModel 判断）。
   if (!String(raw.prompt || "").trim()) throw new Error("field prompt is required");
 
   const body = { action: "VIDEO", model: model, prompt: String(raw.prompt) };

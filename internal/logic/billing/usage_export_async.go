@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -470,50 +471,65 @@ func SubmitUsageLogExportTask(ctx context.Context, p UsageLogExportPayload) (int
 
 	p.Format = NormalizeUsageExportFormat(p.Format)
 
-	q := dao.TskTasks.Ctx(ctx).
-		Where("handler", HandlerUsageLogExport).
-		WhereIn("status", []string{"pending", "running"}).
-		Where("payload->>'source' = ?", p.Source)
+	// 并发限额的 Count→Insert 必须串行化：TOCTOU 窗口内并发请求会同时通过
+	// Count 检查并各自插入，突破每单元 2 个的排队上限（并放大后台排队面）。
+	// 用事务 + pg_advisory_xact_lock 以 source(+tenant) 为键加锁，事务结束自动释放；
+	// 锁粒度按限额单元划分，不同租户的提交互不阻塞。
+	lockKey := "usage_export:" + p.Source
 	if p.Source == "tenant" {
-		q = q.Where("(payload->>'tenant_id')::bigint = ?", p.TenantID)
+		lockKey += ":" + strconv.FormatInt(p.TenantID, 10)
 		p.Scope = string(UsageExportScopeTenant)
 	} else {
 		p.Scope = string(NormalizeUsageExportScope(p.Scope))
 	}
 
-	activeCount, err := q.Count()
-	if err != nil {
-		return 0, err
-	}
-	if activeCount >= maxConcurrentExportsPerUnit {
-		return 0, common.NewBadRequestError(fmt.Sprintf("当前已有 %d 个用量导出任务正在排队或执行中，请等待完成后再提交", maxConcurrentExportsPerUnit))
-	}
+	var taskID int64
+	err := dao.TskTasks.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", lockKey); err != nil {
+			return gerror.Wrap(err, "acquire usage export limit lock")
+		}
+		q := dao.TskTasks.Ctx(ctx).
+			Where("handler", HandlerUsageLogExport).
+			WhereIn("status", []string{"pending", "running"}).
+			Where("payload->>'source' = ?", p.Source)
+		if p.Source == "tenant" {
+			q = q.Where("(payload->>'tenant_id')::bigint = ?", p.TenantID)
+		}
+		activeCount, err := q.Count()
+		if err != nil {
+			return err
+		}
+		if activeCount >= maxConcurrentExportsPerUnit {
+			return common.NewBadRequestError(fmt.Sprintf("当前已有 %d 个用量导出任务正在排队或执行中，请等待完成后再提交", maxConcurrentExportsPerUnit))
+		}
 
-	endLabel := p.EndDate
-	if endLabel == "" {
-		endLabel = "至今"
-	}
-	taskName := fmt.Sprintf("用量日志异步导出 (%s ~ %s)", p.StartDate, endLabel)
-	if p.Source == "tenant" {
-		taskName = fmt.Sprintf("用量对账单异步导出 (%s ~ %s)", p.StartDate, endLabel)
-	}
+		endLabel := p.EndDate
+		if endLabel == "" {
+			endLabel = "至今"
+		}
+		taskName := fmt.Sprintf("用量日志异步导出 (%s ~ %s)", p.StartDate, endLabel)
+		if p.Source == "tenant" {
+			taskName = fmt.Sprintf("用量对账单异步导出 (%s ~ %s)", p.StartDate, endLabel)
+		}
 
-	payloadJSON, err := json.Marshal(p)
-	if err != nil {
-		return 0, gerror.Wrapf(err, "marshal export payload")
-	}
+		payloadJSON, err := json.Marshal(p)
+		if err != nil {
+			return gerror.Wrapf(err, "marshal export payload")
+		}
 
-	res, err := dao.TskTasks.Ctx(ctx).Data(do.TskTasks{
-		Name:       taskName,
-		Handler:    HandlerUsageLogExport,
-		Payload:    payloadJSON,
-		Status:     "pending",
-		MaxRetries: 0, // 千万级导出不自动重试，避免重复扫库；失败由用户确认后重新提交
-	}).Insert()
-	if err != nil {
-		return 0, err
-	}
-	taskID, err := res.LastInsertId()
+		res, err := dao.TskTasks.Ctx(ctx).Data(do.TskTasks{
+			Name:       taskName,
+			Handler:    HandlerUsageLogExport,
+			Payload:    payloadJSON,
+			Status:     "pending",
+			MaxRetries: 0, // 千万级导出不自动重试，避免重复扫库；失败由用户确认后重新提交
+		}).Insert()
+		if err != nil {
+			return err
+		}
+		taskID, err = res.LastInsertId()
+		return err
+	})
 	if err != nil {
 		return 0, err
 	}

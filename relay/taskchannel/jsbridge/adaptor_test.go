@@ -18,7 +18,8 @@ import (
 
 func goldenSource(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile("../../../internal/jsplugin/builtin/golden/plugin.js")
+	// golden 参考实现已从 builtin/ 移至 template/（随启动 seed 一起移除，仅作模板与测试夹具）
+	data, err := os.ReadFile("../../../internal/jsplugin/template/plugin.js")
 	if err != nil {
 		t.Fatalf("读取 golden 插件失败: %v", err)
 	}

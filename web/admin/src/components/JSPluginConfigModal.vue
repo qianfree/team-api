@@ -65,6 +65,11 @@ async function load() {
       // int 字段归一为数字：AInputNumber 必须绑数字值（字符串值会导致无法输入），
       // 后端 Default/Value 契约是 any，manifest 把默认值写成字符串数字时会踩坑
       if (field.type === 'int') v = Number(v) || 0
+      // json 字段的服务端值是解析后的对象/数组：必须 stringify 成文本才能在
+      // textarea 中编辑；提交侧再 parse 还原（见 buildSubmitPayload）
+      if (field.type === 'json' && v !== null && v !== undefined && typeof v !== 'string') {
+        v = JSON.stringify(v, null, 2)
+      }
       next[field.key] = v
       if (field.encrypted) initial[field.key] = String(v ?? '')
     }
@@ -134,6 +139,26 @@ function validate(): string | null {
   return null
 }
 
+// 构造提交载荷：json 字段的 textarea 文本 parse 还原为对象/数组再提交——
+// 直接提交字符串会被后端二次 Marshal 成字符串字面量（后端已兼容透传合法 JSON
+// 文本，这里仍还原为结构化值，保证 GetConfigView 回显与 modelsFromConfig 解析口径一致）
+function buildSubmitPayload(): Record<string, any> {
+  const payload: Record<string, any> = {}
+  for (const field of schema.value) {
+    const v = form.value[field.key]
+    if (field.type === 'json' && typeof v === 'string' && v.trim()) {
+      try {
+        payload[field.key] = JSON.parse(v)
+      } catch {
+        payload[field.key] = v // validate 已拦截非法 JSON，这里不可达，保守兜底
+      }
+    } else {
+      payload[field.key] = v
+    }
+  }
+  return payload
+}
+
 async function submit(): Promise<boolean> {
   const err = validate()
   if (err) {
@@ -142,7 +167,7 @@ async function submit(): Promise<boolean> {
   }
   submitting.value = true
   try {
-    await request.put(`/admin/js-plugins/${props.pluginKey}/config`, { config: form.value })
+    await request.put(`/admin/js-plugins/${props.pluginKey}/config`, { config: buildSubmitPayload() })
     Message.success('配置已保存（服务中的插件即刻生效）')
     emit('update:visible', false)
     emit('saved')

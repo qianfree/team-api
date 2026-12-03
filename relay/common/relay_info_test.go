@@ -48,7 +48,7 @@ func TestMarkClientGone_PhaseDiscrimination(t *testing.T) {
 		t.Errorf("首字节前断开 reason = %q, want %q", reason, StreamEndReasonClientGoneNoResponse)
 	}
 	if !info.StreamStatus.IsPartialStreamEnd() {
-		t.Error("client_gone_no_response 应属部分流中断")
+		t.Error("client_gone_no_resp 应属部分流中断")
 	}
 
 	// 流中途断开：已写过首块（FirstResponseTime 已设置）

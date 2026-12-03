@@ -269,7 +269,7 @@ func (info *RelayInfo) SetFirstResponseTime() {
 }
 
 // MarkClientGone 记录客户端断开的流结束原因，按是否已向客户端写出过输出区分两种形态：
-//   - FirstResponseTime 未设置 → client_gone_no_response（首字节前断开，客户端未收到任何输出）；
+//   - FirstResponseTime 未设置 → client_gone_no_resp（首字节前断开，客户端未收到任何输出）；
 //   - 已设置 → client_gone（流中途断开，已输出部分内容）。
 //
 // 两种形态的排障方向不同（前者查客户端，后者查网关/网络），且都需要按流中断部分结算

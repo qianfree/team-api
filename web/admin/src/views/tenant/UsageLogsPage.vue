@@ -152,12 +152,12 @@ const billingModeLabel: Record<string, string> = {
 }
 
 // 流结束原因：client_gone（流中途断开，客户端已收到部分输出，需排查网关/网络）与
-// client_gone_no_response（首字节前断开，客户端未收到任何输出——多为客户端后台任务
+// client_gone_no_resp（首字节前断开，客户端未收到任何输出——多为客户端后台任务
 // 超时或用户提前取消，排障方向在客户端）是两种不同形态，前者才值得告警
 const streamEndReasonLabel: Record<string, string> = {
 	done: '正常结束',
 	client_gone: '客户端断开·流中途',
-	client_gone_no_response: '客户端断开·未输出',
+	client_gone_no_resp: '客户端断开·未输出',
 	timeout: '上游超时中断',
 	upstream_truncated: '上游截断',
 	handler_stop: '传输中止',
@@ -171,7 +171,7 @@ const streamEndReasonLabel: Record<string, string> = {
 const streamEndReasonColor: Record<string, string> = {
 	done: 'green',
 	client_gone: 'red',
-	client_gone_no_response: 'gray',
+	client_gone_no_resp: 'gray',
 	timeout: 'orange',
 	upstream_truncated: 'red',
 	handler_stop: 'orange',
@@ -864,7 +864,9 @@ const asyncExportTasks = ref<AsyncExportTask[]>([])
 const asyncTasksLoading = ref(false)
 const asyncSubmitting = ref(false)
 const asyncDownloadingId = ref<number | null>(null)
-let asyncPollTimer: ReturnType<typeof setInterval> | null = null
+let asyncPollTimer: ReturnType<typeof setTimeout> | null = null
+// 连续失败计数：达到上限自动停止轮询，网络/服务异常时不反复触发全局错误提示
+let asyncPollFailures = 0
 
 const exportTaskStatusLabel: Record<string, string> = {
 	pending: '排队中',
@@ -892,32 +894,48 @@ function formatFileSize(bytes: number): string {
 
 function stopAsyncPoll() {
 	if (asyncPollTimer) {
-		clearInterval(asyncPollTimer)
+		clearTimeout(asyncPollTimer)
 		asyncPollTimer = null
 	}
+	asyncPollFailures = 0
 }
 
 function ensureAsyncPoll() {
 	const hasActive = asyncExportTasks.value.some((t) => t.status === 'pending' || t.status === 'running')
 	if (hasActive && exportModalVisible.value) {
-		if (!asyncPollTimer) {
-			asyncPollTimer = setInterval(() => {
-				fetchAsyncExportTasks(true)
-			}, 5000)
-		}
+		scheduleAsyncPoll()
 	} else {
 		stopAsyncPoll()
 	}
 }
 
-async function fetchAsyncExportTasks(silent = false) {
+// 链式 setTimeout 而非 setInterval：单次请求慢于轮询间隔时不会叠加并发请求
+function scheduleAsyncPoll() {
+	if (asyncPollTimer) return
+	asyncPollTimer = setTimeout(async () => {
+		asyncPollTimer = null
+		if (await fetchAsyncExportTasks(true)) {
+			asyncPollFailures = 0
+		} else {
+			asyncPollFailures++
+		}
+		const hasActive = asyncExportTasks.value.some((t) => t.status === 'pending' || t.status === 'running')
+		if (hasActive && exportModalVisible.value && asyncPollFailures < 3) {
+			scheduleAsyncPoll()
+		}
+	}, 5000)
+}
+
+async function fetchAsyncExportTasks(silent = false): Promise<boolean> {
 	if (!silent) asyncTasksLoading.value = true
 	try {
 		const res: any = await request.get('/admin/usage-logs/export-tasks', { params: { page: 1, page_size: 10 } })
-		asyncExportTasks.value = res.data?.list || []
+		asyncExportTasks.value = res.data?.data?.list || []
 		ensureAsyncPoll()
+		return true
 	} catch {
 		// 统一由拦截器提示
+		return false
 	} finally {
 		if (!silent) asyncTasksLoading.value = false
 	}
@@ -999,7 +1017,7 @@ async function downloadAsyncExportTask(task: AsyncExportTask) {
 	asyncDownloadingId.value = task.id
 	try {
 		const res: any = await request.get(`/admin/usage-logs/export-tasks/${task.id}/download`)
-		const info = res.data
+		const info = res.data?.data
 		if (!info?.download_url) {
 			Message.error('获取下载链接失败')
 			return

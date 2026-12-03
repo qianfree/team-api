@@ -5,28 +5,29 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/xuri/excelize/v2"
 )
 
 type excelStyles struct {
-	header          int
-	text            int
-	intCell         int
-	moneyCell       int
-	multiplierCell  int
-	footerText      int
-	footerInt       int
-	footerMoney     int
-	footerMult      int
-	summaryTitle    int
-	summarySection  int
-	summaryLabel    int
-	summaryText     int
-	summaryInt      int
-	summaryMoney    int
-	summaryMult     int
+	header         int
+	text           int
+	intCell        int
+	moneyCell      int
+	multiplierCell int
+	footerText     int
+	footerInt      int
+	footerMoney    int
+	footerMult     int
+	summaryTitle   int
+	summarySection int
+	summaryLabel   int
+	summaryText    int
+	summaryInt     int
+	summaryMoney   int
+	summaryMult    int
 }
 
 func newExcelStyles(f *excelize.File) excelStyles {
@@ -279,7 +280,11 @@ func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[st
 		return writeErr
 	}
 	if overflow {
-		return gerror.Wrapf(ErrExportRowLimitExceeded, "数据量超过同步导出上限 %d 行，请使用后台异步导出", maxRows)
+		// 必须挂 4xx 业务码：统一响应出口只放行业务码/4xx 的原始消息，否则这条分流引导
+		// 会被脱敏成「服务器内部错误」并落 sys_error_logs，前端 fallback_async 自动分流随之失效。
+		// WrapCode 保持对哨兵的包装关系，errors.Is 识别不受影响。
+		return gerror.WrapCode(gcode.New(400, "", nil), ErrExportRowLimitExceeded,
+			fmt.Sprintf("数据量超过同步导出上限 %d 行，请使用后台异步导出", maxRows))
 	}
 
 	// 可选合计行（对 Summable 列写入 Excel SUM 公式）

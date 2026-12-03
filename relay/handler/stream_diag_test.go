@@ -42,7 +42,7 @@ func TestApplyStreamEndDiag_ClientGoneNoResponse(t *testing.T) {
 	if record.StreamEndReason != string(common.StreamEndReasonClientGoneNoResponse) {
 		t.Errorf("StreamEndReason = %q, want %q", record.StreamEndReason, common.StreamEndReasonClientGoneNoResponse)
 	}
-	want := "client_gone_no_response: context canceled"
+	want := "client_gone_no_resp: context canceled"
 	if record.ErrorMessage != want {
 		t.Errorf("ErrorMessage = %q, want %q", record.ErrorMessage, want)
 	}

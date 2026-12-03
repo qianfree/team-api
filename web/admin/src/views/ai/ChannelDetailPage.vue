@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch, DatePicker } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -149,6 +149,20 @@ async function deleteChannel() {
 // === Tab 2: Model Abilities ===
 const abilitiesLoading = ref(false)
 const abilitiesData = ref<any[]>([])
+// 记录最近一次与后端同步的能力配置快照，用于判断是否存在尚未落库的内联编辑
+const savedAbilitiesSnapshot = ref('')
+const abilitySaving = ref(false)
+const abilitySavePending = ref(false)
+const togglingAbilityKey = ref<string | null>(null)
+const openingTestModel = ref<string | null>(null)
+const resettingHealthModel = ref<string | null>(null)
+const deletingAbilityId = ref<number | null>(null)
+const addingAbility = ref(false)
+
+const hasUnsavedAbilities = computed(() => {
+  if (!savedAbilitiesSnapshot.value) return false
+  return serializeAbilities(abilitiesData.value) !== savedAbilitiesSnapshot.value
+})
 
 const abilityColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
@@ -196,9 +210,12 @@ const abilityColumns: TableColumnData[] = [
   {
     title: 'Responses 协议', dataIndex: 'supports_responses', width: 110,
     render({ record }) {
+      const key = `${record.id}:supports_responses`
       return h(Switch, {
         modelValue: !!record.supports_responses,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'supports_responses', Boolean(v)),
       })
     },
@@ -206,9 +223,12 @@ const abilityColumns: TableColumnData[] = [
   {
     title: 'Chat 经 Responses', dataIndex: 'chat_via_responses', width: 120,
     render({ record }) {
+      const key = `${record.id}:chat_via_responses`
       return h(Switch, {
         modelValue: !!record.chat_via_responses,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'chat_via_responses', Boolean(v)),
       })
     },
@@ -217,9 +237,12 @@ const abilityColumns: TableColumnData[] = [
     title: '启用', dataIndex: 'enabled', width: 80,
     render({ record }) {
       // 用开关而非文字标签：一眼能看出这是可切换项，而不是只读状态
+      const key = `${record.id}:enabled`
       return h(Switch, {
         modelValue: !!record.enabled,
         size: 'small',
+        loading: togglingAbilityKey.value === key,
+        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
         onChange: (v: string | number | boolean) => handleToggleAbility(record, Boolean(v)),
       })
     },
@@ -248,19 +271,34 @@ const abilityColumns: TableColumnData[] = [
   {
     title: '操作', dataIndex: 'actions', width: 210, fixed: 'right',
     render({ record }) {
+      const isOpeningTest = openingTestModel.value === record.model_name
+      const isResetting = resettingHealthModel.value === record.model_name
+      const isDeleting = deletingAbilityId.value === record.id
       return h('div', { style: 'display: flex; gap: 8px' }, [
         h(Button, {
           size: 'mini',
           type: 'outline',
+          loading: isOpeningTest,
+          disabled: openingTestModel.value !== null || isDeleting,
           onClick: () => openModelTest(record.model_name),
         }, () => '测试'),
         h(Button, {
           size: 'mini',
+          loading: isResetting,
+          disabled: isResetting || resettingHealthModel.value !== null || isDeleting || (!record.health_score && record.breaker_state === null),
           onClick: () => handleResetModelHealth(record),
-          disabled: !record.health_score && record.breaker_state === null,
         }, () => '重置健康'),
-        h(Popconfirm, { content: '确定移除该能力？', onOk: () => handleDeleteAbility(record.id) }, () =>
-          h(Button, { size: 'mini', status: 'danger' }, () => '移除')
+        h(Popconfirm, {
+          content: '确定移除该能力？',
+          disabled: abilitySaving.value || deletingAbilityId.value !== null,
+          onOk: () => handleDeleteAbility(record.id),
+        }, () =>
+          h(Button, {
+            size: 'mini',
+            status: 'danger',
+            loading: isDeleting,
+            disabled: abilitySaving.value || deletingAbilityId.value !== null,
+          }, () => '移除')
         ),
       ])
     },
@@ -271,7 +309,16 @@ const abilityColumns: TableColumnData[] = [
 const showModelTestModal = ref(false)
 const autoTestModel = ref<string | null>(null)
 
-function openModelTest(modelName: string) {
+async function openModelTest(modelName: string) {
+  if (openingTestModel.value) return
+  // 有内联编辑尚未落库（防抖等待中）时先刷写：测试请求按上游模型名路由，
+  // 拿旧值测试会误导排查结论
+  if (hasUnsavedAbilities.value) {
+    openingTestModel.value = modelName
+    const ok = await flushAbilitySave()
+    openingTestModel.value = null
+    if (!ok) return
+  }
   autoTestModel.value = modelName
   showModelTestModal.value = true
 }
@@ -286,7 +333,25 @@ async function fetchAbilities() {
   try {
     const res: any = await request.get(`/admin/channels/${channelId}/abilities`)
     abilitiesData.value = res.data?.data?.list || res.data?.list || []
+    savedAbilitiesSnapshot.value = serializeAbilities(abilitiesData.value)
   } catch { abilitiesData.value = [] } finally { abilitiesLoading.value = false }
+}
+
+// serializeAbilities 生成能力表的数据指纹（仅含提交字段），用于脏检查：
+// 页面展示字段（健康分/熔断态等）会被后台任务刷新，不能参与比较
+function serializeAbilities(list: any[]): string {
+  return JSON.stringify(abilityPayload(list).abilities)
+}
+
+// submitAbilities 提交能力整表并同步快照（唯一落库入口）
+async function submitAbilities(list: any[]): Promise<boolean> {
+  try {
+    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(list))
+    savedAbilitiesSnapshot.value = serializeAbilities(list)
+    return true
+  } catch {
+    return false // error handled by interceptor
+  }
 }
 
 // abilityPayload 组装能力批量提交体（cost_ratio / 协议开关必须随行提交，否则会被重置为默认值）
@@ -305,25 +370,60 @@ function abilityPayload(list: any[]) {
 }
 
 async function handleToggleAbility(ab: any, value: boolean) {
+  if (abilitySaving.value || togglingAbilityKey.value !== null) return
+  const key = `${ab.id}:enabled`
+  togglingAbilityKey.value = key
   const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, enabled: value } : a)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  // 提交失败时不回写 newList，开关按受控 modelValue 保持原状态
+  if (await submitAbilities(newList)) {
     abilitiesData.value = newList
     Message.success(value ? '模型已启用' : '模型已禁用')
-  } catch { /* error handled by interceptor */ }
+  }
+  togglingAbilityKey.value = null
 }
 
 // 能力表内联编辑：成本比例输入过程中 600ms 防抖整表提交；
 // 上游模型名仅失焦/回车时提交（避免逐字保存）。提交体 abilityPayload 已包含 upstream_model。
+// 防抖等待中的修改在离开页面/切换 Tab/点行内操作时由 flushAbilitySave 强制落库，不会静默丢失。
 let abilitySaveTimer: any = null
 function scheduleAbilitySave(successMsg: string) {
+  abilitySavePending.value = true
   clearTimeout(abilitySaveTimer)
   abilitySaveTimer = setTimeout(async () => {
-    try {
-      await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(abilitiesData.value))
-      Message.success(successMsg)
-    } catch { /* error handled by interceptor */ }
+    abilitySaveTimer = null
+    abilitySaving.value = true
+    if (await submitAbilities(abilitiesData.value)) Message.success(successMsg)
+    abilitySavePending.value = false
+    abilitySaving.value = false
   }, 600)
+}
+
+// flushAbilitySave 取消防抖立即保存（返回是否成功；无待存修改时直接成功）
+async function flushAbilitySave(): Promise<boolean> {
+  if (!abilitySaveTimer) return true
+  clearTimeout(abilitySaveTimer)
+  abilitySaveTimer = null
+  abilitySaving.value = true
+  const ok = await submitAbilities(abilitiesData.value)
+  if (ok) Message.success('能力配置已保存')
+  abilitySavePending.value = false
+  abilitySaving.value = false
+  return ok
+}
+
+// 工具栏「保存修改」按钮：有未落库的内联修改时出现，点击立即刷写防抖中的修改
+async function handleManualSaveAbilities() {
+  if (abilitySaving.value) return
+  if (abilitySaveTimer) {
+    await flushAbilitySave()
+    return
+  }
+  if (hasUnsavedAbilities.value) {
+    abilitySaving.value = true
+    const ok = await submitAbilities(abilitiesData.value)
+    if (ok) Message.success('能力配置已保存')
+    abilitySaving.value = false
+  }
 }
 
 function handleCostRatioChange(record: any, value: number) {
@@ -338,21 +438,28 @@ function handleUpstreamModelChange(record: any, value: string) {
 
 // 协议能力开关（supports_responses / chat_via_responses）：即时整表提交
 async function handleToggleProtoFlag(ab: any, flag: 'supports_responses' | 'chat_via_responses', value: boolean) {
+  if (abilitySaving.value || togglingAbilityKey.value !== null) return
+  const key = `${ab.id}:${flag}`
+  togglingAbilityKey.value = key
   const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, [flag]: value } : a)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  if (await submitAbilities(newList)) {
     abilitiesData.value = newList
     Message.success(flag === 'supports_responses' ? 'Responses 协议支持已更新' : 'Chat 经 Responses 已更新')
-  } catch { /* error handled by interceptor */ }
+  }
+  togglingAbilityKey.value = null
 }
 
 async function handleDeleteAbility(id: number) {
+  if (deletingAbilityId.value !== null) return
+  // 先落库防抖中的内联修改：整表 PUT 会以本地数据为准，不刷写会把待存修改连同被删行一起提交
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  deletingAbilityId.value = id
   const newList = abilitiesData.value.filter(a => a.id !== id)
-  try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload(newList))
+  if (await submitAbilities(newList)) {
     Message.success('能力已移除')
     fetchAbilities()
-  } catch { /* error handled by interceptor */ }
+  }
+  deletingAbilityId.value = null
 }
 
 // 新增：健康徽章渲染函数
@@ -381,6 +488,10 @@ function renderHealthBadge(record: any) {
 
 // 新增：重置模型级健康
 async function handleResetModelHealth(record: any) {
+  if (resettingHealthModel.value) return
+  // 重置成功后 fetchAbilities 会整表覆盖本地数据：先落库防抖中的内联修改，否则会被静默丢弃
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  resettingHealthModel.value = record.model_name
   try {
     await request.post(`/admin/channels/${channelId}/reset-health`, {
       model_name: record.model_name,
@@ -389,6 +500,8 @@ async function handleResetModelHealth(record: any) {
     fetchAbilities()
   } catch {
     // error handled by interceptor
+  } finally {
+    resettingHealthModel.value = null
   }
 }
 
@@ -690,6 +803,7 @@ function openAddAbilityModal() {
 }
 
 async function handleAddAbility(done: (closed: boolean) => void) {
+  if (addingAbility.value) return false
   // 输入框里还没回车的文本也算进来，用户输完直接点「确定」不会丢
   commitTagInput()
   const rows = pendingRows.value
@@ -704,18 +818,26 @@ async function handleAddAbility(done: (closed: boolean) => void) {
     .map(r => ({ model_name: r.platform, upstream_model: r.upstream || r.platform, enabled: true, cost_ratio: 1 }))
   if (!additions.length) { Message.warning('这些模型都已在本渠道配置中'); return false }
 
+  // 合并前提是本地基线是最新值：先落库防抖中的内联修改
+  if (abilitySaveTimer && !(await flushAbilitySave())) return false
+
   const skipped = rows.length - additions.length
+  addingAbility.value = true
   try {
-    await request.put(`/admin/channels/${channelId}/abilities`, abilityPayload([...abilitiesData.value, ...additions]))
-    Message.success(
-      skipped > 0
-        ? `已添加 ${additions.length} 个模型能力，跳过 ${skipped} 个重复项`
-        : `已添加 ${additions.length} 个模型能力`,
-    )
-    done(true)
-    resetAddAbility()
-    fetchAbilities()
-  } catch { return false }
+    if (await submitAbilities([...abilitiesData.value, ...additions])) {
+      Message.success(
+        skipped > 0
+          ? `已添加 ${additions.length} 个模型能力，跳过 ${skipped} 个重复项`
+          : `已添加 ${additions.length} 个模型能力`,
+      )
+      done(true)
+      resetAddAbility()
+      fetchAbilities()
+    }
+    return false
+  } finally {
+    addingAbility.value = false
+  }
 }
 
 // === Tab 3: Health Trend ===
@@ -1223,12 +1345,38 @@ function statusCodeColor(code: number | null | undefined): string {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onWindowResize)
+  window.removeEventListener('beforeunload', onBeforeUnloadGuard)
   if (resizeTimer) clearTimeout(resizeTimer)
+  // 组件卸载（路由离开已被 onBeforeRouteLeave 拦截确认过）：防抖等待中的修改无法再
+  // 保存，只能取消定时器；确认弹窗里选「离开」的用户已知晓放弃修改
   if (abilitySaveTimer) clearTimeout(abilitySaveTimer)
   if (trendChart) { trendChart.dispose(); trendChart = null }
 })
 
+// 刷新/关闭浏览器前强制刷写防抖中的能力修改——beforeunload 的确认弹窗由浏览器接管
+function onBeforeUnloadGuard(e: BeforeUnloadEvent) {
+  if (!hasUnsavedAbilities.value) return
+  flushAbilitySave()
+  // returnValue 赋非空值触发浏览器原生的「离开此页面？」确认，给刷写留出时间
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+window.addEventListener('beforeunload', onBeforeUnloadGuard)
+
+// 离开路由前：防抖中的能力修改先刷写（等待完成）；仍在保存或刷写失败时弹确认，避免静默丢失
+onBeforeRouteLeave(async () => {
+  if (!hasUnsavedAbilities.value && !abilitySaveTimer) return true
+  if (abilitySaveTimer) {
+    const ok = await flushAbilitySave()
+    if (ok) return true
+  }
+  return window.confirm('能力配置正在保存或保存失败，离开将丢失未保存的修改，确定离开？')
+})
+
 function onTabChange(key: string) {
+  // 切走能力 Tab 时把防抖中的修改立即落库，避免用户以为已保存
+  if (activeTab.value === 'abilities' && key !== 'abilities' && abilitySaveTimer) flushAbilitySave()
   if (key === 'abilities' && abilitiesData.value.length === 0) fetchAbilities()
   if (key === 'health_trend' && trendData.value.length === 0) fetchHealthTrend()
   if (key === 'debug_logs') {
@@ -1432,7 +1580,20 @@ function formatHeaders(headers: Record<string, string>): string {
               <template #title>
                 <div class="flex items-center justify-between">
                   <span>模型能力配置</span>
-                  <AButton type="primary" @click="openAddAbilityModal">添加能力</AButton>
+                  <div class="flex items-center gap-3">
+                    <span v-if="abilitySavePending || hasUnsavedAbilities" style="color: #ff7d00; font-size: 13px">
+                      有未保存的修改{{ abilitySaving ? '，正在保存…' : '' }}
+                    </span>
+                    <AButton
+                      v-if="abilitySavePending || hasUnsavedAbilities"
+                      type="primary"
+                      status="warning"
+                      size="small"
+                      :loading="abilitySaving"
+                      @click="handleManualSaveAbilities"
+                    >保存修改</AButton>
+                    <AButton type="primary" :disabled="abilitySaving" @click="openAddAbilityModal">添加能力</AButton>
+                  </div>
                 </div>
               </template>
               <div class="flex items-center justify-between mb-4">
