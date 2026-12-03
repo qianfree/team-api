@@ -491,10 +491,79 @@ type AdminWalletSetWarningThresholdRes struct{}
 type AdminUsageLogExportReq struct {
 	g.Meta              `path:"/usage-logs/export" method:"get" mime:"json" tags:"管理后台-用量" summary:"导出用量日志"`
 	Format              string           `json:"format" in:"query" d:"csv" v:"in:csv,xlsx" dc:"导出格式：csv / xlsx"`
+	Scope               string           `json:"scope" in:"query" d:"admin" v:"in:admin,customer" dc:"导出视角：admin=运营全量，customer=客户对账脱敏版"`
 	AdminUsageLogFilter `json:",inline"` // 嵌入共用筛选条件
 }
 
 type AdminUsageLogExportRes struct{}
+
+// === 管理后台用量日志异步导出任务（支持最高 5000 万条） ===
+
+type AdminUsageLogExportTaskCreateReq struct {
+	g.Meta              `path:"/usage-logs/export-tasks" method:"post" mime:"json" tags:"管理后台-用量" summary:"创建用量日志异步导出任务"`
+	Format              string `json:"format" d:"xlsx" v:"in:csv,xlsx" dc:"导出格式：xlsx / csv"`
+	Scope               string `json:"scope" d:"admin" v:"in:admin,customer" dc:"导出视角：admin=运营全量，customer=客户对账脱敏版"`
+	AdminUsageLogFilter `json:",inline"`
+}
+
+type AdminUsageLogExportTaskCreateRes struct {
+	TaskID int64 `json:"task_id" dc:"异步导出任务ID"`
+}
+
+type AdminUsageExportTaskItem struct {
+	ID              int64       `json:"id"`
+	Name            string      `json:"name"`
+	Status          string      `json:"status"`
+	Scope           string      `json:"scope"`
+	Format          string      `json:"format"`
+	StartDate       string      `json:"start_date"`
+	EndDate         string      `json:"end_date"`
+	Stage           string      `json:"stage"`
+	ExportedRows    int64       `json:"exported_rows"`
+	PartCount       int         `json:"part_count"`
+	Truncated       bool        `json:"truncated"`
+	Currency        string      `json:"currency"`
+	TotalActualCost string      `json:"total_actual_cost"`
+	Filename        string      `json:"filename"`
+	FileSize        int64       `json:"file_size"`
+	ErrorMessage    string      `json:"error_message"`
+	StartedAt       *gtime.Time `json:"started_at"`
+	FinishedAt      *gtime.Time `json:"finished_at"`
+	CreatedAt       *gtime.Time `json:"created_at"`
+}
+
+type AdminUsageLogExportTaskListReq struct {
+	g.Meta   `path:"/usage-logs/export-tasks" method:"get" mime:"json" tags:"管理后台-用量" summary:"用量日志异步导出任务列表"`
+	Page     int `json:"page" in:"query" d:"1"`
+	PageSize int `json:"page_size" in:"query" d:"10"`
+}
+
+type AdminUsageLogExportTaskListRes struct {
+	List     []*AdminUsageExportTaskItem `json:"list"`
+	Total    int                         `json:"total"`
+	Page     int                         `json:"page"`
+	PageSize int                         `json:"page_size"`
+}
+
+type AdminUsageLogExportTaskCancelReq struct {
+	g.Meta `path:"/usage-logs/export-tasks/{id}/cancel" method:"post" mime:"json" tags:"管理后台-用量" summary:"取消用量日志异步导出任务"`
+	ID     int64 `json:"id" in:"path" v:"min:1" dc:"任务ID"`
+}
+
+type AdminUsageLogExportTaskCancelRes struct{}
+
+type AdminUsageLogExportTaskDownloadReq struct {
+	g.Meta `path:"/usage-logs/export-tasks/{id}/download" method:"get" mime:"json" tags:"管理后台-用量" summary:"下载用量日志异步导出结果"`
+	ID     int64 `json:"id" in:"path" v:"min:1" dc:"任务ID"`
+	Stream int   `json:"stream" in:"query" dc:"1=直接流式返回ZIP二进制（本地存储模式使用）"`
+}
+
+type AdminUsageLogExportTaskDownloadRes struct {
+	Direct      bool   `json:"direct" dc:"true=对象存储预签名直连下载，false=需带凭证走流式端点"`
+	DownloadURL string `json:"download_url" dc:"下载链接"`
+	Filename    string `json:"filename" dc:"下载文件名"`
+	FileSize    int64  `json:"file_size" dc:"文件大小(字节)"`
+}
 
 // AdminBillingRecordExportReq 导出计费记录请求
 type AdminBillingRecordExportReq struct {

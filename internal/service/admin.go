@@ -298,6 +298,14 @@ type (
 		GetDashboardRecentAlerts(ctx context.Context, req *v1.AdminDashboardRecentAlertsReq) (*v1.AdminDashboardRecentAlertsRes, error)
 		// ExportUsageLogs exports usage logs to CSV or Excel.
 		ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExportReq) (*v1.AdminUsageLogExportRes, error)
+		// CreateUsageLogExportTask 创建管理后台用量日志异步导出任务（支持最高 5000 万条，运营全量/客户脱敏双视角）。
+		CreateUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskCreateReq) (*v1.AdminUsageLogExportTaskCreateRes, error)
+		// ListUsageLogExportTasks 查询管理后台用量日志异步导出任务列表。
+		ListUsageLogExportTasks(ctx context.Context, req *v1.AdminUsageLogExportTaskListReq) (*v1.AdminUsageLogExportTaskListRes, error)
+		// CancelUsageLogExportTask 取消管理后台用量日志异步导出任务。
+		CancelUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskCancelReq) (*v1.AdminUsageLogExportTaskCancelRes, error)
+		// DownloadUsageLogExportTask 下载管理后台用量日志异步导出结果。
+		DownloadUsageLogExportTask(ctx context.Context, req *v1.AdminUsageLogExportTaskDownloadReq) (*v1.AdminUsageLogExportTaskDownloadRes, error)
 		// ExportBillingRecords exports billing records to CSV or Excel.
 		ExportBillingRecords(ctx context.Context, req *v1.AdminBillingRecordExportReq) (*v1.AdminBillingRecordExportRes, error)
 		DataGovernanceSettingsGet(ctx context.Context, _ *v1.DataGovernanceSettingsGetReq) (*v1.DataGovernanceSettingsGetRes, error)
@@ -347,7 +355,7 @@ type (
 		FileDownload(ctx context.Context, req *v1.FileDownloadReq) (*v1.FileDownloadRes, error)
 		// FileDelete 删除单个文件（存储对象 + 记录）。
 		FileDelete(ctx context.Context, req *v1.FileDeleteReq) (*v1.FileDeleteRes, error)
-		// FileCleanup 手动触发一次保留期清理（导出 + 图片）。
+		// FileCleanup 手动触发一次保留期清理（导出 + 图片 + JS 插件产物）。
 		FileCleanup(ctx context.Context, req *v1.FileCleanupReq) (*v1.FileCleanupRes, error)
 		// CreateHelpCategory 创建帮助分类
 		CreateHelpCategory(ctx context.Context, req *v1.HelpCategoryCreateReq) (*v1.HelpCategoryCreateRes, error)
@@ -369,7 +377,7 @@ type (
 		GetHelpArticle(ctx context.Context, req *v1.HelpArticleGetReq) (*v1.HelpArticleGetRes, error)
 		JSPluginList(ctx context.Context, _ *v1.JSPluginListReq) (*v1.JSPluginListRes, error)
 		JSPluginUpload(ctx context.Context, req *v1.JSPluginUploadReq) (*v1.JSPluginUploadRes, error)
-		// JSPluginDryRun 上传前试运行：编译 / 钩子齐备性 / 跨插件冲突预检 / 样例执行 /
+		// JSPluginDryRun 上传前试运行：编译 / 钩子齐备性 / 样例执行 /
 		// 静态 lint（见 jsplugin.DryRun）。不落库、不发布 generation、不发真实 HTTP，
 		// 所有失败都体现在检查项里，接口本身始终成功返回。
 		JSPluginDryRun(_ context.Context, req *v1.JSPluginDryRunReq) (*v1.JSPluginDryRunRes, error)

@@ -19,3 +19,15 @@ func (c *ControllerV1) TenantUsageLogsSummary(ctx context.Context, req *v1.Tenan
 func (c *ControllerV1) TenantUsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDetailReq) (res *v1.TenantUsageLogDetailRes, err error) {
 	return service.Tenant().UsageLogDetail(ctx, req)
 }
+func (c *ControllerV1) TenantUsageLogsExportTaskCreate(ctx context.Context, req *v1.TenantUsageLogsExportTaskCreateReq) (res *v1.TenantUsageLogsExportTaskCreateRes, err error) {
+	return service.Tenant().CreateUsageLogExportTask(ctx, req)
+}
+func (c *ControllerV1) TenantUsageLogsExportTaskList(ctx context.Context, req *v1.TenantUsageLogsExportTaskListReq) (res *v1.TenantUsageLogsExportTaskListRes, err error) {
+	return service.Tenant().ListUsageLogExportTasks(ctx, req)
+}
+func (c *ControllerV1) TenantUsageLogsExportTaskCancel(ctx context.Context, req *v1.TenantUsageLogsExportTaskCancelReq) (res *v1.TenantUsageLogsExportTaskCancelRes, err error) {
+	return service.Tenant().CancelUsageLogExportTask(ctx, req)
+}
+func (c *ControllerV1) TenantUsageLogsExportTaskDownload(ctx context.Context, req *v1.TenantUsageLogsExportTaskDownloadReq) (res *v1.TenantUsageLogsExportTaskDownloadRes, err error) {
+	return service.Tenant().DownloadUsageLogExportTask(ctx, req)
+}

@@ -76,3 +76,15 @@ func (c *ControllerV1) AdminUsageLogSummary(ctx context.Context, req *v1.AdminUs
 func (c *ControllerV1) AdminUsageLogDetail(ctx context.Context, req *v1.AdminUsageLogDetailReq) (res *v1.AdminUsageLogDetailRes, err error) {
 	return service.Admin().GetUsageLogDetail(ctx, req)
 }
+func (c *ControllerV1) AdminUsageLogExportTaskCreate(ctx context.Context, req *v1.AdminUsageLogExportTaskCreateReq) (res *v1.AdminUsageLogExportTaskCreateRes, err error) {
+	return service.Admin().CreateUsageLogExportTask(ctx, req)
+}
+func (c *ControllerV1) AdminUsageLogExportTaskList(ctx context.Context, req *v1.AdminUsageLogExportTaskListReq) (res *v1.AdminUsageLogExportTaskListRes, err error) {
+	return service.Admin().ListUsageLogExportTasks(ctx, req)
+}
+func (c *ControllerV1) AdminUsageLogExportTaskCancel(ctx context.Context, req *v1.AdminUsageLogExportTaskCancelReq) (res *v1.AdminUsageLogExportTaskCancelRes, err error) {
+	return service.Admin().CancelUsageLogExportTask(ctx, req)
+}
+func (c *ControllerV1) AdminUsageLogExportTaskDownload(ctx context.Context, req *v1.AdminUsageLogExportTaskDownloadReq) (res *v1.AdminUsageLogExportTaskDownloadRes, err error) {
+	return service.Admin().DownloadUsageLogExportTask(ctx, req)
+}

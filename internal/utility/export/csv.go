@@ -2,10 +2,81 @@ package export
 
 import (
 	"encoding/csv"
+	"io"
 	"strconv"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 )
+
+// CSVStreamWriter 流式 CSV 写入器，供分片打包（ZIP）或直接 HTTP 响应共用。
+// 统一写入 UTF-8 BOM、CRLF 换行及 CSV 公式注入防御。
+type CSVStreamWriter struct {
+	columns  []Column
+	writer   *csv.Writer
+	record   []string
+	rowCount int
+}
+
+// NewCSVStreamWriter 初始化流式 CSV 写入器并立即写出 UTF-8 BOM 与表头行。
+func NewCSVStreamWriter(w io.Writer, columns []Column) (*CSVStreamWriter, error) {
+	if _, err := w.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
+		return nil, err
+	}
+	writer := csv.NewWriter(w)
+	writer.UseCRLF = true
+
+	headers := make([]string, len(columns))
+	for i, col := range columns {
+		headers[i] = col.Header
+	}
+	if err := writer.Write(headers); err != nil {
+		return nil, err
+	}
+	return &CSVStreamWriter{
+		columns: columns,
+		writer:  writer,
+		record:  make([]string, len(columns)),
+	}, nil
+}
+
+// WriteRow 写入单行数据（含公式注入防御），每 500 行自动 Flush 保持低内存占用。
+func (sw *CSVStreamWriter) WriteRow(row map[string]any) error {
+	for i, col := range sw.columns {
+		sw.record[i] = sanitizeCSVField(GetCellValue(row, col))
+	}
+	if err := sw.writer.Write(sw.record); err != nil {
+		return err
+	}
+	sw.rowCount++
+	if sw.rowCount%500 == 0 {
+		sw.writer.Flush()
+		if err := sw.writer.Error(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Flush 刷新底层缓冲区并返回累计写入错误。
+func (sw *CSVStreamWriter) Flush() error {
+	sw.writer.Flush()
+	return sw.writer.Error()
+}
+
+// WriteCSV 将数据流式写入任意 io.Writer（包含 UTF-8 BOM 与 CSV 公式注入防护）。
+func WriteCSV(w io.Writer, config Config, queryFn func(yield func(map[string]any) bool)) error {
+	sw, err := NewCSVStreamWriter(w, config.Columns)
+	if err != nil {
+		return err
+	}
+	queryFn(func(row map[string]any) bool {
+		if err := sw.WriteRow(row); err != nil {
+			return false
+		}
+		return true
+	})
+	return sw.Flush()
+}
 
 // StreamCSV writes a CSV file as a streaming HTTP response.
 // queryFn receives a yield callback; call yield(row) for each data row.
@@ -17,43 +88,7 @@ func StreamCSV(r *ghttp.Request, config Config, queryFn func(yield func(map[stri
 	}
 	setDownloadHeaders(r, filename, "csv")
 
-	w := r.Response.RawWriter()
-
-	// UTF-8 BOM for Excel compatibility
-	w.Write([]byte{0xEF, 0xBB, 0xBF})
-
-	writer := csv.NewWriter(w)
-	writer.UseCRLF = true
-
-	// Write header row
-	headers := make([]string, len(config.Columns))
-	for i, col := range config.Columns {
-		headers[i] = col.Header
-	}
-	if err := writer.Write(headers); err != nil {
-		return err
-	}
-
-	// Write data rows via the query callback
-	rowCount := 0
-	queryFn(func(row map[string]any) bool {
-		record := make([]string, len(config.Columns))
-		for i, col := range config.Columns {
-			// B14：CSV 公式注入防御，中和以 =+-@ 等开头的用户可控字段
-			record[i] = sanitizeCSVField(GetCellValue(row, col))
-		}
-		_ = writer.Write(record)
-		rowCount++
-
-		// Flush every 500 rows to keep memory low
-		if rowCount%500 == 0 {
-			writer.Flush()
-		}
-		return true
-	})
-
-	writer.Flush()
-	return writer.Error()
+	return WriteCSV(r.Response.RawWriter(), config, queryFn)
 }
 
 // WriteCSVAll writes a CSV file from a complete data slice.

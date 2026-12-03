@@ -224,12 +224,14 @@ func (s *sAdmin) TaskCancel(ctx context.Context, req *v1.TaskCancelReq) (*v1.Tas
 	return &v1.TaskCancelRes{}, nil
 }
 
-// MarkStuckTasksFailed 标记卡住的系统任务为失败（定时任务，操作 tsk_tasks 表）
+// MarkStuckTasksFailed 标记卡住的系统任务为失败（定时任务，操作 tsk_tasks 表）。
+// 使用 COALESCE(updated_at, started_at) 判定心跳超时，使持续刷新进度的长耗时任务
+// （如五千万行异步导出）不会被误杀，真正卡死 30 分钟无心跳的任务仍会被回收。
 func MarkStuckTasksFailed(ctx context.Context) error {
 	threshold := gtime.Now().Add(-30 * time.Minute)
 	_, err := dao.TskTasks.Ctx(ctx).
 		Where("status", "running").
-		Where("started_at < ?", threshold).
+		Where("COALESCE(updated_at, started_at) < ?", threshold).
 		Data(do.TskTasks{
 			Status:       "failed",
 			ErrorMessage: "任务执行超时（30分钟无响应）",

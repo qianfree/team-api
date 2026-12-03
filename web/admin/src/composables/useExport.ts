@@ -7,10 +7,12 @@ interface UseExportOptions {
 	getFilters?: () => Record<string, any>
 }
 
+export type ExportFileResult = 'ok' | 'fallback_async' | 'error'
+
 export function useExport(options: UseExportOptions) {
 	const exporting = ref(false)
 
-	async function exportFile(format: 'csv' | 'xlsx') {
+	async function exportFile(format: 'csv' | 'xlsx', silentFallbackError = false): Promise<ExportFileResult> {
 		exporting.value = true
 		try {
 			const params: Record<string, any> = {
@@ -32,11 +34,16 @@ export function useExport(options: UseExportOptions) {
 				const text = await blob.text()
 				try {
 					const json = JSON.parse(text)
-					Message.error(json.message || '导出失败')
+					const msg: string = json.message || '导出失败'
+					if (msg.includes('后台异步导出')) {
+						if (!silentFallbackError) Message.info(msg)
+						return 'fallback_async'
+					}
+					Message.error(msg)
 				} catch {
 					Message.error('导出失败')
 				}
-				return
+				return 'error'
 			}
 
 			// Extract filename from Content-Disposition
@@ -63,8 +70,14 @@ export function useExport(options: UseExportOptions) {
 			URL.revokeObjectURL(url)
 
 			Message.success('导出成功')
-		} catch {
+			return 'ok'
+		} catch (err: any) {
+			const msg: string = err?.response?.data?.message || err?.message || ''
+			if (msg.includes('后台异步导出')) {
+				return 'fallback_async'
+			}
 			// Error already handled by interceptor for most cases
+			return 'error'
 		} finally {
 			exporting.value = false
 		}
