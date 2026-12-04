@@ -35,6 +35,22 @@
 	--color-dark-900: #0f172a;
 	--color-dark-950: #020617;
 
+	/* ============ 语义色（明暗双主题）============
+	   bg-surface / text-ink-2 / border-line 等工具类引用这些变量，
+	   暗色值见下方 body[data-theme='dark'] 覆盖块 —— 切主题即全局翻转。
+	   新页面请用语义类，不要再硬编码 bg-white / text-gray-600 这类固定色阶 */
+	--color-surface: #ffffff;      /* 卡片 / 面板底 */
+	--color-surface-2: #f8fafc;    /* 柔和底色 / 轻悬停 */
+	--color-surface-3: #f1f5f9;    /* 填充 / 强悬停 / 骨架屏 */
+	--color-line: #e2e8f0;         /* 常规边框 */
+	--color-line-soft: #f1f5f9;    /* 弱分隔线 */
+	--color-line-strong: #cbd5e1;  /* 强边框（输入框 hover 等） */
+	--color-ink: #111827;          /* 主文字 */
+	--color-ink-2: #374151;        /* 常规文字 */
+	--color-ink-3: #6b7280;        /* 次要文字 */
+	--color-ink-4: #9ca3af;        /* 辅助文字 / 图标 */
+	--color-ink-weak: #d1d5db;     /* 占位符 / 空态图标 */
+
 	/* 阴影 - 轻量精致（对齐设计图） */
 	--shadow-glass: 0 18px 55px rgba(76, 91, 142, 0.11);
 	--shadow-glass-sm: 0 8px 24px rgba(76, 91, 142, 0.08);
@@ -106,7 +122,7 @@ html {
 }
 
 body {
-	@apply text-gray-900 min-h-screen;
+	@apply text-ink min-h-screen;
 	background: #f6f8fc;
 	background-attachment: fixed;
 	font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
@@ -134,6 +150,68 @@ body {
 	--glow-amber: 245, 158, 11;
 	--glow-green: 16, 185, 129;
 	--glow-teal: 20, 184, 166;
+}
+
+/* ============================================================
+   暗色主题（body[data-theme='dark']，由 stores/theme.ts 切换）
+   策略：液态玻璃体系下重定义 :root 变量（glass / 阴影 / 语义色），
+   组件层里 @apply 的固定色阶已替换为语义工具类，可随变量翻转；
+   无法变量化的白色半透明表面（表格 / 侧栏高光等）在本块内按选择器覆盖。
+   ============================================================ */
+body[data-theme='dark'] {
+	/* 页面底色 → 深空靛蓝（开发者工具科技感：午夜蓝黑 + 靛蓝紫卡片 + 霓虹点缀） */
+	background: #020617;
+
+	/* 语义色 → 深色表面 + 浅色文字：卡片比页面底明显亮一档，
+	   边框可见但不刺眼 —— 暗色下的层次靠"明度差 + 描边"，不靠阴影 */
+	--color-surface: #0e1223;
+	--color-surface-2: #141a2e;
+	--color-surface-3: #1a2138;
+	--color-line: #232b47;
+	--color-line-soft: #171d33;
+	--color-line-strong: #334155;
+	--color-ink: #f8fafc;
+	--color-ink-2: #cbd5e1;
+	--color-ink-3: #94a3b8;
+	--color-ink-4: #94a3b8;
+	--color-ink-weak: #475569;
+
+	/* 液态玻璃 → 暗玻璃：冷靛蓝半透明底 + 可辨描边 + 微高光 */
+	--glass-bg: rgba(15, 22, 43, 0.62);
+	--glass-bg-strong: rgba(17, 24, 46, 0.75);
+	--glass-bg-subtle: rgba(10, 16, 34, 0.55);
+	--glass-border: rgba(113, 128, 171, 0.22);
+	--glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+	/* 阴影 → 深色环境光 */
+	--shadow-glass: 0 18px 55px rgba(0, 0, 0, 0.38);
+	--shadow-glass-sm: 0 8px 24px rgba(0, 0, 0, 0.32);
+	--shadow-card: 0 10px 34px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	--shadow-card-hover: 0 18px 48px rgba(0, 0, 0, 0.42);
+	--shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* 背景网格光晕：科技感霓虹 —— 电光青 / 电蓝 / 紫，在深空底上做氛围光源 */
+body[data-theme='dark'] .bg-mesh-gradient {
+	background-image:
+		radial-gradient(at 12% 8%, rgba(34, 211, 238, 0.16) 0px, transparent 36%),
+		radial-gradient(at 72% 0%, rgba(59, 130, 246, 0.14) 0px, transparent 40%),
+		radial-gradient(at 95% 70%, rgba(139, 92, 246, 0.11) 0px, transparent 38%),
+		radial-gradient(at 45% 100%, rgba(20, 184, 166, 0.09) 0px, transparent 42%);
+}
+
+body[data-theme='dark'] ::selection {
+	color: #ccfbf1;
+}
+body[data-theme='dark'] *:hover,
+body[data-theme='dark'] *:focus-within {
+	scrollbar-color: rgba(71, 85, 105, 0.6) transparent;
+}
+body[data-theme='dark'] *:hover::-webkit-scrollbar-thumb {
+	background: rgba(71, 85, 105, 0.6);
+}
+body[data-theme='dark'] *:hover::-webkit-scrollbar-thumb:hover {
+	background: #64748b;
 }
 
 /* 自定义滚动条 - 默认隐藏，悬停或聚焦时显示 */
@@ -216,13 +294,13 @@ body.modal-open {
 	@apply hover:from-primary-600 hover:to-primary-700 hover:shadow-lg hover:shadow-primary-500/30;
 }
 .btn-secondary {
-	@apply bg-white text-gray-700;
-	@apply border border-gray-200 shadow-sm;
-	@apply hover:bg-gray-50 hover:border-gray-300;
+	@apply bg-surface text-ink-2;
+	@apply border border-line shadow-sm;
+	@apply hover:bg-surface-2 hover:border-line-strong;
 }
 .btn-ghost {
-	@apply bg-transparent text-gray-600;
-	@apply hover:bg-gray-100;
+	@apply bg-transparent text-ink-2;
+	@apply hover:bg-surface-3;
 }
 .btn-danger {
 	@apply bg-gradient-to-r from-red-500 to-red-600;
@@ -247,21 +325,21 @@ body.modal-open {
 /* ============ 输入框样式 ============ */
 .input {
 	@apply w-full rounded-xl px-4 py-2.5 text-sm;
-	@apply bg-white border border-gray-200;
-	@apply text-gray-900 placeholder:text-gray-400;
+	@apply bg-surface border border-line;
+	@apply text-ink placeholder:text-ink-4;
 	@apply transition-all duration-200;
-	@apply hover:border-gray-300;
-	@apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:bg-white;
-	@apply disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400;
+	@apply hover:border-line-strong;
+	@apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:bg-surface;
+	@apply disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-4;
 }
 .input-error {
 	@apply border-red-400 hover:border-red-400 focus:border-red-500 focus:ring-red-500/20;
 }
 .input-label {
-	@apply mb-1.5 block text-sm font-medium text-gray-700;
+	@apply mb-1.5 block text-sm font-medium text-ink-2;
 }
 .input-hint {
-	@apply mt-1 text-xs text-gray-500;
+	@apply mt-1 text-xs text-ink-3;
 }
 .input-error-text {
 	@apply mt-1 text-xs text-red-500;
@@ -271,9 +349,9 @@ body.modal-open {
 /* 把附件片、输入框、操作按钮收进同一个圆角盒子，聚焦时整块高亮。
    对话、视频两个 Tab 共用，故放在全局而非某个组件的 scoped 里。 */
 .input-shell {
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--color-line);
 	border-radius: 1rem;
-	background: #fff;
+	background: var(--color-surface);
 	padding: 0.625rem 0.75rem 0.5rem;
 	transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
@@ -295,18 +373,18 @@ body.modal-open {
 	gap: 0.25rem;
 	border-radius: 0.5rem;
 	padding: 0.25rem 0.5rem;
-	color: #6b7280;
+	color: var(--color-ink-3);
 	font-size: 0.75rem;
 	line-height: 1.25rem;
 	transition: background-color 150ms ease, color 150ms ease;
 }
 .input-tool:hover:not(:disabled) {
-	background: #f3f4f6;
+	background: var(--color-surface-3);
 	color: #0d9488;
 }
 .input-tool:disabled {
 	cursor: not-allowed;
-	color: #d1d5db;
+	color: var(--color-ink-weak);
 }
 
 /* ============ 液态玻璃效果 ============ */
@@ -326,8 +404,8 @@ body.modal-open {
 }
 /* 降级：不支持 backdrop-filter 时用不透明白底兜底，保证可读性 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.glass { background: rgba(255, 255, 255, 0.92); }
-	.glass-card { background: rgba(255, 255, 255, 0.95); }
+	.glass { background: var(--color-surface-2); }
+	.glass-card { background: var(--color-surface); }
 }
 
 /* ============ 卡片样式 ============ */
@@ -346,10 +424,10 @@ body.modal-open {
 	border-radius: var(--radius-panel);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.card { background: rgba(255, 255, 255, 0.98); }
+	.card { background: var(--color-surface); }
 }
 .card-hover {
-	@apply hover:-translate-y-0.5 hover:shadow-card-hover hover:border-gray-200;
+	@apply hover:-translate-y-0.5 hover:shadow-card-hover hover:border-line;
 }
 .card-glass {
 	background: var(--glass-bg-strong);
@@ -358,7 +436,7 @@ body.modal-open {
 	box-shadow: var(--shadow-glass);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.card-glass { background: rgba(255, 255, 255, 0.98); }
+	.card-glass { background: var(--color-surface); }
 }
 
 /* ============ 彩色发光图标磁贴（设计图风格） ============ */
@@ -374,13 +452,13 @@ body.modal-open {
 .icon-tile-red    { background: linear-gradient(135deg, #F87171, #EF4444); box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35); }
 .icon-tile-gray   { background: linear-gradient(135deg, #D1D5DB, #9CA3AF); box-shadow: 0 8px 24px rgba(156, 163, 175, 0.25); }
 .card-header {
-	@apply border-b border-gray-100 px-6 py-4;
+	@apply border-b border-line-soft px-6 py-4;
 }
 .card-body {
 	@apply p-6;
 }
 .card-footer {
-	@apply border-t border-gray-100 px-6 py-4;
+	@apply border-t border-line-soft px-6 py-4;
 }
 
 /* ============ 统计卡片 ============ */
@@ -395,7 +473,7 @@ body.modal-open {
 	box-shadow: var(--shadow-card);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.stat-card { background: rgba(255, 255, 255, 0.98); }
+	.stat-card { background: var(--color-surface); }
 }
 /* 统计图标：彩色发光渐变磁贴（设计图风格） */
 .stat-icon {
@@ -407,10 +485,10 @@ body.modal-open {
 .stat-icon-warning { background: linear-gradient(135deg, #FBBF24, #F59E0B); box-shadow: 0 8px 24px rgba(var(--glow-amber), 0.35); }
 .stat-icon-danger  { background: linear-gradient(135deg, #F87171, #EF4444); box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35); }
 .stat-value {
-	@apply text-3xl font-bold text-gray-900 truncate leading-none;
+	@apply text-3xl font-bold text-ink truncate leading-none;
 }
 .stat-label {
-	@apply text-sm text-gray-500 mb-1;
+	@apply text-sm text-ink-3 mb-1;
 }
 .stat-trend {
 	@apply mt-1 flex items-center gap-1 text-xs font-medium;
@@ -705,7 +783,7 @@ body.modal-open {
 	@apply bg-red-100 text-red-700;
 }
 .badge-gray {
-	@apply bg-gray-100 text-gray-700;
+	@apply bg-surface-3 text-ink-2;
 }
 .badge-purple {
 	@apply bg-purple-100 text-purple-700;
@@ -721,10 +799,10 @@ body.modal-open {
 	box-shadow: var(--shadow-glass), var(--glass-highlight);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.dropdown { background: rgba(255, 255, 255, 0.98); }
+	.dropdown { background: var(--color-surface); }
 }
 .dropdown-item {
-	@apply px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer transition-colors;
+	@apply px-4 py-2 text-sm text-ink-2 hover:bg-surface-3 cursor-pointer transition-colors;
 	@apply flex items-center gap-2;
 }
 
@@ -734,21 +812,21 @@ body.modal-open {
 	@apply flex items-center justify-center p-4 sm:p-6;
 }
 .modal-content {
-	@apply w-full max-h-[85vh] bg-white rounded-2xl shadow-2xl;
-	@apply border border-gray-200 flex flex-col;
+	@apply w-full max-h-[85vh] bg-surface rounded-2xl shadow-2xl;
+	@apply border border-line flex flex-col;
 }
 .modal-header {
-	@apply border-b border-gray-200 px-4 py-3 sm:px-6 sm:py-4;
+	@apply border-b border-line px-4 py-3 sm:px-6 sm:py-4;
 	@apply flex items-center justify-between flex-shrink-0;
 }
 .modal-title {
-	@apply text-lg font-semibold text-gray-900;
+	@apply text-lg font-semibold text-ink;
 }
 .modal-body {
 	@apply px-4 py-3 sm:px-6 sm:py-4 flex-1 overflow-y-auto;
 }
 .modal-footer {
-	@apply border-t border-gray-200 px-4 py-3 sm:px-6 sm:py-4;
+	@apply border-t border-line px-4 py-3 sm:px-6 sm:py-4;
 	@apply flex items-center justify-end gap-3 flex-shrink-0;
 }
 
@@ -958,7 +1036,7 @@ body.modal-open {
 	@apply mb-6;
 }
 .sidebar-section-title {
-	@apply mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400;
+	@apply mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-ink-4;
 }
 
 /* ============ 页面头部 ============ */
@@ -966,10 +1044,10 @@ body.modal-open {
 	@apply mb-6;
 }
 .page-title {
-	@apply text-2xl font-bold text-gray-900;
+	@apply text-2xl font-bold text-ink;
 }
 .page-description {
-	@apply mt-1 text-sm text-gray-500;
+	@apply mt-1 text-sm text-ink-3;
 }
 
 /* ============ 空状态 ============ */
@@ -977,13 +1055,13 @@ body.modal-open {
 	@apply flex flex-col items-center justify-center px-4 py-12 text-center;
 }
 .empty-state-icon {
-	@apply mb-4 h-16 w-16 text-gray-300;
+	@apply mb-4 h-16 w-16 text-ink-weak;
 }
 .empty-state-title {
-	@apply mb-1 text-lg font-medium text-gray-900;
+	@apply mb-1 text-lg font-medium text-ink;
 }
 .empty-state-description {
-	@apply max-w-sm text-sm text-gray-500;
+	@apply max-w-sm text-sm text-ink-3;
 }
 
 /* ============ 加载状态 ============ */
@@ -991,29 +1069,29 @@ body.modal-open {
 	@apply h-5 w-5 rounded-full border-2 border-current border-t-transparent animate-spin;
 }
 .skeleton {
-	@apply animate-pulse rounded bg-gray-200;
+	@apply animate-pulse rounded bg-surface-3;
 }
 
 /* ============ 分隔线 ============ */
 .divider {
-	@apply my-4 h-px bg-gray-200;
+	@apply my-4 h-px bg-line;
 }
 
 /* ============ 标签页 ============ */
 .tabs {
-	@apply flex gap-1 p-1 rounded-xl bg-gray-100;
+	@apply flex gap-1 p-1 rounded-xl bg-surface-3;
 }
 .tab {
-	@apply rounded-lg px-4 py-2 text-sm font-medium text-gray-600;
-	@apply transition-all duration-200 hover:text-gray-900;
+	@apply rounded-lg px-4 py-2 text-sm font-medium text-ink-2;
+	@apply transition-all duration-200 hover:text-ink;
 }
 .tab-active {
-	@apply bg-white text-gray-900 shadow-sm;
+	@apply bg-surface text-ink shadow-sm;
 }
 
 /* ============ 进度条 ============ */
 .progress {
-	@apply h-2 overflow-hidden rounded-full bg-gray-200;
+	@apply h-2 overflow-hidden rounded-full bg-surface-3;
 }
 .progress-bar {
 	@apply h-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all duration-300;
@@ -1021,7 +1099,7 @@ body.modal-open {
 
 /* ============ 代码块 ============ */
 .code {
-	@apply font-mono text-sm bg-gray-100 rounded px-1.5 py-0.5 text-primary-600;
+	@apply font-mono text-sm bg-surface-3 rounded px-1.5 py-0.5 text-primary-600;
 }
 .code-block {
 	@apply font-mono text-sm bg-gray-900 text-gray-100 overflow-x-auto rounded-xl p-4;
@@ -1029,7 +1107,7 @@ body.modal-open {
 
 /* ============ Markdown 内容渲染 ============ */
 .markdown-content {
-	@apply text-sm text-gray-800 leading-relaxed;
+	@apply text-sm text-ink-2 leading-relaxed;
 }
 .markdown-content p {
 	@apply mb-2 last:mb-0;
@@ -1042,13 +1120,13 @@ body.modal-open {
 	@apply font-mono text-sm bg-gray-900 text-gray-100 overflow-x-auto rounded-xl p-4 my-2;
 }
 .markdown-content code {
-	@apply font-mono text-sm bg-gray-100 rounded px-1.5 py-0.5 text-primary-600;
+	@apply font-mono text-sm bg-surface-3 rounded px-1.5 py-0.5 text-primary-600;
 }
 .markdown-content pre code {
 	@apply bg-transparent text-gray-100 p-0 rounded-none;
 }
 .markdown-content strong {
-	@apply font-semibold text-gray-900;
+	@apply font-semibold text-ink;
 }
 .markdown-content em {
 	@apply italic;
@@ -1069,19 +1147,19 @@ body.modal-open {
 	@apply mb-1;
 }
 .markdown-content blockquote {
-	@apply border-l-4 border-gray-200 pl-4 italic text-gray-600 my-2;
+	@apply border-l-4 border-line pl-4 italic text-ink-2 my-2;
 }
 .markdown-content h1, .markdown-content h2, .markdown-content h3 {
-	@apply font-semibold text-gray-900 mt-3 mb-2;
+	@apply font-semibold text-ink mt-3 mb-2;
 }
 .markdown-content h1 { @apply text-lg; }
 .markdown-content h2 { @apply text-base; }
 .markdown-content h3 { @apply text-sm; }
-.markdown-content h4 { @apply text-sm font-semibold text-gray-900 mt-3 mb-1; }
+.markdown-content h4 { @apply text-sm font-semibold text-ink mt-3 mb-1; }
 .markdown-content table { @apply w-full border-collapse my-4; }
-.markdown-content th { @apply bg-gray-50 px-3 py-2 text-left text-xs font-medium text-gray-600 border border-gray-200; }
-.markdown-content td { @apply px-3 py-2 text-sm text-gray-700 border border-gray-200; }
-.markdown-content hr { @apply border-gray-200 my-6; }
+.markdown-content th { @apply bg-surface-2 px-3 py-2 text-left text-xs font-medium text-ink-2 border border-line; }
+.markdown-content td { @apply px-3 py-2 text-sm text-ink-2 border border-line; }
+.markdown-content hr { @apply border-line my-6; }
 
 /* ============ 工具类 ============ */
 .text-gradient {
@@ -1148,3 +1226,263 @@ body.modal-open {
 		scroll-behavior: auto !important;
 	}
 }
+
+/* ============================================================
+   暗色主题 · 组件表面覆盖（第二段）
+   白色半透明表面无法走变量翻转，这里按选择器给暗色等价物；
+   亮色规则一律不动，只在 data-theme='dark' 下生效。
+   ============================================================ */
+
+/* 玻璃降级（不支持 backdrop-filter 时的实底兜底）：跟随语义表面色，
+   换任何暗色色系都自动一致，不会再出现兜底色和主题色脱节 */
+body[data-theme='dark'] .glass { background: var(--color-surface-2); }
+body[data-theme='dark'] .glass-card { background: var(--color-surface); }
+body[data-theme='dark'] .card,
+body[data-theme='dark'] .card-glass,
+body[data-theme='dark'] .stat-card,
+body[data-theme='dark'] .dropdown { background: var(--color-surface); }
+
+/* 表格容器：亮色的白玻璃渐变 → 深色玻璃（比页面底亮一档，撑出面板感） */
+body[data-theme='dark'] .table-container {
+	border: 1px solid rgba(148, 163, 184, 0.18);
+	background:
+		radial-gradient(circle at 0 0, rgba(6, 182, 212, 0.07), transparent 28%),
+		radial-gradient(circle at 100% 100%, rgba(20, 184, 166, 0.07), transparent 30%),
+		rgba(14, 18, 35, 0.5);
+	box-shadow:
+		0 10px 30px rgba(0, 0, 0, 0.32),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	scrollbar-color: rgba(20, 184, 166, 0.32) transparent;
+}
+body[data-theme='dark'] .table-container::-webkit-scrollbar-thumb {
+	background: linear-gradient(90deg, rgba(6, 182, 212, 0.4), rgba(20, 184, 166, 0.44));
+	background-clip: padding-box;
+}
+
+/* 表头 / 单元格 */
+body[data-theme='dark'] .table th {
+	color: #a8b6cd;
+	background: rgba(148, 163, 184, 0.08);
+	border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	text-shadow: none;
+}
+body[data-theme='dark'] .table thead th:not(:last-child)::after {
+	background: linear-gradient(transparent, rgba(148, 163, 184, 0.25), transparent);
+}
+body[data-theme='dark'] .table td {
+	color: #cbd5e1;
+	background: rgba(148, 163, 184, 0.03);
+	border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+}
+body[data-theme='dark'] .table tbody tr:nth-child(even) td {
+	background: rgba(148, 163, 184, 0.05);
+}
+body[data-theme='dark'] .table tbody tr:hover td,
+body[data-theme='dark'] .table tbody tr:focus-within td {
+	color: #f1f5f9;
+	background:
+		linear-gradient(90deg, rgba(20, 184, 166, 0.12), rgba(6, 182, 212, 0.09)),
+		rgba(148, 163, 184, 0.07);
+}
+body[data-theme='dark'] .table tbody tr:hover td:first-child {
+	box-shadow:
+		inset 3px 0 0 rgba(45, 212, 191, 0.6),
+		inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+body[data-theme='dark'] .table tbody a:not(.btn) {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .table tbody a:not(.btn):hover {
+	color: #5eead4;
+}
+body[data-theme='dark'] .table tbody .btn-ghost {
+	border: 1px solid transparent;
+	background: rgba(148, 163, 184, 0.08);
+}
+body[data-theme='dark'] .table tbody .btn-ghost:hover {
+	border-color: rgba(148, 163, 184, 0.24);
+	background: rgba(148, 163, 184, 0.16);
+	box-shadow: none;
+}
+
+/* 分页条 */
+body[data-theme='dark'] .table-pagination {
+	border-top: 1px solid rgba(148, 163, 184, 0.12);
+	background: rgba(148, 163, 184, 0.04);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+body[data-theme='dark'] .table-pagination > p,
+body[data-theme='dark'] .table-pagination > span {
+	color: #94a3b8;
+}
+body[data-theme='dark'] .table-pagination .btn {
+	border: 1px solid rgba(148, 163, 184, 0.16);
+	background: rgba(30, 41, 59, 0.6);
+	box-shadow: none;
+	color: #cbd5e1;
+}
+body[data-theme='dark'] .table-pagination .btn:hover:not(:disabled) {
+	border-color: rgba(45, 212, 191, 0.4);
+	background: rgba(30, 41, 59, 0.9);
+	box-shadow: none;
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .table-pagination .btn:disabled {
+	border-color: rgba(148, 163, 184, 0.1);
+	background: transparent;
+	color: #475569;
+}
+
+/* 语义徽章：亮色的 -100/-700 实底 → 半透明色块（tag 惯例） */
+body[data-theme='dark'] .badge-primary { background: rgba(20, 184, 166, 0.15); color: #5eead4; }
+body[data-theme='dark'] .badge-success { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+body[data-theme='dark'] .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+body[data-theme='dark'] .badge-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+body[data-theme='dark'] .badge-gray { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+body[data-theme='dark'] .badge-purple { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+
+/* 侧边栏：玻璃高光层保留（暗色下呈细白纹理），仅翻转文字与激活态 */
+body[data-theme='dark'] .sidebar {
+	background:
+		linear-gradient(115deg, rgba(148, 163, 184, 0.07), rgba(148, 163, 184, 0.025) 42%, rgba(148, 163, 184, 0.055)),
+		rgba(17, 24, 46, 0.55);
+	border: 1px solid rgba(148, 163, 184, 0.16);
+	box-shadow:
+		0 16px 38px rgba(0, 0, 0, 0.4),
+		0 2px 7px rgba(0, 0, 0, 0.24),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05),
+		inset 1px 0 0 rgba(255, 255, 255, 0.03),
+		inset -1px 0 0 rgba(255, 255, 255, 0.02);
+}
+body[data-theme='dark'] .sidebar::after {
+	border: 1px solid rgba(148, 163, 184, 0.08);
+}
+body[data-theme='dark'] .sidebar-link {
+	color: rgba(203, 213, 225, 0.78);
+}
+body[data-theme='dark'] .sidebar-link:hover {
+	background: rgba(148, 163, 184, 0.1);
+	color: #f1f5f9;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+body[data-theme='dark'] .sidebar-link-active,
+body[data-theme='dark'] .sidebar-link-active:hover {
+	color: #2dd4bf;
+	background: color-mix(in srgb, var(--color-primary-500) 18%, rgba(15, 23, 42, 0.5));
+	box-shadow:
+		0 2px 8px rgba(13, 148, 136, 0.18),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+body[data-theme='dark'] .sidebar-toggle {
+	color: rgba(148, 163, 184, 0.85);
+}
+body[data-theme='dark'] .sidebar-toggle:hover {
+	border-color: rgba(148, 163, 184, 0.2);
+	background: rgba(148, 163, 184, 0.1);
+	color: #2dd4bf;
+}
+@media (prefers-reduced-transparency: reduce) {
+	body[data-theme='dark'] .sidebar {
+		background: rgba(15, 23, 42, 0.95);
+	}
+}
+
+/* ============================================================
+   语义色浅底/深字的全局暗色矫正
+   各页面大量使用 -50/-100 实底 + -600/-700 深字做彩色小标签
+   （能力标签/状态徽章/促销角标），亮色实底在暗色下刺眼。
+   这里在主题作用域统一改写：实底 → 半透明色块，深字 → 提亮一档。
+   特异性高于工具类本体，只在 data-theme=dark 生效；
+   新页面继续正常写 bg-xx-50 / text-xx-600 即可，无需关心主题。
+   ============================================================ */
+body[data-theme='dark'] .bg-primary-50 { background-color: rgba(20, 184, 166, 0.1); }
+body[data-theme='dark'] .bg-teal-50 { background-color: rgba(20, 184, 166, 0.1); }
+body[data-theme='dark'] .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.1); }
+body[data-theme='dark'] .bg-green-50 { background-color: rgba(34, 197, 94, 0.1); }
+body[data-theme='dark'] .bg-cyan-50 { background-color: rgba(6, 182, 212, 0.1); }
+body[data-theme='dark'] .bg-sky-50 { background-color: rgba(14, 165, 233, 0.1); }
+body[data-theme='dark'] .bg-blue-50 { background-color: rgba(59, 130, 246, 0.1); }
+body[data-theme='dark'] .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.1); }
+body[data-theme='dark'] .bg-violet-50 { background-color: rgba(139, 92, 246, 0.1); }
+body[data-theme='dark'] .bg-purple-50 { background-color: rgba(168, 85, 247, 0.1); }
+body[data-theme='dark'] .bg-fuchsia-50 { background-color: rgba(217, 70, 239, 0.1); }
+body[data-theme='dark'] .bg-pink-50 { background-color: rgba(236, 72, 153, 0.1); }
+body[data-theme='dark'] .bg-rose-50 { background-color: rgba(244, 63, 94, 0.1); }
+body[data-theme='dark'] .bg-red-50 { background-color: rgba(239, 68, 68, 0.1); }
+body[data-theme='dark'] .bg-orange-50 { background-color: rgba(249, 115, 22, 0.1); }
+body[data-theme='dark'] .bg-amber-50 { background-color: rgba(245, 158, 11, 0.1); }
+body[data-theme='dark'] .bg-yellow-50 { background-color: rgba(234, 179, 8, 0.1); }
+body[data-theme='dark'] .bg-lime-50 { background-color: rgba(132, 204, 22, 0.1); }
+body[data-theme='dark'] .bg-primary-100 { background-color: rgba(20, 184, 166, 0.16); }
+body[data-theme='dark'] .bg-teal-100 { background-color: rgba(20, 184, 166, 0.16); }
+body[data-theme='dark'] .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.16); }
+body[data-theme='dark'] .bg-green-100 { background-color: rgba(34, 197, 94, 0.16); }
+body[data-theme='dark'] .bg-cyan-100 { background-color: rgba(6, 182, 212, 0.16); }
+body[data-theme='dark'] .bg-sky-100 { background-color: rgba(14, 165, 233, 0.16); }
+body[data-theme='dark'] .bg-blue-100 { background-color: rgba(59, 130, 246, 0.16); }
+body[data-theme='dark'] .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.16); }
+body[data-theme='dark'] .bg-violet-100 { background-color: rgba(139, 92, 246, 0.16); }
+body[data-theme='dark'] .bg-purple-100 { background-color: rgba(168, 85, 247, 0.16); }
+body[data-theme='dark'] .bg-fuchsia-100 { background-color: rgba(217, 70, 239, 0.16); }
+body[data-theme='dark'] .bg-pink-100 { background-color: rgba(236, 72, 153, 0.16); }
+body[data-theme='dark'] .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16); }
+body[data-theme='dark'] .bg-red-100 { background-color: rgba(239, 68, 68, 0.16); }
+body[data-theme='dark'] .bg-orange-100 { background-color: rgba(249, 115, 22, 0.16); }
+body[data-theme='dark'] .bg-amber-100 { background-color: rgba(245, 158, 11, 0.16); }
+body[data-theme='dark'] .bg-yellow-100 { background-color: rgba(234, 179, 8, 0.16); }
+body[data-theme='dark'] .bg-lime-100 { background-color: rgba(132, 204, 22, 0.16); }
+body[data-theme='dark'] .bg-primary-200 { background-color: rgba(20, 184, 166, 0.22); }
+body[data-theme='dark'] .bg-teal-200 { background-color: rgba(20, 184, 166, 0.22); }
+body[data-theme='dark'] .bg-emerald-200 { background-color: rgba(16, 185, 129, 0.22); }
+body[data-theme='dark'] .bg-green-200 { background-color: rgba(34, 197, 94, 0.22); }
+body[data-theme='dark'] .bg-cyan-200 { background-color: rgba(6, 182, 212, 0.22); }
+body[data-theme='dark'] .bg-sky-200 { background-color: rgba(14, 165, 233, 0.22); }
+body[data-theme='dark'] .bg-blue-200 { background-color: rgba(59, 130, 246, 0.22); }
+body[data-theme='dark'] .bg-indigo-200 { background-color: rgba(99, 102, 241, 0.22); }
+body[data-theme='dark'] .bg-violet-200 { background-color: rgba(139, 92, 246, 0.22); }
+body[data-theme='dark'] .bg-purple-200 { background-color: rgba(168, 85, 247, 0.22); }
+body[data-theme='dark'] .bg-fuchsia-200 { background-color: rgba(217, 70, 239, 0.22); }
+body[data-theme='dark'] .bg-pink-200 { background-color: rgba(236, 72, 153, 0.22); }
+body[data-theme='dark'] .bg-rose-200 { background-color: rgba(244, 63, 94, 0.22); }
+body[data-theme='dark'] .bg-red-200 { background-color: rgba(239, 68, 68, 0.22); }
+body[data-theme='dark'] .bg-orange-200 { background-color: rgba(249, 115, 22, 0.22); }
+body[data-theme='dark'] .bg-amber-200 { background-color: rgba(245, 158, 11, 0.22); }
+body[data-theme='dark'] .bg-yellow-200 { background-color: rgba(234, 179, 8, 0.22); }
+body[data-theme='dark'] .bg-lime-200 { background-color: rgba(132, 204, 22, 0.22); }
+body[data-theme='dark'] .text-primary-600 { color: #2dd4bf; }
+body[data-theme='dark'] .text-primary-700 { color: #5eead4; }
+body[data-theme='dark'] .text-teal-600 { color: #2dd4bf; }
+body[data-theme='dark'] .text-teal-700 { color: #5eead4; }
+body[data-theme='dark'] .text-emerald-600 { color: #34d399; }
+body[data-theme='dark'] .text-emerald-700 { color: #6ee7b7; }
+body[data-theme='dark'] .text-green-600 { color: #4ade80; }
+body[data-theme='dark'] .text-green-700 { color: #86efac; }
+body[data-theme='dark'] .text-cyan-600 { color: #22d3ee; }
+body[data-theme='dark'] .text-cyan-700 { color: #67e8f9; }
+body[data-theme='dark'] .text-sky-600 { color: #38bdf8; }
+body[data-theme='dark'] .text-sky-700 { color: #7dd3fc; }
+body[data-theme='dark'] .text-blue-600 { color: #60a5fa; }
+body[data-theme='dark'] .text-blue-700 { color: #93c5fd; }
+body[data-theme='dark'] .text-indigo-600 { color: #818cf8; }
+body[data-theme='dark'] .text-indigo-700 { color: #a5b4fc; }
+body[data-theme='dark'] .text-violet-600 { color: #a78bfa; }
+body[data-theme='dark'] .text-violet-700 { color: #c4b5fd; }
+body[data-theme='dark'] .text-purple-600 { color: #c084fc; }
+body[data-theme='dark'] .text-purple-700 { color: #d8b4fe; }
+body[data-theme='dark'] .text-fuchsia-600 { color: #e879f9; }
+body[data-theme='dark'] .text-fuchsia-700 { color: #f0abfc; }
+body[data-theme='dark'] .text-pink-600 { color: #f472b6; }
+body[data-theme='dark'] .text-pink-700 { color: #f9a8d4; }
+body[data-theme='dark'] .text-rose-600 { color: #fb7185; }
+body[data-theme='dark'] .text-rose-700 { color: #fda4af; }
+body[data-theme='dark'] .text-red-600 { color: #f87171; }
+body[data-theme='dark'] .text-red-700 { color: #fca5a5; }
+body[data-theme='dark'] .text-orange-600 { color: #fb923c; }
+body[data-theme='dark'] .text-orange-700 { color: #fdba74; }
+body[data-theme='dark'] .text-amber-600 { color: #fbbf24; }
+body[data-theme='dark'] .text-amber-700 { color: #fcd34d; }
+body[data-theme='dark'] .text-yellow-600 { color: #facc15; }
+body[data-theme='dark'] .text-yellow-700 { color: #fde047; }
+body[data-theme='dark'] .text-lime-600 { color: #a3e635; }
+body[data-theme='dark'] .text-lime-700 { color: #bef264; }

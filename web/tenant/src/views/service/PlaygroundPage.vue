@@ -126,7 +126,7 @@ watch(selectedKeyId, loadModels, { immediate: true })
 
 				<!-- 模型加载指示内联在工具栏中，避免独立行造成的布局跳动 -->
 				<transition name="fade">
-					<div v-if="modelsLoading" class="flex shrink-0 items-center gap-1.5 text-xs text-gray-400">
+					<div v-if="modelsLoading" class="flex shrink-0 items-center gap-1.5 text-xs text-ink-3">
 						<div class="spinner h-3.5 w-3.5 text-primary-600"></div>
 						加载模型...
 					</div>
@@ -146,7 +146,7 @@ watch(selectedKeyId, loadModels, { immediate: true })
 					<!-- 加载中 -->
 					<template v-if="keyLoading">
 						<div class="spinner h-4 w-4 text-primary-600"></div>
-						<span class="text-sm text-gray-500">加载 API Key...</span>
+						<span class="text-sm text-ink-3">加载 API Key...</span>
 					</template>
 					<!-- 错误提示 -->
 					<div v-else-if="keyError" class="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700">
@@ -204,9 +204,9 @@ watch(selectedKeyId, loadModels, { immediate: true })
 	align-items: center;
 	gap: 0.25rem;
 	height: 2.25rem;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--color-line);
 	border-radius: 0.75rem;
-	background: #fff;
+	background: var(--color-surface);
 	padding-left: 0.55rem;
 	padding-right: 0.25rem;
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);

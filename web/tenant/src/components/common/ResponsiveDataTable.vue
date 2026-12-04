@@ -234,14 +234,14 @@ function renderCell(row: any, col: DataTableColumn<any> | null): VNodeChild {
 						v-if="rowClick"
 						name="chevronRight"
 						size="sm"
-						class="mt-0.5 flex-shrink-0 text-gray-300"
+						class="mt-0.5 flex-shrink-0 text-ink-weak"
 					/>
 				</div>
 
 				<!-- 字段网格：label:value，full 列占整行 -->
 				<dl v-if="fields.length" class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
 					<div v-for="f in fields" :key="f.key" class="min-w-0" :class="{ 'col-span-2': f.full }">
-						<dt class="text-xs text-gray-400">{{ f.title }}</dt>
+						<dt class="text-xs text-ink-3">{{ f.title }}</dt>
 						<dd class="mt-0.5">
 							<VNodeRenderer :node="renderCell(row, f.col)" />
 						</dd>
@@ -249,7 +249,7 @@ function renderCell(row: any, col: DataTableColumn<any> | null): VNodeChild {
 				</dl>
 
 				<!-- 操作列：卡片底部操作栏 -->
-				<div v-if="actionsCol" class="mt-3 flex items-center justify-end gap-2 border-t border-gray-100 pt-3" @click.stop>
+				<div v-if="actionsCol" class="mt-3 flex items-center justify-end gap-2 border-t border-line-soft pt-3" @click.stop>
 					<VNodeRenderer :node="renderCell(row, actionsCol)" />
 				</div>
 			</div>

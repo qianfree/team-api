@@ -42,7 +42,7 @@ const current = computed(() => levels[score.value - 1])
 				v-for="i in 4"
 				:key="i"
 				class="h-1 flex-1 rounded-full transition-colors duration-200"
-				:class="i <= score ? current.bar : 'bg-gray-200'"
+				:class="i <= score ? current.bar : 'bg-surface-3'"
 			/>
 		</div>
 		<span class="w-8 text-right text-xs font-medium" :class="current.text">

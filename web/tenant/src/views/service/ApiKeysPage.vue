@@ -202,7 +202,7 @@ function formatDate(d: string | null): string {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<ApiKey>>(() => [
-	{ title: '名称', key: 'name', width: 130, render: (row) => h('span', { class: 'font-medium text-gray-900' }, row.name) },
+	{ title: '名称', key: 'name', width: 130, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
 	{
 		title: 'Key 前缀',
 		key: 'key_prefix',
@@ -215,7 +215,7 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 					{
 						type: 'button',
 						class:
-							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
+							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
 						disabled: copyingKeyId.value !== null,
 						title: copyingKeyId.value === row.id ? '正在复制' : '复制 API Key',
 						onClick: () => copyKey(row.id),
@@ -244,7 +244,7 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 		key: 'limits',
 		width: 200,
 		render: (row) =>
-			h('div', { class: 'space-y-1 text-xs text-gray-500' }, [
+			h('div', { class: 'space-y-1 text-xs text-ink-3' }, [
 				h('div', { class: 'flex items-center gap-3 whitespace-nowrap' }, [
 					h('span', {}, `QPS：${formatLimit(row.rate_limit_qps)}`),
 					h('span', {}, `并发：${formatLimit(row.rate_limit_concurrency)}`),
@@ -255,12 +255,12 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 			]),
 	},
 	{ title: '状态', key: 'status', width: 90, render: (row) => renderBadge(displayStatus(row), statusLabel, statusBadgeClass) },
-	{ title: '过期时间', key: 'expires_at', width: 150, render: (row) => h('span', { class: 'text-gray-500 text-xs' }, formatDate(row.expires_at)) },
+	{ title: '过期时间', key: 'expires_at', width: 150, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, formatDate(row.expires_at)) },
 	{
 		title: '创建时间',
 		key: 'created_at',
 		width: 150,
-		render: (row) => h('span', { class: 'text-gray-500 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
 	},
 	{
 		title: '操作',
@@ -283,7 +283,7 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 							{ icon: () => h(Icon, { name: 'trash', size: 'xs' }), default: () => '禁用' }
 						)
 					: null,
-				row.status === 'disabled' ? h('span', { class: 'text-xs text-gray-400' }, '已禁用') : null,
+				row.status === 'disabled' ? h('span', { class: 'text-xs text-ink-3' }, '已禁用') : null,
 			]),
 	},
 ])
@@ -306,11 +306,11 @@ onMounted(() => {
 				<h1 class="page-title">API 密钥</h1>
 				<p class="page-description flex flex-wrap items-center gap-x-1.5 gap-y-2">
 					<span>管理您的个人 API 访问密钥。调用 OpenAI 兼容接口时请使用</span>
-					<span class="font-medium text-gray-600">Base URL</span>
+					<span class="font-medium text-ink-2">Base URL</span>
 					<code class="code break-all text-xs sm:text-sm">{{ baseUrl }}</code>
 					<button
 						type="button"
-						class="inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+						class="inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
 						aria-label="复制 Base URL"
 						title="复制 Base URL"
 						@click="copyBaseUrl"
@@ -324,7 +324,7 @@ onMounted(() => {
 				<NDropdown trigger="click" :options="validityOptions" @select="handleValiditySelect">
 					<button type="button" class="btn btn-secondary">
 						{{ currentValidityLabel }}
-						<Icon name="chevronDown" size="xs" class="text-gray-400" />
+						<Icon name="chevronDown" size="xs" class="text-ink-3" />
 					</button>
 				</NDropdown>
 				<button class="btn btn-primary" @click="showCreateModal = true">
@@ -397,13 +397,13 @@ onMounted(() => {
 				<div class="spinner h-6 w-6 text-primary-500"></div>
 			</div>
 			<div v-else class="max-h-80 overflow-y-auto">
-				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-gray-100 last:border-b-0">
-					<p class="text-sm font-mono text-gray-700">{{ name }}</p>
+				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-line-soft last:border-b-0">
+					<p class="text-sm font-mono text-ink-2">{{ name }}</p>
 				</div>
-				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-gray-400">无模型</div>
+				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">无模型</div>
 			</div>
 			<template #footer>
-				<div class="text-xs text-gray-500">
+				<div class="text-xs text-ink-3">
 					共 {{ scopeModalModels.length }} 个模型
 				</div>
 			</template>

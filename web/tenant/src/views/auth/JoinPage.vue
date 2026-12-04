@@ -10,8 +10,8 @@
 			<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
 				<Icon name="xCircle" size="xl" class="text-red-600" />
 			</div>
-			<h3 class="text-lg font-semibold text-gray-900">邀请链接无效</h3>
-			<p class="mt-1 text-sm text-gray-500">该链接已过期、已被使用或已撤销</p>
+			<h3 class="text-lg font-semibold text-ink">邀请链接无效</h3>
+			<p class="mt-1 text-sm text-ink-3">该链接已过期、已被使用或已撤销</p>
 			<router-link to="/tenant/login" class="btn btn-primary mt-6 inline-flex">
 				前往登录
 			</router-link>
@@ -20,11 +20,11 @@
 		<!-- Join form -->
 		<template v-else-if="!joined">
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-gray-900">加入组织</h2>
-				<p v-if="tenantName" class="mt-1 text-sm text-gray-500">
-					您正在加入 <span class="font-medium text-gray-700">{{ tenantName }}</span>
+				<h2 class="text-xl font-bold text-ink">加入组织</h2>
+				<p v-if="tenantName" class="mt-1 text-sm text-ink-3">
+					您正在加入 <span class="font-medium text-ink-2">{{ tenantName }}</span>
 				</p>
-				<p v-else class="mt-1 text-sm text-gray-500">通过邀请链接加入</p>
+				<p v-else class="mt-1 text-sm text-ink-3">通过邀请链接加入</p>
 				<div v-if="inviteRole" class="mt-2">
 					<span class="badge badge-primary">角色：{{ inviteRole === 'admin' ? '管理员' : '成员' }}</span>
 				</div>
@@ -40,7 +40,7 @@
 						:status="usernameError ? 'error' : undefined"
 						@update:value="validateUsername"
 					>
-						<template #prefix><Icon name="user" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="user" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<!-- NInput 无 feedback 插槽，提示改挂兄弟节点 -->
 					<p v-if="usernameError" class="input-error-text">{{ usernameError }}</p>
@@ -53,7 +53,7 @@
 						type="text"
 						placeholder="选填，如：张三"
 					>
-						<template #prefix><Icon name="user" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="user" size="sm" class="text-ink-3" /></template>
 					</n-input>
 				</div>
 
@@ -65,7 +65,7 @@
 						show-password-on="click"
 						placeholder="至少 8 位，含字母和数字"
 					>
-						<template #prefix><Icon name="lock" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="lock" size="sm" class="text-ink-3" /></template>
 					</n-input>
 				</div>
 
@@ -86,30 +86,30 @@
 				<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
 					<Icon name="checkCircle" size="xl" class="text-emerald-600" />
 				</div>
-				<h3 class="text-lg font-semibold text-gray-900">加入成功！</h3>
-				<p class="mt-1 text-sm text-gray-500">您已成功加入组织，请记住以下登录信息</p>
+				<h3 class="text-lg font-semibold text-ink">加入成功！</h3>
+				<p class="mt-1 text-sm text-ink-3">您已成功加入组织，请记住以下登录信息</p>
 			</div>
 
-			<div class="mt-6 rounded-xl border border-gray-200 bg-gray-50 divide-y divide-gray-200">
+			<div class="mt-6 rounded-xl border border-line bg-surface-2 divide-y divide-line">
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-gray-500">组织名称</span>
-					<span class="text-sm font-medium text-gray-900">{{ joinResult.tenant_name }}</span>
+					<span class="text-sm text-ink-3">组织名称</span>
+					<span class="text-sm font-medium text-ink">{{ joinResult.tenant_name }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-gray-500">组织代码</span>
+					<span class="text-sm text-ink-3">组织代码</span>
 					<span class="font-mono text-sm font-medium text-primary-600">{{ joinResult.tenant_code }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-gray-500">用户名</span>
-					<span class="text-sm font-medium text-gray-900">{{ joinResult.username }}</span>
+					<span class="text-sm text-ink-3">用户名</span>
+					<span class="text-sm font-medium text-ink">{{ joinResult.username }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-gray-500">角色</span>
+					<span class="text-sm text-ink-3">角色</span>
 					<span class="badge badge-primary">{{ joinResult.role === 'admin' ? '管理员' : '成员' }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-gray-500">RAM 登录账号</span>
-					<span class="font-mono text-sm font-medium text-gray-900">{{ joinResult.username }}@{{ joinResult.tenant_code }}</span>
+					<span class="text-sm text-ink-3">RAM 登录账号</span>
+					<span class="font-mono text-sm font-medium text-ink">{{ joinResult.username }}@{{ joinResult.tenant_code }}</span>
 				</div>
 			</div>
 
@@ -125,7 +125,7 @@
 		</div>
 
 		<template #footer>
-			<p v-if="!joined && inviteValid && !checking" class="text-gray-500">
+			<p v-if="!joined && inviteValid && !checking" class="text-ink-3">
 				已有账号？
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
 					登录

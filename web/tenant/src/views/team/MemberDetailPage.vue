@@ -471,7 +471,7 @@ onBeforeUnmount(() => {
 						</div>
 						<div>
 							<div class="flex items-center gap-3">
-								<h1 class="text-2xl font-bold text-gray-900">{{ member.display_name || member.username }}</h1>
+								<h1 class="text-2xl font-bold text-ink">{{ member.display_name || member.username }}</h1>
 								<span class="badge" :class="roleBadgeClass[member.role]">
 									{{ roleLabel[member.role] || member.role }}
 								</span>
@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
 									{{ statusLabel[member.status] || member.status }}
 								</span>
 							</div>
-							<p class="text-sm text-gray-500 mt-0.5 font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</p>
+							<p class="text-sm text-ink-3 mt-0.5 font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</p>
 						</div>
 					</div>
 
@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
 						<p class="member-stat-value">{{ card.value }}</p>
 					</div>
 					<div class="mt-2.5 flex items-baseline justify-between gap-3">
-						<p class="flex-shrink-0 text-sm font-medium text-slate-600">{{ card.label }}</p>
+						<p class="flex-shrink-0 text-sm font-medium text-ink-2">{{ card.label }}</p>
 						<p v-if="card.detail" class="member-stat-unit" :title="card.detail">{{ card.detail }}</p>
 					</div>
 				</article>
@@ -546,45 +546,45 @@ onBeforeUnmount(() => {
 				<!-- Personal Info -->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="text-lg font-semibold text-gray-900">个人信息</h3>
+						<h3 class="text-lg font-semibold text-ink">个人信息</h3>
 					</div>
 					<div class="card-body space-y-4">
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">账号</span>
-							<span class="text-sm font-medium text-gray-900 font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">账号</span>
+							<span class="text-sm font-medium text-ink font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">用户名</span>
-							<span class="text-sm font-medium text-gray-900">{{ member.username }}</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">用户名</span>
+							<span class="text-sm font-medium text-ink">{{ member.username }}</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">显示名称</span>
-							<span class="text-sm font-medium text-gray-900">{{ member.display_name || '--' }}</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">显示名称</span>
+							<span class="text-sm font-medium text-ink">{{ member.display_name || '--' }}</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">邮箱</span>
-							<span class="text-sm font-medium text-gray-900">{{ member.email || '--' }}</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">邮箱</span>
+							<span class="text-sm font-medium text-ink">{{ member.email || '--' }}</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">角色</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">角色</span>
 							<span class="badge" :class="roleBadgeClass[member.role]">
 								{{ roleLabel[member.role] || member.role }}
 							</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">状态</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">状态</span>
 							<span class="badge" :class="statusBadgeClass[member.status] || 'badge-gray'">
 								<span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass[member.status] || 'bg-gray-400'"></span>
 								{{ statusLabel[member.status] || member.status }}
 							</span>
 						</div>
-						<div class="flex items-center justify-between py-2 border-b border-gray-100">
-							<span class="text-sm text-gray-500">加入时间</span>
-							<span class="text-sm text-gray-700">{{ formatDate(member.created_at) }}</span>
+						<div class="flex items-center justify-between py-2 border-b border-line-soft">
+							<span class="text-sm text-ink-3">加入时间</span>
+							<span class="text-sm text-ink-2">{{ formatDate(member.created_at) }}</span>
 						</div>
 						<div class="flex items-center justify-between py-2">
-							<span class="text-sm text-gray-500">最后更新</span>
-							<span class="text-sm text-gray-700">{{ formatDate(member.updated_at) }}</span>
+							<span class="text-sm text-ink-3">最后更新</span>
+							<span class="text-sm text-ink-2">{{ formatDate(member.updated_at) }}</span>
 						</div>
 					</div>
 				</div>
@@ -592,36 +592,36 @@ onBeforeUnmount(() => {
 				<!-- Usage Detail -->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="text-lg font-semibold text-gray-900">用量概览</h3>
+						<h3 class="text-lg font-semibold text-ink">用量概览</h3>
 					</div>
 					<div class="card-body">
 						<div v-if="usage" class="space-y-4">
-							<div class="flex items-center justify-between py-2 border-b border-gray-100">
-								<span class="text-sm text-gray-500">今日请求数</span>
-								<span class="text-sm font-medium text-gray-900">{{ formatNumber(usage.today_requests) }}</span>
+							<div class="flex items-center justify-between py-2 border-b border-line-soft">
+								<span class="text-sm text-ink-3">今日请求数</span>
+								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.today_requests) }}</span>
 							</div>
-							<div class="flex items-center justify-between py-2 border-b border-gray-100">
-								<span class="text-sm text-gray-500">本月请求数</span>
-								<span class="text-sm font-medium text-gray-900">{{ formatNumber(usage.month_requests) }}</span>
+							<div class="flex items-center justify-between py-2 border-b border-line-soft">
+								<span class="text-sm text-ink-3">本月请求数</span>
+								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_requests) }}</span>
 							</div>
-							<div class="flex items-center justify-between py-2 border-b border-gray-100">
-								<span class="text-sm text-gray-500">本月输入 Token</span>
-								<span class="text-sm font-medium text-gray-900">{{ formatNumber(usage.month_input_tokens) }}</span>
+							<div class="flex items-center justify-between py-2 border-b border-line-soft">
+								<span class="text-sm text-ink-3">本月输入 Token</span>
+								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_input_tokens) }}</span>
 							</div>
-							<div class="flex items-center justify-between py-2 border-b border-gray-100">
-								<span class="text-sm text-gray-500">本月输出 Token</span>
-								<span class="text-sm font-medium text-gray-900">{{ formatNumber(usage.month_output_tokens) }}</span>
+							<div class="flex items-center justify-between py-2 border-b border-line-soft">
+								<span class="text-sm text-ink-3">本月输出 Token</span>
+								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_output_tokens) }}</span>
 							</div>
-							<div class="flex items-center justify-between py-2 border-b border-gray-100">
-								<span class="text-sm text-gray-500">本月消费</span>
+							<div class="flex items-center justify-between py-2 border-b border-line-soft">
+								<span class="text-sm text-ink-3">本月消费</span>
 								<span class="text-sm font-semibold text-primary-600">{{ formatBilling(usage.month_total_cost, 4) }}</span>
 							</div>
 							<div class="flex items-center justify-between py-2">
-								<span class="text-sm text-gray-500">API Key 数量</span>
-								<span class="text-sm font-medium text-gray-900">{{ apiKeyCount }}</span>
+								<span class="text-sm text-ink-3">API Key 数量</span>
+								<span class="text-sm font-medium text-ink">{{ apiKeyCount }}</span>
 							</div>
 						</div>
-						<div v-else class="py-8 text-center text-sm text-gray-400">
+						<div v-else class="py-8 text-center text-sm text-ink-3">
 							暂无用量数据
 						</div>
 					</div>
@@ -632,21 +632,21 @@ onBeforeUnmount(() => {
 				<!-- Quota Card -->
 				<div class="card">
 					<div class="card-header flex items-center justify-between">
-						<h3 class="text-lg font-semibold text-gray-900">额度限制</h3>
+						<h3 class="text-lg font-semibold text-ink">额度限制</h3>
 						<button v-if="canManage" @click="openQuotaModal" class="btn btn-ghost btn-sm">
 							<Icon name="edit" size="xs" />
 							编辑
 						</button>
 					</div>
 					<div class="card-body">
-						<div v-if="!quota" class="py-4 text-center text-sm text-gray-400">加载中...</div>
+						<div v-if="!quota" class="py-4 text-center text-sm text-ink-3">加载中...</div>
 						<div v-else-if="quota.quota_type === 'none'" class="flex items-center gap-3 py-2">
-							<div class="h-10 w-10 rounded-xl bg-gray-100 flex items-center justify-center">
+							<div class="h-10 w-10 rounded-xl bg-surface-3 flex items-center justify-center">
 								<Icon name="checkCircle" size="md" class="text-emerald-500" />
 							</div>
 							<div>
-								<p class="text-sm font-medium text-gray-900">不限制</p>
-								<p class="text-xs text-gray-500">该成员没有额度上限</p>
+								<p class="text-sm font-medium text-ink">不限制</p>
+								<p class="text-xs text-ink-3">该成员没有额度上限</p>
 							</div>
 						</div>
 						<div v-else class="space-y-4">
@@ -655,18 +655,18 @@ onBeforeUnmount(() => {
 									{{ quotaTypeLabel[quota.quota_type] }}
 									<template v-if="quota.quota_type === 'periodic'"> · {{ periodLabel[quota.period] }}</template>
 								</span>
-								<span class="text-sm text-gray-500">
+								<span class="text-sm text-ink-3">
 									{{ formatBilling(quota.quota_used, 6) }} / {{ formatBilling(quota.quota_limit, 6) }}
 								</span>
 							</div>
-							<div class="h-2 bg-gray-100 rounded-full overflow-hidden">
+							<div class="h-2 bg-surface-3 rounded-full overflow-hidden">
 								<div
 									class="h-full rounded-full transition-all duration-300"
 									:class="quotaBarColor"
 									:style="{ width: quotaPercent + '%' }"
 								></div>
 							</div>
-							<div class="flex items-center justify-between text-xs text-gray-500">
+							<div class="flex items-center justify-between text-xs text-ink-3">
 								<span>已使用 {{ quotaPercent.toFixed(1) }}%</span>
 								<span v-if="quota.quota_type === 'periodic' && quota.next_reset_at">
 									下次重置：{{ quota.next_reset_at }}
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
 				<!-- Model Scope Card -->
 				<div class="card">
 					<div class="card-header flex items-center justify-between">
-						<h3 class="text-lg font-semibold text-gray-900">可用模型</h3>
+						<h3 class="text-lg font-semibold text-ink">可用模型</h3>
 						<button v-if="canManage" @click="openModelModal" class="btn btn-ghost btn-sm">
 							<Icon name="edit" size="xs" />
 							编辑
@@ -687,16 +687,16 @@ onBeforeUnmount(() => {
 					</div>
 					<div class="card-body">
 						<div v-if="memberModelIds.length === 0" class="flex items-center gap-3 py-2">
-							<div class="h-10 w-10 rounded-xl bg-gray-100 flex items-center justify-center">
+							<div class="h-10 w-10 rounded-xl bg-surface-3 flex items-center justify-center">
 								<Icon name="checkCircle" size="md" class="text-emerald-500" />
 							</div>
 							<div>
-								<p class="text-sm font-medium text-gray-900">不限制</p>
-								<p class="text-xs text-gray-500">可使用所有租户可用模型</p>
+								<p class="text-sm font-medium text-ink">不限制</p>
+								<p class="text-xs text-ink-3">可使用所有租户可用模型</p>
 							</div>
 						</div>
 						<div v-else class="space-y-3">
-							<p class="text-xs text-gray-500">已授权 {{ memberModelNames.length }} 个模型</p>
+							<p class="text-xs text-ink-3">已授权 {{ memberModelNames.length }} 个模型</p>
 							<div class="flex flex-wrap gap-2">
 								<span
 									v-for="m in memberModelNames"
@@ -721,8 +721,8 @@ onBeforeUnmount(() => {
 			@close="showResetModal = false; resetPassword = ''"
 		>
 			<div class="space-y-4">
-				<p class="text-sm text-gray-500">
-					为 <span class="font-medium text-gray-700">{{ member?.display_name || member?.username }}</span> 设置新密码
+				<p class="text-sm text-ink-3">
+					为 <span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span> 设置新密码
 				</p>
 				<div>
 					<label class="input-label">新密码 <span class="text-red-500">*</span></label>
@@ -766,8 +766,8 @@ onBeforeUnmount(() => {
 						<p class="text-xs text-red-700 mt-0.5">此操作不可撤销，该成员的所有访问权限将被立即撤销。</p>
 					</div>
 				</div>
-				<p class="text-sm text-gray-500">
-					即将移除：<span class="font-medium text-gray-700">{{ member?.display_name || member?.username }}</span>
+				<p class="text-sm text-ink-3">
+					即将移除：<span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span>
 				</p>
 			</div>
 			<template #footer>
@@ -807,12 +807,12 @@ onBeforeUnmount(() => {
 							class="p-3 rounded-xl border-2 text-left transition-all duration-150"
 							:class="quotaForm.quota_type === opt.value
 								? 'border-primary-500 bg-primary-50'
-								: 'border-gray-200 hover:border-gray-300'"
+								: 'border-line hover:border-line-strong'"
 						>
-							<p class="text-sm font-medium" :class="quotaForm.quota_type === opt.value ? 'text-primary-700' : 'text-gray-900'">
+							<p class="text-sm font-medium" :class="quotaForm.quota_type === opt.value ? 'text-primary-700' : 'text-ink'">
 								{{ opt.label }}
 							</p>
-							<p class="text-xs mt-0.5" :class="quotaForm.quota_type === opt.value ? 'text-primary-500' : 'text-gray-500'">
+							<p class="text-xs mt-0.5" :class="quotaForm.quota_type === opt.value ? 'text-primary-500' : 'text-ink-3'">
 								{{ opt.desc }}
 							</p>
 						</button>
@@ -862,7 +862,7 @@ onBeforeUnmount(() => {
 			@close="showModelModal = false"
 		>
 			<div class="space-y-4">
-				<p class="text-sm text-gray-500">
+				<p class="text-sm text-ink-3">
 					选择该成员可以使用的模型。留空表示不限制，成员可使用所有租户可用模型。
 				</p>
 
@@ -874,7 +874,7 @@ onBeforeUnmount(() => {
 							type="text"
 							placeholder="搜索模型..."
 						>
-							<template #prefix><Icon name="search" size="sm" class="text-gray-400" /></template>
+							<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
 						</n-input>
 					</div>
 					<button class="btn btn-ghost btn-sm" @click="selectAllModels">全选</button>
@@ -882,37 +882,37 @@ onBeforeUnmount(() => {
 				</div>
 
 				<!-- Model List -->
-				<div class="max-h-80 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+				<div class="max-h-80 overflow-y-auto border border-line rounded-xl divide-y divide-line">
 					<template v-for="(items, cat) in groupedFilteredModels" :key="cat">
-						<div class="px-4 py-2 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider sticky top-0">
+						<div class="px-4 py-2 bg-surface-2 text-xs font-semibold text-ink-3 uppercase tracking-wider sticky top-0">
 							{{ categoryLabel[cat as string] || cat }}
-							<span class="text-gray-300">({{ items.length }})</span>
+							<span class="text-ink-weak">({{ items.length }})</span>
 						</div>
 						<label
 							v-for="m in items"
 							:key="m.id"
-							class="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 cursor-pointer"
+							class="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2 cursor-pointer"
 						>
 							<n-checkbox
 								:checked="selectedModelIds.includes(m.id)"
 								@update:checked="toggleModel(m.id)"
 							/>
 							<div class="min-w-0 flex-1">
-								<p class="text-sm font-medium text-gray-900 truncate">{{ m.model_name || m.model_id }}</p>
-								<p class="text-xs text-gray-400 font-mono truncate">{{ m.model_id }}</p>
+								<p class="text-sm font-medium text-ink truncate">{{ m.model_name || m.model_id }}</p>
+								<p class="text-xs text-ink-3 font-mono truncate">{{ m.model_id }}</p>
 							</div>
 							<span class="badge shrink-0" :class="categoryBadgeClass[m.category] || 'badge-gray'">
 								{{ categoryLabel[m.category] || m.category }}
 							</span>
 						</label>
 					</template>
-					<div v-if="filteredModels.length === 0" class="px-4 py-8 text-center text-sm text-gray-400">
+					<div v-if="filteredModels.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
 						没有匹配的模型
 					</div>
 				</div>
 
-				<p class="text-xs text-gray-500">
-					已选择 <span class="font-medium text-gray-700">{{ selectedModelIds.length }}</span> 个模型
+				<p class="text-xs text-ink-3">
+					已选择 <span class="font-medium text-ink-2">{{ selectedModelIds.length }}</span> 个模型
 					<template v-if="selectedModelIds.length === 0">（不限制）</template>
 				</p>
 			</div>
@@ -975,7 +975,7 @@ onBeforeUnmount(() => {
 .member-stat-value {
 	min-width: 0;
 	overflow: hidden;
-	color: #172033;
+	color: var(--color-ink);
 	font-size: 1.75rem;
 	font-weight: 750;
 	font-variant-numeric: tabular-nums;
@@ -988,7 +988,7 @@ onBeforeUnmount(() => {
 .member-stat-unit {
 	min-width: 0;
 	overflow: hidden;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	font-size: 0.6875rem;
 	text-align: right;
 	text-overflow: ellipsis;

@@ -282,8 +282,8 @@ async function handleOAuthLogin(provider: string) {
 		<!-- 2FA Verification -->
 		<div v-if="show2FA" class="animate-slide-up">
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-gray-900">双因素认证</h2>
-				<p class="mt-1.5 text-sm text-gray-500">请输入身份验证器中的 6 位数字码</p>
+				<h2 class="text-xl font-bold text-ink">双因素认证</h2>
+				<p class="mt-1.5 text-sm text-ink-3">请输入身份验证器中的 6 位数字码</p>
 			</div>
 			<div v-if="errorMsg" role="alert" class="mb-4 px-3 py-2 rounded-lg bg-red-50 text-red-600 text-sm">
 				{{ errorMsg }}
@@ -306,7 +306,7 @@ async function handleOAuthLogin(provider: string) {
 				<button class="btn btn-primary w-full" :disabled="totpLoading" @click="handle2FAVerify">
 					{{ totpLoading ? '验证中...' : '验证并登录' }}
 				</button>
-				<button type="button" class="w-full text-sm text-gray-500 hover:text-gray-700 transition-colors py-2" @click="show2FA = false; totpCode = ''; errorMsg = ''">
+				<button type="button" class="w-full text-sm text-ink-3 hover:text-ink-2 transition-colors py-2" @click="show2FA = false; totpCode = ''; errorMsg = ''">
 					返回登录
 				</button>
 			</div>
@@ -315,8 +315,8 @@ async function handleOAuthLogin(provider: string) {
 		<div v-else class="animate-slide-up">
 			<!-- Header -->
 			<div class="mb-6 text-center">
-				<h2 ref="loginHeadingRef" tabindex="-1" class="text-xl font-bold text-gray-900">欢迎回来</h2>
-				<p class="mt-1.5 text-sm text-gray-500">登录您的组织账户以继续</p>
+				<h2 ref="loginHeadingRef" tabindex="-1" class="text-xl font-bold text-ink">欢迎回来</h2>
+				<p class="mt-1.5 text-sm text-ink-3">登录您的组织账户以继续</p>
 			</div>
 
 			<!-- Login Mode Tabs -->
@@ -361,7 +361,7 @@ async function handleOAuthLogin(provider: string) {
 						:status="adminErrors.email ? 'error' : undefined"
 						@update:value="clearAdminError('email')"
 					>
-						<template #prefix><Icon name="mail" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="mail" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<!-- NInput 无 feedback 插槽（只有 n-form-item 有），提示必须作为兄弟节点，
 					     否则校验失败时只有红框、不说明原因 -->
@@ -381,7 +381,7 @@ async function handleOAuthLogin(provider: string) {
 						:status="adminErrors.password ? 'error' : undefined"
 						@update:value="clearAdminError('password')"
 					>
-						<template #prefix><Icon name="lock" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="lock" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<p v-if="adminErrors.password" class="input-error-text">{{ adminErrors.password }}</p>
 				</div>
@@ -416,10 +416,10 @@ async function handleOAuthLogin(provider: string) {
 					</div>
 				</transition>
 
-				<p class="mt-4 text-center text-xs text-gray-400">
-					<button type="button" class="hover:text-gray-500 transition-colors" @click="openAgreement('terms')">服务条款</button>
+				<p class="mt-4 text-center text-xs text-ink-3">
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">服务条款</button>
 					<span class="mx-1">·</span>
-					<button type="button" class="hover:text-gray-500 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
 				</p>
 			</form>
 
@@ -438,7 +438,7 @@ async function handleOAuthLogin(provider: string) {
 						:status="ramErrors.account ? 'error' : undefined"
 						@update:value="clearRamError('account')"
 					>
-						<template #prefix><Icon name="user" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="user" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<!-- 错误时用错误文案顶替格式提示，避免两条提示叠加 -->
 					<p v-if="ramErrors.account" class="input-error-text">{{ ramErrors.account }}</p>
@@ -458,7 +458,7 @@ async function handleOAuthLogin(provider: string) {
 						:status="ramErrors.password ? 'error' : undefined"
 						@update:value="clearRamError('password')"
 					>
-						<template #prefix><Icon name="lock" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="lock" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<p v-if="ramErrors.password" class="input-error-text">{{ ramErrors.password }}</p>
 				</div>
@@ -493,10 +493,10 @@ async function handleOAuthLogin(provider: string) {
 					</div>
 				</transition>
 
-				<p class="mt-4 text-center text-xs text-gray-400">
-					<button type="button" class="hover:text-gray-500 transition-colors" @click="openAgreement('terms')">服务条款</button>
+				<p class="mt-4 text-center text-xs text-ink-3">
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">服务条款</button>
 					<span class="mx-1">·</span>
-					<button type="button" class="hover:text-gray-500 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
 				</p>
 			</form>
 
@@ -504,10 +504,10 @@ async function handleOAuthLogin(provider: string) {
 			<div v-if="hasOAuthProviders" class="mt-6">
 				<div class="relative">
 					<div class="absolute inset-0 flex items-center">
-						<div class="w-full border-t border-gray-200"></div>
+						<div class="w-full border-t border-line"></div>
 					</div>
 					<div class="relative flex justify-center text-xs">
-						<span class="bg-white px-3 text-gray-400">或使用第三方账号登录</span>
+						<span class="bg-surface px-3 text-ink-3">或使用第三方账号登录</span>
 					</div>
 				</div>
 				<div class="mt-4 flex gap-3">
@@ -534,7 +534,7 @@ async function handleOAuthLogin(provider: string) {
 		</div>
 
 		<template v-if="settings.register_enabled" #footer>
-			<p class="text-gray-500">
+			<p class="text-ink-3">
 					还没有账号？
 				<router-link to="/tenant/register" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
 					立即创建

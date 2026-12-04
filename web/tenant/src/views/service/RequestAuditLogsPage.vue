@@ -224,7 +224,7 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 		title: '时间',
 		key: 'created_at',
 		width: 170,
-		render: (row) => h('span', { class: 'text-xs text-gray-500 whitespace-nowrap' }, formatDateTime(row.created_at)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3 whitespace-nowrap' }, formatDateTime(row.created_at)),
 	},
 	// Request ID 不在表格展示（体积长、噪声大），需要时可通过「详情」弹窗或上方筛选框查看
 	{
@@ -234,7 +234,7 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 		render: (row) =>
 			row.project_name
 				? h('span', { class: 'text-sm text-primary-600 font-medium' }, row.project_name)
-				: h('span', { class: 'text-sm text-gray-700' }, row.username || '-'),
+				: h('span', { class: 'text-sm text-ink-2' }, row.username || '-'),
 	},
 	{
 		title: '方法',
@@ -246,7 +246,7 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 		title: '路径',
 		key: 'path',
 		width: 240,
-		render: (row) => h('span', { class: 'font-mono text-xs text-gray-600' }, row.path),
+		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.path),
 	},
 	{
 		title: '模型',
@@ -254,8 +254,8 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 		width: 160,
 		render: (row) =>
 			row.model_name
-				? h('span', { class: 'font-mono text-xs text-gray-600' }, row.model_name)
-				: h('span', { class: 'text-xs text-gray-300' }, '-'),
+				? h('span', { class: 'font-mono text-xs text-ink-2' }, row.model_name)
+				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
 		title: '状态码',
@@ -267,19 +267,19 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 		title: 'IP 地址',
 		key: 'client_ip',
 		width: 150,
-		render: (row) => h('span', { class: 'font-mono text-xs text-gray-600' }, row.client_ip || '-'),
+		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.client_ip || '-'),
 	},
 	{
 		title: '客户端',
 		key: 'user_agent',
 		width: 220,
-		render: (row) => h('span', { class: 'text-xs text-gray-500', title: row.user_agent }, parseUA(row.user_agent)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3', title: row.user_agent }, parseUA(row.user_agent)),
 	},
 	{
 		title: '延迟',
 		key: 'latency_ms',
 		width: 110,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatMs(row.latency_ms)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatMs(row.latency_ms)),
 	},
 	{
 		title: '首Token',
@@ -301,13 +301,13 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 						},
 						formatMs(row.first_token_ms)
 				  )
-				: h('span', { class: 'text-xs text-gray-300' }, '-'),
+				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
 		title: '审计级别',
 		key: 'audit_level',
 		width: 110,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, auditLevelLabel[row.audit_level] || row.audit_level),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, auditLevelLabel[row.audit_level] || row.audit_level),
 	},
 	{
 		title: '任务',
@@ -318,11 +318,11 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 				? h(
 						'span',
 						{
-							class: ['inline-flex items-center rounded px-2 py-0.5 text-xs font-medium', taskStatusBadge[row.task_status] || 'bg-gray-100 text-gray-800'],
+							class: ['inline-flex items-center rounded px-2 py-0.5 text-xs font-medium', taskStatusBadge[row.task_status] || 'bg-surface-3 text-ink'],
 						},
 						taskStatusLabel[row.task_status] || row.task_status || '-'
 				  )
-				: h('span', { class: 'text-xs text-gray-300' }, '-'),
+				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
 		title: '操作',
@@ -369,27 +369,27 @@ onMounted(() => {
 							@change="handleFilter"
 						/>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">用户名</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
 							<n-input v-model:value="logFilter.username" placeholder="搜索用户" style="width:120px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">Request ID</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">Request ID</label>
 							<n-input v-model:value="logFilter.request_id" placeholder="请求 ID" style="width:180px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">Task ID</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">Task ID</label>
 							<n-input v-model:value="logFilter.task_id" placeholder="任务 ID" style="width:180px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">请求路径</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">请求路径</label>
 							<n-input v-model:value="logFilter.path" placeholder="例如：/v1/chat" style="width:160px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">模型</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">模型</label>
 							<n-input v-model:value="logFilter.model" placeholder="精确匹配" style="width:140px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-gray-500 whitespace-nowrap">状态码</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">状态码</label>
 							<n-input v-model:value="logFilter.status_code" placeholder="200" style="width:80px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="ml-auto flex items-center gap-2">
@@ -428,7 +428,7 @@ onMounted(() => {
 			>
 				<template #empty>
 					<div class="empty-state">
-						<Icon name="clipboard" size="xl" class="empty-state-icon text-gray-300" />
+						<Icon name="clipboard" size="xl" class="empty-state-icon text-ink-weak" />
 						<p class="empty-state-title">暂无请求审计日志</p>
 						<p class="empty-state-description">API 调用的输入输出记录将显示在这里</p>
 					</div>
@@ -440,7 +440,7 @@ onMounted(() => {
 		<Teleport to="body">
 			<Transition name="modal">
 				<div v-if="showDetail" class="modal-overlay" @click.self="showDetail = false">
-					<div class="modal-content bg-white w-full max-w-2xl">
+					<div class="modal-content bg-surface w-full max-w-2xl">
 						<div class="modal-header">
 							<h3 class="modal-title">请求详情</h3>
 							<button class="btn btn-ghost btn-sm p-1" aria-label="关闭详情" @click="showDetail = false">
@@ -451,7 +451,7 @@ onMounted(() => {
 							<!-- Loading -->
 							<div v-if="detailLoading" class="p-8 text-center">
 								<div class="spinner mx-auto mb-3"></div>
-								<p class="text-sm text-gray-500">加载中...</p>
+								<p class="text-sm text-ink-3">加载中...</p>
 							</div>
 
 							<template v-else-if="detailRecord">
@@ -459,91 +459,91 @@ onMounted(() => {
 								<div class="space-y-3 mb-6">
 									<div class="grid grid-cols-2 gap-3 text-sm">
 										<div>
-											<span class="text-gray-500">Request ID</span>
-											<p class="font-mono text-xs text-gray-700 mt-0.5 break-all">{{ detailRecord.request_id }}</p>
+											<span class="text-ink-3">Request ID</span>
+											<p class="font-mono text-xs text-ink-2 mt-0.5 break-all">{{ detailRecord.request_id }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">时间</span>
-											<p class="text-gray-700 mt-0.5">{{ formatDateTime(detailRecord.created_at) }}</p>
+											<span class="text-ink-3">时间</span>
+											<p class="text-ink-2 mt-0.5">{{ formatDateTime(detailRecord.created_at) }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">方法 / 路径</span>
-											<p class="font-mono text-xs text-gray-700 mt-0.5">{{ detailRecord.method }} {{ detailRecord.path }}</p>
+											<span class="text-ink-3">方法 / 路径</span>
+											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.method }} {{ detailRecord.path }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">模型</span>
-											<p class="font-mono text-xs text-gray-700 mt-0.5">{{ detailRecord.model_name || '-' }}</p>
+											<span class="text-ink-3">模型</span>
+											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.model_name || '-' }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">状态码</span>
+											<span class="text-ink-3">状态码</span>
 											<p class="mt-0.5">
 												<span class="badge text-xs" :class="statusBadgeClass(detailRecord.status_code)">{{ detailRecord.status_code }}</span>
 											</p>
 										</div>
 										<div>
-											<span class="text-gray-500">延迟</span>
-											<p class="text-gray-700 mt-0.5">{{ formatMs(detailRecord.latency_ms) }}</p>
+											<span class="text-ink-3">延迟</span>
+											<p class="text-ink-2 mt-0.5">{{ formatMs(detailRecord.latency_ms) }}</p>
 										</div>
 								<div>
-									<span class="text-gray-500">首Token用时</span>
+									<span class="text-ink-3">首Token用时</span>
 									<p v-if="detailRecord.first_token_ms" class="mt-0.5" :class="detailRecord.first_token_ms < 500 ? 'text-emerald-600' : detailRecord.first_token_ms < 1500 ? 'text-amber-600' : 'text-red-500'">{{ formatMs(detailRecord.first_token_ms) }}</p>
-									<p v-else class="text-gray-300 mt-0.5">-</p>
+									<p v-else class="text-ink-weak mt-0.5">-</p>
 								</div>
 										<div>
-											<span class="text-gray-500">客户端 IP</span>
-											<p class="font-mono text-xs text-gray-700 mt-0.5">{{ detailRecord.client_ip }}</p>
+											<span class="text-ink-3">客户端 IP</span>
+											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.client_ip }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">审计级别</span>
-											<p class="text-gray-700 mt-0.5">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</p>
+											<span class="text-ink-3">审计级别</span>
+											<p class="text-ink-2 mt-0.5">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</p>
 										</div>
 										<div>
-											<span class="text-gray-500">User-Agent</span>
-											<p class="text-xs text-gray-700 mt-0.5 break-all">{{ detailRecord.user_agent || '-' }}</p>
+											<span class="text-ink-3">User-Agent</span>
+											<p class="text-xs text-ink-2 mt-0.5 break-all">{{ detailRecord.user_agent || '-' }}</p>
 										</div>
 									</div>
 								</div>
 
 								<!-- Async Task Info -->
 								<div v-if="detailRecord.task_id" class="mb-6">
-									<h4 class="text-sm font-medium text-gray-700 mb-3 flex items-center gap-1.5">
+									<h4 class="text-sm font-medium text-ink-2 mb-3 flex items-center gap-1.5">
 										<svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
 										异步任务
 									</h4>
-									<div class="bg-gray-50 rounded-xl p-4 space-y-2 text-sm">
+									<div class="bg-surface-2 rounded-xl p-4 space-y-2 text-sm">
 										<div class="flex items-center justify-between">
-											<span class="text-gray-500">任务 ID</span>
+											<span class="text-ink-3">任务 ID</span>
 											<span class="font-mono text-xs">{{ detailRecord.task_id }}</span>
 										</div>
 										<div class="flex items-center justify-between">
-											<span class="text-gray-500">任务状态</span>
-											<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="taskStatusBadge[detailRecord.task_status] || 'bg-gray-100 text-gray-800'">{{ taskStatusLabel[detailRecord.task_status] || detailRecord.task_status || '-' }}</span>
+											<span class="text-ink-3">任务状态</span>
+											<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="taskStatusBadge[detailRecord.task_status] || 'bg-surface-3 text-ink'">{{ taskStatusLabel[detailRecord.task_status] || detailRecord.task_status || '-' }}</span>
 										</div>
 										<div v-if="detailRecord.task_completed_at" class="flex items-center justify-between">
-											<span class="text-gray-500">完成时间</span>
-											<span class="text-xs text-gray-700">{{ formatDateTime(detailRecord.task_completed_at) }}</span>
+											<span class="text-ink-3">完成时间</span>
+											<span class="text-xs text-ink-2">{{ formatDateTime(detailRecord.task_completed_at) }}</span>
 										</div>
 									</div>
 									<div v-if="detailRecord.task_result" class="mt-3">
-										<h5 class="text-xs font-medium text-gray-500 mb-1">上游响应</h5>
+										<h5 class="text-xs font-medium text-ink-3 mb-1">上游响应</h5>
 										<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.task_result) }}</pre>
 									</div>
 								</div>
 
 								<!-- Request Body -->
 								<div v-if="detailRecord.request_body" class="mb-4">
-									<h4 class="text-sm font-medium text-gray-700 mb-2">请求体（输入）</h4>
+									<h4 class="text-sm font-medium text-ink-2 mb-2">请求体（输入）</h4>
 									<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.request_body) }}</pre>
 								</div>
 
 								<!-- Response Body -->
 								<div v-if="detailRecord.response_body" class="mb-4">
-									<h4 class="text-sm font-medium text-gray-700 mb-2">响应体（输出）</h4>
+									<h4 class="text-sm font-medium text-ink-2 mb-2">响应体（输出）</h4>
 									<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.response_body) }}</pre>
 								</div>
 
 								<!-- No body hint -->
-								<div v-if="!detailRecord.request_body && !detailRecord.response_body" class="p-4 bg-gray-50 rounded-xl text-sm text-gray-500 text-center">
+								<div v-if="!detailRecord.request_body && !detailRecord.response_body" class="p-4 bg-surface-2 rounded-xl text-sm text-ink-3 text-center">
 									当前审计级别未记录请求/响应内容
 								</div>
 							</template>

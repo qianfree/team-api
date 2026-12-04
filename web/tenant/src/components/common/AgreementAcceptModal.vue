@@ -90,7 +90,7 @@ async function handleAccept() {
 								class="rounded-lg px-3 py-1.5 text-sm font-medium transition-all"
 								:class="selectedAgreement?.id === item.id
 									? 'bg-primary-500 text-white'
-									: 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'"
+									: 'text-ink-3 hover:bg-surface-3 hover:text-ink-2'"
 								@click="loadContent(item)"
 							>
 								{{ item.title }}
@@ -99,7 +99,7 @@ async function handleAccept() {
 
 						<!-- Content -->
 						<div class="px-4 py-4 sm:px-6">
-							<div class="agreement-scroll rounded-xl border border-gray-200 bg-gray-50 p-5">
+							<div class="agreement-scroll rounded-xl border border-line bg-surface-2 p-5">
 								<div v-if="contentLoading" class="flex items-center justify-center py-12">
 									<div class="spinner h-5 w-5 border-primary-500"></div>
 								</div>
@@ -114,9 +114,9 @@ async function handleAccept() {
 							<input
 								v-model="allChecked"
 								type="checkbox"
-								class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500/30 transition-colors cursor-pointer"
+								class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500/30 transition-colors cursor-pointer"
 							/>
-							<span class="text-sm text-gray-600">
+							<span class="text-sm text-ink-2">
 								我已阅读并同意以上{{ agreements.length > 1 ? '所有' : '' }}协议
 							</span>
 						</label>
@@ -142,7 +142,7 @@ async function handleAccept() {
 	overflow-y: auto;
 	line-height: 1.8;
 	font-size: 14px;
-	color: #334155;
+	color: var(--color-ink-2);
 }
 
 .agreement-scroll :deep(h1),
@@ -150,7 +150,7 @@ async function handleAccept() {
 .agreement-scroll :deep(h3) {
 	margin-top: 16px;
 	margin-bottom: 8px;
-	color: #0f172a;
+	color: var(--color-ink);
 	font-weight: 600;
 }
 

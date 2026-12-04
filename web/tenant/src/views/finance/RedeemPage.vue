@@ -80,7 +80,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		title: '时间',
 		key: 'created_at',
 		width: 170,
-		render: (row) => h('span', { class: 'text-gray-400 text-xs' }, row.created_at?.substring(0, 16)),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at?.substring(0, 16)),
 	},
 ])
 
@@ -95,8 +95,8 @@ onMounted(fetchHistory)
 		</div>
 
 		<div class="card mb-6 p-6">
-			<h2 class="text-lg font-semibold text-gray-900 mb-1">输入兑换码</h2>
-			<p class="text-sm text-gray-500 mb-4">兑换码由平台管理员生成，可通过活动、合作等渠道获取</p>
+			<h2 class="text-lg font-semibold text-ink mb-1">输入兑换码</h2>
+			<p class="text-sm text-ink-3 mb-4">兑换码由平台管理员生成，可通过活动、合作等渠道获取</p>
 
 			<div class="flex gap-3">
 				<div class="flex-1">
@@ -145,7 +145,7 @@ onMounted(fetchHistory)
 		<!-- Recent redemption history -->
 		<div class="card">
 			<div class="card-header">
-				<h3 class="text-base font-semibold text-gray-900">兑换记录</h3>
+				<h3 class="text-base font-semibold text-ink">兑换记录</h3>
 			</div>
 
 			<ResponsiveDataTable
@@ -162,10 +162,10 @@ onMounted(fetchHistory)
 			>
 				<template #empty>
 					<div class="flex flex-col items-center justify-center px-4 py-12 text-center">
-						<div class="mb-4 text-gray-300">
+						<div class="mb-4 text-ink-weak">
 							<Icon name="document" size="xl" />
 						</div>
-						<p class="text-sm text-gray-500">暂无兑换记录</p>
+						<p class="text-sm text-ink-3">暂无兑换记录</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>

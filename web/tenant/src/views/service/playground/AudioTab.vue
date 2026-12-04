@@ -97,44 +97,44 @@ async function synthesize() {
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-3">
+					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="musicalNote" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-gray-900">语音合成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">语音合成参数</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">模型</label>
-								<span class="text-[11px] text-gray-400">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">模型</label>
+								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" />
 						</div>
 
 						<!-- 文本 -->
-						<div class="border-t border-gray-100 pt-4">
-							<label class="mb-2 block text-xs font-semibold text-gray-500">文本内容</label>
+						<div class="border-t border-line-soft pt-4">
+							<label class="mb-2 block text-xs font-semibold text-ink-3">文本内容</label>
 							<n-input v-model:value="inputText" type="textarea" :rows="5" placeholder="输入要合成的文本..." />
 						</div>
 
 						<!-- 输出参数 -->
-						<div class="space-y-4 border-t border-gray-100 pt-4">
+						<div class="space-y-4 border-t border-line-soft pt-4">
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-gray-500">音色</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">音色</label>
 								<n-input v-model:value="voice" placeholder="如 alloy、zh_male_shaonianzixin_moon_bigtts" />
-								<p class="mt-1.5 text-[11px] text-gray-400">音色 ID 由模型供应商定义，请参考对应文档</p>
+								<p class="mt-1.5 text-[11px] text-ink-3">音色 ID 由模型供应商定义，请参考对应文档</p>
 							</div>
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-gray-500">格式</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">格式</label>
 								<n-input v-model:value="responseFormat" placeholder="如 mp3、wav、opus、pcm" />
-								<p class="mt-1.5 text-[11px] text-gray-400">可选值依供应商而异，默认 mp3 通用性最好</p>
+								<p class="mt-1.5 text-[11px] text-ink-3">可选值依供应商而异，默认 mp3 通用性最好</p>
 							</div>
 						</div>
 					</div>
 
 					<!-- 主操作常驻卡片底部 -->
-					<div class="shrink-0 border-t border-gray-100 px-4 py-3">
+					<div class="shrink-0 border-t border-line-soft px-4 py-3">
 						<button class="btn btn-primary w-full" :disabled="sending || !inputText.trim() || !voice.trim()" @click="synthesize">
 							<Icon name="play" size="sm" />
 							{{ sending ? '合成中...' : '合成语音' }}
@@ -146,10 +146,10 @@ async function synthesize() {
 			<!-- Right: 结果 -->
 			<div class="lg:min-h-0">
 				<div class="card flex min-h-[420px] flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-3">
+					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="musicalNote" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-gray-900">合成结果</h3>
+							<h3 class="text-sm font-semibold text-ink">合成结果</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -172,10 +172,10 @@ async function synthesize() {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="musicalNote" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-gray-900">等待合成</h3>
-							<p class="mt-1.5 max-w-sm text-sm text-gray-500">
+							<h3 class="text-lg font-semibold text-ink">等待合成</h3>
+							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-gray-700">{{ selectedModelName }}</span>，输入文本后点击「合成语音」
+									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，输入文本后点击「合成语音」
 								</template>
 								<template v-else>请先在左侧选择一个语音模型</template>
 							</p>
@@ -188,19 +188,19 @@ async function synthesize() {
 						<!-- 合成中 -->
 						<div v-if="sending" class="flex h-full min-h-[320px] flex-col items-center justify-center gap-3">
 							<div class="spinner h-8 w-8 text-primary-600"></div>
-							<span class="text-sm text-gray-500">语音合成中...</span>
+							<span class="text-sm text-ink-3">语音合成中...</span>
 						</div>
 
 						<!-- 结果：播放器放进卡片容器，与其它 Tab 的结果区块观感一致 -->
 						<div v-if="audioBase64" class="space-y-3">
 							<div class="flex items-center gap-2">
 								<span class="badge badge-success">合成完成</span>
-								<span class="text-xs text-gray-500">{{ contentType }}</span>
+								<span class="text-xs text-ink-3">{{ contentType }}</span>
 							</div>
-							<div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+							<div class="rounded-xl border border-line bg-surface-2 p-4">
 								<audio controls class="w-full" :src="'data:' + contentType + ';base64,' + audioBase64" />
 							</div>
-							<p class="text-xs text-gray-400">音频以 base64 内嵌在响应中，可直接播放或右键另存</p>
+							<p class="text-xs text-ink-3">音频以 base64 内嵌在响应中，可直接播放或右键另存</p>
 						</div>
 					</div>
 				</div>

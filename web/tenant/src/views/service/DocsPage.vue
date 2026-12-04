@@ -1362,7 +1362,7 @@ const paramColumns = computed<DataTableColumns<Param>>(() => [
 		title: '类型',
 		key: 'type',
 		width: 110,
-		render: (row) => h('span', { class: 'text-gray-500 text-xs' }, row.type),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.type),
 	},
 	{
 		title: '必填',
@@ -1380,7 +1380,7 @@ const paramColumns = computed<DataTableColumns<Param>>(() => [
 		title: '说明',
 		key: 'desc',
 		width: 300,
-		render: (row) => h('span', { class: 'text-gray-600 text-sm' }, row.desc),
+		render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.desc),
 	},
 ])
 
@@ -1397,19 +1397,19 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 		title: '业务错误码',
 		key: 'code',
 		width: 120,
-		render: (row) => h('span', { class: 'font-mono text-xs text-gray-600' }, String(row.code)),
+		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, String(row.code)),
 	},
 	{
 		title: '说明',
 		key: 'desc',
 		width: 240,
-		render: (row) => h('span', { class: 'text-sm text-gray-700' }, row.desc),
+		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.desc),
 	},
 	{
 		title: '示例消息',
 		key: 'example',
 		width: 240,
-		render: (row) => h('span', { class: 'text-xs text-gray-400 font-mono' }, row.example),
+		render: (row) => h('span', { class: 'text-xs text-ink-3 font-mono' }, row.example),
 	},
 ])
 </script>
@@ -1520,7 +1520,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 		<Transition name="docs-drawer">
 			<div v-if="railOpen" class="docs-drawer" role="dialog" aria-label="文档目录">
 				<div class="docs-drawer-head">
-					<span class="text-sm font-semibold text-gray-900">文档目录</span>
+					<span class="text-sm font-semibold text-ink">文档目录</span>
 					<button class="btn-icon btn-ghost" aria-label="关闭目录" @click="railOpen = false">
 						<Icon name="x" size="md" />
 					</button>
@@ -1660,7 +1660,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 						</router-link>
 					</div>
 					<div class="card-body !pt-0">
-						<p class="text-sm leading-relaxed text-gray-600">
+						<p class="text-sm leading-relaxed text-ink-2">
 							在控制台的
 							<router-link to="/tenant/api-keys" class="text-primary-600 hover:underline">API 密钥</router-link>
 							页面创建新密钥。每个密钥可限定特定模型并配置速率限制。请妥善保管——不要分享或提交到版本控制中。
@@ -1714,7 +1714,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 						</div>
 					</div>
 					<div class="card-body !pt-0">
-						<p class="mb-4 text-sm leading-relaxed text-gray-600">
+						<p class="mb-4 text-sm leading-relaxed text-ink-2">
 							使用 Playground 在线调试不同参数组合，或通过
 							<code class="code">/v1/models</code>
 							接口查询当前密钥可用的完整模型列表。
@@ -1962,13 +1962,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 				<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 					<div class="card">
 						<div class="card-header">
-							<h3 class="font-semibold text-gray-900">AI 代理端点错误格式</h3>
-							<p class="text-xs text-gray-400">/v1/* 端点使用 OpenAI 兼容错误格式</p>
+							<h3 class="font-semibold text-ink">AI 代理端点错误格式</h3>
+							<p class="text-xs text-ink-3">/v1/* 端点使用 OpenAI 兼容错误格式</p>
 						</div>
 						<div class="relative">
 							<pre class="code-block !text-xs rounded-t-none"><code>{{ relayErrorResponse }}</code></pre>
 							<button
-								class="absolute top-2 right-2 text-xs text-gray-400 hover:text-primary-600 transition-colors"
+								class="absolute top-2 right-2 text-xs text-ink-3 hover:text-primary-600 transition-colors"
 								@click="copyBlock(relayErrorResponse, 'relay-err')"
 							>
 								{{ copiedBlock === 'relay-err' ? '✓' : '复制' }}
@@ -1977,13 +1977,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 					</div>
 					<div class="card">
 						<div class="card-header">
-							<h3 class="font-semibold text-gray-900">管理类端点错误格式</h3>
-							<p class="text-xs text-gray-400">/api/* 端点使用统一响应格式</p>
+							<h3 class="font-semibold text-ink">管理类端点错误格式</h3>
+							<p class="text-xs text-ink-3">/api/* 端点使用统一响应格式</p>
 						</div>
 						<div class="relative">
 							<pre class="code-block !text-xs rounded-t-none"><code>{{ mgmtErrorResponse }}</code></pre>
 							<button
-								class="absolute top-2 right-2 text-xs text-gray-400 hover:text-primary-600 transition-colors"
+								class="absolute top-2 right-2 text-xs text-ink-3 hover:text-primary-600 transition-colors"
 								@click="copyBlock(mgmtErrorResponse, 'mgmt-err')"
 							>
 								{{ copiedBlock === 'mgmt-err' ? '✓' : '复制' }}
@@ -1995,7 +1995,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 				<!-- Error code table -->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="font-semibold text-gray-900">错误码一览</h3>
+						<h3 class="font-semibold text-ink">错误码一览</h3>
 					</div>
 					<div class="card-body !pt-0">
 						<ResponsiveDataTable
@@ -2068,22 +2068,22 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	margin: 0.75rem 0.75rem 0.25rem;
 	padding: 0 0.6rem;
 	height: 2.25rem;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.7rem;
-	background: #f8fafc;
-	color: #94a3b8;
+	background: var(--color-surface-2);
+	color: var(--color-ink-4);
 	transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .docs-rail-search:focus-within {
 	border-color: var(--color-primary-400);
-	background: #fff;
+	background: var(--color-surface);
 	box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.12);
 }
 
 .docs-rail-search-icon {
 	flex-shrink: 0;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-input {
@@ -2091,7 +2091,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	min-width: 0;
 	background: transparent;
 	font-size: 0.8125rem;
-	color: #334155;
+	color: var(--color-ink-2);
 	outline: none;
 }
 
@@ -2111,12 +2111,12 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	align-items: center;
 	justify-content: center;
 	border-radius: 9999px;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-clear:hover {
 	background: #e2e8f0;
-	color: #475569;
+	color: var(--color-ink-2);
 }
 
 .docs-rail-scroll {
@@ -2142,7 +2142,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-item {
@@ -2154,19 +2154,19 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	padding: 0.4rem 0.5rem;
 	font-size: 0.8125rem;
 	font-weight: 500;
-	color: #64748b;
+	color: var(--color-ink-3);
 	text-align: left;
 	transition: background-color 140ms ease, color 140ms ease;
 }
 
 .docs-rail-item:hover {
-	background: #f1f5f9;
-	color: #1e293b;
+	background: var(--color-surface-3);
+	color: var(--color-ink);
 }
 
 .docs-rail-item-icon {
 	flex-shrink: 0;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-item-active {
@@ -2181,22 +2181,22 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 
 .docs-rail-item-strong {
 	margin-top: 0.15rem;
-	color: #334155;
+	color: var(--color-ink-2);
 	font-weight: 600;
 }
 
 .docs-rail-count {
 	margin-left: auto;
 	border-radius: 9999px;
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	padding: 0 0.35rem;
 	font-size: 0.625rem;
 	font-weight: 700;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-item-active .docs-rail-count {
-	background: #fff;
+	background: var(--color-surface);
 	color: var(--color-primary-600);
 }
 
@@ -2219,13 +2219,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	padding: 0.35rem 0.5rem 0.35rem 0.75rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	color: #475569;
+	color: var(--color-ink-2);
 	text-align: left;
 }
 
 .docs-rail-cat-head:hover {
-	background: #f8fafc;
-	color: #0f172a;
+	background: var(--color-surface-2);
+	color: var(--color-ink);
 }
 
 .docs-rail-caret {
@@ -2252,14 +2252,14 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	border-radius: 0.5rem;
 	padding: 0.3rem 0.45rem;
 	font-size: 0.78125rem;
-	color: #64748b;
+	color: var(--color-ink-3);
 	text-align: left;
 	transition: background-color 140ms ease, color 140ms ease;
 }
 
 .docs-rail-ep:hover {
-	background: #f1f5f9;
-	color: #1e293b;
+	background: var(--color-surface-3);
+	color: var(--color-ink);
 }
 
 .docs-rail-ep-active {
@@ -2286,7 +2286,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-rail-empty {
 	padding: 0.75rem 0.6rem;
 	font-size: 0.75rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-rail-foot {
@@ -2312,11 +2312,11 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	gap: 0.35rem;
 	border-radius: 0.5rem;
 	padding: 0.25rem 0.35rem;
-	color: #475569;
+	color: var(--color-ink-2);
 }
 
 .docs-rail-base:hover {
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	color: var(--color-primary-700);
 }
 
@@ -2355,7 +2355,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	display: flex;
 	width: min(84vw, 320px);
 	flex-direction: column;
-	background: #fff;
+	background: var(--color-surface);
 	box-shadow: 12px 0 40px rgba(15, 23, 42, 0.16);
 }
 
@@ -2410,7 +2410,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	border: 1px dashed #dbe3ee;
 	background: rgba(255, 255, 255, 0.6);
 	padding: 2.5rem 1rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-empty p {
@@ -2446,7 +2446,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-crumb-link {
 	flex-shrink: 0;
 	font-weight: 500;
-	color: #64748b;
+	color: var(--color-ink-3);
 	transition: color 160ms ease;
 }
 
@@ -2461,7 +2461,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 
 .docs-crumb-item {
 	font-weight: 600;
-	color: #334155;
+	color: var(--color-ink-2);
 	white-space: nowrap;
 }
 
@@ -2469,7 +2469,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	overflow: hidden;
 	text-overflow: ellipsis;
 	font-weight: 700;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 .docs-topbar-actions {
@@ -2488,12 +2488,12 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-intro {
 	font-size: 0.8125rem;
 	line-height: 1.7;
-	color: #64748b;
+	color: var(--color-ink-3);
 }
 
 .docs-intro strong {
 	font-weight: 700;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 /* 快速入门：信息条 */
@@ -2525,7 +2525,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-fact-value {
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #334155;
+	color: var(--color-ink-2);
 }
 
 .docs-fact-copy {
@@ -2553,7 +2553,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 
 .docs-fact-copy svg {
 	flex-shrink: 0;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 /* 步骤 */
@@ -2601,13 +2601,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-size: 0.9375rem;
 	font-weight: 600;
 	line-height: 1.3;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 .docs-step-sub {
 	margin-top: 0.1rem;
 	font-size: 0.75rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 /* 代码块外壳 */
@@ -2632,7 +2632,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	padding: 0.35rem 0.7rem;
 	font-size: 0.6875rem;
 	font-weight: 600;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -2654,7 +2654,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	padding: 0.25rem 0.5rem;
 	font-size: 0.6875rem;
 	font-weight: 600;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -2691,13 +2691,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-compat-title {
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 .docs-compat-sub {
 	margin: 0.1rem 0 0.4rem;
 	font-size: 0.6875rem;
-	color: #64748b;
+	color: var(--color-ink-3);
 	line-height: 1.5;
 }
 
@@ -2721,7 +2721,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-cat-title {
 	font-size: 0.875rem;
 	font-weight: 600;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 .docs-cat-count {
@@ -2730,7 +2730,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	padding: 0 0.4rem;
 	font-size: 0.625rem;
 	font-weight: 700;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-ep-list {
@@ -2754,7 +2754,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 }
 
 .docs-ep-row:hover {
-	background: #f8fafc;
+	background: var(--color-surface-2);
 }
 
 .docs-ep-row:hover .docs-ep-arrow {
@@ -2770,7 +2770,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 0.625rem;
 	font-weight: 800;
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 }
 
 .method-post.docs-method { background: #ecfdf5; }
@@ -2789,13 +2789,13 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-ep-title {
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #1e293b;
+	color: var(--color-ink);
 }
 
 .docs-ep-path {
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 0.6875rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-ep-desc {
@@ -2805,7 +2805,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	overflow: hidden;
 	font-size: 0.75rem;
 	line-height: 1.55;
-	color: #64748b;
+	color: var(--color-ink-3);
 }
 
 .docs-ep-arrow {
@@ -2823,7 +2823,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	gap: 0.3rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	color: #64748b;
+	color: var(--color-ink-3);
 }
 
 .docs-back:hover {
@@ -2836,7 +2836,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 }
 
 .docs-detail-head {
-	border-bottom: 1px solid #f1f5f9;
+	border-bottom: 1px solid var(--color-line-soft);
 	padding: 1.1rem 1.25rem 1rem;
 }
 
@@ -2844,7 +2844,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-size: 1.125rem;
 	font-weight: 700;
 	line-height: 1.35;
-	color: #0f172a;
+	color: var(--color-ink);
 }
 
 .docs-detail-path {
@@ -2857,11 +2857,11 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 
 .docs-detail-path code {
 	border-radius: 0.4rem;
-	background: #f8fafc;
+	background: var(--color-surface-2);
 	padding: 0.15rem 0.45rem;
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 0.75rem;
-	color: #475569;
+	color: var(--color-ink-2);
 }
 
 .docs-detail-copy {
@@ -2871,11 +2871,11 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	align-items: center;
 	justify-content: center;
 	border-radius: 0.4rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-detail-copy:hover {
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	color: var(--color-primary-600);
 }
 
@@ -2883,11 +2883,11 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	margin-top: 0.6rem;
 	font-size: 0.8125rem;
 	line-height: 1.75;
-	color: #64748b;
+	color: var(--color-ink-3);
 }
 
 .docs-detail-section {
-	border-bottom: 1px solid #f1f5f9;
+	border-bottom: 1px solid var(--color-line-soft);
 	padding: 1rem 1.25rem;
 }
 
@@ -2897,7 +2897,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-detail-example {
@@ -2942,15 +2942,15 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-size: 0.6875rem;
 	font-weight: 600;
 	letter-spacing: 0.04em;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-code-caption .docs-code-copy {
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-code-caption .docs-code-copy:hover {
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	color: var(--color-primary-600);
 }
 
@@ -2970,7 +2970,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 
 .docs-detail-foot-note {
 	font-size: 0.6875rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 /* 翻页 */
@@ -3012,7 +3012,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	font-size: 0.625rem;
 	font-weight: 700;
 	letter-spacing: 0.04em;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-pager-name {
@@ -3022,7 +3022,7 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 	white-space: nowrap;
 	font-size: 0.78125rem;
 	font-weight: 600;
-	color: #334155;
+	color: var(--color-ink-2);
 }
 
 .docs-pager-spacer {
@@ -3057,25 +3057,25 @@ const errorColumns = computed<DataTableColumns<any>>(() => [
 .docs-example-title {
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #1e293b;
+	color: var(--color-ink);
 }
 
 .docs-lang-badge {
 	border-radius: 9999px;
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	padding: 0 0.4rem;
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 	font-size: 0.625rem;
 	font-weight: 600;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-example .docs-code-copy {
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .docs-example .docs-code-copy:hover {
-	background: #f1f5f9;
+	background: var(--color-surface-3);
 	color: var(--color-primary-600);
 }
 

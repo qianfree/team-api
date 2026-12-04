@@ -275,13 +275,13 @@ function delay(ms: number) {
 		<Teleport to="body">
 			<div v-show="activated" ref="popupRef" class="sc-popup" :style="popupStyle">
 				<!-- Header -->
-				<div class="flex items-center justify-between px-3 h-9 bg-gray-50/80 border-b border-gray-100">
-					<span class="text-[13px] text-gray-700 font-medium">请完成安全验证</span>
+				<div class="flex items-center justify-between px-3 h-9 bg-surface-2/80 border-b border-line-soft">
+					<span class="text-[13px] text-ink-2 font-medium">请完成安全验证</span>
 					<div class="flex items-center gap-1">
 						<button
 							v-if="captchaData && status !== 'success'"
 							type="button"
-							class="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200 cursor-pointer hover:rotate-90"
+							class="w-6 h-6 rounded flex items-center justify-center text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-all duration-200 cursor-pointer hover:rotate-90"
 							title="换一张"
 							aria-label="换一张验证码"
 							@click="resetCaptcha"
@@ -290,7 +290,7 @@ function delay(ms: number) {
 						</button>
 						<button
 							type="button"
-							class="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+							class="w-6 h-6 rounded flex items-center justify-center text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors cursor-pointer"
 							aria-label="关闭验证码"
 							@click="deactivate"
 						>
@@ -300,7 +300,7 @@ function delay(ms: number) {
 				</div>
 
 				<!-- Loading -->
-				<div v-if="loading" class="flex items-center justify-center gap-2 py-14 text-gray-400 text-sm">
+				<div v-if="loading" class="flex items-center justify-center gap-2 py-14 text-ink-3 text-sm">
 					<div class="sc-spinner" />
 					<span>加载验证码...</span>
 				</div>
@@ -313,10 +313,10 @@ function delay(ms: number) {
 
 				<!-- Captcha content -->
 				<template v-else-if="captchaData">
-					<div class="sc-image relative leading-none bg-gray-100">
+					<div class="sc-image relative leading-none bg-surface-3">
 						<img ref="imageRef" :src="captchaData.master_image" alt="验证码背景图" class="w-full block" draggable="false" @load="onImageLoad" />
 						<img ref="tileImgRef" :src="captchaData.tile_image" alt="验证码滑块拼图" class="sc-tile absolute left-0 pointer-events-none" :style="tileStyle" draggable="false" @load="onTileLoad" />
-						<div v-if="status === 'verifying'" class="absolute inset-0 flex items-center justify-center bg-white/75 backdrop-blur-[2px] z-10">
+						<div v-if="status === 'verifying'" class="absolute inset-0 flex items-center justify-center bg-surface/75 backdrop-blur-[2px] z-10">
 							<div class="sc-spinner" />
 						</div>
 						<div v-if="status === 'success'" class="sc-ov-ok absolute inset-0 flex items-center justify-center z-10">
@@ -330,10 +330,10 @@ function delay(ms: number) {
 							</div>
 						</div>
 					</div>
-					<div class="sc-slider relative h-12 bg-gray-50/80 border-t border-gray-100 touch-none" :class="{ 'sc-shake': status === 'failed', 'sc-ret': isReturning, 'bg-emerald-50/80 !border-emerald-100': status === 'success' }">
-						<div class="absolute top-[5px] bottom-[5px] left-0 right-0 bg-gray-200 rounded-full overflow-hidden">
+					<div class="sc-slider relative h-12 bg-surface-2/80 border-t border-line-soft touch-none" :class="{ 'sc-shake': status === 'failed', 'sc-ret': isReturning, 'bg-emerald-50/80 !border-emerald-100': status === 'success' }">
+						<div class="absolute top-[5px] bottom-[5px] left-0 right-0 bg-surface-3 rounded-full overflow-hidden">
 							<div class="sc-fill absolute top-0 left-0 bottom-0 rounded-full" :class="status === 'success' ? 'bg-gradient-to-r from-emerald-500/15 to-emerald-500/8' : 'bg-gradient-to-r from-primary-500/12 to-primary-500/5'" :style="{ width: fillWidth }" />
-							<span class="absolute inset-0 flex items-center justify-center text-xs pointer-events-none select-none transition-opacity duration-200" :class="[sliderLeft > 10 ? 'opacity-0' : '', status === 'success' ? 'text-emerald-500' : 'text-gray-400']">
+							<span class="absolute inset-0 flex items-center justify-center text-xs pointer-events-none select-none transition-opacity duration-200" :class="[sliderLeft > 10 ? 'opacity-0' : '', status === 'success' ? 'text-emerald-500' : 'text-ink-3']">
 								{{ status === 'success' ? '验证成功' : '向右滑动完成验证' }}
 							</span>
 						</div>
@@ -341,8 +341,8 @@ function delay(ms: number) {
 							ref="thumbRef"
 							class="sc-thumb absolute top-[2px] w-11 h-11 rounded-xl flex items-center justify-center z-[2] transition-[box-shadow,border-color,color,background] duration-200"
 							:class="{
-								'bg-white border border-gray-200 text-gray-400 shadow-sm cursor-grab hover:shadow-md hover:text-gray-500': !isDragging && status !== 'success',
-								'bg-white border border-primary-300 text-primary-500 shadow-lg !cursor-grabbing': isDragging,
+								'bg-surface border border-line text-ink-3 shadow-sm cursor-grab hover:shadow-md hover:text-ink-3': !isDragging && status !== 'success',
+								'bg-surface border border-primary-300 text-primary-500 shadow-lg !cursor-grabbing': isDragging,
 								'bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-500/30 !cursor-default': status === 'success',
 							}"
 							:style="{ left: sliderLeft + 'px' }"
@@ -360,9 +360,9 @@ function delay(ms: number) {
 			ref="triggerRef"
 			class="flex items-center justify-center gap-1.5 h-10 rounded-xl text-[13px] transition-all duration-200 cursor-pointer"
 			:class="{
-				'bg-gray-50 border border-gray-200 text-gray-500 hover:bg-gray-100 hover:border-gray-300': status !== 'success' && !(loading && !activated),
+				'bg-surface-2 border border-line text-ink-3 hover:bg-surface-3 hover:border-line-strong': status !== 'success' && !(loading && !activated),
 				'bg-emerald-50 border border-emerald-200 text-emerald-600 !cursor-default': status === 'success',
-				'bg-gray-50 border border-gray-200 text-gray-400 !cursor-default': loading && !activated,
+				'bg-surface-2 border border-line text-ink-3 !cursor-default': loading && !activated,
 			}"
 			@click="activate"
 		>
@@ -391,10 +391,10 @@ function delay(ms: number) {
 .sc-popup {
 	position: fixed;
 	z-index: 9999;
-	background: #fff;
+	background: var(--color-surface);
 	border-radius: 16px;
 	touch-action: none;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--color-line);
 	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);
 	overflow: hidden;
 	animation: sc-pop-in 0.25s ease-out;
@@ -420,7 +420,7 @@ function delay(ms: number) {
 	width: 28px;
 	height: 28px;
 	border-radius: 50%;
-	border: 3px solid #e5e7eb;
+	border: 3px solid var(--color-line);
 	border-top-color: var(--color-primary-500);
 	animation: sc-spin 0.6s linear infinite;
 	flex-shrink: 0;
@@ -430,8 +430,8 @@ function delay(ms: number) {
 	width: 14px;
 	height: 14px;
 	border-radius: 50%;
-	border: 2px solid #e5e7eb;
-	border-top-color: #9ca3af;
+	border: 2px solid var(--color-line);
+	border-top-color: var(--color-ink-4);
 	animation: sc-spin 0.6s linear infinite;
 	flex-shrink: 0;
 }

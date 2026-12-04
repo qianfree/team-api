@@ -129,7 +129,7 @@ const exportTaskStatusClass: Record<string, string> = {
 	running: 'bg-amber-100 text-amber-800',
 	succeeded: 'bg-emerald-100 text-emerald-700',
 	failed: 'bg-red-100 text-red-700',
-	cancelled: 'bg-gray-100 text-gray-600',
+	cancelled: 'bg-surface-3 text-ink-2',
 }
 
 function formatFileSize(bytes: number): string {
@@ -335,7 +335,7 @@ const statusBadgeClass: Record<string, string> = {
 	error: 'bg-red-100 text-red-800',
 	interrupted: 'bg-amber-100 text-amber-800',
 	timeout: 'bg-amber-100 text-amber-800',
-	cancelled: 'bg-gray-100 text-gray-800',
+	cancelled: 'bg-surface-3 text-ink',
 }
 
 const statusLabel: Record<string, string> = {
@@ -347,7 +347,7 @@ const statusLabel: Record<string, string> = {
 }
 
 const requestTypeBadge: Record<number, string> = {
-	1: 'bg-gray-100 text-gray-800',
+	1: 'bg-surface-3 text-ink',
 	2: 'bg-blue-100 text-blue-800',
 	3: 'bg-orange-100 text-orange-800',
 		4: 'bg-violet-100 text-violet-800',
@@ -361,7 +361,7 @@ const requestTypeLabel: Record<number, string> = {
 }
 
 const billingModeBadge: Record<string, string> = {
-	token: 'bg-gray-100 text-gray-800',
+	token: 'bg-surface-3 text-ink',
 	per_request: 'bg-blue-100 text-blue-800',
 	tiered: 'bg-indigo-100 text-indigo-800',
 	per_second: 'bg-emerald-100 text-emerald-800',
@@ -406,7 +406,7 @@ const streamEndReasonLabel: Record<string, string> = {
 const streamEndReasonClass: Record<string, string> = {
 	done: 'bg-emerald-100 text-emerald-800',
 	client_gone: 'bg-red-100 text-red-700',
-	client_gone_no_resp: 'bg-gray-100 text-gray-600',
+	client_gone_no_resp: 'bg-surface-3 text-ink-2',
 	timeout: 'bg-amber-100 text-amber-700',
 	upstream_truncated: 'bg-red-100 text-red-700',
 	handler_stop: 'bg-amber-100 text-amber-700',
@@ -577,7 +577,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		key: 'created_at',
 		width: 170,
 		render: (row) =>
-			h('span', { class: 'text-sm text-gray-600 whitespace-nowrap' }, formatTime(row.created_at)),
+			h('span', { class: 'text-sm text-ink-2 whitespace-nowrap' }, formatTime(row.created_at)),
 	},
 	{
 		title: '用户/项目',
@@ -586,19 +586,19 @@ const columns = computed<DataTableColumns<any>>(() => [
 		render: (row) =>
 			row.project_name
 				? h('span', { class: 'text-sm text-primary-600 font-medium' }, row.project_name)
-				: h('span', { class: 'text-sm text-gray-700' }, row.username || '-'),
+				: h('span', { class: 'text-sm text-ink-2' }, row.username || '-'),
 	},
 	{
 		title: 'API Key',
 		key: 'api_key',
 		width: 160,
-		render: (row) => h('span', { class: 'text-sm text-gray-700' }, row.api_key_name || row.api_key_id || '-'),
+		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.api_key_name || row.api_key_id || '-'),
 	},
 	{
 		title: '模型',
 		key: 'model',
 		width: 170,
-		render: (row) => h('span', { class: 'font-medium text-gray-900 break-all' }, row.model_name),
+		render: (row) => h('span', { class: 'font-medium text-ink break-all' }, row.model_name),
 	},
 	{
 		title: '类型',
@@ -611,7 +611,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 					{
 						class: [
 							'inline-flex items-center rounded px-2 py-0.5 text-xs font-medium',
-							requestTypeBadge[row.request_type] || 'bg-gray-100 text-gray-800',
+							requestTypeBadge[row.request_type] || 'bg-surface-3 text-ink',
 						],
 					},
 					requestTypeLabel[row.request_type] || '-'
@@ -624,7 +624,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 						{
 							class: [
 								'ml-1 inline-flex items-center rounded px-2 py-0.5 text-xs font-medium',
-								billingModeBadge[row.billing_mode] || 'bg-gray-100 text-gray-800',
+								billingModeBadge[row.billing_mode] || 'bg-surface-3 text-ink',
 							],
 						},
 						billingModeLabel[row.billing_mode] || row.billing_mode
@@ -644,11 +644,11 @@ const columns = computed<DataTableColumns<any>>(() => [
 				h('div', { class: 'grid flex-1 grid-cols-2 gap-x-3' }, [
 					h('div', { class: 'inline-flex min-w-0 items-center gap-1' }, [
 						h(Icon, { name: 'arrowUp', size: 'sm', class: 'h-3.5 w-3.5 shrink-0 text-violet-500' }),
-						h('span', { class: 'min-w-0 truncate font-medium text-gray-900' }, (row.input_tokens || 0).toLocaleString()),
+						h('span', { class: 'min-w-0 truncate font-medium text-ink' }, (row.input_tokens || 0).toLocaleString()),
 					]),
 					h('div', { class: 'inline-flex min-w-0 items-center gap-1' }, [
 						h(Icon, { name: 'arrowDown', size: 'sm', class: 'h-3.5 w-3.5 shrink-0 text-emerald-500' }),
-						h('span', { class: 'min-w-0 truncate font-medium text-gray-900' }, (row.output_tokens || 0).toLocaleString()),
+						h('span', { class: 'min-w-0 truncate font-medium text-ink' }, (row.output_tokens || 0).toLocaleString()),
 					]),
 					h('div', { class: 'inline-flex min-w-0 items-center gap-1' }, [
 						h(Icon, { name: 'bookOpen', size: 'xs', class: 'h-3.5 w-3.5 shrink-0 text-sky-500' }),
@@ -670,8 +670,8 @@ const columns = computed<DataTableColumns<any>>(() => [
 					[
 						h(
 							'div',
-							{ class: 'flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100' },
-							[h(Icon, { name: 'infoCircle', size: 'xs', class: 'text-gray-400 group-hover:text-blue-500' })]
+							{ class: 'flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-surface-3 transition-colors group-hover:bg-blue-100' },
+							[h(Icon, { name: 'infoCircle', size: 'xs', class: 'text-ink-3 group-hover:text-blue-500' })]
 						),
 					]
 				),
@@ -695,8 +695,8 @@ const columns = computed<DataTableColumns<any>>(() => [
 					[
 						h(
 							'div',
-							{ class: 'flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100' },
-							[h(Icon, { name: 'infoCircle', size: 'xs', class: 'text-gray-400 group-hover:text-blue-500' })]
+							{ class: 'flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-surface-3 transition-colors group-hover:bg-blue-100' },
+							[h(Icon, { name: 'infoCircle', size: 'xs', class: 'text-ink-3 group-hover:text-blue-500' })]
 						),
 					]
 				),
@@ -707,9 +707,9 @@ const columns = computed<DataTableColumns<any>>(() => [
 		key: 'latency',
 		width: 110,
 		render: (row) => {
-			const children: any[] = [h('div', { class: 'text-sm text-gray-600' }, formatMs(row.latency_ms))]
+			const children: any[] = [h('div', { class: 'text-sm text-ink-2' }, formatMs(row.latency_ms))]
 			if (row.first_token_ms > 0) {
-				children.push(h('div', { class: 'text-xs text-gray-400' }, 'TTFT ' + formatMs(row.first_token_ms)))
+				children.push(h('div', { class: 'text-xs text-ink-3' }, 'TTFT ' + formatMs(row.first_token_ms)))
 			}
 			return h('div', { class: 'leading-tight' }, children)
 		},
@@ -725,7 +725,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 					{
 						class: [
 							'inline-flex items-center rounded px-2 py-0.5 text-xs font-medium',
-							statusBadgeClass[row.status] || 'bg-gray-100 text-gray-800',
+							statusBadgeClass[row.status] || 'bg-surface-3 text-ink',
 						],
 					},
 					statusLabel[row.status] || row.status
@@ -787,15 +787,15 @@ onMounted(() => {
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">用户名</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
 						<n-input v-model:value="filters.username" placeholder="搜索用户" style="width:120px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">模型名称</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">模型名称</label>
 						<n-input v-model:value="filters.model" placeholder="例如：gpt-4o" style="width:160px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">状态</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">状态</label>
 						<n-select
 							v-model:value="filters.status"
 							:options="[
@@ -809,7 +809,7 @@ onMounted(() => {
 						/>
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">请求类型</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">请求类型</label>
 						<n-select
 							v-model:value="filters.requestType"
 							:options="[
@@ -827,7 +827,7 @@ onMounted(() => {
 							搜索
 						</button>
 						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
-						<span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true" />
+						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true" />
 						<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading" @click="openExportModal">
 							<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 							<Icon v-else name="download" size="sm" />
@@ -876,12 +876,12 @@ onMounted(() => {
 			</ResponsiveDataTable>
 
 			<!-- 底部栏：左统计汇总、右分页（PC 同一行，窄屏自动换行；与列表共用筛选口径） -->
-			<div class="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-gray-100 px-4 py-1.5">
-				<div v-if="summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+			<div class="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-line-soft px-4 py-1.5">
+				<div v-if="summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
 					<span>总费用：<span class="font-semibold tabular-nums text-primary-600">{{ formatCost(summary.total_cost) }}</span></span>
-					<span class="hidden h-3 w-px bg-gray-200 sm:block" />
+					<span class="hidden h-3 w-px bg-surface-3 sm:block" />
 					<span>总输出 Token：<span class="font-semibold tabular-nums text-emerald-600">{{ (summary.total_output_tokens || 0).toLocaleString() }}</span></span>
-					<span class="hidden h-3 w-px bg-gray-200 sm:block" />
+					<span class="hidden h-3 w-px bg-surface-3 sm:block" />
 					<span>缓存读取占比：<span class="font-semibold tabular-nums text-amber-600">{{ (summary.cache_read_ratio || 0).toFixed(2) }}%</span></span>
 				</div>
 				<BasePagination
@@ -903,9 +903,9 @@ onMounted(() => {
 			<div class="space-y-4">
 				<div
 					class="rounded-lg p-3 text-xs leading-relaxed"
-					:class="shouldUseAsyncExport ? 'bg-amber-50 text-amber-800' : 'bg-gray-50 text-gray-600'"
+					:class="shouldUseAsyncExport ? 'bg-amber-50 text-amber-800' : 'bg-surface-2 text-ink-2'"
 				>
-					<p class="font-medium" :class="shouldUseAsyncExport ? 'text-amber-900' : 'text-gray-700'">
+					<p class="font-medium" :class="shouldUseAsyncExport ? 'text-amber-900' : 'text-ink-2'">
 						范围：{{ filters.start_date || '未选择开始时间' }} ~ {{ filters.end_date || '至今' }}（当前约 {{ total.toLocaleString() }} 条）
 					</p>
 					<p v-if="shouldUseAsyncExport" class="mt-1">
@@ -922,22 +922,22 @@ onMounted(() => {
 						<button
 							type="button"
 							class="rounded-lg border p-3 text-left transition-colors"
-							:class="exportFormat === 'xlsx' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'"
+							:class="exportFormat === 'xlsx' ? 'border-primary-500 bg-primary-50' : 'border-line hover:border-line-strong'"
 							@click="exportFormat = 'xlsx'"
 						>
 							<span class="block text-sm font-medium">Excel (.xlsx)</span>
-							<span class="mt-0.5 block text-xs text-gray-500">
+							<span class="mt-0.5 block text-xs text-ink-3">
 								{{ shouldUseAsyncExport ? '异步按 20 万行/片生成 Excel + 汇总表打包 ZIP' : '含「对账汇总」页 + 明细页，推荐对账' }}
 							</span>
 						</button>
 						<button
 							type="button"
 							class="rounded-lg border p-3 text-left transition-colors"
-							:class="exportFormat === 'csv' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'"
+							:class="exportFormat === 'csv' ? 'border-primary-500 bg-primary-50' : 'border-line hover:border-line-strong'"
 							@click="exportFormat = 'csv'"
 						>
 							<span class="block text-sm font-medium">CSV (.csv)</span>
-							<span class="mt-0.5 block text-xs text-gray-500">
+							<span class="mt-0.5 block text-xs text-ink-3">
 								{{ shouldUseAsyncExport ? '异步按 50 万行/片生成 CSV + 汇总表打包 ZIP（百万级推荐）' : '轻量通用格式，支持 Excel 打开不乱码' }}
 							</span>
 						</button>
@@ -953,34 +953,34 @@ onMounted(() => {
 					</button>
 				</div>
 
-				<div class="border-t border-gray-200 pt-3">
+				<div class="border-t border-line pt-3">
 					<div class="mb-2 flex items-center justify-between">
-						<span class="text-xs font-semibold text-gray-700">异步导出任务记录</span>
+						<span class="text-xs font-semibold text-ink-2">异步导出任务记录</span>
 						<button type="button" class="btn btn-secondary btn-xs" :disabled="asyncTasksLoading" @click="fetchAsyncExportTasks()">
 							刷新
 						</button>
 					</div>
 
-					<div class="max-h-60 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100">
-						<div v-if="asyncTasksLoading && asyncExportTasks.length === 0" class="py-6 text-center text-xs text-gray-400">
+					<div class="max-h-60 overflow-y-auto rounded-lg border border-line divide-y divide-line">
+						<div v-if="asyncTasksLoading && asyncExportTasks.length === 0" class="py-6 text-center text-xs text-ink-3">
 							加载中…
 						</div>
-						<div v-else-if="asyncExportTasks.length === 0" class="py-5 text-center text-xs text-gray-400">
+						<div v-else-if="asyncExportTasks.length === 0" class="py-5 text-center text-xs text-ink-3">
 							暂无后台导出任务
 						</div>
 						<div v-for="t in asyncExportTasks" :key="t.id" class="p-3 text-xs">
 							<div class="flex items-center justify-between gap-2">
-								<span class="font-medium text-gray-800">{{ t.name }}</span>
+								<span class="font-medium text-ink">{{ t.name }}</span>
 								<div class="flex items-center gap-1.5">
-									<span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600">
+									<span class="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium uppercase text-ink-2">
 										{{ t.format || 'csv' }}
 									</span>
-									<span class="rounded px-2 py-0.5 text-[11px] font-medium" :class="exportTaskStatusClass[t.status] || 'bg-gray-100 text-gray-600'">
+									<span class="rounded px-2 py-0.5 text-[11px] font-medium" :class="exportTaskStatusClass[t.status] || 'bg-surface-3 text-ink-2'">
 										{{ exportTaskStatusLabel[t.status] || t.status }}
 									</span>
 								</div>
 							</div>
-							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-gray-500">
+							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-3">
 								<span>已导出：{{ (t.exported_rows || 0).toLocaleString() }} 条</span>
 								<span v-if="t.part_count > 0">· {{ t.part_count }} 个分片</span>
 								<span v-if="t.file_size > 0">· {{ formatFileSize(t.file_size) }}</span>
@@ -989,7 +989,7 @@ onMounted(() => {
 							</div>
 							<p v-if="t.error_message" class="mt-1 text-red-600">{{ t.error_message }}</p>
 							<div class="mt-2 flex items-center justify-between">
-								<span class="text-[11px] text-gray-400">{{ t.created_at }}</span>
+								<span class="text-[11px] text-ink-3">{{ t.created_at }}</span>
 								<div class="flex items-center gap-2">
 									<button
 										v-if="t.status === 'pending' || t.status === 'running'"
@@ -1026,50 +1026,50 @@ onMounted(() => {
 				<div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl">
 					<div class="space-y-1.5">
 						<div>
-							<div class="text-xs font-semibold text-gray-300 mb-1">Token 详情</div>
+							<div class="text-xs font-semibold text-ink-weak mb-1">Token 详情</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">输入 Token</span>
+								<span class="text-ink-3">输入 Token</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.input_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">输出 Token</span>
+								<span class="text-ink-3">输出 Token</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.output_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存创建</span>
+								<span class="text-ink-3">缓存创建</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存读取</span>
+								<span class="text-ink-3">缓存读取</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_read_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存创建(标准TTL)</span>
+								<span class="text-ink-3">缓存创建(标准TTL)</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_5m_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存创建(长时TTL)</span>
+								<span class="text-ink-3">缓存创建(长时TTL)</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_1h_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.reasoning_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">推理 Token</span>
+								<span class="text-ink-3">推理 Token</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.reasoning_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.audio_input_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">音频输入</span>
+								<span class="text-ink-3">音频输入</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.audio_input_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.audio_output_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">音频输出</span>
+								<span class="text-ink-3">音频输出</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.audio_output_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.image_output_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">图像输出</span>
+								<span class="text-ink-3">图像输出</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.image_output_tokens || 0).toLocaleString() }}</span>
 							</div>
 						</div>
 						<div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">
-							<span class="text-gray-400">合计</span>
+							<span class="text-ink-3">合计</span>
 							<span class="font-semibold text-blue-400">{{ ((tokenTooltipData.input_tokens || 0) + (tokenTooltipData.output_tokens || 0) + (tokenTooltipData.cache_creation_tokens || 0) + (tokenTooltipData.cache_read_tokens || 0) + (tokenTooltipData.cache_creation_5m_tokens || 0) + (tokenTooltipData.cache_creation_1h_tokens || 0) + (tokenTooltipData.reasoning_tokens || 0) + (tokenTooltipData.audio_input_tokens || 0) + (tokenTooltipData.audio_output_tokens || 0) + (tokenTooltipData.image_output_tokens || 0)).toLocaleString() }}</span>
 						</div>
 					</div>
@@ -1088,34 +1088,34 @@ onMounted(() => {
 				<div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl">
 					<div class="space-y-1.5">
 						<div class="mb-2 border-b border-gray-700 pb-1.5">
-							<div class="text-xs font-semibold text-gray-300 mb-1">费用明细</div>
+							<div class="text-xs font-semibold text-ink-weak mb-1">费用明细</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">输入费用</span>
+								<span class="text-ink-3">输入费用</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.input_cost || 0) }}</span>
 							</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">输出费用</span>
+								<span class="text-ink-3">输出费用</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.output_cost || 0) }}</span>
 							</div>
 							<div v-if="costTooltipData.cache_creation_cost > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存创建费用</span>
+								<span class="text-ink-3">缓存创建费用</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.cache_creation_cost) }}</span>
 							</div>
 							<div v-if="costTooltipData.cache_read_cost > 0" class="flex items-center justify-between gap-4">
-								<span class="text-gray-400">缓存读取费用</span>
+								<span class="text-ink-3">缓存读取费用</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.cache_read_cost) }}</span>
 							</div>
 						</div>
 						<div v-if="costTooltipData.rate_multiplier && costTooltipData.rate_multiplier !== 1" class="flex items-center justify-between gap-6">
-							<span class="text-gray-400">费率倍率</span>
+							<span class="text-ink-3">费率倍率</span>
 							<span class="font-semibold text-blue-400">{{ Number(costTooltipData.rate_multiplier).toFixed(4) }}x</span>
 						</div>
 						<div class="flex items-center justify-between gap-6">
-							<span class="text-gray-400">基础费用</span>
+							<span class="text-ink-3">基础费用</span>
 							<span class="font-medium text-white">{{ formatCost(costTooltipData.total_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between gap-6">
-							<span class="text-gray-400">实际费用</span>
+							<span class="text-ink-3">实际费用</span>
 							<span class="font-semibold text-emerald-400">{{ formatCost(costTooltipData.actual_cost || 0) }}</span>
 						</div>
 					</div>
@@ -1138,16 +1138,16 @@ onMounted(() => {
 			<div v-else-if="detailLog" class="space-y-5">
 				<!-- 基本信息 -->
 				<div>
-					<h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
 						基本信息
 					</h4>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex justify-between">
-							<span class="text-gray-500">请求 ID</span>
+							<span class="text-ink-3">请求 ID</span>
 							<span class="font-mono text-xs flex items-center gap-1">
 								{{ detailLog.request_id }}
-								<button class="text-gray-400 hover:text-primary-500" aria-label="复制请求 ID" @click.stop="copyText(detailLog.request_id)">
+								<button class="text-ink-3 hover:text-primary-500" aria-label="复制请求 ID" @click.stop="copyText(detailLog.request_id)">
 									<Icon name="copy" size="xs" />
 								</button>
 								<button class="text-xs text-primary-500 hover:text-primary-700 ml-1" @click.stop="viewAuditLog(detailLog.request_id, detailLog.task_id || undefined)">
@@ -1156,57 +1156,57 @@ onMounted(() => {
 							</span>
 						</div>
 						<div v-if="detailLog.task_id" class="flex justify-between">
-							<span class="text-gray-500">关联任务</span>
+							<span class="text-ink-3">关联任务</span>
 							<span class="font-mono text-xs flex items-center gap-1">
 								{{ detailLog.task_id }}
 								<button class="text-xs text-primary-500 hover:text-primary-700 ml-1" @click.stop="$router.push({ path: '/tenant/task-logs', query: { public_task_id: detailLog.task_id } })">查看任务</button>
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">请求类型</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="requestTypeBadge[detailLog.request_type] || 'bg-gray-100 text-gray-800'">
+							<span class="text-ink-3">请求类型</span>
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="requestTypeBadge[detailLog.request_type] || 'bg-surface-3 text-ink'">
 								{{ requestTypeLabel[detailLog.request_type] || '-' }}
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">计费模式</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="billingModeBadge[detailLog.billing_mode] || 'bg-gray-100 text-gray-800'">
+							<span class="text-ink-3">计费模式</span>
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="billingModeBadge[detailLog.billing_mode] || 'bg-surface-3 text-ink'">
 								{{ billingModeLabel[detailLog.billing_mode] || '-' }}
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">状态</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass[detailLog.status] || 'bg-gray-100 text-gray-800'">
+							<span class="text-ink-3">状态</span>
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass[detailLog.status] || 'bg-surface-3 text-ink'">
 								{{ statusLabel[detailLog.status] || detailLog.status }}
 							</span>
 						</div>
 						<div v-if="detailLog.retry_index > 0" class="flex justify-between">
-							<span class="text-gray-500">重试次数</span>
+							<span class="text-ink-3">重试次数</span>
 							<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight bg-amber-100 text-amber-600">{{ detailLog.retry_index }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">成员</span>
-							<span class="text-gray-700">{{ detailLog.username || '-' }}</span>
+							<span class="text-ink-3">成员</span>
+							<span class="text-ink-2">{{ detailLog.username || '-' }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">API Key</span>
-							<span class="text-gray-700">{{ detailLog.api_key_name || '-' }}</span>
+							<span class="text-ink-3">API Key</span>
+							<span class="text-ink-2">{{ detailLog.api_key_name || '-' }}</span>
 						</div>
 						<div v-if="detailLog.project_name" class="flex justify-between">
-							<span class="text-gray-500">项目</span>
+							<span class="text-ink-3">项目</span>
 							<span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-medium text-primary-700">{{ detailLog.project_name }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">时间</span>
+							<span class="text-ink-3">时间</span>
 							<span>{{ formatTime(detailLog.created_at) }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-gray-500">首Token/总用时</span>
+							<span class="text-ink-3">首Token/总用时</span>
 							<span>{{ formatMs(detailLog.first_token_ms) }} / {{ formatMs(detailLog.latency_ms) }}</span>
 						</div>
 						<div v-if="detailLog.stream_end_reason" class="flex justify-between">
-							<span class="text-gray-500">流结束原因</span>
-							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-gray-100 text-gray-600'">
+							<span class="text-ink-3">流结束原因</span>
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-surface-3 text-ink-2'">
 								{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}
 							</span>
 						</div>
@@ -1214,34 +1214,34 @@ onMounted(() => {
 				</div>
 
 				<!-- 技术详情（默认折叠）：排查问题时展开查看 -->
-				<details class="group rounded-lg border border-gray-200 px-4 py-2.5">
-					<summary class="cursor-pointer list-none text-sm font-semibold text-gray-500 select-none flex items-center gap-2 hover:text-gray-700">
-						<Icon name="chevronRight" size="xs" class="text-gray-400 transition-transform group-open:rotate-90" />
+				<details class="group rounded-lg border border-line px-4 py-2.5">
+					<summary class="cursor-pointer list-none text-sm font-semibold text-ink-3 select-none flex items-center gap-2 hover:text-ink-2">
+						<Icon name="chevronRight" size="xs" class="text-ink-3 transition-transform group-open:rotate-90" />
 						技术详情
 					</summary>
 					<div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex justify-between">
-							<span class="text-gray-500">代理模式</span>
+							<span class="text-ink-3">代理模式</span>
 							<span class="font-mono text-xs">{{ detailLog.relay_mode || '-' }}</span>
 						</div>
 						<div v-if="detailLog.inbound_endpoint" class="flex justify-between">
-							<span class="text-gray-500">请求端点</span>
+							<span class="text-ink-3">请求端点</span>
 							<span class="font-mono text-xs">{{ detailLog.inbound_endpoint }}</span>
 						</div>
 						<div v-if="detailLog.client_ip" class="flex justify-between">
-							<span class="text-gray-500">客户端 IP</span>
+							<span class="text-ink-3">客户端 IP</span>
 							<span class="font-mono text-xs">{{ detailLog.client_ip }}</span>
 						</div>
 						<div v-if="detailLog.user_agent" class="col-span-2 flex justify-between">
-							<span class="text-gray-500 shrink-0">User-Agent</span>
-							<span class="text-xs text-gray-600 truncate ml-4 max-w-[360px]" :title="detailLog.user_agent">{{ detailLog.user_agent }}</span>
+							<span class="text-ink-3 shrink-0">User-Agent</span>
+							<span class="text-xs text-ink-2 truncate ml-4 max-w-[360px]" :title="detailLog.user_agent">{{ detailLog.user_agent }}</span>
 						</div>
 						<div v-if="detailLog.service_tier" class="flex justify-between">
-							<span class="text-gray-500">Service Tier</span>
+							<span class="text-ink-3">Service Tier</span>
 							<span class="font-medium text-cyan-600">{{ detailLog.service_tier }}</span>
 						</div>
 						<div v-if="detailLog.reasoning_effort" class="flex justify-between">
-							<span class="text-gray-500">Reasoning Effort</span>
+							<span class="text-ink-3">Reasoning Effort</span>
 							<span>{{ detailLog.reasoning_effort }}</span>
 						</div>
 					</div>
@@ -1249,7 +1249,7 @@ onMounted(() => {
 
 				<!-- Token 使用量 -->
 				<div>
-					<h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="chart" size="sm" class="text-primary-500" />
 						Token 使用量
 					</h4>
@@ -1294,59 +1294,59 @@ onMounted(() => {
 							<span class="text-red-700">图像输出</span>
 							<span class="font-semibold text-red-800 tabular-nums">{{ (detailLog.image_output_tokens || 0).toLocaleString() }}</span>
 						</div>
-						<div v-if="detailLog.image_count > 0" class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-1.5">
-							<span class="text-gray-700">生成图片</span>
-							<span class="font-semibold text-gray-800">{{ detailLog.image_count }} 张<span v-if="detailLog.image_size" class="text-xs text-gray-400 ml-1">{{ detailLog.image_size }}</span></span>
+						<div v-if="detailLog.image_count > 0" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-1.5">
+							<span class="text-ink-2">生成图片</span>
+							<span class="font-semibold text-ink">{{ detailLog.image_count }} 张<span v-if="detailLog.image_size" class="text-xs text-ink-3 ml-1">{{ detailLog.image_size }}</span></span>
 						</div>
 					</div>
 				</div>
 
 				<!-- 费用明细 -->
 				<div>
-					<h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="creditCard" size="sm" class="text-primary-500" />
 						费用明细
 					</h4>
 					<div class="space-y-2 text-sm">
 						<div class="flex items-center justify-between">
-							<span class="text-gray-500">输入费用</span>
+							<span class="text-ink-3">输入费用</span>
 							<span>{{ formatCost(detailLog.input_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-gray-500">输出费用</span>
+							<span class="text-ink-3">输出费用</span>
 							<span>{{ formatCost(detailLog.output_cost || 0) }}</span>
 						</div>
 						<div v-if="detailLog.cache_creation_cost > 0" class="flex items-center justify-between">
-							<span class="text-gray-500">缓存创建费用</span>
+							<span class="text-ink-3">缓存创建费用</span>
 							<span>{{ formatCost(detailLog.cache_creation_cost) }}</span>
 						</div>
 						<div v-if="detailLog.cache_read_cost > 0" class="flex items-center justify-between">
-							<span class="text-gray-500">缓存读取费用</span>
+							<span class="text-ink-3">缓存读取费用</span>
 							<span>{{ formatCost(detailLog.cache_read_cost) }}</span>
 						</div>
 						<!-- 工具调用附加费（联网搜索/云端工具按次计费，已含在实际费用中）：小字展示各工具调用次数 -->
 						<div v-if="detailLog.tool_surcharge_cost > 0" class="flex items-center justify-between">
-							<span class="text-gray-500">工具附加费</span>
+							<span class="text-ink-3">工具附加费</span>
 							<span>
 								{{ formatCost(detailLog.tool_surcharge_cost) }}
-								<span v-if="toolUsageText(detailLog.tool_usage)" class="text-xs text-gray-400 ml-1">{{ toolUsageText(detailLog.tool_usage) }}</span>
+								<span v-if="toolUsageText(detailLog.tool_usage)" class="text-xs text-ink-3 ml-1">{{ toolUsageText(detailLog.tool_usage) }}</span>
 							</span>
 						</div>
-						<div class="flex items-center justify-between border-t border-gray-200 pt-2 font-semibold">
-							<span class="text-gray-700">实际费用</span>
+						<div class="flex items-center justify-between border-t border-line pt-2 font-semibold">
+							<span class="text-ink-2">实际费用</span>
 							<span class="text-emerald-600">{{ formatCost(detailLog.actual_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-gray-500">定价来源</span>
+							<span class="text-ink-3">定价来源</span>
 							<span>{{ billingSourceLabel[detailLog.billing_source] || detailLog.billing_source || '-' }}</span>
 						</div>
 					</div>
 				</div>
 
 				<!-- 计费过程：billing_summary 文本摘要（默认折叠，点击展开） -->
-				<details v-if="detailLog.billing_summary" class="group rounded-lg border border-gray-200 px-4 py-2.5">
-					<summary class="cursor-pointer list-none text-sm font-semibold text-gray-500 select-none flex items-center gap-2 hover:text-gray-700">
-						<Icon name="chevronRight" size="xs" class="text-gray-400 transition-transform group-open:rotate-90" />
+				<details v-if="detailLog.billing_summary" class="group rounded-lg border border-line px-4 py-2.5">
+					<summary class="cursor-pointer list-none text-sm font-semibold text-ink-3 select-none flex items-center gap-2 hover:text-ink-2">
+						<Icon name="chevronRight" size="xs" class="text-ink-3 transition-transform group-open:rotate-90" />
 						计费过程
 					</summary>
 					<pre class="mt-3 whitespace-pre-wrap rounded-lg bg-gray-900 px-4 py-3 text-xs leading-relaxed text-gray-100">{{ detailLog.billing_summary }}</pre>

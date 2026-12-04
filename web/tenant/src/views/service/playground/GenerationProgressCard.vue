@@ -214,7 +214,7 @@ const elapsedText = computed(() => {
 .gen-card__bg {
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(135deg, #f0fdfa 0%, #f8fafc 45%, #eff6ff 100%);
+	background: linear-gradient(135deg, #f0fdfa 0%, var(--color-surface-2) 45%, #eff6ff 100%);
 }
 
 /* 双色光斑缓慢漂移（青 + 靛），叠加出极光质感 */
@@ -321,11 +321,11 @@ const elapsedText = computed(() => {
 .gen-label {
 	font-size: 14px;
 	font-weight: 500;
-	color: #334155;
+	color: var(--color-ink-2);
 }
 .gen-sublabel {
 	font-size: 12px;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	max-width: 80%;
 	overflow: hidden;
 	text-overflow: ellipsis;

@@ -218,22 +218,22 @@ async function reopenTicket() {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<Ticket>>(() => [
-	{ title: 'ID', key: 'id', width: 70, render: (row) => h('span', { class: 'font-mono text-xs text-gray-500' }, `#${row.id}`) },
-	{ title: '分类', key: 'category', width: 120, render: (row) => h('span', { class: 'text-sm text-gray-600' }, categoryLabel[row.category] || row.category) },
+	{ title: 'ID', key: 'id', width: 70, render: (row) => h('span', { class: 'font-mono text-xs text-ink-3' }, `#${row.id}`) },
+	{ title: '分类', key: 'category', width: 120, render: (row) => h('span', { class: 'text-sm text-ink-2' }, categoryLabel[row.category] || row.category) },
 	{
 		title: '标题',
 		key: 'title',
 		width: 260,
-		render: (row) => h('span', { class: 'font-medium text-gray-900 max-w-[240px] truncate block' }, row.title),
+		render: (row) => h('span', { class: 'font-medium text-ink max-w-[240px] truncate block' }, row.title),
 	},
 	{ title: '优先级', key: 'urgency', width: 100, render: (row) => renderBadge(row.urgency, urgencyLabel, urgencyBadgeClass) },
 	{ title: '状态', key: 'status', width: 110, render: (row) => renderBadge(row.status, statusLabel, statusBadgeClass) },
-	{ title: '处理人', key: 'assigned_admin_name', width: 140, render: (row) => h('span', { class: 'text-sm text-gray-500' }, row.assigned_admin_name || '暂未分配') },
+	{ title: '处理人', key: 'assigned_admin_name', width: 140, render: (row) => h('span', { class: 'text-sm text-ink-3' }, row.assigned_admin_name || '暂未分配') },
 	{
 		title: '创建时间',
 		key: 'created_at',
 		width: 180,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
 	},
 ])
 
@@ -297,7 +297,7 @@ onMounted(() => {
 			>
 				<template #empty>
 					<div class="empty-state">
-						<Icon name="document" size="xl" class="empty-state-icon text-gray-300" />
+						<Icon name="document" size="xl" class="empty-state-icon text-ink-weak" />
 						<p class="empty-state-title">暂无工单</p>
 						<p class="empty-state-description">遇到问题？创建一个工单获取帮助</p>
 						<button class="btn btn-primary mt-4" @click="showCreateModal = true">
@@ -364,18 +364,18 @@ onMounted(() => {
 		>
 			<div v-if="detailLoading" class="text-center py-8">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-gray-500">加载中...</p>
+				<p class="text-sm text-ink-3">加载中...</p>
 			</div>
 			<div v-else-if="detailTicket" class="space-y-4">
 				<!-- Ticket Info -->
-				<div class="p-4 bg-gray-50 rounded-xl space-y-3">
+				<div class="p-4 bg-surface-2 rounded-xl space-y-3">
 					<div class="flex items-start justify-between">
-						<h3 class="text-lg font-semibold text-gray-900">{{ detailTicket.title }}</h3>
+						<h3 class="text-lg font-semibold text-ink">{{ detailTicket.title }}</h3>
 						<span class="badge" :class="statusBadgeClass[detailTicket.status] || 'badge-gray'">
 							{{ statusLabel[detailTicket.status] || detailTicket.status }}
 						</span>
 					</div>
-					<div class="flex items-center gap-4 text-sm text-gray-600">
+					<div class="flex items-center gap-4 text-sm text-ink-2">
 						<span>分类: {{ categoryLabel[detailTicket.category] || detailTicket.category }}</span>
 						<span>优先级:
 							<span class="badge" :class="urgencyBadgeClass[detailTicket.urgency] || 'badge-gray'">
@@ -384,15 +384,15 @@ onMounted(() => {
 						</span>
 						<span>处理人: {{ detailTicket.assigned_admin_name || '暂未分配' }}</span>
 					</div>
-					<div class="text-xs text-gray-500">
+					<div class="text-xs text-ink-3">
 						创建: {{ detailTicket.created_at ? new Date(detailTicket.created_at).toLocaleString() : '-' }}
 						<span class="mx-2">|</span>
 						更新: {{ detailTicket.updated_at ? new Date(detailTicket.updated_at).toLocaleString() : '-' }}
 					</div>
-					<p class="text-sm text-gray-700 whitespace-pre-wrap">{{ detailTicket.description }}</p>
+					<p class="text-sm text-ink-2 whitespace-pre-wrap">{{ detailTicket.description }}</p>
 
 					<!-- Action buttons -->
-					<div class="flex items-center gap-2 pt-2 border-t border-gray-200">
+					<div class="flex items-center gap-2 pt-2 border-t border-line">
 						<button
 							v-if="detailTicket.status !== 'closed'"
 							class="btn btn-secondary btn-sm"
@@ -412,8 +412,8 @@ onMounted(() => {
 
 				<!-- Replies (chat-like layout: tenant on left, admin on right) -->
 				<div class="space-y-3 max-h-96 overflow-y-auto pr-1">
-					<h4 class="text-sm font-medium text-gray-700">对话记录</h4>
-					<div v-if="detailReplies.length === 0" class="text-sm text-gray-400 text-center py-6">
+					<h4 class="text-sm font-medium text-ink-2">对话记录</h4>
+					<div v-if="detailReplies.length === 0" class="text-sm text-ink-3 text-center py-6">
 						暂无回复，等待客服处理
 					</div>
 					<div
@@ -434,21 +434,21 @@ onMounted(() => {
 							class="max-w-[75%] rounded-2xl px-4 py-2.5"
 							:class="reply.user_type === 'admin'
 								? 'bg-primary-50 border border-primary-100 rounded-tl-md'
-								: 'bg-white border border-gray-200 rounded-tr-md'"
+								: 'bg-surface border border-line rounded-tr-md'"
 						>
 							<div class="flex items-center gap-2 mb-1">
-								<span class="text-xs font-medium" :class="reply.user_type === 'admin' ? 'text-primary-600' : 'text-gray-600'">
+								<span class="text-xs font-medium" :class="reply.user_type === 'admin' ? 'text-primary-600' : 'text-ink-2'">
 									{{ reply.user_type === 'admin' ? (reply.author_name || '客服') : '我' }}
 								</span>
-								<span class="text-xs text-gray-400">{{ reply.created_at ? new Date(reply.created_at).toLocaleString() : '' }}</span>
+								<span class="text-xs text-ink-3">{{ reply.created_at ? new Date(reply.created_at).toLocaleString() : '' }}</span>
 							</div>
-							<p class="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{{ reply.content }}</p>
+							<p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{{ reply.content }}</p>
 						</div>
 					</div>
 				</div>
 
 				<!-- Reply Form -->
-				<div v-if="detailTicket.status !== 'closed'" class="border-t border-gray-200 pt-4">
+				<div v-if="detailTicket.status !== 'closed'" class="border-t border-line pt-4">
 					<label class="input-label">回复</label>
 					<n-input
 						v-model:value="detailReplyContent"

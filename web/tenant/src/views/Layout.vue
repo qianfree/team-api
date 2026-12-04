@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
+import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useNotificationCount } from '@/composables/useNotificationCount'
 import { useAnnouncementRead } from '@/composables/useAnnouncementRead'
 import { usePublicSettings } from '@/composables/usePublicSettings'
@@ -19,6 +20,20 @@ import request from '@/utils/request'
 const router = useRouter()
 const route = useRoute()
 const authStore = useTenantAuthStore()
+const themeStore = useThemeStore()
+
+// --- 主题切换（浅色 / 深色 / 跟随系统）---
+const themeMenuOpen = ref(false)
+const themeOptions: Array<{ value: ThemeMode; label: string; icon: string }> = [
+	{ value: 'light', label: '浅色模式', icon: 'sun' },
+	{ value: 'dark', label: '深色模式', icon: 'moon' },
+	{ value: 'auto', label: '跟随系统', icon: 'cog' },
+]
+
+function selectTheme(mode: ThemeMode) {
+	themeStore.setMode(mode)
+	themeMenuOpen.value = false
+}
 
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
@@ -194,6 +209,9 @@ function handleClickOutside(e: MouseEvent) {
 	if (!target.closest('[data-announce-panel]')) {
 		announcePanelOpen.value = false
 	}
+	if (!target.closest('[data-theme-menu]')) {
+		themeMenuOpen.value = false
+	}
 }
 
 async function fetchAnnouncements() {
@@ -294,8 +312,8 @@ onBeforeUnmount(() => {
 				</div>
 				<transition name="fade">
 					<div v-if="!sidebarCollapsed" class="flex min-w-0 flex-col overflow-hidden">
-						<span class="text-lg font-bold text-gray-900 truncate" :title="tenantInfo.name">{{ tenantInfo.name }}</span>
-						<span class="text-xs text-gray-400 font-mono truncate">{{ tenantInfo.code }}</span>
+						<span class="text-lg font-bold text-ink truncate" :title="tenantInfo.name">{{ tenantInfo.name }}</span>
+						<span class="text-xs text-ink-3 font-mono truncate">{{ tenantInfo.code }}</span>
 					</div>
 				</transition>
 			</div>
@@ -367,7 +385,7 @@ onBeforeUnmount(() => {
 		>
 			<!-- Header -->
 			<header class="sticky top-0 z-[25] px-3 pt-3 md:px-5 md:pt-5">
-				<div class="glass flex h-16 items-center justify-between rounded-2xl border border-white/70 px-3 shadow-glass-sm md:px-5">
+				<div class="glass topbar-glass flex h-16 items-center justify-between rounded-2xl border border-line px-3 shadow-glass-sm md:px-5">
 					<!-- Left: Mobile Menu + Title -->
 					<div class="flex min-w-0 items-center gap-3">
 						<!-- Mobile: 返回按钮或菜单按钮 -->
@@ -395,18 +413,51 @@ onBeforeUnmount(() => {
 							<button
 								v-if="showBackButton"
 								@click="handleBack"
-								class="btn-ghost btn-icon flex-shrink-0 text-gray-500 hover:text-gray-700"
+								class="btn-ghost btn-icon flex-shrink-0 text-ink-3 hover:text-ink-2"
 								:title="backButtonTitle"
 								:aria-label="backButtonTitle"
 							>
 								<Icon name="chevronLeft" size="md" />
 							</button>
-							<h1 class="truncate text-base font-semibold text-slate-800">{{ pageTitle }}</h1>
+							<h1 class="truncate text-base font-semibold text-ink">{{ pageTitle }}</h1>
 						</div>
 					</div>
 
 					<!-- Right: Actions -->
 					<div class="topbar-actions flex items-center gap-2">
+						<!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
+						<div class="relative" data-theme-menu>
+							<button
+								@click="themeMenuOpen = !themeMenuOpen"
+								class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
+								:title="themeStore.isDark ? '当前为深色主题' : '当前为浅色主题'"
+								:aria-expanded="themeMenuOpen"
+								:aria-label="themeStore.isDark ? '切换主题，当前为深色主题' : '切换主题，当前为浅色主题'"
+							>
+								<Icon :name="themeStore.isDark ? 'moon' : 'sun'" size="md" />
+							</button>
+							<transition name="fade">
+								<div v-if="themeMenuOpen" class="dropdown right-0 mt-2 w-40">
+									<button
+										v-for="opt in themeOptions"
+										:key="opt.value"
+										type="button"
+										class="dropdown-item w-full cursor-pointer"
+										@click="selectTheme(opt.value)"
+									>
+										<Icon :name="opt.icon" size="sm" />
+										<span>{{ opt.label }}</span>
+										<Icon
+											v-if="themeStore.mode === opt.value"
+											name="check"
+											size="sm"
+											class="ml-auto text-primary-600"
+										/>
+									</button>
+								</div>
+							</transition>
+						</div>
+
 						<router-link
 							to="/tenant/docs"
 							class="docs-nav-entry"
@@ -422,7 +473,7 @@ onBeforeUnmount(() => {
 						<div class="relative" data-announce-panel>
 						<button
 							@click="toggleAnnouncePanel"
-							class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white/65 text-slate-400 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-primary-600"
+							class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
 							title="平台公告"
 							:aria-expanded="announcePanelOpen"
 							:aria-label="announceUnreadCount > 0 ? `平台公告，${announceUnreadCount} 条未读` : '平台公告'"
@@ -439,11 +490,11 @@ onBeforeUnmount(() => {
 							<transition name="fade">
 								<div
 									v-if="announcePanelOpen"
-									class="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden z-50 animate-scale-in"
+									class="absolute right-0 mt-2 w-80 bg-surface rounded-xl border border-line shadow-lg overflow-hidden z-50 animate-scale-in"
 								>
 									<!-- Panel Header -->
-									<div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-										<h3 class="text-sm font-semibold text-gray-900">平台公告</h3>
+									<div class="flex items-center justify-between px-4 py-3 border-b border-line-soft">
+										<h3 class="text-sm font-semibold text-ink">平台公告</h3>
 										<button
 											v-if="announceUnreadCount > 0"
 											@click="markAllAnnouncementsRead"
@@ -454,7 +505,7 @@ onBeforeUnmount(() => {
 									</div>
 									<!-- Panel Body -->
 									<div class="max-h-72 overflow-y-auto">
-										<div v-if="consoleAnnouncements.length === 0" class="px-4 py-8 text-center text-sm text-gray-400">
+										<div v-if="consoleAnnouncements.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
 											暂无公告
 										</div>
 										<button
@@ -462,7 +513,7 @@ onBeforeUnmount(() => {
 											:key="item.id"
 											type="button"
 											@click="openAnnouncementDetail(item)"
-											class="w-full px-4 py-3 flex items-start gap-3 text-left cursor-pointer transition-colors hover:bg-gray-50 border-b border-gray-50 last:border-b-0"
+											class="w-full px-4 py-3 flex items-start gap-3 text-left cursor-pointer transition-colors hover:bg-surface-2 border-b border-line-soft last:border-b-0"
 										>
 											<!-- Unread dot -->
 											<div
@@ -474,11 +525,11 @@ onBeforeUnmount(() => {
 											<div class="flex-1 min-w-0">
 												<p
 													class="text-sm truncate"
-													:class="isAnnouncementRead(item.id) ? 'text-gray-500' : 'text-gray-900 font-medium'"
+													:class="isAnnouncementRead(item.id) ? 'text-ink-3' : 'text-ink font-medium'"
 												>
 													{{ item.title }}
 												</p>
-												<p class="text-xs text-gray-400 mt-0.5">{{ item.created_at }}</p>
+												<p class="text-xs text-ink-3 mt-0.5">{{ item.created_at }}</p>
 											</div>
 										</button>
 									</div>
@@ -489,7 +540,7 @@ onBeforeUnmount(() => {
 						<!-- Notifications -->
 					<router-link
 						to="/tenant/notifications"
-						class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white/65 text-slate-400 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-primary-600"
+						class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
 						title="通知中心"
 						:aria-label="unreadCount > 0 ? `通知中心，${unreadCount > 99 ? '99+' : unreadCount} 条未读` : '通知中心'"
 					>
@@ -506,7 +557,7 @@ onBeforeUnmount(() => {
 					<router-link
 						v-if="canViewWallet"
 						to="/tenant/wallet"
-						class="topbar-wallet flex h-10 items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-3 text-primary-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white"
+						class="topbar-wallet flex h-10 items-center gap-1.5 rounded-full px-3"
 							title="钱包"
 						>
 							<Icon name="currencyDollar" size="sm" />
@@ -516,7 +567,7 @@ onBeforeUnmount(() => {
 					<router-link
 						v-if="!canViewWallet && memberQuota"
 						to="/tenant/personal-dashboard"
-						class="topbar-wallet flex h-9 items-center gap-1.5 rounded-full bg-gray-50 border border-gray-200/60 px-3 text-gray-600 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm transition-all duration-200"
+						class="topbar-wallet flex h-9 items-center gap-1.5 rounded-full px-3"
 							title="额度"
 						>
 							<Icon name="chart" size="sm" />
@@ -526,7 +577,7 @@ onBeforeUnmount(() => {
 						<div class="relative" data-user-menu>
 						<button
 							@click="toggleUserMenu"
-							class="topbar-user-button flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-gray-100"
+							class="topbar-user-button flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-3"
 							aria-haspopup="menu"
 							:aria-expanded="userMenuOpen"
 						>
@@ -534,10 +585,10 @@ onBeforeUnmount(() => {
 									{{ currentUser.username.charAt(0).toUpperCase() }}
 								</div>
 								<div class="hidden sm:block text-left">
-									<p class="text-sm font-medium text-gray-700">{{ currentUser.username }}</p>
-									<p class="text-xs text-gray-500">{{ currentUser.role }}</p>
+									<p class="text-sm font-medium text-ink-2">{{ currentUser.username }}</p>
+									<p class="text-xs text-ink-3">{{ currentUser.role }}</p>
 								</div>
-								<Icon name="chevronDown" size="sm" class="text-gray-400" />
+								<Icon name="chevronDown" size="sm" class="text-ink-3" />
 							</button>
 
 							<!-- Dropdown -->
@@ -546,15 +597,15 @@ onBeforeUnmount(() => {
 									v-if="userMenuOpen"
 									class="dropdown user-dropdown right-0 mt-2 w-56"
 								>
-									<div class="border-b border-gray-100 px-4 py-3 flex items-center">
+									<div class="border-b border-line-soft px-4 py-3 flex items-center">
 										<div class="flex-1 min-w-0">
-											<p class="text-sm font-medium text-gray-800 truncate">{{ currentUser.username }}</p>
-											<p class="text-xs text-gray-500 truncate">{{ authStore.tenant?.name }}</p>
+											<p class="text-sm font-medium text-ink truncate">{{ currentUser.username }}</p>
+											<p class="text-xs text-ink-3 truncate">{{ authStore.tenant?.name }}</p>
 										</div>
 										<router-link
 											v-if="authStore.isOwner"
 											to="/tenant/organization"
-											class="ml-2 rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-500 hover:border-primary-300 hover:text-primary-500 transition-colors"
+											class="ml-2 rounded-lg border border-line px-2 py-1 text-xs text-ink-3 hover:border-primary-300 hover:text-primary-500 transition-colors"
 											@click.stop="closeUserMenu"
 										>
 											设置
@@ -565,7 +616,7 @@ onBeforeUnmount(() => {
 										class="dropdown-item"
 										@click="closeUserMenu"
 									>
-										<Icon name="user" size="sm" class="text-gray-400" />
+										<Icon name="user" size="sm" class="text-ink-3" />
 										个人设置
 									</router-link>
 									<button
@@ -603,21 +654,21 @@ onBeforeUnmount(() => {
 	<Teleport to="body">
 		<Transition name="fade">
 			<div v-if="announceDetailItem" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" @click.self="closeAnnouncementDetail">
-				<div class="w-full max-w-3xl flex min-h-[24rem] flex-col rounded-2xl bg-white shadow-2xl border border-gray-200 animate-scale-in" @click.stop>
-					<div class="flex items-start gap-3 px-6 py-4 border-b border-gray-100">
+				<div class="w-full max-w-3xl flex min-h-[24rem] flex-col rounded-2xl bg-surface shadow-2xl border border-line animate-scale-in" @click.stop>
+					<div class="flex items-start gap-3 px-6 py-4 border-b border-line-soft">
 						<div class="flex-1 min-w-0">
-							<h3 class="text-lg font-semibold text-gray-900">{{ announceDetailItem.title }}</h3>
-							<p class="text-xs text-gray-500 mt-0.5">{{ announceDetailItem.created_at }}</p>
+							<h3 class="text-lg font-semibold text-ink">{{ announceDetailItem.title }}</h3>
+							<p class="text-xs text-ink-3 mt-0.5">{{ announceDetailItem.created_at }}</p>
 						</div>
-						<button @click="closeAnnouncementDetail" class="flex-shrink-0 rounded-lg p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors" aria-label="关闭公告">
+						<button @click="closeAnnouncementDetail" class="flex-shrink-0 rounded-lg p-1 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" aria-label="关闭公告">
 								<Icon name="x" size="md" />
 							</button>
 					</div>
 					<!-- 内容区 flex-1 撑满弹窗最小高度，长内容超过 60vh 后内部滚动 -->
 					<div class="flex-1 min-h-0 px-6 py-5 max-h-[60vh] overflow-y-auto">
-						<div class="announcement-content prose prose-sm max-w-none text-gray-700" v-html="renderMarkdown(announceDetailItem.content)"></div>
+						<div class="announcement-content prose prose-sm max-w-none text-ink-2" v-html="renderMarkdown(announceDetailItem.content)"></div>
 					</div>
-					<div class="px-6 py-3 border-t border-gray-100 flex justify-end">
+					<div class="px-6 py-3 border-t border-line-soft flex justify-end">
 						<button @click="closeAnnouncementDetail" class="btn btn-secondary btn-sm">关闭</button>
 					</div>
 				</div>
@@ -650,7 +701,7 @@ onBeforeUnmount(() => {
 .docs-nav-entry-active {
 	transform: translateY(-1px);
 	border-color: rgba(20, 184, 166, 0.5);
-	background: #fff;
+	background: var(--color-surface);
 	box-shadow: 0 10px 26px rgba(13, 148, 136, 0.18), inset 0 1px 0 #fff;
 }
 
@@ -666,9 +717,80 @@ onBeforeUnmount(() => {
 	font-weight: 800;
 }
 
+/* 暗色：DOCS 徽章转半透明橙；文档胶囊转深玻璃 */
+body[data-theme='dark'] .docs-nav-badge {
+	border-color: rgba(234, 88, 12, 0.35);
+	background: rgba(234, 88, 12, 0.15);
+	color: #fb923c;
+}
+body[data-theme='dark'] .docs-nav-entry {
+	border-color: rgba(45, 212, 191, 0.3);
+	background: rgba(30, 41, 59, 0.6);
+	box-shadow: none;
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .docs-nav-entry:hover,
+body[data-theme='dark'] .docs-nav-entry-active {
+	border-color: rgba(45, 212, 191, 0.5);
+	background: rgba(30, 41, 59, 0.95);
+	box-shadow: none;
+}
+
 .user-dropdown {
-	background: #fff;
+	background: var(--color-surface);
 	backdrop-filter: none;
+}
+
+/* ============ 顶栏圆形图标按钮 / 胶囊：液态玻璃底 ============
+   原先是模板里的内联工具类（bg-white/65 border-white/80 等），
+   收拢成类便于暗色主题统一覆盖 */
+/* 顶栏玻璃底升一档：.glass 的 subtle 档在暗色下渲染成近纯黑，
+   和靛蓝卡片脱节；这里用标准玻璃档，明暗两态都与内容卡片同族 */
+.topbar-glass {
+	background: var(--glass-bg);
+}
+.topbar-icon-button,
+.topbar-wallet {
+	border: 1px solid rgba(255, 255, 255, 0.8);
+	background: rgba(255, 255, 255, 0.65);
+	box-shadow: 0 1px 2px rgba(35, 48, 68, 0.06);
+	transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.topbar-icon-button {
+	color: var(--color-ink-3);
+}
+.topbar-icon-button:hover {
+	transform: translateY(-2px);
+	background: var(--color-surface);
+	color: #0d9488;
+}
+.topbar-wallet {
+	color: #0d9488;
+}
+.topbar-wallet:hover {
+	transform: translateY(-2px);
+	background: var(--color-surface);
+}
+
+/* 暗色：深玻璃胶囊 */
+body[data-theme='dark'] .topbar-icon-button,
+body[data-theme='dark'] .topbar-wallet {
+	border-color: rgba(148, 163, 184, 0.16);
+	background: rgba(30, 41, 59, 0.6);
+	box-shadow: none;
+}
+body[data-theme='dark'] .topbar-icon-button {
+	color: var(--color-ink-4);
+}
+body[data-theme='dark'] .topbar-icon-button:hover {
+	background: rgba(30, 41, 59, 0.95);
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .topbar-wallet {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .topbar-wallet:hover {
+	background: rgba(30, 41, 59, 0.95);
 }
 
 .fade-enter-active,

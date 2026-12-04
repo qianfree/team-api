@@ -128,7 +128,7 @@ onMounted(() => {
 				:class="
 					isActive(item)
 						? 'border-primary-500 bg-primary-50 text-primary-700'
-						: 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-600'
+						: 'border-line bg-surface text-ink-2 hover:border-primary-300 hover:text-primary-600'
 				"
 				@click="pick(item)"
 			>
@@ -140,7 +140,7 @@ onMounted(() => {
 				:class="
 					showCustom
 						? 'border-primary-500 bg-primary-50 text-primary-700'
-						: 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-600'
+						: 'border-line bg-surface text-ink-2 hover:border-primary-300 hover:text-primary-600'
 				"
 				@click="showCustom = !showCustom"
 			>
@@ -152,20 +152,20 @@ onMounted(() => {
 		<!-- 自定义范围：原生输入，移动端弹出系统全屏选择器，无溢出 -->
 		<div v-if="showCustom" class="space-y-2">
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-gray-500">开始</span>
+				<span class="mb-1 block text-xs text-ink-3">开始</span>
 				<input
 					v-model="customStart"
 					:type="type === 'daterange' ? 'date' : 'datetime-local'"
-					class="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+					class="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
 					@change="onCustomInput"
 				/>
 			</label>
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-gray-500">结束</span>
+				<span class="mb-1 block text-xs text-ink-3">结束</span>
 				<input
 					v-model="customEnd"
 					:type="type === 'daterange' ? 'date' : 'datetime-local'"
-					class="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+					class="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
 					@change="onCustomInput"
 				/>
 			</label>

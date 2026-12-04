@@ -146,7 +146,7 @@ const paramTableColumns = computed<DataTableColumns<ParamDef>>(() => [
 		title: '类型',
 		key: 'type',
 		width: 80,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, row.type),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.type),
 	},
 	{
 		title: '必填',
@@ -163,18 +163,18 @@ const paramTableColumns = computed<DataTableColumns<ParamDef>>(() => [
 		title: '默认值',
 		key: 'default',
 		width: 96,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, row.default || '—'),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.default || '—'),
 	},
 	{
 		title: '可选值',
 		key: 'values',
 		width: 140,
 		render: (row) => {
-			if (!row.values?.length) return h('span', { class: 'text-xs text-gray-400' }, '—')
+			if (!row.values?.length) return h('span', { class: 'text-xs text-ink-3' }, '—')
 			return h(
 				'div',
 				{ class: 'flex flex-wrap gap-1' },
-				row.values.map(v => h('span', { class: 'text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded' }, v))
+				row.values.map(v => h('span', { class: 'text-xs bg-surface-3 text-ink-2 px-1.5 py-0.5 rounded' }, v))
 			)
 		},
 	},
@@ -182,7 +182,7 @@ const paramTableColumns = computed<DataTableColumns<ParamDef>>(() => [
 		title: '说明',
 		key: 'description',
 		width: 240,
-		render: (row) => h('span', { class: 'text-xs text-gray-600' }, row.description),
+		render: (row) => h('span', { class: 'text-xs text-ink-2' }, row.description),
 	},
 ])
 </script>

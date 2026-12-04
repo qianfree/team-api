@@ -102,11 +102,11 @@ const columns = computed<DataTableColumns<InvitationItem>>(() => [
 		title: '已使用',
 		key: 'use_count',
 		width: 100,
-		render: (row) => h('span', { class: 'text-gray-600 text-sm' }, `${row.use_count} / ${row.max_uses === 0 ? '∞' : row.max_uses}`),
+		render: (row) => h('span', { class: 'text-ink-2 text-sm' }, `${row.use_count} / ${row.max_uses === 0 ? '∞' : row.max_uses}`),
 	},
-	{ title: '创建者', key: 'creator_name', width: 130, render: (row) => h('span', { class: 'text-gray-500' }, row.creator_name || '--') },
-	{ title: '过期时间', key: 'expires_at', width: 170, render: (row) => h('span', { class: 'text-gray-500 text-xs' }, row.expires_at || '永不过期') },
-	{ title: '创建时间', key: 'created_at', width: 170, render: (row) => h('span', { class: 'text-gray-500 text-xs' }, row.created_at) },
+	{ title: '创建者', key: 'creator_name', width: 130, render: (row) => h('span', { class: 'text-ink-3' }, row.creator_name || '--') },
+	{ title: '过期时间', key: 'expires_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.expires_at || '永不过期') },
+	{ title: '创建时间', key: 'created_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at) },
 	{
 		title: '操作',
 		key: 'actions',
@@ -151,7 +151,7 @@ onMounted(() => {
 				<div class="flex items-center gap-2 mb-1">
 					<button
 						@click="router.push('/tenant/members')"
-						class="btn btn-ghost btn-sm text-gray-500 hover:text-gray-700 -ml-2"
+						class="btn btn-ghost btn-sm text-ink-3 hover:text-ink-2 -ml-2"
 					>
 						<Icon name="chevronLeft" size="sm" />
 						成员管理

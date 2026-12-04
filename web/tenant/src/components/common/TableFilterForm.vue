@@ -342,7 +342,7 @@ const renderField = (field: FilterField) => {
 
             <!-- 导出按钮 -->
             <template v-if="showExport">
-              <span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true"></span>
+              <span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true"></span>
               <n-dropdown
                 trigger="click"
                 :options="exportDropdownOptions"

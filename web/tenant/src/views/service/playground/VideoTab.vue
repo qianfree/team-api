@@ -544,37 +544,37 @@ onUnmounted(() => {
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-3">
+					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="film" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-gray-900">视频生成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">视频生成参数</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">模型</label>
-								<span class="text-[11px] text-gray-400">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">模型</label>
+								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" />
 						</div>
 
 						<!-- 输出规格 -->
-						<div class="space-y-4 border-t border-gray-100 pt-4">
+						<div class="space-y-4 border-t border-line-soft pt-4">
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-gray-500">分辨率</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">分辨率</label>
 								<BaseSelect v-model="resolution" :options="resolutionOptions" />
-								<p class="mt-1 text-[11px] text-gray-400">档位经 size 字段透传，各模型支持范围以实际报错为准</p>
+								<p class="mt-1 text-[11px] text-ink-3">档位经 size 字段透传，各模型支持范围以实际报错为准</p>
 							</div>
 
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-gray-500">屏幕比例</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">屏幕比例</label>
 								<BaseSelect v-model="aspectRatio" :options="aspectRatioOptions" />
 							</div>
 
 							<div>
 								<div class="mb-2 flex items-center justify-between">
-									<label class="text-xs font-semibold text-gray-500">时长</label>
+									<label class="text-xs font-semibold text-ink-3">时长</label>
 									<span class="rounded-md bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary-600">
 										{{ duration }} 秒
 									</span>
@@ -590,10 +590,10 @@ onUnmounted(() => {
 			<!-- Right: 生成记录 + 输入（对话式：提示词发送后入列，等待动画与成品都在配对的气泡里） -->
 			<div class="h-[62vh] min-h-[420px] lg:h-auto lg:min-h-0">
 				<div class="card flex h-full flex-col overflow-hidden">
-					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-3">
+					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="film" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-gray-900">生成记录</h3>
+							<h3 class="text-sm font-semibold text-ink">生成记录</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -605,10 +605,10 @@ onUnmounted(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="film" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-gray-900">开始生成</h3>
-							<p class="mt-1.5 max-w-sm text-sm text-gray-500">
+							<h3 class="text-lg font-semibold text-ink">开始生成</h3>
+							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-gray-700">{{ selectedModelName }}</span>，在下方输入提示词后点击「生成视频」
+									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，在下方输入提示词后点击「生成视频」
 								</template>
 								<template v-else>请先在左侧选择一个视频模型</template>
 							</p>
@@ -629,11 +629,11 @@ onUnmounted(() => {
 											<div
 												v-for="p in msg.previews"
 												:key="p.name"
-												class="overflow-hidden rounded-xl border border-primary-200 bg-white"
+												class="overflow-hidden rounded-xl border border-primary-200 bg-surface"
 												:title="p.name"
 											>
 												<img v-if="p.kind === 'image'" :src="p.url" class="h-20 w-20 object-cover" alt="" />
-												<div v-else class="flex h-20 w-20 flex-col items-center justify-center gap-1 text-gray-500">
+												<div v-else class="flex h-20 w-20 flex-col items-center justify-center gap-1 text-ink-3">
 													<Icon :name="p.kind === 'audio' ? 'musicalNote' : 'film'" size="md" />
 													<span class="text-[11px]">{{ p.name }}</span>
 												</div>
@@ -697,7 +697,7 @@ onUnmounted(() => {
 											</div>
 											<p v-if="msg.task.error" class="mt-2 break-all text-sm text-red-600">{{ msg.task.error }}</p>
 											<button
-												class="mt-3 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+												class="mt-3 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-surface px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
 												:disabled="busy"
 												@click="regenerate(msg)"
 											>
@@ -718,7 +718,7 @@ onUnmounted(() => {
 										</div>
 
 										<!-- 任务详情：参数快照 + 实际用量 -->
-										<div v-if="msg.task?.id" class="space-y-1 text-xs text-gray-400">
+										<div v-if="msg.task?.id" class="space-y-1 text-xs text-ink-3">
 											<div class="flex items-center justify-between gap-3">
 												<span class="min-w-0 truncate">任务 {{ msg.task.id }}</span>
 												<span class="shrink-0">{{ msg.spec.resolution }} · {{ msg.spec.aspectRatio }} · {{ msg.spec.duration }}s</span>
@@ -735,7 +735,7 @@ onUnmounted(() => {
 					</div>
 
 					<!-- 输入区：参考素材片 + 提示词 + 操作行整合进同一个圆角盒子（与对话 Tab 同构） -->
-					<div class="shrink-0 border-t border-gray-100 p-3 lg:p-4">
+					<div class="shrink-0 border-t border-line-soft p-3 lg:p-4">
 						<div
 							class="input-shell"
 							:class="{ 'input-shell-dragging': dragging }"
@@ -788,12 +788,12 @@ onUnmounted(() => {
 										<Icon name="x" size="xs" />
 										清空素材
 									</button>
-									<span class="ml-1 hidden truncate text-[11px] text-gray-400 sm:inline">
+									<span class="ml-1 hidden truncate text-[11px] text-ink-3 sm:inline">
 										Enter 生成 · Shift + Enter 换行<template v-if="attachmentList.length"> · 素材 {{ formatBytes(attachmentBytes) }}</template>
 									</span>
 								</div>
 								<div class="flex shrink-0 items-center gap-2">
-									<button v-if="messages.length" class="btn btn-ghost btn-sm text-gray-500" :disabled="busy" @click="clearHistory">
+									<button v-if="messages.length" class="btn btn-ghost btn-sm text-ink-3" :disabled="busy" @click="clearHistory">
 										<Icon name="refresh" size="xs" />
 										清空对话
 									</button>
@@ -818,7 +818,7 @@ onUnmounted(() => {
 	width: min(100%, 26rem);
 	max-height: min(56vh, 30rem);
 	border-radius: 0.75rem;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--color-line);
 	background: #000;
 }
 
@@ -830,7 +830,7 @@ onUnmounted(() => {
 	padding: 0.25rem 0.5rem;
 	border-radius: 0.5rem;
 	font-size: 11px;
-	color: #6b7280;
+	color: var(--color-ink-3);
 	transition: color 150ms ease, background-color 150ms ease;
 }
 .msg-action:hover {

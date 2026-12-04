@@ -210,21 +210,21 @@ function finish() {
 					<div class="flex items-center gap-2" :aria-current="step === s.n ? 'step' : undefined">
 						<div
 							class="h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors"
-							:class="step >= s.n ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-400'"
+							:class="step >= s.n ? 'bg-primary-500 text-white' : 'bg-surface-3 text-ink-3'"
 							aria-hidden="true"
 						>
 							{{ step > s.n ? '✓' : s.n }}
 						</div>
-						<span class="text-sm" :class="step >= s.n ? 'text-gray-900 font-medium' : 'text-gray-400'">{{ s.label }}</span>
+						<span class="text-sm" :class="step >= s.n ? 'text-ink font-medium' : 'text-ink-3'">{{ s.label }}</span>
 					</div>
-					<div v-if="i < steps.length - 1" class="flex-1 h-px mx-3" :class="step > s.n ? 'bg-primary-400' : 'bg-gray-200'" />
+					<div v-if="i < steps.length - 1" class="flex-1 h-px mx-3" :class="step > s.n ? 'bg-primary-400' : 'bg-surface-3'" />
 				</template>
 			</div>
 
 			<!-- 步骤 1：扫码绑定 -->
 			<div v-if="step === 1" :ref="setStepEl" tabindex="-1" role="group" aria-label="步骤 1：扫码绑定" class="flex flex-col sm:flex-row gap-5 outline-none">
 				<div class="flex flex-col items-center gap-2 flex-shrink-0 mx-auto">
-					<div class="relative h-[200px] w-[200px] rounded-xl border border-gray-200 bg-white overflow-hidden flex items-center justify-center">
+					<div class="relative h-[200px] w-[200px] rounded-xl border border-line bg-surface overflow-hidden flex items-center justify-center">
 						<div v-if="setupLoading" class="spinner text-primary-500"></div>
 						<img v-else-if="qrDataUrl" :src="qrDataUrl" alt="TOTP 绑定二维码，无法扫码时请改用旁边的密钥手动添加" class="h-[184px] w-[184px]" />
 						<div
@@ -232,22 +232,22 @@ function finish() {
 							role="status"
 							class="absolute inset-0 bg-white/95 flex flex-col items-center justify-center gap-2"
 						>
-							<p class="text-sm text-gray-500">二维码已过期</p>
+							<p class="text-sm text-ink-3">二维码已过期</p>
 							<button class="btn btn-primary btn-sm" :disabled="setupLoading" @click="fetchSetup">重新生成密钥</button>
 						</div>
 					</div>
-					<p class="text-xs text-gray-400">密钥有效期剩余 {{ countdownText }}</p>
+					<p class="text-xs text-ink-3">密钥有效期剩余 {{ countdownText }}</p>
 				</div>
 				<div class="flex-1 min-w-0">
-					<p class="text-sm leading-relaxed text-gray-600 mb-3">
-						使用 <span class="font-medium text-gray-900">阿里云 App（虚拟MFA）</span>、Google Authenticator 等
+					<p class="text-sm leading-relaxed text-ink-2 mb-3">
+						使用 <span class="font-medium text-ink">阿里云 App（虚拟MFA）</span>、Google Authenticator 等
 						TOTP 验证器扫描左侧二维码；无法扫码时可手动输入下方密钥。
 					</p>
-					<div class="flex items-center gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-200 mb-3">
-						<code class="flex-1 text-xs break-all font-mono text-gray-800 select-all">{{ secret }}</code>
+					<div class="flex items-center gap-2 p-2.5 rounded-lg bg-surface-2 border border-line mb-3">
+						<code class="flex-1 text-xs break-all font-mono text-ink select-all">{{ secret }}</code>
 						<button class="btn btn-secondary btn-sm whitespace-nowrap" @click="copySecret">复制</button>
 					</div>
-					<p class="text-xs text-gray-400">绑定后，登录时需输入验证器上显示的 6 位动态码。</p>
+					<p class="text-xs text-ink-3">绑定后，登录时需输入验证器上显示的 6 位动态码。</p>
 				</div>
 			</div>
 

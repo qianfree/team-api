@@ -40,3 +40,33 @@ export const themeOverrides: GlobalThemeOverrides = {
 		borderRadius: '10px',
 	},
 }
+
+/**
+ * 暗色专属覆盖：naive-ui darkTheme 自带的面板/表头是中性黑（#18181c 系），
+ * 与页面深空靛蓝暗色（main.css 的 --color-surface / --color-line）不搭，
+ * 暗色模式下把卡片、弹层、表格统一对齐到靛蓝面板色。
+ * 亮色模式继续用 themeOverrides，不受这里影响。
+ */
+export const darkThemeOverrides: GlobalThemeOverrides = {
+	...themeOverrides,
+	common: {
+		...themeOverrides.common,
+		cardColor: '#0e1223',
+		modalColor: '#0e1223',
+		popoverColor: '#141a2e',
+		tableColor: 'rgba(255, 255, 255, 0.02)',
+		tableHeaderColor: 'rgba(148, 163, 184, 0.07)',
+	},
+	Card: {
+		...themeOverrides.Card,
+		color: '#0e1223',
+	},
+	DataTable: {
+		thColor: 'rgba(148, 163, 184, 0.07)',
+		tdColor: 'rgba(255, 255, 255, 0.02)',
+		tdColorHover: 'rgba(148, 163, 184, 0.07)',
+		borderColor: '#232b47',
+		thTextColor: '#cbd5e1',
+		tdTextColor: '#cbd5e1',
+	},
+}

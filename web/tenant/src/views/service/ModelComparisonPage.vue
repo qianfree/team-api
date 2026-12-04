@@ -137,7 +137,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 		width: 160,
 		render: (row) =>
 			h('div', { class: 'flex items-center gap-2' }, [
-				h('span', { class: 'font-medium text-gray-900 text-sm' }, row.model_name),
+				h('span', { class: 'font-medium text-ink text-sm' }, row.model_name),
 				row.is_recommended ? h('span', { class: 'badge badge-success text-xs' }, '推荐') : undefined,
 			]),
 	},
@@ -214,7 +214,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 		render: (row) =>
 			h(
 				'span',
-				{ class: 'text-xs text-gray-500' },
+				{ class: 'text-xs text-ink-3' },
 				row.requests > 0 ? (row.input_tokens + row.output_tokens).toLocaleString() : '-'
 			),
 	},
@@ -229,7 +229,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 						{ class: ['badge', row.score >= 70 ? 'badge-success' : row.score >= 40 ? 'badge-warning' : 'badge-gray'] },
 						row.score.toFixed(0)
 				  )
-				: h('span', { class: 'text-gray-300' }, '-'),
+				: h('span', { class: 'text-ink-weak' }, '-'),
 	},
 ])
 </script>
@@ -244,8 +244,8 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 		<!-- Model Selection -->
 		<div class="card mb-6">
 			<div class="card-header">
-				<h3 class="text-sm font-semibold text-gray-900">选择模型</h3>
-				<span class="text-xs text-gray-400">已选 {{ selectedModels.length }} / 4</span>
+				<h3 class="text-sm font-semibold text-ink">选择模型</h3>
+				<span class="text-xs text-ink-3">已选 {{ selectedModels.length }} / 4</span>
 			</div>
 			<div class="card-body">
 				<div class="flex flex-wrap gap-2 mb-4">
@@ -256,14 +256,14 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 						class="badge border transition-all cursor-pointer text-sm px-3 py-1.5"
 						:class="selectedModels.includes(m.model_id)
 							? 'bg-primary-50 text-primary-700 border-primary-300 shadow-sm'
-							: 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'"
+							: 'bg-surface text-ink-2 border-line hover:border-line-strong'"
 					>
 						{{ m.model_name || m.model_id }}
 					</button>
 				</div>
 				<div class="flex items-center gap-4">
 					<div class="flex items-center gap-2">
-						<span class="text-sm text-gray-500">时间范围</span>
+						<span class="text-sm text-ink-3">时间范围</span>
 						<div class="tabs !inline-flex">
 							<button
 								v-for="d in dayOptions"
@@ -325,7 +325,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			<!-- Comparison Table -->
 			<div class="card mb-6">
 				<div class="card-header">
-					<h3 class="text-sm font-semibold text-gray-900">详细对比</h3>
+					<h3 class="text-sm font-semibold text-ink">详细对比</h3>
 				</div>
 				<div class="table-container">
 					<ResponsiveDataTable
@@ -340,7 +340,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					>
 						<template #empty>
 							<div class="empty-state">
-								<p class="text-sm text-gray-500">暂无对比数据</p>
+								<p class="text-sm text-ink-3">暂无对比数据</p>
 							</div>
 						</template>
 					</ResponsiveDataTable>
@@ -350,8 +350,8 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			<!-- Trend Chart (CSS bars) -->
 			<div v-if="chartDays.length > 0" class="card">
 				<div class="card-header">
-					<h3 class="text-sm font-semibold text-gray-900">费用趋势</h3>
-					<span class="text-xs text-gray-400">最近 {{ chartDays.length }} 天</span>
+					<h3 class="text-sm font-semibold text-ink">费用趋势</h3>
+					<span class="text-xs text-ink-3">最近 {{ chartDays.length }} 天</span>
 				</div>
 				<div class="card-body">
 					<div class="flex items-end gap-1 h-40">
@@ -368,14 +368,14 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 									></div>
 								</template>
 							</div>
-							<span class="text-xs text-gray-400 truncate w-full text-center">{{ day.date.slice(5) }}</span>
+							<span class="text-xs text-ink-3 truncate w-full text-center">{{ day.date.slice(5) }}</span>
 						</div>
 					</div>
 					<!-- Legend -->
 					<div class="flex gap-4 mt-3 justify-center">
 						<div v-for="(model, mi) in selectedModels" :key="model" class="flex items-center gap-1.5">
 							<div class="w-3 h-3 rounded-sm" :style="{ backgroundColor: modelColor(mi) }"></div>
-							<span class="text-xs text-gray-600">{{ model }}</span>
+							<span class="text-xs text-ink-2">{{ model }}</span>
 						</div>
 					</div>
 				</div>

@@ -109,13 +109,13 @@ function goToDetail(item: any) {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<any>>(() => [
-	{ title: '项目名称', key: 'name', width: 160, render: (row) => h('span', { class: 'font-medium text-gray-900' }, row.name) },
+	{ title: '项目名称', key: 'name', width: 160, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
 	{
 		title: '描述',
 		key: 'description',
 		width: 240,
 		render: (row) =>
-			h('span', { class: 'text-gray-500 max-w-[200px] truncate block' }, row.description || '-'),
+			h('span', { class: 'text-ink-3 max-w-[200px] truncate block' }, row.description || '-'),
 	},
 	{
 		title: '状态',
@@ -134,7 +134,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		title: '创建时间',
 		key: 'created_at',
 		width: 170,
-		render: (row) => h('span', { class: 'text-xs text-gray-400' }, row.created_at?.substring(0, 16)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at?.substring(0, 16)),
 	},
 	{
 		title: '操作',

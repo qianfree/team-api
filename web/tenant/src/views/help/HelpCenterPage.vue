@@ -230,11 +230,11 @@ onMounted(fetchCategories)
 					placeholder="搜索帮助文章..."
 					@keydown.enter="handleSearch"
 				>
-					<template #prefix><Icon name="search" size="sm" class="text-gray-400" /></template>
+					<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
 					<template #suffix>
 						<button
 							v-if="searchQuery"
-							class="text-gray-400 hover:text-gray-600 transition-colors"
+							class="text-ink-3 hover:text-ink-2 transition-colors"
 							aria-label="清空搜索"
 							@click="clearSearch"
 						>
@@ -252,7 +252,7 @@ onMounted(fetchCategories)
 					'flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors',
 					!activeCategorySlug && !isSearchMode
 						? 'bg-primary-500 text-white'
-						: 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+						: 'bg-surface-3 text-ink-2 hover:bg-surface-3'
 				]"
 				@click="goBackToLanding"
 			>
@@ -264,7 +264,7 @@ onMounted(fetchCategories)
 						'flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5',
 						activeCategorySlug === cat.slug && !isSearchMode
 							? 'bg-primary-500 text-white'
-							: 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+							: 'bg-surface-3 text-ink-2 hover:bg-surface-3'
 					]"
 					@click="fetchArticles(cat.slug)"
 				>
@@ -278,7 +278,7 @@ onMounted(fetchCategories)
 						'flex-shrink-0 px-2.5 py-1.5 rounded-full text-xs transition-colors flex items-center gap-1 border',
 						activeCategorySlug === child.slug && !isSearchMode
 							? 'bg-primary-500 text-white border-primary-500'
-							: 'bg-white border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600'
+							: 'bg-surface border-line text-ink-3 hover:border-primary-300 hover:text-primary-600'
 					]"
 					@click="fetchArticles(child.slug)"
 				>
@@ -296,8 +296,8 @@ onMounted(fetchCategories)
 			<!-- Desktop Sidebar -->
 			<div class="hidden lg:block lg:col-span-1">
 				<div class="card sticky top-6">
-					<div class="px-4 py-3 border-b border-gray-100">
-						<h3 class="text-sm font-semibold text-gray-700">帮助分类</h3>
+					<div class="px-4 py-3 border-b border-line-soft">
+						<h3 class="text-sm font-semibold text-ink-2">帮助分类</h3>
 					</div>
 					<nav class="p-2 space-y-0.5">
 						<button
@@ -305,7 +305,7 @@ onMounted(fetchCategories)
 								'w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center gap-2',
 								!activeCategorySlug && !isSearchMode
 									? 'bg-primary-50 text-primary-700 font-medium'
-									: 'text-gray-600 hover:bg-gray-50'
+									: 'text-ink-2 hover:bg-surface-2'
 							]"
 							@click="goBackToLanding"
 						>
@@ -318,35 +318,35 @@ onMounted(fetchCategories)
 								:class="[
 									'w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center gap-2.5',
 									activeCategorySlug === cat.slug && !isSearchMode
-										? 'bg-gray-50 font-medium text-gray-900'
-										: 'text-gray-600 hover:bg-gray-50'
+										? 'bg-surface-2 font-medium text-ink'
+										: 'text-ink-2 hover:bg-surface-2'
 								]"
 								@click="fetchArticles(cat.slug)"
 							>
 								<span class="w-2 h-2 rounded-full flex-shrink-0" :class="catColor(idx).dot" />
 								<span class="flex-1 truncate">{{ cat.name }}</span>
-								<span class="text-xs text-gray-400 tabular-nums">{{ cat.article_count }}</span>
+								<span class="text-xs text-ink-3 tabular-nums">{{ cat.article_count }}</span>
 							</button>
-							<div v-if="cat.children?.length" class="ml-4 pl-3 border-l border-gray-100 space-y-0.5 py-0.5">
+							<div v-if="cat.children?.length" class="ml-4 pl-3 border-l border-line-soft space-y-0.5 py-0.5">
 								<button
 									v-for="child in cat.children"
 									:key="child.id"
 									:class="[
 										'w-full text-left px-3 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between',
 										activeCategorySlug === child.slug && !isSearchMode
-											? 'bg-gray-50 font-medium text-gray-900'
-											: 'text-gray-500 hover:bg-gray-50'
+											? 'bg-surface-2 font-medium text-ink'
+											: 'text-ink-3 hover:bg-surface-2'
 									]"
 									@click="fetchArticles(child.slug)"
 								>
 									<span class="truncate">{{ child.name }}</span>
-									<span class="text-xs text-gray-400 tabular-nums ml-2">{{ child.article_count }}</span>
+									<span class="text-xs text-ink-3 tabular-nums ml-2">{{ child.article_count }}</span>
 								</button>
 							</div>
 						</template>
 					</nav>
 					<div v-if="!categories.length && !loading" class="px-4 py-6 text-center">
-						<p class="text-xs text-gray-400">暂无分类</p>
+						<p class="text-xs text-ink-3">暂无分类</p>
 					</div>
 				</div>
 			</div>
@@ -356,13 +356,13 @@ onMounted(fetchCategories)
 				<!-- Loading -->
 				<div v-if="articlesLoading || articleLoading" class="card p-12 text-center">
 					<div class="spinner mx-auto mb-3" />
-					<p class="text-sm text-gray-500">加载中...</p>
+					<p class="text-sm text-ink-3">加载中...</p>
 				</div>
 
 				<!-- Article Detail View -->
 				<template v-else-if="articleDetail">
 					<div class="card">
-						<div class="px-6 py-3 border-b border-gray-100 flex items-center gap-2 text-sm">
+						<div class="px-6 py-3 border-b border-line-soft flex items-center gap-2 text-sm">
 							<button
 								class="text-primary-600 hover:text-primary-700 transition-colors flex items-center gap-1"
 								@click="goBackToList"
@@ -370,12 +370,12 @@ onMounted(fetchCategories)
 								<Icon name="arrowLeft" size="xs" />
 								{{ isSearchMode ? '搜索结果' : activeCategoryName }}
 							</button>
-							<Icon name="chevronRight" size="xs" class="text-gray-300" />
-							<span class="text-gray-500 truncate">{{ articleDetail.title }}</span>
+							<Icon name="chevronRight" size="xs" class="text-ink-weak" />
+							<span class="text-ink-3 truncate">{{ articleDetail.title }}</span>
 						</div>
 						<div class="px-6 py-6">
-							<h1 class="text-xl font-bold text-gray-900 mb-3">{{ articleDetail.title }}</h1>
-							<div class="flex items-center gap-4 text-xs text-gray-400 mb-6 pb-6 border-b border-gray-100">
+							<h1 class="text-xl font-bold text-ink mb-3">{{ articleDetail.title }}</h1>
+							<div class="flex items-center gap-4 text-xs text-ink-3 mb-6 pb-6 border-b border-line-soft">
 								<span class="flex items-center gap-1">
 									<Icon name="eye" size="xs" />
 									{{ articleDetail.view_count }} 次浏览
@@ -400,7 +400,7 @@ onMounted(fetchCategories)
 					<!-- 分类加载中先显示骨架，避免闪现"暂无帮助文档"空态 -->
 					<div v-if="loading" class="card p-12 text-center">
 						<div class="spinner mx-auto mb-3" />
-						<p class="text-sm text-gray-500">加载中...</p>
+						<p class="text-sm text-ink-3">加载中...</p>
 					</div>
 					<div v-else-if="categories.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div
@@ -416,11 +416,11 @@ onMounted(fetchCategories)
 								<Icon :name="resolveIcon(cat.icon, idx)" size="md" :class="catColor(idx).text" />
 							</div>
 							<div class="flex-1 min-w-0">
-								<h3 class="text-sm font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">
+								<h3 class="text-sm font-semibold text-ink group-hover:text-primary-600 transition-colors">
 									{{ cat.name }}
 								</h3>
-								<p v-if="cat.description" class="text-xs text-gray-500 mt-1 line-clamp-2">{{ cat.description }}</p>
-								<div class="flex items-center gap-1 mt-2 text-xs text-gray-400">
+								<p v-if="cat.description" class="text-xs text-ink-3 mt-1 line-clamp-2">{{ cat.description }}</p>
+								<div class="flex items-center gap-1 mt-2 text-xs text-ink-3">
 									<Icon name="document" size="xs" />
 									{{ cat.article_count }} 篇文章
 								</div>
@@ -429,7 +429,7 @@ onMounted(fetchCategories)
 									<button
 										v-for="child in cat.children"
 										:key="child.id"
-										class="px-2 py-0.5 rounded-full text-xs text-gray-500 bg-gray-50 border border-gray-200 hover:border-primary-300 hover:text-primary-600 transition-colors"
+										class="px-2 py-0.5 rounded-full text-xs text-ink-3 bg-surface-2 border border-line hover:border-primary-300 hover:text-primary-600 transition-colors"
 										@click.stop="fetchArticles(child.slug)"
 									>
 										{{ child.name }} · {{ child.article_count }}
@@ -439,20 +439,20 @@ onMounted(fetchCategories)
 						</div>
 					</div>
 					<div v-else class="card p-12 text-center">
-						<Icon name="bookOpen" size="xl" class="mx-auto mb-4 text-gray-300" />
-						<p class="text-gray-500">暂无帮助文档</p>
+						<Icon name="bookOpen" size="xl" class="mx-auto mb-4 text-ink-weak" />
+						<p class="text-ink-3">暂无帮助文档</p>
 					</div>
 				</template>
 
 				<!-- Article List View -->
 				<template v-else-if="articles.length > 0">
-					<div v-if="isSearchMode" class="flex items-center gap-2 text-sm text-gray-500 mb-4">
-						<Icon name="search" size="sm" class="text-gray-400" />
-						搜索 "{{ searchQuery }}" 找到 <span class="font-medium text-gray-700">{{ listTotal }}</span> 条结果
+					<div v-if="isSearchMode" class="flex items-center gap-2 text-sm text-ink-3 mb-4">
+						<Icon name="search" size="sm" class="text-ink-3" />
+						搜索 "{{ searchQuery }}" 找到 <span class="font-medium text-ink-2">{{ listTotal }}</span> 条结果
 					</div>
-					<div v-else-if="activeCategorySlug" class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+					<div v-else-if="activeCategorySlug" class="flex items-center gap-2 text-sm text-ink-3 mb-4">
 						<span class="w-2 h-2 rounded-full" :class="catColor(activeColorIndex).dot" />
-						<span class="font-medium text-gray-700">{{ activeCategoryName }}</span>
+						<span class="font-medium text-ink-2">{{ activeCategoryName }}</span>
 					</div>
 					<div class="space-y-2">
 						<div
@@ -464,16 +464,16 @@ onMounted(fetchCategories)
 							<div class="px-5 py-4">
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex-1 min-w-0">
-										<h3 class="text-sm font-medium text-gray-900 group-hover:text-primary-600 transition-colors">
+										<h3 class="text-sm font-medium text-ink group-hover:text-primary-600 transition-colors">
 											{{ article.title }}
 										</h3>
-										<p v-if="article.summary" class="text-xs text-gray-500 mt-1.5 line-clamp-2">
+										<p v-if="article.summary" class="text-xs text-ink-3 mt-1.5 line-clamp-2">
 											{{ article.summary }}
 										</p>
 									</div>
-									<Icon name="chevronRight" size="sm" class="text-gray-300 group-hover:text-primary-400 transition-colors mt-0.5 flex-shrink-0" />
+									<Icon name="chevronRight" size="sm" class="text-ink-weak group-hover:text-primary-400 transition-colors mt-0.5 flex-shrink-0" />
 								</div>
-								<div class="flex items-center gap-3 mt-2.5 text-xs text-gray-400">
+								<div class="flex items-center gap-3 mt-2.5 text-xs text-ink-3">
 									<span class="flex items-center gap-1">
 										<Icon name="eye" size="xs" />
 										{{ article.view_count }}
@@ -489,14 +489,14 @@ onMounted(fetchCategories)
 
 				<!-- Empty search results -->
 				<div v-else-if="isSearchMode" class="card p-12 text-center">
-					<Icon name="search" size="xl" class="mx-auto mb-4 text-gray-300" />
-					<p class="text-gray-500">未找到相关文章，请尝试其他关键词</p>
+					<Icon name="search" size="xl" class="mx-auto mb-4 text-ink-weak" />
+					<p class="text-ink-3">未找到相关文章，请尝试其他关键词</p>
 				</div>
 
 				<!-- Empty category -->
 				<div v-else class="card p-12 text-center">
-					<Icon name="document" size="xl" class="mx-auto mb-4 text-gray-300" />
-					<p class="text-gray-500">该分类下暂无文章</p>
+					<Icon name="document" size="xl" class="mx-auto mb-4 text-ink-weak" />
+					<p class="text-ink-3">该分类下暂无文章</p>
 				</div>
 			</div>
 		</div>

@@ -17,8 +17,11 @@ import {
 import Icon from '@/components/common/Icon.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { formatNumber } from '@/utils/renderUtils'
+import { useThemeStore } from '@/stores/theme'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
+
+const themeStore = useThemeStore()
 
 const props = withDefaults(defineProps<{
 	data?: Array<{
@@ -112,7 +115,7 @@ const chartData = computed<ChartData<'line'>>(() => {
 				tension: 0.42,
 				pointRadius: 2.5,
 				pointHoverRadius: 5,
-				pointBackgroundColor: '#ffffff',
+				pointBackgroundColor: themeStore.isDark ? '#1e293b' : '#ffffff',
 				pointBorderColor: cfg.color,
 				pointBorderWidth: 2,
 				borderWidth: 2.25,
@@ -171,18 +174,18 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 	<div class="card card-prominent p-5 sm:p-6">
 		<div class="mb-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 			<div>
-				<h2 class="text-base font-semibold text-slate-900">{{ title }}</h2>
-				<p class="mt-0.5 text-xs text-slate-400">{{ subtitle }}</p>
+				<h2 class="text-base font-semibold text-ink">{{ title }}</h2>
+				<p class="mt-0.5 text-xs text-ink-3">{{ subtitle }}</p>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
-				<div class="inline-flex w-fit items-center gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="切换度量">
+				<div class="inline-flex w-fit items-center gap-1 rounded-xl bg-surface-3 p-1" role="group" aria-label="切换度量">
 					<button
 						v-for="key in METRIC_ORDER"
 						:key="key"
 						type="button"
 						class="rounded-lg px-3 py-1.5 text-xs font-medium transition-all"
-						:class="metric === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'"
+						:class="metric === key ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink-2'"
 						:aria-pressed="metric === key"
 						@click="metric = key"
 					>
@@ -190,13 +193,13 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 					</button>
 				</div>
 
-				<div class="inline-flex w-fit items-center gap-1 rounded-xl border border-white/90 bg-white/60 p-1 shadow-sm" role="group" aria-label="切换时间范围">
+				<div class="inline-flex w-fit items-center gap-1 rounded-xl border border-line bg-surface/60 p-1 shadow-sm" role="group" aria-label="切换时间范围">
 					<button
 						v-for="option in [7, 30, 90]"
 						:key="option"
 						type="button"
 						class="rounded-lg px-3 py-1.5 text-xs font-medium transition-all"
-						:class="days === option ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'"
+						:class="days === option ? 'bg-surface text-primary-600 shadow-sm' : 'text-ink-3 hover:text-ink-2'"
 						:aria-pressed="days === option"
 						@click="emit('changeDays', option)"
 					>
@@ -210,11 +213,11 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 			<div class="spinner h-8 w-8 text-primary-500"></div>
 			<span class="sr-only">加载中</span>
 		</div>
-		<div v-else-if="data.length === 0" class="flex h-[300px] flex-col items-center justify-center text-slate-400" role="status">
-			<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-400">
+		<div v-else-if="data.length === 0" class="flex h-[300px] flex-col items-center justify-center text-ink-3" role="status">
+			<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-400">
 				<Icon name="chart" size="lg" />
 			</div>
-			<p class="mt-3 text-sm font-medium text-slate-500">暂无趋势数据</p>
+			<p class="mt-3 text-sm font-medium text-ink-3">暂无趋势数据</p>
 			<p class="mt-1 text-xs">完成 API 调用后即可查看趋势</p>
 		</div>
 		<div v-else class="h-[300px]" role="img" :aria-label="chartSummary">

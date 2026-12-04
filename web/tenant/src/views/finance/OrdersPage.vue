@@ -120,13 +120,13 @@ const columns = computed<DataTableColumns<any>>(() => [
     title: '订单号',
     key: 'order_no',
     width: 180,
-    render: (row) => h('span', { class: 'font-mono text-xs text-gray-600' }, row.order_no),
+    render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.order_no),
   },
   {
     title: '类型',
     key: 'order_type',
     width: 110,
-    render: (row) => h('span', { class: 'font-medium text-gray-900' }, orderTypeLabel[row.order_type] || row.order_type),
+    render: (row) => h('span', { class: 'font-medium text-ink' }, orderTypeLabel[row.order_type] || row.order_type),
   },
   {
     title: '金额',
@@ -138,7 +138,7 @@ const columns = computed<DataTableColumns<any>>(() => [
       if (!(Number(row.discount_amount) > 0)) return final
       return h('div', { class: 'leading-tight' }, [
         final,
-        h('div', { class: 'text-xs text-gray-400 line-through' }, formatMoney(row.amount, { currency: 'CNY', precision: 2 })),
+        h('div', { class: 'text-xs text-ink-3 line-through' }, formatMoney(row.amount, { currency: 'CNY', precision: 2 })),
       ])
     },
   },
@@ -152,7 +152,7 @@ const columns = computed<DataTableColumns<any>>(() => [
     title: '创建时间',
     key: 'created_at',
     width: 170,
-    render: (row) => h('span', { class: 'text-xs text-gray-500' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
+    render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
   },
   {
     title: '操作',
@@ -239,7 +239,7 @@ onMounted(() => {
       >
         <template #empty>
           <div class="empty-state">
-            <Icon name="document" size="xl" class="empty-state-icon text-gray-300" />
+            <Icon name="document" size="xl" class="empty-state-icon text-ink-weak" />
             <p class="empty-state-title">暂无订单</p>
             <p class="empty-state-description">您的订单记录将显示在这里</p>
           </div>
@@ -255,14 +255,14 @@ onMounted(() => {
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 0.75rem;
-  background: #f3f4f6;
+  background: var(--color-surface-3);
 }
 .tab {
   border-radius: 0.5rem;
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--color-ink-2);
   transition: all 0.15s;
   cursor: pointer;
   border: none;
@@ -270,7 +270,7 @@ onMounted(() => {
 }
 .tab-active {
   background: white;
-  color: #111827;
+  color: var(--color-ink);
   box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 

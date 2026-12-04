@@ -507,13 +507,13 @@ onUnmounted(() => {
 			<!-- Left: Parameters -->
 			<div class="flex lg:col-span-1 lg:min-h-0">
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center justify-between border-b border-gray-100 px-4 py-3">
+					<div class="flex shrink-0 items-center justify-between border-b border-line-soft px-4 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="cog" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-gray-900">参数配置</h3>
+							<h3 class="text-sm font-semibold text-ink">参数配置</h3>
 						</div>
 						<button
-							class="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-gray-400 transition-colors duration-150 hover:bg-gray-50 hover:text-primary-600"
+							class="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-3 transition-colors duration-150 hover:bg-surface-2 hover:text-primary-600"
 							title="恢复默认参数"
 							@click="resetParams"
 						>
@@ -526,22 +526,22 @@ onUnmounted(() => {
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">模型</label>
-								<span class="text-[11px] text-gray-400">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">模型</label>
+								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" />
 							<div v-if="isImageModel" class="mt-2 flex items-center gap-1.5">
 								<span class="badge badge-primary">图片模型</span>
-								<span class="text-xs text-gray-500">支持生成图片</span>
+								<span class="text-xs text-ink-3">支持生成图片</span>
 							</div>
 						</div>
 
 						<!-- 生成参数 -->
-						<div class="space-y-4 border-t border-gray-100 pt-4">
+						<div class="space-y-4 border-t border-line-soft pt-4">
 							<div>
 								<div class="mb-2 flex items-center justify-between">
-									<label class="text-xs font-semibold text-gray-500">Temperature</label>
-									<span class="text-[11px] text-gray-400">留空不发送</span>
+									<label class="text-xs font-semibold text-ink-3">Temperature</label>
+									<span class="text-[11px] text-ink-3">留空不发送</span>
 								</div>
 								<!-- 允许留空：null = 请求体不带 temperature，使用模型自身默认值（Claude 新系列等模型已不支持该参数） -->
 								<n-input-number
@@ -556,44 +556,44 @@ onUnmounted(() => {
 							</div>
 
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-gray-500">Max Tokens</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">Max Tokens</label>
 								<n-input-number v-model:value="params.maxTokens" :min="1" :max="128000" class="w-full" />
 							</div>
 						</div>
 
 						<!-- 系统提示词 -->
-						<div class="border-t border-gray-100 pt-4">
-							<label class="mb-2 block text-xs font-semibold text-gray-500">System Prompt</label>
+						<div class="border-t border-line-soft pt-4">
+							<label class="mb-2 block text-xs font-semibold text-ink-3">System Prompt</label>
 							<n-input v-model:value="params.systemPrompt" type="textarea" :rows="3" placeholder="设置系统提示词..." />
 						</div>
 
 						<!-- 开关 -->
-						<div class="space-y-3 border-t border-gray-100 pt-4">
+						<div class="space-y-3 border-t border-line-soft pt-4">
 							<div v-if="!isImageModel" class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
-									<p class="text-sm font-medium text-gray-700">深度思考</p>
-									<p class="mt-0.5 text-[11px] leading-relaxed text-gray-400">thinking 参数控制，仅部分模型支持</p>
+									<p class="text-sm font-medium text-ink-2">深度思考</p>
+									<p class="mt-0.5 text-[11px] leading-relaxed text-ink-3">thinking 参数控制，仅部分模型支持</p>
 								</div>
 								<n-switch v-model:value="params.thinking" size="small" class="shrink-0" />
 							</div>
 							<div class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
-									<p class="text-sm font-medium text-gray-700">流式响应</p>
-									<p class="mt-0.5 text-[11px] leading-relaxed text-gray-400">逐字返回，实时看到输出过程</p>
+									<p class="text-sm font-medium text-ink-2">流式响应</p>
+									<p class="mt-0.5 text-[11px] leading-relaxed text-ink-3">逐字返回，实时看到输出过程</p>
 								</div>
 								<n-switch v-model:value="params.stream" size="small" class="shrink-0" />
 							</div>
 						</div>
 
 						<!-- 图片模型专属参数 -->
-						<div v-if="isImageModel" class="space-y-4 border-t border-gray-100 pt-4">
-							<p class="text-xs font-semibold text-gray-500">图片参数</p>
+						<div v-if="isImageModel" class="space-y-4 border-t border-line-soft pt-4">
+							<p class="text-xs font-semibold text-ink-3">图片参数</p>
 							<div>
-								<label class="mb-2 block text-xs font-medium text-gray-500">宽高比</label>
+								<label class="mb-2 block text-xs font-medium text-ink-3">宽高比</label>
 								<BaseSelect v-model="imageConfig.aspectRatio" :options="aspectRatioSelectOptions" />
 							</div>
 							<div>
-								<label class="mb-2 block text-xs font-medium text-gray-500">分辨率</label>
+								<label class="mb-2 block text-xs font-medium text-ink-3">分辨率</label>
 								<BaseSelect v-model="imageConfig.imageSize" :options="imageSizeSelectOptions" />
 							</div>
 						</div>
@@ -611,10 +611,10 @@ onUnmounted(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="chat" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-gray-900">开始对话</h3>
-							<p class="mt-1.5 max-w-sm text-sm text-gray-500">
+							<h3 class="text-lg font-semibold text-ink">开始对话</h3>
+							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModelItem">
-									当前模型 <span class="font-medium text-gray-700">{{ selectedModelItem.model_name || selectedModelItem.model_id }}</span>，输入消息即可测试
+									当前模型 <span class="font-medium text-ink-2">{{ selectedModelItem.model_name || selectedModelItem.model_id }}</span>，输入消息即可测试
 								</template>
 								<template v-else>请先在左侧选择一个模型</template>
 							</p>
@@ -624,7 +624,7 @@ onUnmounted(() => {
 								<button
 									v-for="p in quickPrompts"
 									:key="p"
-									class="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-600 hover:shadow-sm"
+									class="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-600 hover:shadow-sm"
 									@click="inputMessage = p; promptInput?.focus()"
 								>
 									{{ p }}
@@ -663,7 +663,7 @@ onUnmounted(() => {
 												<span class="text-xs text-amber-500">· 消耗 Reasoning Tokens</span>
 											</button>
 											<div v-if="expandedThinking[idx]" class="px-3 pb-3">
-												<div class="max-h-80 overflow-y-auto rounded-lg border border-amber-100 bg-white/70 px-3 py-2 text-sm leading-relaxed text-gray-600 whitespace-pre-wrap">
+												<div class="max-h-80 overflow-y-auto rounded-lg border border-amber-100 bg-white/70 px-3 py-2 text-sm leading-relaxed text-ink-2 whitespace-pre-wrap">
 													{{ msg.reasoningContent }}
 												</div>
 											</div>
@@ -671,7 +671,7 @@ onUnmounted(() => {
 										<!-- 内容气泡：正在生成且尚无内容时显示打字占位 -->
 										<div
 											v-if="msg.content || (!msg.error && !msg.aborted && sending && idx === messages.length - 1)"
-											class="rounded-2xl rounded-tl-md border border-gray-200 bg-white px-4 py-3 shadow-sm"
+											class="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 shadow-sm"
 										>
 											<MarkdownRenderer v-if="msg.content" :content="msg.content" />
 											<div v-else class="flex items-center gap-1 py-1.5">
@@ -688,7 +688,7 @@ onUnmounted(() => {
 											</div>
 											<p class="mt-1.5 break-all text-sm text-red-600">{{ msg.error }}</p>
 											<button
-												class="mt-2 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+												class="mt-2 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-surface px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
 												:disabled="sending"
 												@click="regenerate(idx)"
 											>
@@ -697,13 +697,13 @@ onUnmounted(() => {
 											</button>
 										</div>
 										<!-- 手动停止且无内容：中性提示 + 重新生成 -->
-										<div v-if="msg.aborted && !msg.content" class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-											<div class="flex items-center gap-2 text-gray-600">
+										<div v-if="msg.aborted && !msg.content" class="rounded-xl border border-line bg-surface-2 px-4 py-3">
+											<div class="flex items-center gap-2 text-ink-2">
 												<Icon name="infoCircle" size="sm" />
 												<span class="text-sm">已停止生成</span>
 											</div>
 											<button
-												class="mt-2 inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+												class="mt-2 inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
 												:disabled="sending"
 												@click="regenerate(idx)"
 											>
@@ -731,11 +731,11 @@ onUnmounted(() => {
 										<div
 											v-for="p in msg.previews"
 											:key="p.name"
-											class="overflow-hidden rounded-xl border border-primary-200 bg-white"
+											class="overflow-hidden rounded-xl border border-primary-200 bg-surface"
 											:title="p.name"
 										>
 											<img v-if="p.kind === 'image'" :src="p.url" class="h-20 w-20 object-cover" alt="" />
-											<div v-else class="flex h-20 w-20 flex-col items-center justify-center gap-1 text-gray-500">
+											<div v-else class="flex h-20 w-20 flex-col items-center justify-center gap-1 text-ink-3">
 												<Icon :name="p.kind === 'audio' ? 'musicalNote' : 'film'" size="md" />
 												<span class="text-[11px]">{{ p.name }}</span>
 											</div>
@@ -746,7 +746,7 @@ onUnmounted(() => {
 									</div>
 								</div>
 								<!-- System message -->
-								<div v-else-if="msg.role === 'system' && idx === 0" class="text-xs text-gray-400 italic">
+								<div v-else-if="msg.role === 'system' && idx === 0" class="text-xs text-ink-3 italic">
 									System: {{ msg.content.substring(0, 50) }}{{ msg.content.length > 50 ? '...' : '' }}
 								</div>
 							</div>
@@ -754,12 +754,12 @@ onUnmounted(() => {
 					</div>
 
 					<!-- Token usage bar -->
-					<div v-if="tokenUsage.total > 0 || pendingBytes > 0" class="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-5 py-2 text-xs text-gray-500 lg:px-6">
+					<div v-if="tokenUsage.total > 0 || pendingBytes > 0" class="flex items-center justify-between gap-3 border-t border-line-soft bg-surface-2/60 px-5 py-2 text-xs text-ink-3 lg:px-6">
 						<div class="flex items-center gap-4">
-							<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-gray-700">{{ tokenUsage.prompt }}</span></span>
-							<span class="flex items-center gap-1.5">Completion <span class="font-medium text-gray-700">{{ tokenUsage.completion }}</span></span>
+							<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-ink-2">{{ tokenUsage.prompt }}</span></span>
+							<span class="flex items-center gap-1.5">Completion <span class="font-medium text-ink-2">{{ tokenUsage.completion }}</span></span>
 							<span v-if="tokenUsage.reasoning > 0" class="flex items-center gap-1.5 text-amber-600">Reasoning <span class="font-medium">{{ tokenUsage.reasoning }}</span></span>
-							<span class="flex items-center gap-1.5">Total <span class="font-medium text-gray-700">{{ tokenUsage.total }}</span></span>
+							<span class="flex items-center gap-1.5">Total <span class="font-medium text-ink-2">{{ tokenUsage.total }}</span></span>
 						</div>
 						<div class="flex items-center gap-4">
 							<!-- 历史附件每轮都会重发，体积直接决定还能不能继续对话 -->
@@ -770,7 +770,7 @@ onUnmounted(() => {
 					</div>
 
 					<!-- 输入区：附件片 + 输入框 + 操作按钮整合进同一个圆角盒子，聚焦时整块高亮 -->
-					<div class="shrink-0 border-t border-gray-100 p-3 lg:p-4">
+					<div class="shrink-0 border-t border-line-soft p-3 lg:p-4">
 						<div
 							class="input-shell"
 							:class="{ 'input-shell-dragging': dragging }"
@@ -825,12 +825,12 @@ onUnmounted(() => {
 										<Icon name="x" size="xs" />
 										清空附件
 									</button>
-									<span class="ml-1 hidden truncate text-[11px] text-gray-400 sm:inline">
+									<span class="ml-1 hidden truncate text-[11px] text-ink-3 sm:inline">
 										Enter 发送 · Shift + Enter 换行
 									</span>
 								</div>
 								<div class="flex shrink-0 items-center gap-2">
-									<button class="btn btn-ghost btn-sm text-gray-500" :disabled="sending" @click="clearChat">
+									<button class="btn btn-ghost btn-sm text-ink-3" :disabled="sending" @click="clearChat">
 										<Icon name="refresh" size="xs" />
 										清空对话
 									</button>
@@ -893,7 +893,7 @@ onUnmounted(() => {
 	padding: 0.25rem 0.5rem;
 	border-radius: 0.5rem;
 	font-size: 11px;
-	color: #6b7280;
+	color: var(--color-ink-3);
 	transition: color 150ms ease, background-color 150ms ease;
 }
 .msg-action:hover {

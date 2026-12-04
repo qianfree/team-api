@@ -168,7 +168,7 @@ onMounted(() => {
     <!-- Loading -->
     <div v-if="loading" class="card p-8 text-center">
       <div class="spinner mx-auto mb-3"></div>
-      <p class="text-sm text-gray-500">加载中...</p>
+      <p class="text-sm text-ink-3">加载中...</p>
     </div>
 
     <template v-else>
@@ -184,7 +184,7 @@ onMounted(() => {
                   :class="{
                     'bg-red-100 text-red-600': key === 'security',
                     'bg-amber-100 text-amber-600': key === 'billing',
-                    'bg-gray-100 text-gray-600': key === 'system',
+                    'bg-surface-3 text-ink-2': key === 'system',
                     'bg-emerald-100 text-emerald-600': key === 'member',
                     'bg-primary-100 text-primary-600': key === 'project',
                   }"
@@ -193,10 +193,10 @@ onMounted(() => {
                 </div>
                 <div>
                   <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-semibold text-gray-900">{{ meta.label }}</h3>
+                    <h3 class="text-sm font-semibold text-ink">{{ meta.label }}</h3>
                     <span v-if="meta.lockable" class="badge badge-danger text-[10px]">不可完全关闭</span>
                   </div>
-                  <p class="text-xs text-gray-500 mt-0.5">{{ meta.description }}</p>
+                  <p class="text-xs text-ink-3 mt-0.5">{{ meta.description }}</p>
                 </div>
               </div>
 
@@ -204,14 +204,14 @@ onMounted(() => {
               <div class="flex items-center gap-6 flex-shrink-0">
                 <!-- Email -->
                 <label class="flex items-center gap-2 cursor-pointer select-none">
-                  <span class="text-xs text-gray-500">邮件</span>
+                  <span class="text-xs text-ink-3">邮件</span>
                   <button
                     class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
-                    :class="getChannel(key, 'email') ? 'bg-primary-500' : 'bg-gray-200'"
+                    :class="getChannel(key, 'email') ? 'bg-primary-500' : 'bg-surface-3'"
                     @click="toggleChannel(key, 'email')"
                   >
                     <span
-                      class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                      class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow ring-0 transition duration-200 ease-in-out"
                       :class="getChannel(key, 'email') ? 'translate-x-5' : 'translate-x-0'"
                     />
                   </button>
@@ -219,14 +219,14 @@ onMounted(() => {
 
                 <!-- In-App -->
                 <label class="flex items-center gap-2 cursor-pointer select-none">
-                  <span class="text-xs text-gray-500">站内信</span>
+                  <span class="text-xs text-ink-3">站内信</span>
                   <button
                     class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
-                    :class="getChannel(key, 'in_app') ? 'bg-primary-500' : 'bg-gray-200'"
+                    :class="getChannel(key, 'in_app') ? 'bg-primary-500' : 'bg-surface-3'"
                     @click="toggleChannel(key, 'in_app')"
                   >
                     <span
-                      class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                      class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow ring-0 transition duration-200 ease-in-out"
                       :class="getChannel(key, 'in_app') ? 'translate-x-5' : 'translate-x-0'"
                     />
                   </button>
@@ -261,7 +261,7 @@ onMounted(() => {
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 0.75rem;
-  background: #f3f4f6;
+  background: var(--color-surface-3);
   width: fit-content;
 }
 .tab {
@@ -269,7 +269,7 @@ onMounted(() => {
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--color-ink-2);
   transition: all 0.15s;
   cursor: pointer;
   border: none;
@@ -277,7 +277,7 @@ onMounted(() => {
 }
 .tab-active {
   background: white;
-  color: #111827;
+  color: var(--color-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 </style>
