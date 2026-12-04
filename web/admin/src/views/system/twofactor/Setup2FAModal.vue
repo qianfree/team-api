@@ -307,7 +307,7 @@ function finish() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #fff;
+	background: var(--ta-bg-card);
 	border: 1px solid var(--ta-border-light);
 	border-radius: 8px;
 	overflow: hidden;
@@ -328,7 +328,7 @@ function finish() {
 }
 .qr-mask__text {
 	font-size: 13px;
-	color: var(--ta-text-secondary, #86909c);
+	color: var(--ta-text-secondary, var(--ta-text-tertiary));
 }
 .qr-countdown {
 	font-size: 12px;
@@ -341,7 +341,7 @@ function finish() {
 .hint {
 	font-size: 13px;
 	line-height: 1.7;
-	color: var(--ta-text-secondary, #4e5969);
+	color: var(--ta-text-secondary, var(--ta-text-secondary));
 	margin: 0 0 12px;
 }
 .hint.dim {

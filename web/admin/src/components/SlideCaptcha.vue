@@ -357,10 +357,10 @@ function delay(ms: number) {
 .sc-popup {
 	position: fixed;
 	z-index: 9999;
-	background: #fff;
+	background: var(--ta-bg-card);
 	border-radius: 12px;
 	touch-action: none;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--ta-border);
 	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
 	overflow: hidden;
 	animation: sc-pop-in 0.25s ease-out;
@@ -372,13 +372,13 @@ function delay(ms: number) {
 	justify-content: space-between;
 	padding: 0 12px;
 	height: 36px;
-	background: #fafbfc;
-	border-bottom: 1px solid #f3f4f6;
+	background: var(--ta-bg-page);
+	border-bottom: 1px solid var(--ta-border-light);
 }
 
 .sc-popup-title {
 	font-size: 13px;
-	color: #374151;
+	color: var(--ta-text-secondary);
 	font-weight: 500;
 }
 
@@ -389,7 +389,7 @@ function delay(ms: number) {
 	background: none;
 	border: none;
 	cursor: pointer;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -397,8 +397,8 @@ function delay(ms: number) {
 }
 
 .sc-popup-close:hover {
-	background: #f3f4f6;
-	color: #6b7280;
+	background: var(--ta-bg-secondary);
+	color: var(--ta-text-tertiary);
 }
 
 .sc-popup-center {
@@ -407,7 +407,7 @@ function delay(ms: number) {
 	justify-content: center;
 	gap: 8px;
 	padding: 52px 20px;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 	font-size: 13px;
 }
 
@@ -431,7 +431,7 @@ function delay(ms: number) {
 .sc-image {
 	position: relative;
 	line-height: 0;
-	background: #f3f4f6;
+	background: var(--ta-bg-secondary);
 }
 
 .sc-image-bg {
@@ -460,7 +460,7 @@ function delay(ms: number) {
 	background: none;
 	border: none;
 	cursor: pointer;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -468,8 +468,8 @@ function delay(ms: number) {
 }
 
 .sc-popup-refresh:hover {
-	background: #f3f4f6;
-	color: #6b7280;
+	background: var(--ta-bg-secondary);
+	color: var(--ta-text-tertiary);
 	transform: rotate(90deg);
 }
 
@@ -503,9 +503,9 @@ function delay(ms: number) {
 .sc-slider {
 	position: relative;
 	height: 48px;
-	background: #fafbfc;
+	background: var(--ta-bg-page);
 	touch-action: none;
-	border-top: 1px solid #f3f4f6;
+	border-top: 1px solid var(--ta-border-light);
 }
 
 .sc-slider--fail { animation: sc-shake 0.45s ease; }
@@ -545,7 +545,7 @@ function delay(ms: number) {
 	align-items: center;
 	justify-content: center;
 	font-size: 12px;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 	pointer-events: none;
 	user-select: none;
 	transition: opacity 0.2s;
@@ -560,7 +560,7 @@ function delay(ms: number) {
 	top: 2px;
 	width: 44px;
 	height: 44px;
-	background: #fff;
+	background: var(--ta-bg-card);
 	border: 1px solid #d1d5db;
 	border-radius: 10px;
 	display: flex;
@@ -568,12 +568,12 @@ function delay(ms: number) {
 	justify-content: center;
 	cursor: grab;
 	z-index: 2;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
 	transition: box-shadow 0.2s, border-color 0.2s, color 0.2s, background 0.25s;
 }
 
-.sc-thumb:hover { box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); color: #6b7280; }
+.sc-thumb:hover { box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); color: var(--ta-text-tertiary); }
 
 .sc-thumb--on {
 	cursor: grabbing;
@@ -599,8 +599,8 @@ function delay(ms: number) {
 	gap: 6px;
 	height: 40px;
 	border-radius: 8px;
-	background: #f7f8fa;
-	border: 1px solid #e5e7eb;
+	background: var(--color-fill-2);
+	border: 1px solid var(--ta-border);
 	cursor: pointer;
 	font-size: 13px;
 	color: #666;
@@ -608,12 +608,12 @@ function delay(ms: number) {
 }
 
 .sc-trigger:hover {
-	background: #f0f1f3;
-	border-color: #d1d5db;
+	background: var(--ta-bg-secondary);
+	border-color: var(--ta-border);
 }
 
 .sc-trigger--ok {
-	background: #f0fdf4;
+	background: var(--color-success-light-1);
 	border-color: #86efac;
 	color: #22c55e;
 	cursor: default;
@@ -621,7 +621,7 @@ function delay(ms: number) {
 
 .sc-trigger--load {
 	cursor: default;
-	color: #9ca3af;
+	color: var(--ta-text-tertiary);
 }
 
 .sc-trigger-retry {
@@ -641,7 +641,7 @@ function delay(ms: number) {
 	width: 28px;
 	height: 28px;
 	border-radius: 50%;
-	border: 3px solid #e5e7eb;
+	border: 3px solid var(--ta-border);
 	border-top-color: #3b82f6;
 	animation: sc-spin 0.6s linear infinite;
 }
@@ -650,8 +650,8 @@ function delay(ms: number) {
 	width: 14px;
 	height: 14px;
 	border-radius: 50%;
-	border: 2px solid #e5e7eb;
-	border-top-color: #9ca3af;
+	border: 2px solid var(--ta-border);
+	border-top-color: var(--ta-text-tertiary);
 	animation: sc-spin 0.6s linear infinite;
 	flex-shrink: 0;
 }

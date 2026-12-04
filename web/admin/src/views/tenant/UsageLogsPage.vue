@@ -1776,7 +1776,7 @@ const { exporting, exportFile } = useExport({
 }
 .dark-tooltip-title {
 	font-weight: 600;
-	color: #94a3b8;
+	color: var(--ta-text-tertiary);
 	margin-bottom: 4px;
 	font-size: 11px;
 	text-transform: uppercase;
@@ -1790,7 +1790,7 @@ const { exporting, exportFile } = useExport({
 	padding: 1px 0;
 }
 .dark-tooltip-label {
-	color: #94a3b8;
+	color: var(--ta-text-tertiary);
 }
 .dark-tooltip-value {
 	font-weight: 500;
@@ -1817,7 +1817,7 @@ const { exporting, exportFile } = useExport({
 /* 模型上游 */
 .upstream-model {
 	font-size: 11px;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 }
 
 /* 重试徽章 */
@@ -1836,7 +1836,7 @@ const { exporting, exportFile } = useExport({
 /* 时间 */
 .time-text {
 	font-size: 12px;
-	color: #4e5969;
+	color: var(--ta-text-secondary);
 	white-space: nowrap;
 }
 
@@ -1850,7 +1850,7 @@ const { exporting, exportFile } = useExport({
 .detail-section-title {
 	font-size: 13px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	margin-bottom: 8px;
 	padding-left: 8px;
 	border-left: 3px solid #165dff;
@@ -1888,7 +1888,7 @@ const { exporting, exportFile } = useExport({
 	grid-column: 1 / -1;
 }
 .detail-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
@@ -1896,7 +1896,7 @@ const { exporting, exportFile } = useExport({
 }
 .detail-value {
 	font-weight: 500;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 	word-break: break-all;
 }
@@ -1905,7 +1905,7 @@ const { exporting, exportFile } = useExport({
 	margin-top: 8px;
 	padding: 12px 14px;
 	background: #fafafa;
-	border: 1px dashed #d9dce0;
+	border: 1px dashed var(--ta-border);
 	border-radius: 8px;
 	font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 	font-size: 12.5px;
@@ -1915,16 +1915,16 @@ const { exporting, exportFile } = useExport({
 	justify-content: space-between;
 	align-items: center;
 	padding-bottom: 8px;
-	border-bottom: 1px dashed #d9dce0;
+	border-bottom: 1px dashed var(--ta-border);
 	margin-bottom: 4px;
 }
 .receipt-brand {
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	letter-spacing: 0.5px;
 }
 .receipt-meta {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-size: 11px;
 }
 .receipt-row {
@@ -1936,26 +1936,26 @@ const { exporting, exportFile } = useExport({
 	line-height: 1.5;
 }
 .receipt-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	flex-shrink: 0;
 }
 .receipt-value {
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 .receipt-divider {
 	margin: 6px 0;
-	border-top: 1px dashed #d9dce0;
+	border-top: 1px dashed var(--ta-border);
 }
 .receipt-total {
 	margin-top: 2px;
 	font-size: 14px;
 }
 .receipt-total .receipt-label {
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-weight: 600;
 }
 .receipt-total .receipt-value {
@@ -1963,13 +1963,13 @@ const { exporting, exportFile } = useExport({
 }
 /* 小票小计行（Token 合计） */
 .receipt-strong .receipt-label {
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-weight: 600;
 }
 /* 小票值的灰色补充说明（如图片尺寸） */
 .receipt-sub {
 	margin-left: 4px;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-weight: 400;
 	font-size: 11px;
 }
@@ -1979,7 +1979,7 @@ const { exporting, exportFile } = useExport({
 	flex-direction: column;
 	gap: 6px;
 	padding: 12px 14px;
-	background: #f7f8fa;
+	background: var(--color-fill-2);
 	border-radius: 8px;
 }
 .detail-summary-main {
@@ -1991,7 +1991,7 @@ const { exporting, exportFile } = useExport({
 .summary-model {
 	font-size: 14px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1999,14 +1999,14 @@ const { exporting, exportFile } = useExport({
 .summary-upstream {
 	font-size: 12px;
 	font-weight: 400;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 }
 .summary-cost {
 	margin-left: auto;
 	flex-shrink: 0;
 	font-size: 16px;
 	font-weight: 700;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-variant-numeric: tabular-nums;
 }
 .detail-summary-sub {
@@ -2015,7 +2015,7 @@ const { exporting, exportFile } = useExport({
 	flex-wrap: wrap;
 	gap: 4px 8px;
 	font-size: 12px;
-	color: #4e5969;
+	color: var(--ta-text-secondary);
 }
 .summary-dot {
 	color: #c9cdd4;
@@ -2035,7 +2035,7 @@ const { exporting, exportFile } = useExport({
 	font-size: 12px;
 }
 .sub-text {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-size: 12px;
 }
 .copy-btn {
@@ -2050,7 +2050,7 @@ const { exporting, exportFile } = useExport({
 	gap: 10px;
 }
 .snapshot-block {
-	background: #f7f8fa;
+	background: var(--color-fill-2);
 	border-radius: 6px;
 	padding: 10px 12px;
 }
@@ -2060,7 +2060,7 @@ const { exporting, exportFile } = useExport({
 .snapshot-block-title {
 	font-size: 12px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	margin-bottom: 6px;
 }
 .snapshot-block-body {
@@ -2074,12 +2074,12 @@ const { exporting, exportFile } = useExport({
 	gap: 12px;
 }
 .snapshot-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	white-space: nowrap;
 }
 .snapshot-value {
 	font-weight: 500;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 }
 .snapshot-formula-rules {
@@ -2114,7 +2114,7 @@ const { exporting, exportFile } = useExport({
 .snapshot-text-title {
 	font-size: 12px;
 	font-weight: 600;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	margin-bottom: 4px;
 }
 .billing-snapshot {

@@ -8,7 +8,11 @@ import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import { createPoller } from '@/composables/usePolling'
+import { useChartTheme } from '@/utils/chartTheme'
 import { IconThunderbolt, IconSwap, IconClockCircle, IconCode, IconBarChart, IconLayers, IconApps, IconUserGroup, IconFire, IconStorage } from '@arco-design/web-vue/es/icon'
+
+// 图表底板配色（坐标轴/图例/tooltip）按明暗主题切换，系列品牌色保持不变
+const chartTheme = useChartTheme()
 
 use([CanvasRenderer, LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent])
 
@@ -297,11 +301,11 @@ onUnmounted(() => {
             <span class="rt-rate"><span class="rt-rate-label">TPM</span><strong class="rt-rate-value" style="color:#00B42A">{{ (data.tpm || 0).toLocaleString() }}</strong></span>
           </span>
         </template>
-        <v-chart ref="concurrencyChart" :option="concurrencyOption" style="height: 280px" autoresize />
+        <v-chart ref="concurrencyChart" :option="concurrencyOption" :theme="chartTheme" style="height: 280px" autoresize />
       </a-card>
       <a-card :bordered="false">
         <template #title><span class="card-title"><IconSwap :size="16" style="color:#00B42A" /> 带宽趋势</span></template>
-        <v-chart ref="bandwidthChart" :option="bandwidthOption" style="height: 280px" autoresize />
+        <v-chart ref="bandwidthChart" :option="bandwidthOption" :theme="chartTheme" style="height: 280px" autoresize />
       </a-card>
     </div>
 
@@ -378,7 +382,7 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="gc-chart-title">最近 GC 暂停时长</div>
-        <v-chart ref="gcPauseChart" :option="gcPauseOption" style="height: 120px" autoresize />
+        <v-chart ref="gcPauseChart" :option="gcPauseOption" :theme="chartTheme" style="height: 120px" autoresize />
       </a-card>
     </div>
 

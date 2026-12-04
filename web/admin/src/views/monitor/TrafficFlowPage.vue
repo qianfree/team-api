@@ -8,9 +8,13 @@ import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
+import { useChartTheme } from '@/utils/chartTheme'
 
 // 桑基图无需 GridComponent（无笛卡尔坐标轴）
 use([CanvasRenderer, SankeyChart, TooltipComponent])
+
+// 图表底板配色（tooltip/label）按明暗主题切换
+const chartTheme = useChartTheme()
 
 const loading = ref(false)
 const metric = ref<'cost' | 'tokens' | 'requests'>('cost')
@@ -139,7 +143,7 @@ onMounted(() => {
             <a-tag v-if="dateRange && dateRange.length === 2" size="small">{{ dateRange[0] }} ~ {{ dateRange[1] }}</a-tag>
           </div>
         </template>
-        <v-chart v-if="nodes.length > 0" :option="sankeyOption" style="height: 560px" autoresize />
+        <v-chart v-if="nodes.length > 0" :option="sankeyOption" :theme="chartTheme" style="height: 560px" autoresize />
         <a-empty v-else description="所选区间暂无用量数据" style="padding: 120px 0" />
       </a-card>
     </a-spin>

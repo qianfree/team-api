@@ -423,13 +423,13 @@ async function handleSetup() {
 
 .login-form-wrapper {
   flex: 1; display: flex; align-items: center;
-  justify-content: center; padding: 40px; background: #f8fafc;
+  justify-content: center; padding: 40px; background: var(--ta-bg-page);
 }
 
 .login-form {
   width: 100%; max-width: 400px;
   padding: 36px; border-radius: var(--ta-radius-xl);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--ta-bg-glass);
   backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
@@ -440,11 +440,11 @@ async function handleSetup() {
 
 .login-form__title {
   font-size: 26px; font-weight: 700;
-  color: #0f172a; margin-bottom: 6px;
+  color: var(--ta-text-primary); margin-bottom: 6px;
 }
 
 .login-form__subtitle {
-  font-size: 15px; color: #94a3b8;
+  font-size: 15px; color: var(--ta-text-tertiary);
 }
 
 @media (max-width: 768px) {

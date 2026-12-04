@@ -958,7 +958,7 @@ async function onSave() {
   margin-bottom: 12px;
   padding: 6px 10px;
   border-radius: 4px;
-  background: var(--ta-bg-secondary, #f7f8fa);
+  background: var(--ta-bg-secondary, var(--color-fill-2));
   color: var(--ta-text-secondary);
   font-size: 12px;
 }

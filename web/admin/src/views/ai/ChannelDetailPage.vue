@@ -9,9 +9,23 @@ import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
+import { useChartTheme } from '@/utils/chartTheme'
+import { useThemeStore } from '@/stores/theme'
 
 const route = useRoute()
 const router = useRouter()
+const themeStore = useThemeStore()
+// ECharts 主题名（ta-light / ta-dark），明暗切换时需销毁实例按新主题重建
+const chartTheme = useChartTheme()
+
+// 明暗主题切换：ECharts 实例的主题只能在 init 时指定，销毁后按新主题重建再重绘
+watch(() => themeStore.isDark, () => {
+  if (trendChart) {
+    trendChart.dispose()
+    trendChart = null
+    nextTick(renderTrendChart)
+  }
+})
 
 const channelId = route.params.id as string
 
@@ -867,7 +881,7 @@ function renderTrendChart() {
   const el = document.getElementById('health-trend-chart')
   if (!el) return
   if (!trendChart) {
-    trendChart = echarts.init(el)
+    trendChart = echarts.init(el, chartTheme.value)
   }
   if (trendData.value.length === 0) {
     trendChart.clear()
@@ -1487,7 +1501,7 @@ function formatHeaders(headers: Record<string, string>): string {
                 <ADescriptionsItem label="权重">{{ detail.weight }}</ADescriptionsItem>
                 <ADescriptionsItem label="最大并发">
                   <span v-if="detail.max_concurrency > 0">{{ detail.max_concurrency }}</span>
-                  <span v-else style="color: #94a3b8">自动</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">自动</span>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="调度层级">
                   <ATag :color="tierTagColor[detail.tier] || 'gray'" size="small">{{ tierLabel[detail.tier] || detail.tier || '-' }}</ATag>
@@ -1500,7 +1514,7 @@ function formatHeaders(headers: Record<string, string>): string {
                   <span v-if="detail.health_score != null" :style="{ color: healthColor(detail.health_score), fontWeight: 600 }">
                     {{ detail.health_score.toFixed(0) }}
                   </span>
-                  <span v-else style="color: #94a3b8">N/A</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">N/A</span>
                   <!-- 渠道分是各模型均值，单个模型全挂会被摊薄；最差项低于健康档时点名 -->
                   <span
                     v-if="detail.status === 'active' && detail.worst_model && detail.worst_model_score != null && detail.worst_model_score < 80"
@@ -1519,7 +1533,7 @@ function formatHeaders(headers: Record<string, string>): string {
                       {{ detail.breaker_models }} 个模型受影响
                     </span>
                   </template>
-                  <span v-else style="color: #94a3b8">—</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">—</span>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="代理">
                   <ATag v-if="detail.use_proxy" color="arcoblue" size="small">已启用</ATag>

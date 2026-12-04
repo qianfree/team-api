@@ -315,7 +315,7 @@ onMounted(() => {
 	padding-top: 16px;
 }
 .email-body {
-	background: var(--color-fill-2, #f7f8fa);
+	background: var(--color-fill-2, var(--color-fill-2));
 	padding: 12px;
 	border-radius: 6px;
 	font-size: 12px;

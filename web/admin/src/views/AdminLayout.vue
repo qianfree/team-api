@@ -40,15 +40,30 @@ import {
   IconCheckCircleFill,
   IconInfoCircle,
   IconRobot,
+  IconSunFill,
+  IconMoonFill,
 } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { ADMIN_ROLES, hasPermission } from '@/utils/permission'
 import AiAssistantWindow from '@/components/aiassistant/AiAssistantWindow.vue'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const { siteName } = useSiteName()
+
+// 主题切换：下拉三选（浅色/深色/跟随系统），按钮图标实时反映当前生效主题
+const themeOptions: Array<{ value: ThemeMode; label: string }> = [
+  { value: 'light', label: '浅色模式' },
+  { value: 'dark', label: '深色模式' },
+  { value: 'auto', label: '跟随系统' },
+]
+
+function onThemeSelect(mode: ThemeMode) {
+  themeStore.setMode(mode)
+}
 
 const collapsed = ref(false)
 const mobileMenuOpen = ref(false)
@@ -766,6 +781,33 @@ onUnmounted(() => {
         </div>
 
         <div class="admin-header__right">
+          <!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
+          <a-dropdown trigger="click" @select="onThemeSelect">
+            <button
+              type="button"
+              class="admin-header__bell-btn"
+              :title="themeStore.isDark ? '当前为深色主题' : '当前为浅色主题'"
+            >
+              <IconSunFill v-if="!themeStore.isDark" class="admin-header__bell-icon" />
+              <IconMoonFill v-else class="admin-header__bell-icon" />
+            </button>
+            <template #content>
+              <a-doption
+                v-for="opt in themeOptions"
+                :key="opt.value"
+                :value="opt.value"
+                :style="themeStore.mode === opt.value ? { color: 'var(--ta-primary)', fontWeight: 600 } : undefined"
+              >
+                <template #icon>
+                  <IconSunFill v-if="opt.value === 'light'" />
+                  <IconMoonFill v-else-if="opt.value === 'dark'" />
+                  <IconDesktop v-else />
+                </template>
+                {{ opt.label }}
+              </a-doption>
+            </template>
+          </a-dropdown>
+
           <!-- 待办铃铛：客服支持待办（工单 + 反馈），有 support:view 权限才显示 -->
           <div v-if="canSeeBell" class="admin-header__bell-wrapper" style="position: relative;">
             <button
@@ -1015,6 +1057,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   background: var(--ta-sidebar-bg);
+  border-right: 1px solid var(--ta-sidebar-divider);
   transition: width var(--ta-duration-slow) var(--ta-ease);
   overflow: hidden;
 }
@@ -1051,7 +1094,7 @@ onUnmounted(() => {
 }
 
 .admin-sidebar__logo-text {
-  color: #f1f5f9;
+  color: var(--ta-sidebar-logo-text);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1082,17 +1125,17 @@ onUnmounted(() => {
 }
 
 .admin-sidebar__group-header:hover .admin-sidebar__group-label {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--ta-sidebar-text);
 }
 
 .admin-sidebar__group-header:hover .admin-sidebar__group-icon {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--ta-sidebar-text);
 }
 
 .admin-sidebar__group-icon {
   flex-shrink: 0;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--ta-sidebar-text-muted);
   transition: color var(--ta-duration-fast) var(--ta-ease);
 }
 
@@ -1102,7 +1145,7 @@ onUnmounted(() => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--ta-sidebar-text-muted);
   white-space: nowrap;
   overflow: hidden;
   transition: color 0.2s;
@@ -1110,7 +1153,7 @@ onUnmounted(() => {
 
 .admin-sidebar__group-chevron {
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.25);
+  color: var(--ta-sidebar-text-muted);
   transition: transform 0.25s ease;
   flex-shrink: 0;
 }
@@ -1130,6 +1173,7 @@ onUnmounted(() => {
 }
 
 .admin-sidebar__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1145,18 +1189,41 @@ onUnmounted(() => {
 }
 
 .admin-sidebar__item:hover {
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--ta-sidebar-hover-text);
+  background: var(--ta-sidebar-hover-bg);
 }
 
+.admin-sidebar__item:hover .admin-sidebar__icon {
+  color: var(--ta-sidebar-hover-text);
+}
+
+/* 选中项：白卡浮起（亮色灰蓝底上靠投影分层）+ 主题色加重 + 左侧品牌色指示条 */
 .admin-sidebar__item--active {
-  color: #5eead4 !important;
-  background: var(--ta-sidebar-active) !important;
+  color: var(--ta-sidebar-active-text) !important;
+  background: var(--ta-sidebar-active-bg) !important;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.admin-sidebar__item--active .admin-sidebar__icon {
+  color: var(--ta-sidebar-active-text);
+}
+
+.admin-sidebar__item--active::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #14b8a6, #0d9488);
 }
 
 .admin-sidebar__icon {
   flex-shrink: 0;
   font-size: 18px;
+  color: var(--ta-sidebar-icon);
 }
 
 .admin-sidebar__text {
@@ -1196,8 +1263,8 @@ onUnmounted(() => {
 }
 
 .admin-sidebar--collapsed .admin-sidebar__group-header--hovered {
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--ta-sidebar-hover-text);
+  background: var(--ta-sidebar-hover-bg);
   border-radius: 8px;
 }
 
@@ -1508,7 +1575,7 @@ onUnmounted(() => {
 }
 
 .admin-header__user-menu-item--danger:hover {
-  background: #fef2f2;
+  background: var(--color-danger-light-1);
   color: #ef4444;
 }
 
@@ -1569,8 +1636,8 @@ onUnmounted(() => {
   position: fixed;
   left: 72px;
   min-width: 160px;
-  background: var(--ta-bg-card, #fff);
-  border: 1px solid var(--ta-border-light, #e5e7eb);
+  background: var(--ta-bg-card);
+  border: 1px solid var(--ta-border);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   padding: 8px 4px;
@@ -1583,7 +1650,7 @@ onUnmounted(() => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--ta-text-tertiary, #94a3b8);
+  color: var(--ta-text-tertiary);
 }
 
 .sidebar-popup__item {
@@ -1594,13 +1661,13 @@ onUnmounted(() => {
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
-  color: var(--ta-text-secondary, #64748b);
+  color: var(--ta-text-tertiary);
   transition: all 0.15s;
 }
 
 .sidebar-popup__item:hover {
-  background: var(--ta-bg-secondary, #f1f5f9);
-  color: var(--ta-text-primary, #1e293b);
+  background: var(--ta-bg-secondary);
+  color: var(--ta-text-primary);
 }
 
 .sidebar-popup__item--active {
@@ -1629,8 +1696,8 @@ onUnmounted(() => {
   align-items: center;
   font-size: 10px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--ta-sidebar-chip-text);
+  background: var(--ta-sidebar-chip-bg);
   border-radius: 10px;
   padding: 1px 7px;
   margin-left: 6px;

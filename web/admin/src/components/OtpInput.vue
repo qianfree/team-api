@@ -262,10 +262,10 @@ defineExpose({
   max-width: 56px;
   height: 56px;
   padding: 0;
-  border: 1.5px solid var(--ta-border, #e2e8f0);
+  border: 1.5px solid var(--ta-border, var(--ta-border));
   border-radius: 12px;
-  background: #fff;
-  color: var(--ta-text-primary, #0f172a);
+  background: var(--ta-bg-card);
+  color: var(--ta-text-primary, var(--ta-text-primary));
   font-family: inherit;
   font-size: 22px;
   font-weight: 600;
@@ -282,20 +282,20 @@ defineExpose({
 }
 
 .otp__cell--filled {
-  background: #f8fafc;
+  background: var(--ta-bg-page);
 }
 
 .otp__cell:focus {
   outline: none;
   border-color: var(--ta-primary, #0d9488);
-  background: #fff;
+  background: var(--ta-bg-card);
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
 }
 
 .otp__cell:disabled {
   cursor: not-allowed;
-  background: #f8fafc;
-  color: var(--ta-text-tertiary, #94a3b8);
+  background: var(--ta-bg-page);
+  color: var(--ta-text-tertiary, var(--ta-text-tertiary));
 }
 
 /* 聚焦时整格选中，选中底色跟随主题而非系统蓝 */
@@ -306,8 +306,8 @@ defineExpose({
 
 .otp--invalid .otp__cell {
   border-color: var(--ta-danger, #ef4444);
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-danger-light-1);
+  color: var(--ta-danger, #ef4444);
 }
 
 .otp--invalid .otp__cell:focus {

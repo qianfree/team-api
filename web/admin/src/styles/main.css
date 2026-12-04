@@ -32,12 +32,19 @@
   --ta-border: #e2e8f0;
   --ta-border-light: #f1f5f9;
 
-  /* Sidebar */
-  --ta-sidebar-bg: #0f172a;
-  --ta-sidebar-active: rgba(13, 148, 136, 0.15);
-  --ta-sidebar-text: rgba(255, 255, 255, 0.7);
-  --ta-sidebar-text-active: #ffffff;
-  --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
+  /* Sidebar（亮色主题为冷灰蓝底 + 选中白卡浮起；暗色主题切换为深色，见下方 dark 块） */
+  --ta-sidebar-bg: #f1f5f9;
+  --ta-sidebar-divider: #e2e8f0;
+  --ta-sidebar-text: #475569;
+  --ta-sidebar-text-muted: #94a3b8;
+  --ta-sidebar-icon: #94a3b8;
+  --ta-sidebar-hover-bg: rgba(15, 23, 42, 0.05);
+  --ta-sidebar-hover-text: #0f172a;
+  --ta-sidebar-active-bg: #ffffff;
+  --ta-sidebar-active-text: #0f766e;
+  --ta-sidebar-logo-text: #0f172a;
+  --ta-sidebar-chip-bg: #ffffff;
+  --ta-sidebar-chip-text: #0d9488;
 
   /* Radius */
   --ta-radius: 10px;
@@ -65,8 +72,14 @@
   --ta-selection-text: #042f2e;
 }
 
-/* ===== Arco Design Theme Override — Light Mode ===== */
-body.arco-theme-light,
+/* ===== Arco Design Token Override — Light ===== */
+/* ⚠️ 只能挂在 :root 上，绝不要给 body 加 arco-theme-light 之类的 class：
+   Arco 把亮色 token 定义在裸 body 选择器上，body 自身的定义对内部所有元素
+   优先于从 html（:root）继承的值 —— 所以此处的亮色覆盖对组件实际不生效
+   （保留仅为声明设计意图），亮色组件渲染走 Arco 原生值（卡片纯白等）。
+   暗色则不同：暗色块与 Arco 同特异性(body 级)且写在 arco.css 之后，覆盖真实生效。
+   历史教训：曾给 body 挂 arco-theme-light 激活本块，--color-bg-2:#f8fafc 生效后
+   卡片失去纯白背景，视觉上与页面同灰。 */
 :root {
   --color-primary-1: #f0fdfa;
   --color-primary-2: #99f6e4;
@@ -99,17 +112,48 @@ body.arco-theme-light,
 }
 
 /* ===== Arco Design Theme Override — Dark Mode ===== */
+/* 注意：Arco 的暗色样式由 body[arco-theme="dark"] 驱动，会在暗色下用官方蓝重设
+   全套 token；本块必须把用到的 token 全部重新覆盖一遍（同特异性、写在 arco.css
+   之后生效），否则暗色下主色系会回退成 Arco 蓝 */
 body.arco-theme-dark {
   --ta-bg-page: #020617;
   --ta-bg-card: #0f172a;
   --ta-bg-secondary: #1e293b;
   --ta-text-primary: #f1f5f9;
   --ta-text-secondary: #cbd5e1;
+  --ta-text-weakest: #475569;
   --ta-border: #1e293b;
+  --ta-border-light: #1e293b;
+  --ta-primary-light: rgba(13, 148, 136, 0.14);
+  --ta-selection-bg: rgba(20, 184, 166, 0.3);
+  --ta-selection-text: #ecfdf5;
   --ta-shadow-default: 0 1px 2px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.15);
   --ta-shadow-hover: 0 8px 24px rgba(0,0,0,0.25), 0 2px 6px rgba(0,0,0,0.15);
   --ta-shadow-card: 0 1px 3px rgba(0,0,0,0.15);
   --ta-bg-glass: rgba(15, 23, 42, 0.85);
+
+  /* Sidebar — 深色（延续原深色侧栏观感） */
+  --ta-sidebar-bg: #0f172a;
+  --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-text: rgba(255, 255, 255, 0.7);
+  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.35);
+  --ta-sidebar-icon: rgba(255, 255, 255, 0.55);
+  --ta-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-hover-text: rgba(255, 255, 255, 0.85);
+  --ta-sidebar-active-bg: rgba(20, 184, 166, 0.16);
+  --ta-sidebar-active-text: #5eead4;
+  --ta-sidebar-logo-text: #f1f5f9;
+  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.12);
+  --ta-sidebar-chip-text: #5eead4;
+
+  /* 主色系（官方暗色会回退 Arco 蓝，这里按品牌青绿重设） */
+  --color-primary-1: rgba(20, 184, 166, 0.06);
+  --color-primary-2: rgba(20, 184, 166, 0.18);
+  --color-primary-3: rgba(20, 184, 166, 0.35);
+  --color-primary-4: #14b8a6;
+  --color-primary-5: #14b8a6;
+  --color-primary-6: #0d9488;
+  --color-primary-7: #0f766e;
 
   --color-bg-1: #0f172a;
   --color-bg-2: #020617;
@@ -122,8 +166,17 @@ body.arco-theme-dark {
   --color-text-4: #475569;
   --color-border: #1e293b;
   --color-border-2: #334155;
+  --color-fill-1: rgba(255, 255, 255, 0.04);
   --color-fill-2: #1e293b;
   --color-fill-3: #334155;
+
+  /* 语义色浅底：亮色的浅色实底在暗色下改为半透明色块（tag/alert/hover 底色用） */
+  --color-success-light-1: rgba(16, 185, 129, 0.15);
+  --color-success-light-2: rgba(16, 185, 129, 0.3);
+  --color-warning-light-1: rgba(245, 158, 11, 0.15);
+  --color-warning-light-2: rgba(245, 158, 11, 0.3);
+  --color-danger-light-1: rgba(239, 68, 68, 0.15);
+  --color-danger-light-2: rgba(239, 68, 68, 0.3);
 }
 
 /* ===== Global Styles ===== */
@@ -175,6 +228,10 @@ body {
   backdrop-filter: blur(var(--ta-glass-blur));
   -webkit-backdrop-filter: blur(var(--ta-glass-blur));
   border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+body.arco-theme-dark .glass {
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* ===== Animations ===== */
@@ -239,7 +296,7 @@ body {
 .arco-table-th {
   font-weight: 600;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ta-text-secondary);
 }
 
 /* 表格横向滚动条细化：Arco 默认轨道 15px、滑块 9px，列多时悬停表头会出现粗滚动条遮住表头文字。
