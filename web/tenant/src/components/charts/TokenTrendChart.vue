@@ -87,6 +87,27 @@ const METRIC_ORDER: MetricKey[] = ['cost', 'tokens', 'requests']
 const metric = ref<MetricKey>('cost')
 const activeMetric = computed(() => METRICS[metric.value])
 
+// canvas 内的颜色读不到 CSS 变量，这里按主题取当前语义色。
+// 之前是硬编码靛蓝（tooltip rgba(30,36,61)、点填充 #1e293b），与新暗色底不同族，
+// 暗色下 tooltip 会泛蓝、折线上的点像"贴了块蓝补丁"。
+function themeToken(name: string, fallback: string): string {
+	if (typeof window === 'undefined') return fallback
+	const value = getComputedStyle(document.body).getPropertyValue(name).trim()
+	return value || fallback
+}
+
+const chartColors = computed(() => {
+	// 依赖 isDark 触发重算：切主题时重新读一次 CSS 变量
+	void themeStore.isDark
+	return {
+		tooltipBg: themeToken('--color-surface-3', '#2c3745'),
+		tooltipBorder: themeToken('--color-line-strong', '#44576b'),
+		tick: themeToken('--color-ink-4', '#73859e'),
+		grid: themeStore.isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)',
+		pointFill: themeToken('--color-surface', '#171e25'),
+	}
+})
+
 // canvas 对读屏不可见，用文字概要替代（峰值/最新/合计，信息等价于看图）
 const chartSummary = computed(() => {
 	const cfg = activeMetric.value
@@ -115,7 +136,7 @@ const chartData = computed<ChartData<'line'>>(() => {
 				tension: 0.42,
 				pointRadius: 2.5,
 				pointHoverRadius: 5,
-				pointBackgroundColor: themeStore.isDark ? '#1e293b' : '#ffffff',
+				pointBackgroundColor: chartColors.value.pointFill,
 				pointBorderColor: cfg.color,
 				pointBorderWidth: 2,
 				borderWidth: 2.25,
@@ -136,9 +157,11 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 			// 只有一条线时不需要图例——上方的度量切换器本身就是图例
 			legend: { display: false },
 			tooltip: {
-				backgroundColor: 'rgba(30, 36, 61, 0.92)',
-				titleColor: '#ffffff',
-				bodyColor: '#e2e8f0',
+				backgroundColor: chartColors.value.tooltipBg,
+				borderColor: chartColors.value.tooltipBorder,
+				borderWidth: 1,
+				titleColor: themeToken('--color-ink', '#fcfdfd'),
+				bodyColor: themeToken('--color-ink-2', '#ced2d9'),
 				padding: 12,
 				cornerRadius: 12,
 				displayColors: true,
@@ -151,14 +174,14 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 			x: {
 				border: { display: false },
 				grid: { display: false },
-				ticks: { color: '#9aa7bd', font: { size: 10 }, maxRotation: 0 },
+				ticks: { color: chartColors.value.tick, font: { size: 10 }, maxRotation: 0 },
 			},
 			y: {
 				position: 'left',
 				border: { display: false },
-				grid: { color: 'rgba(148, 163, 184, 0.14)', lineWidth: 1 },
+				grid: { color: chartColors.value.grid, lineWidth: 1 },
 				ticks: {
-					color: '#9aa7bd',
+					color: chartColors.value.tick,
 					font: { size: 10 },
 					padding: 8,
 					callback: (value) => cfg.format(Number(value) || 0),

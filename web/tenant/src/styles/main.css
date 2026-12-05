@@ -159,45 +159,76 @@ body {
    无法变量化的白色半透明表面（表格 / 侧栏高光等）在本块内按选择器覆盖。
    ============================================================ */
 body[data-theme='dark'] {
-	/* 页面底色 → 深空靛蓝（开发者工具科技感：午夜蓝黑 + 靛蓝紫卡片 + 霓虹点缀） */
-	background: #020617;
+	/* 页面底色 → 近黑冷蓝（#040507，hue 221° / 饱和度 43%）
+	   ---------------------------------------------------------------
+	   这一版是「精密仪器」路线，科技感靠四件事一起成立，缺一件就塌：
+	     1) 底色够黑（L≈0.0015）—— 荧光色才有地方发光
+	     2) 描边够脆（line/surface = 1.72）—— 旧版 1.34 几乎看不见
+	     3) 表面克制（surface/page 仅 1.22）—— 卡片抬太高整屏会发灰
+	     4) 荧光只此一色（品牌青），且只出现在激活态与关键数值上
 
-	/* 语义色 → 深色表面 + 浅色文字：卡片比页面底明显亮一档，
-	   边框可见但不刺眼 —— 暗色下的层次靠"明度差 + 描边"，不靠阴影 */
-	--color-surface: #0e1223;
-	--color-surface-2: #141a2e;
-	--color-surface-3: #1a2138;
-	--color-line: #232b47;
-	--color-line-soft: #171d33;
-	--color-line-strong: #334155;
-	--color-ink: #f8fafc;
-	--color-ink-2: #cbd5e1;
-	--color-ink-3: #94a3b8;
-	--color-ink-4: #94a3b8;
-	--color-ink-weak: #475569;
+	   旧版深空靛蓝同样是科技感路线，输在底色饱和度 91%（蓝到发紫）、
+	   三个色相的光晕互相污染、以及上面第 2、3 条没做到。
+	   色值按对比度目标反解，推导脚本见 .workbuddy/preview/。 */
+	background: #040507;
 
-	/* 液态玻璃 → 暗玻璃：冷靛蓝半透明底 + 可辨描边 + 微高光 */
-	--glass-bg: rgba(15, 22, 43, 0.62);
-	--glass-bg-strong: rgba(17, 24, 46, 0.75);
-	--glass-bg-subtle: rgba(10, 16, 34, 0.55);
-	--glass-border: rgba(113, 128, 171, 0.22);
-	--glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	/* 表面阶梯：每级 1.19~1.20，肉眼可辨但不"一格格跳" */
+	--color-surface: #171e2b;
+	--color-surface-2: #222c40;
+	--color-surface-3: #2c3751;
 
-	/* 阴影 → 深色环境光 */
-	--shadow-glass: 0 18px 55px rgba(0, 0, 0, 0.38);
-	--shadow-glass-sm: 0 8px 24px rgba(0, 0, 0, 0.32);
-	--shadow-card: 0 10px 34px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-	--shadow-card-hover: 0 18px 48px rgba(0, 0, 0, 0.42);
-	--shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	/* 描边：暗色分层主要靠这条线，不是靠卡片提亮。1.72 才"脆" */
+	--color-line: #364464;
+	--color-line-soft: #222c40;
+	--color-line-strong: #485c86;
+
+	/* 文字阶梯：四级拉开（ink2/ink3 = 1.62、ink3/ink4 = 1.54）。
+	   旧版 ink-3 与 ink-4 同为 #94a3b8，层级塌成两级。
+	   ink-3 对卡片 6.90（AA 正文 ≥4.5）、ink-4 对卡片 4.48（AA 大字 ≥3）。 */
+	--color-ink: #fbfbfb;
+	--color-ink-2: #d1d3d7;
+	--color-ink-3: #a1a7b0;
+	--color-ink-4: #7b8595;
+	--color-ink-weak: #575e6c;
+
+	/* 玻璃 → 近不透明确色。旧版是半透明玻璃：暗色下 backdrop-filter 看不出效果，
+	   却仍然吃掉一层合成开销，而且让描边发糊 —— 精密感的第一步是"实"。
+	   --glass-border 用实色而非 alpha：1px 实色描边才锐利。 */
+	--glass-bg: rgba(23, 30, 43, 0.84);
+	--glass-bg-strong: rgba(23, 30, 43, 0.96);
+	--glass-bg-subtle: rgba(10, 13, 20, 0.72);
+	--glass-border: #364464;
+	--glass-blur: 0px;
+	--glass-saturate: 1;
+	--glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+	/* 阴影 → 压到极轻：分层交给描边，阴影只负责"贴地"
+	   （暗色下重阴影会让卡片边缘发糊，与"脆"的目标相反） */
+	--shadow-glass: 0 12px 32px rgba(0, 0, 0, 0.45);
+	--shadow-glass-sm: 0 6px 18px rgba(0, 0, 0, 0.38);
+	--shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 6px 18px rgba(0, 0, 0, 0.3);
+	--shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.42);
+	--shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+	/* 圆角收紧一档：大圆角偏"柔"，小圆角偏"利"。
+	   只在暗色下改，不影响亮色版几何；不想要可整块删掉。 */
+	--radius-panel: 0.625rem;
+	--radius-card: 0.75rem;
+	--radius-card-prominent: 0.875rem;
+	--radius-shell: 1.125rem;
 }
 
-/* 背景网格光晕：科技感霓虹 —— 电光青 / 电蓝 / 紫，在深空底上做氛围光源 */
+/* 背景：32px 细网格 + 顶部单点荧光。
+   网格压到几乎看不见（rgba 0.055），只提供"仪器面板"的暗示；
+   旧版是四团大色晕（青/电蓝/紫/青），在暗底上会互相污染，整屏发花。
+   网格用 1px 线而非点阵：线能和大面积卡片的边对齐，视觉上更"整"。 */
 body[data-theme='dark'] .bg-mesh-gradient {
 	background-image:
-		radial-gradient(at 12% 8%, rgba(34, 211, 238, 0.16) 0px, transparent 36%),
-		radial-gradient(at 72% 0%, rgba(59, 130, 246, 0.14) 0px, transparent 40%),
-		radial-gradient(at 95% 70%, rgba(139, 92, 246, 0.11) 0px, transparent 38%),
-		radial-gradient(at 45% 100%, rgba(20, 184, 166, 0.09) 0px, transparent 42%);
+		radial-gradient(ellipse 72% 44% at 50% -12%, rgba(45, 212, 191, 0.1) 0%, transparent 70%),
+		linear-gradient(to right, rgba(122, 148, 194, 0.055) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(122, 148, 194, 0.055) 1px, transparent 1px);
+	background-size: 100% 100%, 32px 32px, 32px 32px;
+	background-position: 0 0, -1px -1px, -1px -1px;
 }
 
 body[data-theme='dark'] ::selection {
@@ -1242,48 +1273,48 @@ body[data-theme='dark'] .card-glass,
 body[data-theme='dark'] .stat-card,
 body[data-theme='dark'] .dropdown { background: var(--color-surface); }
 
-/* 表格容器：亮色的白玻璃渐变 → 深色玻璃（比页面底亮一档，撑出面板感） */
+/* 表格容器：实色 surface + 发丝描边。
+   刻意去掉两角青色光斑——它们在暗色下只是把面板染出一块不均匀的绿，
+   与"精密"的目标相反。 */
 body[data-theme='dark'] .table-container {
-	border: 1px solid rgba(148, 163, 184, 0.18);
-	background:
-		radial-gradient(circle at 0 0, rgba(6, 182, 212, 0.07), transparent 28%),
-		radial-gradient(circle at 100% 100%, rgba(20, 184, 166, 0.07), transparent 30%),
-		rgba(14, 18, 35, 0.5);
+	border: 1px solid var(--color-line);
+	background: var(--color-surface);
 	box-shadow:
-		0 10px 30px rgba(0, 0, 0, 0.32),
-		inset 0 1px 0 rgba(255, 255, 255, 0.05);
-	scrollbar-color: rgba(20, 184, 166, 0.32) transparent;
+		inset 0 1px 0 rgba(255, 255, 255, 0.055),
+		0 6px 20px rgba(0, 0, 0, 0.34);
+	scrollbar-color: rgba(45, 212, 191, 0.32) transparent;
 }
 body[data-theme='dark'] .table-container::-webkit-scrollbar-thumb {
-	background: linear-gradient(90deg, rgba(6, 182, 212, 0.4), rgba(20, 184, 166, 0.44));
+	background: linear-gradient(90deg, rgba(45, 212, 191, 0.36), rgba(20, 184, 166, 0.42));
 	background-clip: padding-box;
 }
 
-/* 表头 / 单元格 */
+/* 表头 / 单元格：中性灰蓝半透明，色相与 surface 同族（212°），
+   不再用 148,163,184 这种偏蓝的 slate 灰去叠在石墨青底上 */
 body[data-theme='dark'] .table th {
-	color: #a8b6cd;
-	background: rgba(148, 163, 184, 0.08);
-	border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+	color: var(--color-ink-3);
+	background: var(--color-surface-2);
+	border-bottom: 1px solid var(--color-line);
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 	text-shadow: none;
 }
 body[data-theme='dark'] .table thead th:not(:last-child)::after {
-	background: linear-gradient(transparent, rgba(148, 163, 184, 0.25), transparent);
+	background: linear-gradient(transparent, var(--color-line-strong), transparent);
 }
 body[data-theme='dark'] .table td {
-	color: #cbd5e1;
-	background: rgba(148, 163, 184, 0.03);
-	border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+	color: var(--color-ink-2);
+	background: transparent;
+	border-bottom: 1px solid var(--color-line-soft);
 }
 body[data-theme='dark'] .table tbody tr:nth-child(even) td {
-	background: rgba(148, 163, 184, 0.05);
+	background: rgba(255, 255, 255, 0.018);
 }
 body[data-theme='dark'] .table tbody tr:hover td,
 body[data-theme='dark'] .table tbody tr:focus-within td {
-	color: #f1f5f9;
+	color: var(--color-ink);
 	background:
-		linear-gradient(90deg, rgba(20, 184, 166, 0.12), rgba(6, 182, 212, 0.09)),
-		rgba(148, 163, 184, 0.07);
+		linear-gradient(90deg, rgba(45, 212, 191, 0.11), rgba(45, 212, 191, 0.06)),
+		var(--color-surface-2);
 }
 body[data-theme='dark'] .table tbody tr:hover td:first-child {
 	box-shadow:
@@ -1298,40 +1329,40 @@ body[data-theme='dark'] .table tbody a:not(.btn):hover {
 }
 body[data-theme='dark'] .table tbody .btn-ghost {
 	border: 1px solid transparent;
-	background: rgba(148, 163, 184, 0.08);
+	background: var(--color-surface-2);
 }
 body[data-theme='dark'] .table tbody .btn-ghost:hover {
-	border-color: rgba(148, 163, 184, 0.24);
-	background: rgba(148, 163, 184, 0.16);
+	border-color: var(--color-line-strong);
+	background: var(--color-surface-3);
 	box-shadow: none;
 }
 
 /* 分页条 */
 body[data-theme='dark'] .table-pagination {
-	border-top: 1px solid rgba(148, 163, 184, 0.12);
-	background: rgba(148, 163, 184, 0.04);
+	border-top: 1px solid var(--color-line-soft);
+	background: var(--color-surface-2);
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 body[data-theme='dark'] .table-pagination > p,
 body[data-theme='dark'] .table-pagination > span {
-	color: #94a3b8;
+	color: var(--color-ink-3);
 }
 body[data-theme='dark'] .table-pagination .btn {
-	border: 1px solid rgba(148, 163, 184, 0.16);
-	background: rgba(30, 41, 59, 0.6);
+	border: 1px solid var(--color-line);
+	background: var(--color-surface);
 	box-shadow: none;
-	color: #cbd5e1;
+	color: var(--color-ink-2);
 }
 body[data-theme='dark'] .table-pagination .btn:hover:not(:disabled) {
 	border-color: rgba(45, 212, 191, 0.4);
-	background: rgba(30, 41, 59, 0.9);
+	background: var(--color-surface-3);
 	box-shadow: none;
 	color: #2dd4bf;
 }
 body[data-theme='dark'] .table-pagination .btn:disabled {
-	border-color: rgba(148, 163, 184, 0.1);
+	border-color: var(--color-line-soft);
 	background: transparent;
-	color: #475569;
+	color: var(--color-ink-weak);
 }
 
 /* 语义徽章：亮色的 -100/-700 实底 → 半透明色块（tag 惯例） */
@@ -1339,52 +1370,62 @@ body[data-theme='dark'] .badge-primary { background: rgba(20, 184, 166, 0.15); c
 body[data-theme='dark'] .badge-success { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
 body[data-theme='dark'] .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
 body[data-theme='dark'] .badge-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
-body[data-theme='dark'] .badge-gray { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+body[data-theme='dark'] .badge-gray { background: var(--color-surface-3); color: var(--color-ink-2); }
 body[data-theme='dark'] .badge-purple { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
 
-/* 侧边栏：玻璃高光层保留（暗色下呈细白纹理），仅翻转文字与激活态 */
+/* 侧边栏：石墨青实底 + 顶部微高光。
+   旧版是半透明靛蓝（rgba(17,24,46,.55)）叠在页面底上，侧栏与主区几乎同色，
+   只靠 1px 描边区分，侧栏"看不见边界"。现在用 surface 实底，边界自然成立。 */
 body[data-theme='dark'] .sidebar {
-	background:
-		linear-gradient(115deg, rgba(148, 163, 184, 0.07), rgba(148, 163, 184, 0.025) 42%, rgba(148, 163, 184, 0.055)),
-		rgba(17, 24, 46, 0.55);
-	border: 1px solid rgba(148, 163, 184, 0.16);
+	background: var(--color-surface);
+	border: 1px solid var(--color-line);
 	box-shadow:
-		0 16px 38px rgba(0, 0, 0, 0.4),
-		0 2px 7px rgba(0, 0, 0, 0.24),
-		inset 0 1px 0 rgba(255, 255, 255, 0.05),
-		inset 1px 0 0 rgba(255, 255, 255, 0.03),
-		inset -1px 0 0 rgba(255, 255, 255, 0.02);
+		inset 0 1px 0 rgba(255, 255, 255, 0.055),
+		0 6px 20px rgba(0, 0, 0, 0.4);
 }
 body[data-theme='dark'] .sidebar::after {
-	border: 1px solid rgba(148, 163, 184, 0.08);
+	border: 1px solid rgba(255, 255, 255, 0.035);
 }
 body[data-theme='dark'] .sidebar-link {
-	color: rgba(203, 213, 225, 0.78);
+	color: var(--color-ink-3);
 }
 body[data-theme='dark'] .sidebar-link:hover {
-	background: rgba(148, 163, 184, 0.1);
-	color: #f1f5f9;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	background: var(--color-surface-2);
+	color: var(--color-ink);
+	box-shadow: inset 0 0 0 1px var(--color-line-soft);
 }
+/* 激活项：底色 + 一圈细描边 + 左侧 2px 荧光竖条。
+   荧光条是整屏唯一"发光"的常驻元素，只用在"你在哪"，不用来装饰。 */
 body[data-theme='dark'] .sidebar-link-active,
 body[data-theme='dark'] .sidebar-link-active:hover {
-	color: #2dd4bf;
-	background: color-mix(in srgb, var(--color-primary-500) 18%, rgba(15, 23, 42, 0.5));
-	box-shadow:
-		0 2px 8px rgba(13, 148, 136, 0.18),
-		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	position: relative;
+	color: #5eead4;
+	background: rgba(45, 212, 191, 0.13);
+	box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.26);
+}
+body[data-theme='dark'] .sidebar-link-active::before {
+	position: absolute;
+	left: 0;
+	top: 50%;
+	height: 15px;
+	width: 2px;
+	transform: translateY(-50%);
+	border-radius: 0 2px 2px 0;
+	background: #2dd4bf;
+	box-shadow: 0 0 8px rgba(45, 212, 191, 0.85);
+	content: '';
 }
 body[data-theme='dark'] .sidebar-toggle {
-	color: rgba(148, 163, 184, 0.85);
+	color: var(--color-ink-3);
 }
 body[data-theme='dark'] .sidebar-toggle:hover {
-	border-color: rgba(148, 163, 184, 0.2);
-	background: rgba(148, 163, 184, 0.1);
-	color: #2dd4bf;
+	border-color: var(--color-line);
+	background: var(--color-surface-2);
+	color: #5eead4;
 }
 @media (prefers-reduced-transparency: reduce) {
 	body[data-theme='dark'] .sidebar {
-		background: rgba(15, 23, 42, 0.95);
+		background: var(--color-surface);
 	}
 }
 

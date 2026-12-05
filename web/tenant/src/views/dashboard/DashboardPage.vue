@@ -816,17 +816,19 @@ onBeforeUnmount(() => {
 	left: 0;
 	width: 3px;
 	border-radius: 0 3px 3px 0;
-	background: rgba(148, 163, 184, 0.22);
+	background: var(--color-line-strong);
 	content: '';
 	transition: background 220ms ease;
 }
 
 .metric-warn::before {
 	background: #f59e0b;
+	box-shadow: 0 0 9px rgba(245, 158, 11, 0.55);
 }
 
 .metric-crit::before {
 	background: #ef4444;
+	box-shadow: 0 0 9px rgba(239, 68, 68, 0.55);
 }
 
 .metric-head {
