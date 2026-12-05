@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, h } from 'vue'
 import { Tag, Message, Table, Spin, Empty } from '@arco-design/web-vue'
-import { IconInfoCircle } from '@arco-design/web-vue/es/icon'
+import { IconInfoCircle, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -477,7 +477,7 @@ function renderChannelMatrix(record: any) {
               </a-space>
               <!-- 自定义时间范围 -->
               <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
-              <a-button type="primary" :loading="loading" @click="fetchData">查询</a-button>
+              <a-button type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
             </div>
           </div>
         </div>

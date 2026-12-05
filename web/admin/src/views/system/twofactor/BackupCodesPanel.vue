@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Message } from '@arco-design/web-vue'
+import { IconCopy, IconDownload } from '@arco-design/web-vue/es/icon'
 import { announce } from '@/utils/announce'
 
 const props = defineProps<{ codes: string[] }>()
@@ -57,8 +58,8 @@ function downloadCodes() {
 			</div>
 		</div>
 		<div class="panel-actions">
-			<a-button size="small" @click="copyText(props.codes.join('\n'), '全部恢复码已复制')">复制全部</a-button>
-			<a-button size="small" @click="downloadCodes">下载 .txt</a-button>
+			<a-button size="small" @click="copyText(props.codes.join('\n'), '全部恢复码已复制')"><template #icon><IconCopy /></template>复制全部</a-button>
+			<a-button size="small" @click="downloadCodes"><template #icon><IconDownload /></template>下载 .txt</a-button>
 		</div>
 		<div class="warn-tip">
 			恢复码仅显示这一次，关闭后无法再次查看；每个恢复码只能使用一次。全部丢失后，仍可用验证器中的动态码重新生成。

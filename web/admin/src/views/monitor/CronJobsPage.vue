@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Tag, Button, Space } from '@arco-design/web-vue'
+import { IconRefresh } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -225,7 +226,7 @@ onMounted(() => {
   <div class="page-table">
     <PageHeader title="定时任务" description="查看系统定时任务运行状态和执行历史">
       <template #actions>
-        <a-button @click="fetchJobs">刷新</a-button>
+        <a-button @click="fetchJobs"><template #icon><IconRefresh /></template>刷新</a-button>
       </template>
     </PageHeader>
 

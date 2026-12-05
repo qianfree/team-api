@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Modal, Tag } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh, IconDelete } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -255,6 +256,7 @@ onMounted(() => {
 		<PageHeader title="过滤拦截日志" description="查看内容过滤拦截记录，分析敏感词触发趋势">
 			<template #actions>
 				<a-button v-if="hasPermission('audit:clear')" status="danger" @click="clearLogs">
+					<template #icon><IconDelete /></template>
 					清空日志
 				</a-button>
 			</template>
@@ -286,8 +288,8 @@ onMounted(() => {
 				/>
 					<a-range-picker v-model="filterDateRange" style="width: 260px" />
 				<a-input v-model="filterKeyword" placeholder="搜索敏感词/路径" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
-				<a-button type="primary" @click="handleSearch">搜索</a-button>
-				<a-button @click="handleReset">重置</a-button>
+				<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
+				<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
 			</a-space>
 		</a-card>
 

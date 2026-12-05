@@ -16,7 +16,6 @@ import {
   IconUserGroup,
   IconApps,
   IconBranch,
-  IconFile,
   IconIdcard,
   IconGift,
   IconTag,
@@ -31,7 +30,6 @@ import {
   IconRight,
   IconCalendar,
   IconLayers,
-  IconHome,
   IconUser,
   IconBook,
   IconCheckCircleFill,
@@ -39,7 +37,7 @@ import {
   IconRobot,
   IconSunFill,
   IconMoonFill,
-  // 以下为侧边栏菜单语义图标（替换原先重复使用的 IconCommand / IconFile / IconStorage）
+  // 以下为侧边栏菜单语义图标（全菜单不重样：每个菜单项对应唯一图标）
   IconThunderbolt,
   IconCode,
   IconList,
@@ -56,6 +54,28 @@ import {
   IconBarChart,
   IconTool,
   IconCodeSandbox,
+  IconEye,
+  IconCommand,
+  IconExperiment,
+  IconLink,
+  IconArchive,
+  IconOrderedList,
+  IconEdit,
+  IconMindMapping,
+  IconPen,
+  IconCopyright,
+  IconNav,
+  IconCloud,
+  IconFire,
+  IconBug,
+  IconExclamationCircle,
+  IconFilter,
+  IconUserAdd,
+  IconLock,
+  IconQrcode,
+  IconCopy,
+  IconSync,
+  IconUndo,
 } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
@@ -362,7 +382,7 @@ const ALL_MENU_GROUPS = [
   {
     key: 'dashboard',
     label: '数据看板',
-    icon: IconDashboard,
+    icon: IconEye,
     items: [
       { name: 'AdminWorkbench', label: '工作台', icon: IconDesktop, perm: 'dashboard:view' },
       { name: 'AdminDashboard', label: '仪表盘', icon: IconDashboard, perm: 'dashboard:view' },
@@ -372,14 +392,14 @@ const ALL_MENU_GROUPS = [
   {
     key: 'ai',
     label: '大模型',
-    icon: IconApps,
+    icon: IconRobot,
     items: [
       { name: 'AdminModels', label: '模型列表', icon: IconApps, perm: 'model:view' },
       { name: 'AdminModelGroups', label: '模型分组', icon: IconLayers, perm: 'model:view' },
       { name: 'AdminChannels', label: '渠道管理', icon: IconBranch, perm: 'channel:view' },
       { name: 'AdminTaskLogs', label: '任务日志', icon: IconCalendar, perm: 'task:view' },
-      { name: 'AdminUsageLogs', label: '用量日志', icon: IconFile, perm: 'billing:view' },
-      { name: 'AdminRequestAuditLogs', label: '请求审计日志', icon: IconCode, perm: 'audit:view' },
+      { name: 'AdminUsageLogs', label: '用量日志', icon: IconExperiment, perm: 'billing:view' },
+      { name: 'AdminRequestAuditLogs', label: '请求审计日志', icon: IconLink, perm: 'audit:view' },
     ],
   },
   {
@@ -387,7 +407,7 @@ const ALL_MENU_GROUPS = [
     label: '租户管理',
     icon: IconUserGroup,
     items: [
-      { name: 'AdminTenants', label: '租户列表', icon: IconHome, perm: 'tenant:view' },
+      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
       { name: 'AdminTenantLevels', label: '租户级别', icon: IconTrophy, perm: 'tenant:view' },
       { name: 'AdminMembers', label: '成员列表', icon: IconUser, perm: 'member:view' },
     ],
@@ -397,7 +417,7 @@ const ALL_MENU_GROUPS = [
     label: '财务中心',
     icon: IconIdcard,
     items: [
-      { name: 'AdminOrders', label: '订单管理', icon: IconBook, perm: 'order:view' },
+      { name: 'AdminOrders', label: '订单管理', icon: IconOrderedList, perm: 'order:view' },
       { name: 'AdminTransactions', label: '交易流水', icon: IconList, perm: 'billing:view' },
       { name: 'AdminRedemptions', label: '兑换码管理', icon: IconGift, perm: 'redemption:view' },
       { name: 'AdminPromoCodes', label: '优惠码管理', icon: IconTag, perm: 'promo:view' },
@@ -411,8 +431,8 @@ const ALL_MENU_GROUPS = [
       { name: 'AdminLoginHistory', label: '后台登录历史', icon: IconHistory, perm: 'audit:view' },
       { name: 'AdminTenantLoginHistory', label: '租户登录历史', icon: IconClockCircle, perm: 'audit:view' },
       { name: 'AdminSessions', label: '会话管理', icon: IconComputer, perm: 'user:edit' },
-      { name: 'AdminAudit', label: '操作日志', icon: IconFile, perm: 'audit:view' },
-      { name: 'AdminAiAnalysis', label: 'AI请求分析', icon: IconRobot, perm: 'ai_analysis:view' },
+      { name: 'AdminAudit', label: '操作日志', icon: IconEdit, perm: 'audit:view' },
+      { name: 'AdminAiAnalysis', label: 'AI请求分析', icon: IconMindMapping, perm: 'ai_analysis:view' },
     ],
   },
   {
@@ -420,14 +440,14 @@ const ALL_MENU_GROUPS = [
     label: '运营管理',
     icon: IconNotification,
     items: [
-      { name: 'AdminNotificationTemplates', label: '通知模板', icon: IconNotification, perm: 'operation:view' },
+      { name: 'AdminNotificationTemplates', label: '通知模板', icon: IconPen, perm: 'operation:view' },
       { name: 'AdminMessages', label: '消息管理', icon: IconSend, perm: 'operation:view' },
       { name: 'AdminEmailLogs', label: '邮件发送记录', icon: IconEmail, perm: 'operation:view' },
       { name: 'AdminAnnouncements', label: '公告管理', icon: IconSound, perm: 'operation:view' },
       { name: 'AdminTickets', label: '工单管理', icon: IconCustomerService, perm: 'support:view' },
       { name: 'AdminFeedback', label: '反馈管理', icon: IconMessage, perm: 'support:view' },
-      { name: 'AdminAgreements', label: '用户协议', icon: IconFile, perm: 'system:view' },
-      { name: 'AdminHelpCategories', label: '帮助分类', icon: IconFolder, perm: 'support:view' },
+      { name: 'AdminAgreements', label: '用户协议', icon: IconCopyright, perm: 'system:view' },
+      { name: 'AdminHelpCategories', label: '帮助分类', icon: IconNav, perm: 'support:view' },
       { name: 'AdminHelpArticles', label: '帮助文章', icon: IconBook, perm: 'support:view' },
     ],
   },
@@ -436,28 +456,28 @@ const ALL_MENU_GROUPS = [
     label: '运维监控',
     icon: IconTool,
     items: [
-      { name: 'AdminMonitor', label: '系统监控', icon: IconComputer, perm: 'monitor:view' },
+      { name: 'AdminMonitor', label: '系统监控', icon: IconCloud, perm: 'monitor:view' },
       { name: 'AdminTrafficFlow', label: '流量流向', icon: IconShareAlt, perm: 'monitor:view' },
       { name: 'AdminModelPerformance', label: '模型性能', icon: IconBarChart, perm: 'monitor:view' },
-      { name: 'AdminAlertRules', label: '告警规则', icon: IconNotification, perm: 'monitor:view' },
+      { name: 'AdminAlertRules', label: '告警规则', icon: IconFire, perm: 'monitor:view' },
       { name: 'AdminAlertEvents', label: '告警记录', icon: IconRecord, perm: 'monitor:view' },
-      { name: 'AdminErrorLogs', label: '错误日志', icon: IconFile, perm: 'monitor:view' },
-      { name: 'AdminChannelErrors', label: '渠道错误监控', icon: IconBranch, perm: 'monitor:view' },
-      { name: 'AdminContentFilterLogs', label: '拦截日志', icon: IconSafe, perm: 'audit:view' },
+      { name: 'AdminErrorLogs', label: '错误日志', icon: IconBug, perm: 'monitor:view' },
+      { name: 'AdminChannelErrors', label: '渠道错误监控', icon: IconExclamationCircle, perm: 'monitor:view' },
+      { name: 'AdminContentFilterLogs', label: '拦截日志', icon: IconFilter, perm: 'audit:view' },
       { name: 'AdminCronJobs', label: '定时任务', icon: IconSchedule, perm: 'system:view' },
     ],
   },
   {
     key: 'system',
     label: '系统',
-    icon: IconSettings,
+    icon: IconCommand,
     items: [
-      { name: 'AdminUsers', label: '用户管理', icon: IconUserGroup, perm: 'user:view' },
-      { name: 'AdminPermissions', label: '角色权限', icon: IconSafe, superOnly: true },
+      { name: 'AdminUsers', label: '用户管理', icon: IconUserAdd, perm: 'user:view' },
+      { name: 'AdminPermissions', label: '角色权限', icon: IconLock, superOnly: true },
       { name: 'AdminPlugins', label: '插件管理', icon: IconCodeSandbox, perm: 'system:plugin' },
       { name: 'AdminJSPlugins', label: 'JS 任务插件', icon: IconCode, perm: 'plugin:upload' },
       { name: 'AdminSettings', label: '系统设置', icon: IconSettings, perm: 'system:view' },
-      { name: 'AdminPaymentChannels', label: '支付渠道', icon: IconIdcard, perm: 'payment:view' },
+      { name: 'AdminPaymentChannels', label: '支付渠道', icon: IconQrcode, perm: 'payment:view' },
       { name: 'AdminFiles', label: '文件管理', icon: IconFolder, perm: 'file:view' },
       { name: 'AdminAbout', label: '关于', icon: IconInfoCircle },
     ],
@@ -995,7 +1015,7 @@ onUnmounted(() => {
           style="font-family: monospace; margin-bottom: 16px;"
         >
           <template #append>
-            <a-button type="text" size="mini" @click="() => { navigator.clipboard.writeText('docker compose pull && docker compose up -d'); Message.success('已复制') }">复制</a-button>
+            <a-button type="text" size="mini" @click="() => { navigator.clipboard.writeText('docker compose pull && docker compose up -d'); Message.success('已复制') }"><template #icon><IconCopy /></template>复制</a-button>
           </template>
         </a-input>
       </template>
@@ -1014,6 +1034,7 @@ onUnmounted(() => {
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <a-typography-text type="secondary" style="font-size: 12px;">⚠️ 更新过程中服务将短暂中断</a-typography-text>
           <a-button type="primary" :loading="executing" @click="executeUpdate">
+            <template #icon><IconSync /></template>
             {{ executing ? '启动中...' : '立即更新' }}
           </a-button>
         </div>
@@ -1054,7 +1075,7 @@ onUnmounted(() => {
         <a-divider style="margin: 16px 0;" />
         <a-alert type="error" style="margin-bottom: 12px;">更新失败：{{ progress?.error || '未知错误' }}</a-alert>
         <div v-if="rollbackAvailable" style="text-align: right;">
-          <a-button status="danger" :loading="rollingBack" @click="doRollback">回滚到 v{{ backupVersion }}</a-button>
+          <a-button status="danger" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>回滚到 v{{ backupVersion }}</a-button>
         </div>
       </template>
 
@@ -1065,7 +1086,7 @@ onUnmounted(() => {
         <a-divider style="margin: 16px 0;" />
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <a-typography-text type="secondary" style="font-size: 12px;">如遇问题可回滚到 v{{ backupVersion }}</a-typography-text>
-          <a-button status="warning" :loading="rollingBack" @click="doRollback">回滚</a-button>
+          <a-button status="warning" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>回滚</a-button>
         </div>
       </template>
 

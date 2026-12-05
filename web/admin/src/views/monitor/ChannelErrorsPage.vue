@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h, computed } from 'vue'
 import { Message, Modal, Tag, Button, Select, Input, DatePicker } from '@arco-design/web-vue'
+import { IconDelete } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -250,6 +251,7 @@ onMounted(() => {
     <PageHeader title="渠道错误监控" description="上游渠道错误事件记录与趋势分析">
       <template #actions>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearErrors">
+          <template #icon><IconDelete /></template>
           清空日志
         </a-button>
       </template>

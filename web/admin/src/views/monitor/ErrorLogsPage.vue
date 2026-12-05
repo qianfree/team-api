@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Modal, Tag, Button, Space } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh, IconDelete, IconCheck, IconCheckCircle } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -252,9 +253,11 @@ onMounted(() => {
           status="success"
           @click="batchResolve"
         >
+          <template #icon><IconCheck /></template>
           批量处理 ({{ selectedKeys.length }})
         </a-button>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearLogs">
+          <template #icon><IconDelete /></template>
           清空日志
         </a-button>
       </template>
@@ -304,8 +307,8 @@ onMounted(() => {
         </a-select>
         <a-range-picker v-model="filterDateRange" style="width: 260px" />
         <a-input v-model="filterKeyword" placeholder="搜索错误消息/路径" allow-clear style="width: 200px" />
-        <a-button type="primary" @click="handleFilter">搜索</a-button>
-        <a-button @click="resetFilter">重置</a-button>
+        <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
+        <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>
       </a-space>
     </a-card>
 
@@ -388,6 +391,7 @@ onMounted(() => {
 
           <div v-if="!detailData.resolved" style="margin-top: 16px; text-align: right">
             <a-button type="primary" status="success" @click="resolveSingle(detailData.id); detailVisible = false">
+              <template #icon><IconCheckCircle /></template>
               标记为已处理
             </a-button>
           </div>

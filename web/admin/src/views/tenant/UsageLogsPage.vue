@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
 } from '@arco-design/web-vue'
-import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle } from '@arco-design/web-vue/es/icon'
+import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle, IconSearch, IconRefresh, IconSync, IconExport, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
@@ -1169,10 +1169,10 @@ const { exporting, exportFile } = useExport({
 					@clear="handleFilter"
 				/>
 				<div class="filter-actions">
-					<a-button type="primary" @click="handleFilter">搜索</a-button>
-					<a-button @click="handleReset">重置筛选</a-button>
-					<a-button @click="handleRefresh">刷新</a-button>
-					<a-button v-if="canExport" :loading="exporting" @click="openExportModal">导出对账单</a-button>
+					<a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
+					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置筛选</a-button>
+					<a-button @click="handleRefresh"><template #icon><IconSync /></template>刷新</a-button>
+					<a-button v-if="canExport" :loading="exporting" @click="openExportModal"><template #icon><IconExport /></template>导出对账单</a-button>
 				</div>
 			</div>
 		</a-card>
@@ -1624,13 +1624,14 @@ const { exporting, exportFile } = useExport({
 						:loading="exporting || asyncSubmitting"
 						@click="handleUnifiedExport"
 					>
+						<template #icon><IconExport /></template>
 						{{ shouldUseAsyncExport ? '提交后台异步导出' : '立即导出' }}
 					</a-button>
 				</div>
 
 				<div class="export-task-header-bar">
 					<span class="export-section-title" style="margin: 0">异步导出任务记录</span>
-					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()">刷新</a-button>
+					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()"><template #icon><IconSync /></template>刷新</a-button>
 				</div>
 				<div class="export-task-list">
 					<a-spin :loading="asyncTasksLoading" style="width: 100%">
@@ -1669,7 +1670,7 @@ const { exporting, exportFile } = useExport({
 										type="primary"
 										:loading="asyncDownloadingId === t.id"
 										@click="downloadAsyncExportTask(t)"
-									>下载 ZIP</a-button>
+									><template #icon><IconDownload /></template>下载 ZIP</a-button>
 								</a-space>
 							</div>
 						</div>

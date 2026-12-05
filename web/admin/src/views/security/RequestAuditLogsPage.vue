@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
 	Tag, Button, Message,
 } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh, IconSync, IconMessage, IconCopy, IconLaunch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
 import ForwardingTracePanel from '@/components/ForwardingTracePanel.vue'
@@ -363,9 +364,9 @@ onMounted(() => {
 					@keydown.enter="handleFilter"
 				/>
 				<div class="filter-actions">
-					<a-button type="primary" @click="handleFilter">搜索</a-button>
-					<a-button @click="handleReset">重置</a-button>
-					<a-button @click="handleRefresh">刷新</a-button>
+					<a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
+					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
+					<a-button @click="handleRefresh"><template #icon><IconSync /></template>刷新</a-button>
 				</div>
 			</div>
 		</a-card>
@@ -404,6 +405,7 @@ onMounted(() => {
 					<!-- 会话入口：跳转到该记录所在会话的完整对话视图 -->
 					<div class="mb-4">
 						<a-button size="small" @click="openConversation(detailRecord.id)">
+							<template #icon><IconMessage /></template>
 							查看完整会话
 						</a-button>
 					</div>
@@ -413,7 +415,7 @@ onMounted(() => {
 						<a-descriptions-item v-if="detailRecord.session_key" label="会话键">
 							<div class="session-key-row">
 								<span class="session-key-text">{{ detailRecord.session_key }}</span>
-								<a-button size="mini" type="text" @click="copySessionKey(detailRecord.session_key)">复制</a-button>
+								<a-button size="mini" type="text" @click="copySessionKey(detailRecord.session_key)"><template #icon><IconCopy /></template>复制</a-button>
 							</div>
 						</a-descriptions-item>
 						<a-descriptions-item label="租户/用户/Key">{{ detailRecord.tenant_id }} / {{ detailRecord.user_id }} / {{ detailRecord.api_key_id }}</a-descriptions-item>
@@ -437,7 +439,7 @@ onMounted(() => {
 							<a-descriptions-item label="任务ID">
 								<div style="display:flex;align-items:center;gap:8px">
 									<span>{{ detailRecord.task_id }}</span>
-									<a-button size="mini" type="text" @click="goToTask(detailRecord.task_id)">查看任务</a-button>
+									<a-button size="mini" type="text" @click="goToTask(detailRecord.task_id)"><template #icon><IconLaunch /></template>查看任务</a-button>
 								</div>
 							</a-descriptions-item>
 							<a-descriptions-item label="任务状态">

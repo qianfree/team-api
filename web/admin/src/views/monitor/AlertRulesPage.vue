@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Tag, Button, Space, Popconfirm } from '@arco-design/web-vue'
+import { IconPlus, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -218,7 +219,7 @@ onMounted(() => {
   <div class="page-table">
     <PageHeader title="告警规则" description="配置系统告警规则">
       <template #actions>
-        <a-button type="primary" @click="openCreate">创建规则</a-button>
+        <a-button type="primary" @click="openCreate"><template #icon><IconPlus /></template>创建规则</a-button>
       </template>
     </PageHeader>
 
@@ -234,7 +235,7 @@ onMounted(() => {
           <a-option value="true">启用</a-option>
           <a-option value="false">禁用</a-option>
         </a-select>
-        <a-button @click="fetchData">搜索</a-button>
+        <a-button @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
       </a-space>
     </a-card>
 

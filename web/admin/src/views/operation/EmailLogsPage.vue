@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch, h } from 'vue'
 import { Tag, Button } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -195,8 +196,8 @@ onMounted(() => {
 						</a-select>
 						<a-input v-model="sendFilter.recipient" placeholder="收件人" allow-clear style="width: 220px" @keydown.enter="handleSendFilter" />
 						<a-range-picker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
-						<a-button type="primary" @click="handleSendFilter">搜索</a-button>
-						<a-button @click="handleSendReset">重置</a-button>
+						<a-button type="primary" @click="handleSendFilter"><template #icon><IconSearch /></template>搜索</a-button>
+						<a-button @click="handleSendReset"><template #icon><IconRefresh /></template>重置</a-button>
 					</a-space>
 				</a-card>
 
@@ -244,8 +245,8 @@ onMounted(() => {
 							<a-option value="true">已使用</a-option>
 							<a-option value="false">未使用</a-option>
 						</a-select>
-						<a-button type="primary" @click="handleCodeFilter">搜索</a-button>
-						<a-button @click="handleCodeReset">重置</a-button>
+							<a-button type="primary" @click="handleCodeFilter"><template #icon><IconSearch /></template>搜索</a-button>
+							<a-button @click="handleCodeReset"><template #icon><IconRefresh /></template>重置</a-button>
 					</a-space>
 				</a-card>
 
