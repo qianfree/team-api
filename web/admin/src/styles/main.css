@@ -32,19 +32,22 @@
   --ta-border: #e2e8f0;
   --ta-border-light: #f1f5f9;
 
-  /* Sidebar（亮色主题为冷灰蓝底 + 选中白卡浮起；暗色主题切换为深色，见下方 dark 块） */
-  --ta-sidebar-bg: #f1f5f9;
-  --ta-sidebar-divider: #e2e8f0;
-  --ta-sidebar-text: #475569;
-  --ta-sidebar-text-muted: #94a3b8;
-  --ta-sidebar-icon: #94a3b8;
-  --ta-sidebar-hover-bg: rgba(15, 23, 42, 0.05);
-  --ta-sidebar-hover-text: #0f172a;
-  --ta-sidebar-active-bg: #ffffff;
-  --ta-sidebar-active-text: #0f766e;
-  --ta-sidebar-logo-text: #0f172a;
-  --ta-sidebar-chip-bg: #ffffff;
-  --ta-sidebar-chip-text: #0d9488;
+  /* Sidebar（方案 B：浅色主题下也用深色导航，与浅色内容区强对比；
+     深色主题再压暗一档，见下方 dark 块） */
+  --ta-sidebar-bg: #0f172a;
+  --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-text: rgba(255, 255, 255, 0.72);
+  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.36);
+  --ta-sidebar-icon: rgba(255, 255, 255, 0.42);
+  --ta-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-hover-text: #ffffff;
+  --ta-sidebar-active-bg: rgba(20, 184, 166, 0.16);
+  --ta-sidebar-active-text: #5eead4;
+  --ta-sidebar-logo-text: #f1f5f9;
+  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.14);
+  --ta-sidebar-chip-text: #5eead4;
+  --ta-sidebar-badge-bg: rgba(255, 255, 255, 0.12);
+  --ta-sidebar-badge-text: rgba(255, 255, 255, 0.82);
 
   /* Radius */
   --ta-radius: 10px;
@@ -132,19 +135,21 @@ body.arco-theme-dark {
   --ta-shadow-card: 0 1px 3px rgba(0,0,0,0.15);
   --ta-bg-glass: rgba(15, 23, 42, 0.85);
 
-  /* Sidebar — 深色（延续原深色侧栏观感） */
-  --ta-sidebar-bg: #0f172a;
+  /* Sidebar — 深色主题：比内容卡片（#0f172a）再压暗一档，导航成为最底层的凹面 */
+  --ta-sidebar-bg: #020617;
   --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
-  --ta-sidebar-text: rgba(255, 255, 255, 0.7);
-  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.35);
-  --ta-sidebar-icon: rgba(255, 255, 255, 0.55);
+  --ta-sidebar-text: rgba(255, 255, 255, 0.72);
+  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.36);
+  --ta-sidebar-icon: rgba(255, 255, 255, 0.42);
   --ta-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
-  --ta-sidebar-hover-text: rgba(255, 255, 255, 0.85);
+  --ta-sidebar-hover-text: #ffffff;
   --ta-sidebar-active-bg: rgba(20, 184, 166, 0.16);
   --ta-sidebar-active-text: #5eead4;
   --ta-sidebar-logo-text: #f1f5f9;
-  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.12);
+  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.14);
   --ta-sidebar-chip-text: #5eead4;
+  --ta-sidebar-badge-bg: rgba(255, 255, 255, 0.12);
+  --ta-sidebar-badge-text: rgba(255, 255, 255, 0.82);
 
   /* 主色系（官方暗色会回退 Arco 蓝，这里按品牌青绿重设） */
   --color-primary-1: rgba(20, 184, 166, 0.06);

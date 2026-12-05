@@ -17,12 +17,9 @@ import {
   IconApps,
   IconBranch,
   IconFile,
-  IconCommand,
   IconIdcard,
-  IconStorage,
   IconGift,
   IconTag,
-  IconCodeBlock,
   IconClockCircle,
   IconSafe,
   IconSettings,
@@ -42,6 +39,23 @@ import {
   IconRobot,
   IconSunFill,
   IconMoonFill,
+  // 以下为侧边栏菜单语义图标（替换原先重复使用的 IconCommand / IconFile / IconStorage）
+  IconThunderbolt,
+  IconCode,
+  IconList,
+  IconTrophy,
+  IconHistory,
+  IconComputer,
+  IconEmail,
+  IconSound,
+  IconCustomerService,
+  IconFolder,
+  IconRecord,
+  IconSchedule,
+  IconShareAlt,
+  IconBarChart,
+  IconTool,
+  IconCodeSandbox,
 } from '@arco-design/web-vue/es/icon'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
@@ -245,7 +259,23 @@ const hoveredGroup = ref<string | null>(null)
 const popupTop = ref(0)
 let popupHideTimer: ReturnType<typeof setTimeout> | null = null
 
-const activeKey = computed(() => route.name as string)
+// 详情页等不在菜单里的路由：显式映射到它所属的菜单项，否则这些页面在侧栏
+// （尤其是折叠态，只剩分组图标）完全没有位置感
+const DETAIL_MENU_ALIAS: Record<string, string> = {
+  AdminChannelDetail: 'AdminChannels',
+  AdminTenantDetail: 'AdminTenants',
+  AdminModelToolPricing: 'AdminModels',
+}
+
+const activeKey = computed(() => {
+  const name = route.name as string
+  return DETAIL_MENU_ALIAS[name] || name
+})
+
+// 当前页所在的分组：折叠态菜单项整体隐藏，靠它给分组图标打上选中标记
+const activeGroupKey = computed(
+  () => menuGroups.value.find(g => g.items.some(item => item.name === activeKey.value))?.key ?? null,
+)
 
 function toggleGroup(group: string) {
   if (collapsed.value) {
@@ -336,7 +366,7 @@ const ALL_MENU_GROUPS = [
     items: [
       { name: 'AdminWorkbench', label: '工作台', icon: IconDesktop, perm: 'dashboard:view' },
       { name: 'AdminDashboard', label: '仪表盘', icon: IconDashboard, perm: 'dashboard:view' },
-      { name: 'AdminRealtimeMonitor', label: '实时监控', icon: IconCommand, perm: 'monitor:view' },
+      { name: 'AdminRealtimeMonitor', label: '实时监控', icon: IconThunderbolt, perm: 'monitor:view' },
     ],
   },
   {
@@ -345,11 +375,11 @@ const ALL_MENU_GROUPS = [
     icon: IconApps,
     items: [
       { name: 'AdminModels', label: '模型列表', icon: IconApps, perm: 'model:view' },
-      { name: 'AdminModelGroups', label: '模型分组', icon: IconStorage, perm: 'model:view' },
+      { name: 'AdminModelGroups', label: '模型分组', icon: IconLayers, perm: 'model:view' },
       { name: 'AdminChannels', label: '渠道管理', icon: IconBranch, perm: 'channel:view' },
       { name: 'AdminTaskLogs', label: '任务日志', icon: IconCalendar, perm: 'task:view' },
       { name: 'AdminUsageLogs', label: '用量日志', icon: IconFile, perm: 'billing:view' },
-      { name: 'AdminRequestAuditLogs', label: '请求审计日志', icon: IconCommand, perm: 'audit:view' },
+      { name: 'AdminRequestAuditLogs', label: '请求审计日志', icon: IconCode, perm: 'audit:view' },
     ],
   },
   {
@@ -358,7 +388,7 @@ const ALL_MENU_GROUPS = [
     icon: IconUserGroup,
     items: [
       { name: 'AdminTenants', label: '租户列表', icon: IconHome, perm: 'tenant:view' },
-      { name: 'AdminTenantLevels', label: '租户级别', icon: IconLayers, perm: 'tenant:view' },
+      { name: 'AdminTenantLevels', label: '租户级别', icon: IconTrophy, perm: 'tenant:view' },
       { name: 'AdminMembers', label: '成员列表', icon: IconUser, perm: 'member:view' },
     ],
   },
@@ -367,8 +397,8 @@ const ALL_MENU_GROUPS = [
     label: '财务中心',
     icon: IconIdcard,
     items: [
-      { name: 'AdminOrders', label: '订单管理', icon: IconCodeBlock, perm: 'order:view' },
-      { name: 'AdminTransactions', label: '交易流水', icon: IconCommand, perm: 'billing:view' },
+      { name: 'AdminOrders', label: '订单管理', icon: IconBook, perm: 'order:view' },
+      { name: 'AdminTransactions', label: '交易流水', icon: IconList, perm: 'billing:view' },
       { name: 'AdminRedemptions', label: '兑换码管理', icon: IconGift, perm: 'redemption:view' },
       { name: 'AdminPromoCodes', label: '优惠码管理', icon: IconTag, perm: 'promo:view' },
     ],
@@ -378,11 +408,11 @@ const ALL_MENU_GROUPS = [
     label: '安全审计',
     icon: IconSafe,
     items: [
-      { name: 'AdminLoginHistory', label: '后台登录历史', icon: IconClockCircle, perm: 'audit:view' },
+      { name: 'AdminLoginHistory', label: '后台登录历史', icon: IconHistory, perm: 'audit:view' },
       { name: 'AdminTenantLoginHistory', label: '租户登录历史', icon: IconClockCircle, perm: 'audit:view' },
-      { name: 'AdminSessions', label: '会话管理', icon: IconClockCircle, perm: 'user:edit' },
+      { name: 'AdminSessions', label: '会话管理', icon: IconComputer, perm: 'user:edit' },
       { name: 'AdminAudit', label: '操作日志', icon: IconFile, perm: 'audit:view' },
-      { name: 'AdminAiAnalysis', label: 'AI请求分析', icon: IconSafe, perm: 'ai_analysis:view' },
+      { name: 'AdminAiAnalysis', label: 'AI请求分析', icon: IconRobot, perm: 'ai_analysis:view' },
     ],
   },
   {
@@ -392,29 +422,29 @@ const ALL_MENU_GROUPS = [
     items: [
       { name: 'AdminNotificationTemplates', label: '通知模板', icon: IconNotification, perm: 'operation:view' },
       { name: 'AdminMessages', label: '消息管理', icon: IconSend, perm: 'operation:view' },
-      { name: 'AdminEmailLogs', label: '邮件发送记录', icon: IconFile, perm: 'operation:view' },
-      { name: 'AdminAnnouncements', label: '公告管理', icon: IconMessage, perm: 'operation:view' },
-      { name: 'AdminTickets', label: '工单管理', icon: IconCommand, perm: 'support:view' },
+      { name: 'AdminEmailLogs', label: '邮件发送记录', icon: IconEmail, perm: 'operation:view' },
+      { name: 'AdminAnnouncements', label: '公告管理', icon: IconSound, perm: 'operation:view' },
+      { name: 'AdminTickets', label: '工单管理', icon: IconCustomerService, perm: 'support:view' },
       { name: 'AdminFeedback', label: '反馈管理', icon: IconMessage, perm: 'support:view' },
       { name: 'AdminAgreements', label: '用户协议', icon: IconFile, perm: 'system:view' },
-      { name: 'AdminHelpCategories', label: '帮助分类', icon: IconLayers, perm: 'support:view' },
-      { name: 'AdminHelpArticles', label: '帮助文章', icon: IconFile, perm: 'support:view' },
+      { name: 'AdminHelpCategories', label: '帮助分类', icon: IconFolder, perm: 'support:view' },
+      { name: 'AdminHelpArticles', label: '帮助文章', icon: IconBook, perm: 'support:view' },
     ],
   },
   {
     key: 'monitoring',
     label: '运维监控',
-    icon: IconCommand,
+    icon: IconTool,
     items: [
-      { name: 'AdminMonitor', label: '系统监控', icon: IconCommand, perm: 'monitor:view' },
-      { name: 'AdminTrafficFlow', label: '流量流向', icon: IconCommand, perm: 'monitor:view' },
-      { name: 'AdminModelPerformance', label: '模型性能', icon: IconCommand, perm: 'monitor:view' },
+      { name: 'AdminMonitor', label: '系统监控', icon: IconComputer, perm: 'monitor:view' },
+      { name: 'AdminTrafficFlow', label: '流量流向', icon: IconShareAlt, perm: 'monitor:view' },
+      { name: 'AdminModelPerformance', label: '模型性能', icon: IconBarChart, perm: 'monitor:view' },
       { name: 'AdminAlertRules', label: '告警规则', icon: IconNotification, perm: 'monitor:view' },
-      { name: 'AdminAlertEvents', label: '告警记录', icon: IconFile, perm: 'monitor:view' },
+      { name: 'AdminAlertEvents', label: '告警记录', icon: IconRecord, perm: 'monitor:view' },
       { name: 'AdminErrorLogs', label: '错误日志', icon: IconFile, perm: 'monitor:view' },
-      { name: 'AdminChannelErrors', label: '渠道错误监控', icon: IconFile, perm: 'monitor:view' },
-      { name: 'AdminContentFilterLogs', label: '拦截日志', icon: IconFile, perm: 'audit:view' },
-      { name: 'AdminCronJobs', label: '定时任务', icon: IconFile, perm: 'system:view' },
+      { name: 'AdminChannelErrors', label: '渠道错误监控', icon: IconBranch, perm: 'monitor:view' },
+      { name: 'AdminContentFilterLogs', label: '拦截日志', icon: IconSafe, perm: 'audit:view' },
+      { name: 'AdminCronJobs', label: '定时任务', icon: IconSchedule, perm: 'system:view' },
     ],
   },
   {
@@ -424,11 +454,11 @@ const ALL_MENU_GROUPS = [
     items: [
       { name: 'AdminUsers', label: '用户管理', icon: IconUserGroup, perm: 'user:view' },
       { name: 'AdminPermissions', label: '角色权限', icon: IconSafe, superOnly: true },
-      { name: 'AdminPlugins', label: '插件管理', icon: IconCodeBlock, perm: 'system:plugin' },
-      { name: 'AdminJSPlugins', label: 'JS 任务插件', icon: IconCodeBlock, perm: 'plugin:upload' },
+      { name: 'AdminPlugins', label: '插件管理', icon: IconCodeSandbox, perm: 'system:plugin' },
+      { name: 'AdminJSPlugins', label: 'JS 任务插件', icon: IconCode, perm: 'plugin:upload' },
       { name: 'AdminSettings', label: '系统设置', icon: IconSettings, perm: 'system:view' },
       { name: 'AdminPaymentChannels', label: '支付渠道', icon: IconIdcard, perm: 'payment:view' },
-      { name: 'AdminFiles', label: '文件管理', icon: IconStorage, perm: 'file:view' },
+      { name: 'AdminFiles', label: '文件管理', icon: IconFolder, perm: 'file:view' },
       { name: 'AdminAbout', label: '关于', icon: IconInfoCircle },
     ],
   },
@@ -655,7 +685,10 @@ onUnmounted(() => {
         <div v-for="group in menuGroups" :key="group.key">
           <div
             class="admin-sidebar__group-header"
-            :class="{ 'admin-sidebar__group-header--hovered': hoveredGroup === group.key }"
+            :class="{
+              'admin-sidebar__group-header--hovered': hoveredGroup === group.key,
+              'admin-sidebar__group-header--active': activeGroupKey === group.key,
+            }"
             @click="toggleGroup(group.key)"
             @mouseenter="onGroupMouseEnter(group.key, $event)"
             @mouseleave="onGroupMouseLeave"
@@ -730,7 +763,11 @@ onUnmounted(() => {
           </div>
           <div class="admin-sidebar__menu">
             <div v-for="group in menuGroups" :key="group.key">
-              <div class="admin-sidebar__group-header" @click="toggleGroup(group.key)">
+              <div
+                class="admin-sidebar__group-header"
+                :class="{ 'admin-sidebar__group-header--active': activeGroupKey === group.key }"
+                @click="toggleGroup(group.key)"
+              >
                 <component :is="group.icon" class="admin-sidebar__group-icon" />
                 <span class="admin-sidebar__group-label">{{ group.label }}</span>
                 <IconRight class="admin-sidebar__group-chevron" :class="{ 'admin-sidebar__group-chevron--collapsed': isGroupCollapsed(group.key) }" />
@@ -1079,7 +1116,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 56px;
+  /* 与顶栏同高，两条横线才能对齐 */
+  height: 64px;
   padding: 0 16px;
   border-bottom: 1px solid var(--ta-sidebar-divider);
   flex-shrink: 0;
@@ -1116,26 +1154,26 @@ onUnmounted(() => {
 
 /* ===== Collapsible Group Header ===== */
 .admin-sidebar__group-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 20px 16px 6px;
+  padding: 16px 12px 6px;
   cursor: pointer;
   user-select: none;
 }
 
 .admin-sidebar__group-header:hover .admin-sidebar__group-label {
-  color: var(--ta-sidebar-text);
+  color: var(--ta-sidebar-hover-text);
 }
 
-.admin-sidebar__group-header:hover .admin-sidebar__group-icon {
-  color: var(--ta-sidebar-text);
-}
-
+/* 分组图标只在折叠态出现：展开态分组标题只留文字，图标留给菜单项，
+   否则分组标题看起来像一个可点的菜单项 */
 .admin-sidebar__group-icon {
+  display: none;
   flex-shrink: 0;
-  font-size: 14px;
-  color: var(--ta-sidebar-text-muted);
+  font-size: 18px;
+  color: var(--ta-sidebar-icon);
   transition: color var(--ta-duration-fast) var(--ta-ease);
 }
 
@@ -1151,15 +1189,17 @@ onUnmounted(() => {
   transition: color 0.2s;
 }
 
+/* IconRight 默认朝右：展开时转到朝下，折叠时回到朝右 */
 .admin-sidebar__group-chevron {
   font-size: 10px;
   color: var(--ta-sidebar-text-muted);
   transition: transform 0.25s ease;
   flex-shrink: 0;
+  transform: rotate(90deg);
 }
 
 .admin-sidebar__group-chevron--collapsed {
-  transform: rotate(-90deg);
+  transform: rotate(0deg);
 }
 
 /* ===== Collapsible Group Items ===== */
@@ -1177,9 +1217,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
-  margin: 1px 0;
-  padding: 0 12px 0 24px;
+  height: 36px;
+  margin: 2px 0;
+  padding: 0 12px;
   border-radius: 8px;
   color: var(--ta-sidebar-text);
   cursor: pointer;
@@ -1197,37 +1237,25 @@ onUnmounted(() => {
   color: var(--ta-sidebar-hover-text);
 }
 
-/* 选中项：白卡浮起（亮色灰蓝底上靠投影分层）+ 主题色加重 + 左侧品牌色指示条 */
+/* 选中项：深色导航上靠半透明品牌色底 + 亮青绿文字标识位置，不叠投影和指示条 */
 .admin-sidebar__item--active {
   color: var(--ta-sidebar-active-text) !important;
   background: var(--ta-sidebar-active-bg) !important;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 .admin-sidebar__item--active .admin-sidebar__icon {
   color: var(--ta-sidebar-active-text);
 }
 
-.admin-sidebar__item--active::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #14b8a6, #0d9488);
-}
-
 .admin-sidebar__icon {
   flex-shrink: 0;
-  font-size: 18px;
+  font-size: 16px;
   color: var(--ta-sidebar-icon);
 }
 
 .admin-sidebar__text {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1246,8 +1274,8 @@ onUnmounted(() => {
   border-radius: 9px;
   font-size: 11px;
   font-weight: 600;
-  background: var(--color-fill-3);
-  color: var(--color-text-2);
+  background: var(--ta-sidebar-badge-bg);
+  color: var(--ta-sidebar-badge-text);
 }
 
 .admin-sidebar__badge--urgent {
@@ -1256,21 +1284,47 @@ onUnmounted(() => {
 }
 
 /* ===== Collapsed Sidebar Overrides ===== */
+/* 折叠态只剩分组图标，必须靠分组图标自己标出「当前页在哪个分组」，
+   否则折叠后完全失去位置感 */
 .admin-sidebar--collapsed .admin-sidebar__group-header {
   justify-content: center;
-  padding: 12px 0;
+  height: 40px;
+  margin: 2px 0;
+  padding: 0;
+  border-radius: 8px;
   cursor: pointer;
+}
+
+.admin-sidebar--collapsed .admin-sidebar__group-icon {
+  display: block;
+  font-size: 18px;
+  color: var(--ta-sidebar-icon);
+}
+
+.admin-sidebar--collapsed .admin-sidebar__group-header--active {
+  background: var(--ta-sidebar-active-bg);
+}
+
+.admin-sidebar--collapsed .admin-sidebar__group-header--active .admin-sidebar__group-icon {
+  color: var(--ta-sidebar-active-text);
+}
+
+/* 右侧指示条：与展开态的选中语义一致（品牌色 = 你在这里） */
+.admin-sidebar--collapsed .admin-sidebar__group-header--active::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--ta-primary);
 }
 
 .admin-sidebar--collapsed .admin-sidebar__group-header--hovered {
   color: var(--ta-sidebar-hover-text);
   background: var(--ta-sidebar-hover-bg);
-  border-radius: 8px;
-}
-
-.admin-sidebar--collapsed .admin-sidebar__group-icon {
-  font-size: 18px;
-  color: var(--ta-sidebar-text);
 }
 
 .admin-sidebar--collapsed .admin-sidebar__group-label,
