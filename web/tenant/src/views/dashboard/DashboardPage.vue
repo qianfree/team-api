@@ -1048,44 +1048,5 @@ onBeforeUnmount(() => {
 	}
 }
 
-/* ============ 暗色主题 ============ */
-/* 语义状态的浅色实底（-50/-100 系）在暗色下换半透明色块，文字提亮一档 */
-body[data-theme='dark'] .refresh-button:hover:not(:disabled) {
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .metric-value {
-	color: var(--color-ink);
-}
-body[data-theme='dark'] .metric-crit .metric-value {
-	color: #f87171;
-}
-body[data-theme='dark'] .delta-up,
-body[data-theme='dark'] .chip-up {
-	background: rgba(239, 68, 68, 0.14);
-	color: #f87171;
-}
-body[data-theme='dark'] .delta-down {
-	background: rgba(16, 185, 129, 0.14);
-	color: #6ee7b7;
-}
-body[data-theme='dark'] .chip-down {
-	background: rgba(16, 185, 129, 0.14);
-	color: #34d399;
-}
-body[data-theme='dark'] .quota-flag {
-	background: rgba(245, 158, 11, 0.14);
-	color: #fbbf24;
-}
-body[data-theme='dark'] .status-ok {
-	background: rgba(16, 185, 129, 0.14);
-	color: #34d399;
-}
-body[data-theme='dark'] .status-warning {
-	background: rgba(245, 158, 11, 0.14);
-	color: #fbbf24;
-}
-body[data-theme='dark'] .status-danger {
-	background: rgba(239, 68, 68, 0.14);
-	color: #f87171;
-}
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 </style>

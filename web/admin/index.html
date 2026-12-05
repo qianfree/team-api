@@ -20,6 +20,7 @@
               window.matchMedia('(prefers-color-scheme: dark)').matches)
           if (dark) {
             document.body.classList.add('arco-theme-dark')
+            document.body.dataset.theme = 'dark'
             document.body.setAttribute('arco-theme', 'dark')
           }
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light'

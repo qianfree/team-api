@@ -1,0 +1,349 @@
+/* ============================================================
+   组件样式：Arco 组件增强 + page-table 布局体系 + Drawer。
+   全部为主题无关的结构性/交互性规则，取色一律走 themes/ 里定义的变量。
+   ============================================================ */
+
+/* ===== Arco Component Enhancements ===== */
+
+/* Table */
+.arco-table-th {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ta-text-secondary);
+}
+
+/* 表格横向滚动条细化：Arco 默认轨道 15px、滑块 9px，列多时悬停表头会出现粗滚动条遮住表头文字。
+   压成 3px 细线贴在底部，仅作「可横向滚动」的提示；拖拽/点击滚动同步逻辑不变，表头表体通用 */
+.arco-table .arco-scrollbar-track-direction-horizontal {
+  height: 3px;
+}
+
+.arco-table .arco-scrollbar-thumb-direction-horizontal .arco-scrollbar-thumb-bar {
+  height: 3px;
+  margin: 0;
+}
+
+.arco-table-td {
+  border-bottom: 1px solid var(--ta-border-light);
+}
+
+.arco-table-tr:hover .arco-table-td {
+  background: var(--ta-primary-light) !important;
+}
+
+/* 表格空状态：空数据时图标在表格中央竖直居中，并保留一个最低高度，
+   避免无数据时表格高度塌陷为 0（ResponsiveTable 与直接使用 a-table 的页面统一生效） */
+.arco-table .arco-table-tr-empty > .arco-table-td {
+  height: 240px;
+  padding: 0 16px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* page-table 布局下表体被拉伸为滚动容器，固定 240px 的空态行会顶在表体上方。
+   空数据时把表体区域（含固定列触发的表头/表体分离结构：Scrollbar 根 → arco-table-body →
+   table）逐层拉满表头以下的剩余高度，再让空态行撑满表格，「暂无数据」即在整个表体
+   可视区内垂直居中，表头行高度不变 */
+.page-table .arco-table-content:has(.arco-table-tr-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 表体区域的 Scrollbar 根（表头是第一个子节点，取 last-child 只拉伸表体） */
+.page-table .arco-table-content:has(.arco-table-tr-empty) > .arco-scrollbar:last-child {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 表体滚动容器（Arco 把 body 类挂在 scrollbar-container 上） */
+.page-table .arco-table-content:has(.arco-table-tr-empty) .arco-table-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-table .arco-table-content:has(.arco-table-tr-empty) .arco-table-body .arco-table-element {
+  flex: 1;
+}
+
+/* 空态行撑满拉高后的表格（此表只剩该行，无表头行分高） */
+.page-table .arco-table-content:has(.arco-table-tr-empty) .arco-table-tr-empty {
+  height: 100%;
+}
+
+/* Card */
+.arco-card {
+  border-radius: var(--ta-radius);
+  box-shadow: var(--ta-shadow-card);
+  transition: box-shadow var(--ta-duration-slow) var(--ta-ease), transform var(--ta-duration-slow) var(--ta-ease);
+  border: none;
+}
+
+.arco-card:hover {
+  box-shadow: var(--ta-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.arco-card-no-border:hover {
+  border: none;
+}
+
+/* Primary Button */
+.arco-btn-primary {
+  background: var(--ta-primary-gradient);
+  border: none;
+  box-shadow: var(--ta-shadow-button);
+  transition: all var(--ta-duration-slow) var(--ta-ease);
+}
+
+.arco-btn-primary:hover {
+  opacity: 0.9;
+  box-shadow: var(--ta-shadow-button-hover);
+  transform: translateY(-1px);
+}
+
+.arco-btn-primary:active {
+  transform: scale(0.97);
+}
+
+/* Input Focus */
+.arco-input-wrapper.arco-input-focus,
+.arco-select-view.arco-select-view-focus,
+.arco-textarea-wrapper.arco-textarea-focus {
+  border-color: var(--ta-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+/* Tag */
+.arco-tag {
+  border-radius: 6px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+/* Modal — flexbox centering, no wrapper scroll */
+.arco-modal-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  padding: 32px !important;
+}
+/* Disable Arco's inline-block vertical-centering hack */
+.arco-modal-wrapper.arco-modal-wrapper-align-center::after {
+  display: none !important;
+}
+.arco-modal-wrapper .arco-modal {
+  border-radius: var(--ta-radius-xl);
+  max-height: calc(100vh - 64px);
+  margin: 0;
+  top: 0;
+  vertical-align: baseline;
+  display: flex;
+  flex-direction: column;
+}
+.arco-modal-wrapper .arco-modal .arco-modal-header,
+.arco-modal-wrapper .arco-modal .arco-modal-footer {
+  flex-shrink: 0;
+}
+.arco-modal-wrapper .arco-modal .arco-modal-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-height: 80px;
+}
+
+/* Pagination */
+.arco-pagination-item {
+  border-radius: 8px;
+}
+
+/* 移动端：Arco RangePicker 弹层双日历纵向堆叠，避免横向超出屏幕。
+   弹层 teleport 到 body，scoped / :deep 均无法触达，必须用全局样式。
+   .arco-picker-range-wrapper(display:flex) 默认横向并排两个 DatePanel，
+   强制换行 + 每个面板各占满宽，即可在窄屏纵向堆叠成单列。 */
+@media (max-width: 768px) {
+  .arco-picker-range-wrapper {
+    flex-wrap: wrap;
+  }
+  .arco-picker-range-wrapper > * {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+  /* 选择器输入框移动端撑满，避免固定宽度（如 340px）在小屏横向溢出 */
+  .arco-picker {
+    width: 100% !important;
+  }
+}
+
+/* ===== Table Page Layout (内部滚动 + 左上统计 + 右下分页) ===== */
+
+/* 页面根：纵向 flex 撑满可用高度，自身不滚动 */
+.page-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 含表格的卡片：撑满剩余高度，内部承载滚动 —— 用 :has(.arco-table) 精确命中
+   （兼容同页有独立筛选卡片、Tab 内嵌等结构，仅表格卡片 flex:1） */
+.page-table .arco-card:has(.arco-table) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.page-table .arco-card:has(.arco-table) > .arco-card-header {
+  flex-shrink: 0;
+}
+
+.page-table .arco-card:has(.arco-table) > .arco-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 表格卡片不随 hover 上浮 */
+.page-table .arco-card:has(.arco-table):hover {
+  transform: none;
+  box-shadow: var(--ta-shadow-card);
+}
+
+/* 左上角统计栏（紧凑、不滚动）。不限定 .page-table 前缀，便于详情页等非 page-table 场景复用 */
+.table-stats {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--ta-text-tertiary);
+  flex-wrap: wrap;
+}
+
+.table-stats__value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ta-text-primary);
+  line-height: 1;
+}
+
+.table-stats__divider {
+  width: 1px;
+  height: 14px;
+  background: var(--ta-border);
+}
+
+/* Arco 表格：撑满剩余高度，表体内部滚动 */
+.page-table .arco-table {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-table .arco-table-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 表体成为纵向滚动容器（同时保留横向滚动） */
+.page-table .arco-table-content,
+.page-table .arco-table-content-scroll-x {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* sticky 表头：固定在滚动容器顶部 */
+.page-table .arco-table-content .arco-table-th {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+}
+
+/* 表头中的固定列单元格（左上/右上角）：层级最高 */
+.page-table .arco-table-content thead .arco-table-col-fixed-left,
+.page-table .arco-table-content thead .arco-table-col-fixed-right {
+  z-index: 12;
+}
+
+/* 右下角分页栏：表格底线（末行 td 的 border-bottom）即分隔线，
+   footer 不再画 border-top / 留 margin-top，避免表格底部出现两条临近分割线，
+   仅用 padding-top 与表格保持间距 */
+.page-table .table-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+/* 统计总数从表格左上角移到底部后：footer 内存在统计栏时两端对齐（统计居左、分页居右），
+   无统计栏的 footer 保持右对齐不受影响（:has 特异性高于 scoped .table-footer，可统一覆盖各页脚注） */
+.page-table .table-footer:has(.table-stats) {
+  justify-content: space-between;
+}
+/* 统计栏移入底部后，去掉全局样式的下边距，与分页栏垂直居中 */
+.page-table .table-footer .table-stats {
+  margin-bottom: 0;
+}
+
+/* Tab 内嵌表格：让 Tab 容器与面板也参与纵向 flex，保证内部表格能撑满滚动 */
+.page-table .arco-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-table .arco-tabs > .arco-tabs-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-table .arco-tabs .arco-tabs-content-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.page-table .arco-tabs .arco-tabs-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Drawer */
+.arco-drawer-wrapper .arco-drawer {
+  border-radius: 0 var(--ta-radius-xl) var(--ta-radius-xl) 0;
+}
+
+/* 移动端弹层自适应：固定宽度统一收口，避免溢出可视区（断点与 useIsMobile 的 768 对齐） */
+@media (max-width: 767px) {
+  /* 抽屉整屏铺满 */
+  .arco-drawer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  /* 模态框左右各留 16px 边距，更符合模态语义，并顶部留白 */
+  .arco-modal {
+    width: calc(100vw - 32px) !important;
+    max-width: 100% !important;
+    top: 16px;
+  }
+}

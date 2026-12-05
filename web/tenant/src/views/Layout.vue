@@ -717,24 +717,7 @@ onBeforeUnmount(() => {
 	font-weight: 800;
 }
 
-/* 暗色：DOCS 徽章转半透明橙；文档胶囊转深玻璃 */
-body[data-theme='dark'] .docs-nav-badge {
-	border-color: rgba(234, 88, 12, 0.35);
-	background: rgba(234, 88, 12, 0.15);
-	color: #fb923c;
-}
-body[data-theme='dark'] .docs-nav-entry {
-	border-color: rgba(45, 212, 191, 0.3);
-	background: rgba(30, 41, 59, 0.6);
-	box-shadow: none;
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .docs-nav-entry:hover,
-body[data-theme='dark'] .docs-nav-entry-active {
-	border-color: rgba(45, 212, 191, 0.5);
-	background: rgba(30, 41, 59, 0.95);
-	box-shadow: none;
-}
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 
 .user-dropdown {
 	background: var(--color-surface);
@@ -770,27 +753,6 @@ body[data-theme='dark'] .docs-nav-entry-active {
 .topbar-wallet:hover {
 	transform: translateY(-2px);
 	background: var(--color-surface);
-}
-
-/* 暗色：深玻璃胶囊 */
-body[data-theme='dark'] .topbar-icon-button,
-body[data-theme='dark'] .topbar-wallet {
-	border-color: rgba(148, 163, 184, 0.16);
-	background: rgba(30, 41, 59, 0.6);
-	box-shadow: none;
-}
-body[data-theme='dark'] .topbar-icon-button {
-	color: var(--color-ink-4);
-}
-body[data-theme='dark'] .topbar-icon-button:hover {
-	background: rgba(30, 41, 59, 0.95);
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .topbar-wallet {
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .topbar-wallet:hover {
-	background: rgba(30, 41, 59, 0.95);
 }
 
 .fade-enter-active,

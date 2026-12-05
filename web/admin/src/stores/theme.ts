@@ -25,16 +25,19 @@ export const useThemeStore = defineStore('admin-theme', () => {
 
   function apply(): void {
     const dark = isDark.value
-    // Arco 官方暗色开关是 body[arco-theme="dark"]；本项目自定义暗色样式约定是
-    // body.arco-theme-dark（见 main.css 与 JSPluginDetailDrawer 等 :global 选择器）。
+    // 自定义样式（styles/themes/*.css）的主题开关是 body[data-theme]；
+    // Arco 官方暗色开关是 body.arco-theme-dark class + body[arco-theme] 属性。
     // 两套约定必须同时设置，缺一个就会漏掉对应侧的样式。
     // 注意：亮色模式不能挂任何 class/attr —— Arco 把亮色 token 定义在裸 body 选择器上，
     // 项目 :root 的亮色覆盖块因继承关系从未真正生效过；一旦挂上更高特异性的
     // body.arco-theme-light，那套未调准的休眠值就会生效，卡片背景会从纯白变浅灰。
+    // （亮色 = 移除 data-theme，与租户端 stores/theme.ts 的约定一致）
     document.body.classList.toggle('arco-theme-dark', dark)
     if (dark) {
+      document.body.dataset.theme = 'dark'
       document.body.setAttribute('arco-theme', 'dark')
     } else {
+      delete document.body.dataset.theme
       document.body.removeAttribute('arco-theme')
     }
     // 让滚动条、输入框等原生控件跟随主题配色

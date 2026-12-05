@@ -1015,34 +1015,5 @@ onMounted(refreshAll)
 	}
 }
 
-/* ============ 暗色主题 ============ */
-body[data-theme='dark'] .personal-refresh:hover:not(:disabled) {
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .quota-icon {
-	color: #2dd4bf;
-}
-body[data-theme='dark'] .quota-figure,
-body[data-theme='dark'] .metric-value {
-	color: var(--color-ink);
-}
-body[data-theme='dark'] .quota-ok {
-	background: rgba(16, 185, 129, 0.14);
-	color: #34d399;
-}
-body[data-theme='dark'] .quota-warn {
-	background: rgba(245, 158, 11, 0.14);
-	color: #fbbf24;
-}
-body[data-theme='dark'] .quota-crit {
-	background: rgba(239, 68, 68, 0.14);
-	color: #f87171;
-}
-body[data-theme='dark'] .quality-icon {
-	color: #34d399;
-}
-body[data-theme='dark'] .failure-badge {
-	background: rgba(239, 68, 68, 0.14);
-	color: #f87171;
-}
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 </style>

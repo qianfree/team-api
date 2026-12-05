@@ -1,0 +1,249 @@
+/* ============================================================
+   基础样式：Tailwind token 注册（@theme）+ 全局元素/滚动条/动画/无障碍。
+   与主题无关；主题变量见 themes/，组件类见 components.css。
+   ============================================================ */
+
+/* Tailwind dark: 变体挂到 body[data-theme='dark']（与 stores/theme.ts 手动开关联动，
+   而非 Tailwind v4 默认的 prefers-color-scheme 媒体查询） */
+@custom-variant dark (&:where(body[data-theme='dark'], body[data-theme='dark'] *));
+
+@theme {
+	/* 主色 - 与落地页一致的青绿色系 */
+	--color-primary-50: #f0fdfa;
+	--color-primary-100: #ccfbf1;
+	--color-primary-200: #99f6e4;
+	--color-primary-300: #5eead4;
+	--color-primary-400: #2dd4bf;
+	--color-primary-500: #14b8a6;
+	--color-primary-600: #0d9488;
+	--color-primary-700: #0f766e;
+	--color-primary-800: #115e59;
+	--color-primary-900: #134e4a;
+	--color-primary-950: #042f2e;
+
+	/* 多彩辅助色（与设计图对齐） */
+	--color-accent-blue: #3B82F6;
+	--color-accent-cyan: #06B6D4;
+	--color-accent-pink: #EC4899;
+	--color-accent-amber: #F59E0B;
+	--color-accent-green: #10B981;
+	--color-accent-violet: #8B5CF6;
+
+	/* 深色模式背景 */
+	--color-dark-50: #f8fafc;
+	--color-dark-100: #f1f5f9;
+	--color-dark-200: #e2e8f0;
+	--color-dark-300: #cbd5e1;
+	--color-dark-400: #94a3b8;
+	--color-dark-500: #64748b;
+	--color-dark-600: #475569;
+	--color-dark-700: #334155;
+	--color-dark-800: #1e293b;
+	--color-dark-900: #0f172a;
+	--color-dark-950: #020617;
+
+	/* ============ 语义色（明暗双主题）============
+	   bg-surface / text-ink-2 / border-line 等工具类引用这些变量，
+	   此处登记的是亮色默认值，暗色值见 themes/dark.css 覆盖块 —— 切主题即全局翻转。
+	   新页面请用语义类，不要再硬编码 bg-white / text-gray-600 这类固定色阶 */
+	--color-surface: #ffffff;      /* 卡片 / 面板底 */
+	--color-surface-2: #f8fafc;    /* 柔和底色 / 轻悬停 */
+	--color-surface-3: #f1f5f9;    /* 填充 / 强悬停 / 骨架屏 */
+	--color-line: #e2e8f0;         /* 常规边框 */
+	--color-line-soft: #f1f5f9;    /* 弱分隔线 */
+	--color-line-strong: #cbd5e1;  /* 强边框（输入框 hover 等） */
+	--color-ink: #111827;          /* 主文字 */
+	--color-ink-2: #374151;        /* 常规文字 */
+	--color-ink-3: #6b7280;        /* 次要文字 */
+	--color-ink-4: #9ca3af;        /* 辅助文字 / 图标 */
+	--color-ink-weak: #d1d5db;     /* 占位符 / 空态图标 */
+
+	/* 阴影 - 轻量精致（对齐设计图） */
+	--shadow-glass: 0 18px 55px rgba(76, 91, 142, 0.11);
+	--shadow-glass-sm: 0 8px 24px rgba(76, 91, 142, 0.08);
+	--shadow-glow: 0 10px 30px rgba(20, 184, 166, 0.26);
+	--shadow-glow-lg: 0 18px 46px rgba(20, 184, 166, 0.32);
+	--shadow-card: 0 10px 34px rgba(91, 104, 151, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+	--shadow-card-hover: 0 18px 48px rgba(91, 104, 151, 0.14);
+	--shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+
+	/* 背景渐变（对齐设计图） */
+	--background-image-gradient-primary: linear-gradient(135deg, #14b8a6, #0d9488);
+	--background-image-gradient-dark: linear-gradient(135deg, #1e293b, #0f172a);
+	--background-image-mesh-gradient: radial-gradient(at 12% 8%, rgba(20, 184, 166, 0.09) 0px, transparent 36%), radial-gradient(at 72% 0%, rgba(6, 182, 212, 0.07) 0px, transparent 40%), radial-gradient(at 95% 70%, rgba(20, 184, 166, 0.055) 0px, transparent 38%), radial-gradient(at 45% 100%, rgba(99, 102, 241, 0.035) 0px, transparent 42%);
+
+	/* 动画 */
+	--animate-fade-in: fade-in 0.3s ease-out;
+	--animate-slide-up: slide-up 0.3s ease-out;
+	--animate-slide-down: slide-down 0.3s ease-out;
+	--animate-slide-in-right: slide-in-right 0.3s ease-out;
+	--animate-scale-in: scale-in 0.2s ease-out;
+	--animate-shimmer: shimmer 2s linear infinite;
+	--animate-glow: glow 2s ease-in-out infinite alternate;
+	--animate-swing: swing 2.4s ease-in-out infinite;
+
+	@keyframes fade-in {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@keyframes slide-up {
+		from { opacity: 0; transform: translateY(10px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+	@keyframes slide-down {
+		from { opacity: 0; transform: translateY(-10px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+	@keyframes slide-in-right {
+		from { opacity: 0; transform: translateX(20px); }
+		to { opacity: 1; transform: translateX(0); }
+	}
+	@keyframes scale-in {
+		from { opacity: 0; transform: scale(0.95); }
+		to { opacity: 1; transform: scale(1); }
+	}
+	@keyframes shimmer {
+		from { background-position: -200% 0; }
+		to { background-position: 200% 0; }
+	}
+	@keyframes glow {
+		from { box-shadow: 0 0 20px rgba(20, 184, 166, 0.22); }
+		to { box-shadow: 0 0 30px rgba(20, 184, 166, 0.38); }
+	}
+	/* 喇叭图标摇摆：静止过半周期后快速晃动几下，用于未读公告提醒 */
+	@keyframes swing {
+		0%, 55%, 100% { transform: rotate(0deg); }
+		60% { transform: rotate(-14deg); }
+		66% { transform: rotate(11deg); }
+		72% { transform: rotate(-8deg); }
+		78% { transform: rotate(5deg); }
+		84% { transform: rotate(0deg); }
+	}
+}
+
+/* ============ 基础样式 ============ */
+html {
+	scroll-behavior: smooth;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+body {
+	@apply text-ink min-h-screen;
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+		'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+/* 自定义滚动条 - 默认隐藏，悬停或聚焦时显示 */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: transparent transparent;
+}
+*:hover,
+*:focus-within {
+	scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+}
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border-radius: 9999px;
+	background: transparent;
+	transition: background-color 0.2s ease;
+}
+*:hover::-webkit-scrollbar-thumb {
+	background: rgba(209, 213, 219, 0.5);
+}
+*:hover::-webkit-scrollbar-thumb:hover {
+	background: #9ca3af;
+}
+
+/* 选中文本 */
+::selection {
+	@apply bg-primary-500/20 text-primary-900;
+}
+
+/* 表格滚动容器 - 始终显示滚动条 */
+.table-wrapper {
+	scrollbar-width: auto;
+	scrollbar-color: rgba(156, 163, 175, 0.7) transparent;
+	overflow-x: auto;
+}
+.table-wrapper::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+.table-wrapper::-webkit-scrollbar-thumb {
+	@apply rounded-full bg-gray-400/70;
+}
+
+/* 隐藏数字输入框的默认箭头 */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+input[type='number'] {
+	-moz-appearance: textfield;
+}
+
+/* 防止模态框打开时 body 滚动 */
+body.modal-open {
+	overflow: hidden;
+}
+
+/* 淡入淡出过渡 */
+.fade-enter-active,
+.fade-leave-active {
+	transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+	opacity: 0;
+}
+
+/* ============ 无障碍：读屏与键盘 ============ */
+
+/* skip-link：默认移出视口，键盘聚焦时出现在左上角（Layout/AuthLayout 模板首元素） */
+.skip-link {
+	position: fixed;
+	top: 10px;
+	left: 10px;
+	z-index: 100;
+	padding: 8px 16px;
+	border-radius: 8px;
+	background: var(--color-primary-500);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+	box-shadow: var(--shadow-glow);
+	transform: translateY(-200%);
+	transition: transform 0.2s ease;
+}
+.skip-link:focus {
+	transform: none;
+}
+
+/* 键盘焦点统一兜底：品牌色描边（按钮等组件自带的 focus:ring 不受影响） */
+:focus-visible {
+	outline: 2px solid var(--color-primary-500);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+/* 减少动效：前庭障碍用户与读屏用户关闭装饰动画（shimmer/swing/glow 等持续动画） */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

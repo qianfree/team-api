@@ -4,7 +4,23 @@
 >
 > 当前版本：2026-07-27
 >
-> 实现来源：`src/styles/main.css`、`src/views/Layout.vue`、`src/views/dashboard/DashboardPage.vue`
+> 实现来源：`src/styles/`（base / components / themes）、`src/views/Layout.vue`、`src/views/dashboard/DashboardPage.vue`
+
+## 0. 样式文件组织
+
+全局样式按「入口编排 + 基础 + 组件 + 多主题」拆分，位于 `src/styles/`：
+
+| 文件 | 职责 |
+|------|------|
+| `main.css` | 入口，只做 `@import` 编排（顺序约束见文件头注释），不放规则 |
+| `base.css` | Tailwind `@theme` token 注册 + 主题无关基础样式（body/滚动条/动画/无障碍），含 `@custom-variant dark` |
+| `components.css` | `@layer components` 全部组件类（按钮/输入框/玻璃卡片/表格/侧边栏等） |
+| `themes/light.css` | 亮色主题（默认）：玻璃配方变量、页面底色，作用域 `:root` |
+| `themes/dark.css` | 暗色主题：变量翻转 + 组件表面覆盖 + 工具类矫正 + 页面级补丁，作用域 `body[data-theme='dark']` |
+
+主题切换约定：`stores/theme.ts` 切换 `body[data-theme]`（亮色 = 删除该属性），
+Naive UI 走 `n-config-provider` 的 `utils/naiveTheme.ts`。各组件 scoped 样式只写亮色，
+暗色覆盖统一收口到 `themes/dark.css`。新增主题的步骤见 `themes/light.css` 文件头注释。
 
 ## 1. 设计定位
 

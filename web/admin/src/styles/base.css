@@ -1,0 +1,136 @@
+/* ============================================================
+   基础样式：与主题无关的结构性样式（全局元素、滚动条、动画、无障碍）。
+   主题变量见 themes/，Arco 组件增强与 page-table 见 components.css。
+   ============================================================ */
+
+/* Tailwind dark: 变体挂到 body[data-theme='dark']（与 stores/theme.ts 手动开关联动，
+   而非 Tailwind v4 默认的 prefers-color-scheme 媒体查询） */
+@custom-variant dark (&:where(body[data-theme='dark'], body[data-theme='dark'] *));
+
+/* ===== Global Styles ===== */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--ta-bg-page);
+  color: var(--ta-text-primary);
+  margin: 0;
+}
+
+::selection {
+  background: var(--ta-selection-bg);
+  color: var(--ta-selection-text);
+}
+
+/* ===== Custom Scrollbar ===== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* ===== Page Background Decoration ===== */
+.page-bg {
+  background:
+    radial-gradient(at 40% 20%, rgba(13, 148, 136, 0.04) 0px, transparent 50%),
+    radial-gradient(at 80% 0%, rgba(6, 182, 212, 0.03) 0px, transparent 50%),
+    radial-gradient(at 0% 60%, rgba(13, 148, 136, 0.02) 0px, transparent 50%);
+}
+
+/* ===== Glassmorphism ===== */
+.glass {
+  background: var(--ta-bg-glass);
+  backdrop-filter: blur(var(--ta-glass-blur));
+  -webkit-backdrop-filter: blur(var(--ta-glass-blur));
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* ===== Animations ===== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 8px rgba(13, 148, 136, 0.2); }
+  50% { box-shadow: 0 0 20px rgba(13, 148, 136, 0.4); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  25% { transform: translateY(-20px) translateX(10px); }
+  50% { transform: translateY(-10px) translateX(-10px); }
+  75% { transform: translateY(-30px) translateX(5px); }
+}
+
+@keyframes cardAppear {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fadeIn { animation: fadeIn var(--ta-duration-normal) var(--ta-ease); }
+.animate-slideUp { animation: slideUp 0.5s var(--ta-ease); }
+.animate-scaleIn { animation: scaleIn var(--ta-duration-slow) var(--ta-ease); }
+.animate-glow { animation: glow 2s ease-in-out infinite; }
+.animate-float { animation: float 8s ease-in-out infinite; }
+.animate-cardAppear { animation: cardAppear 0.5s var(--ta-ease) both; }
+
+/* ===== Page Transition ===== */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity var(--ta-duration-fast) ease;
+}
+
+.page-fade-enter-from,
+.page-fade-leave-to {
+  opacity: 0;
+}
+
+/* ── 无障碍基线（与 tenant 端 base.css 保持一致）── */
+
+/* 键盘焦点统一兜底：品牌色描边（组件自带的 focus 样式不受影响） */
+:focus-visible {
+  outline: 2px solid var(--ta-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 减少动效：前庭障碍用户与读屏用户关闭装饰动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

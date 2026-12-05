@@ -1,0 +1,39 @@
+/* ============================================================
+   亮色主题（默认主题）
+   作用域约定：亮色值挂在 :root 上，body 不带 data-theme 即为亮色
+   （见 stores/theme.ts 的 apply：亮色时会删除该属性）。
+   新增主题三步：
+     1. 复制本文件（或 dark.css）为 themes/<name>.css，
+        作用域改为 body[data-theme='<name>'] 并调整取值；
+     2. 在 styles/main.css 末尾追加 @import（必须在 components.css 之后且不带 @layer）；
+     3. 在 stores/theme.ts 与切换 UI（Layout 顶栏主题下拉）注册选项。
+   ============================================================ */
+
+/* 液态玻璃配方变量 + 多彩发光色（供 .glass-* / .icon-tile-* 引用） */
+:root {
+	--glass-bg: rgba(255, 255, 255, 0.72);
+	--glass-bg-strong: rgba(255, 255, 255, 0.84);
+	--glass-bg-subtle: rgba(255, 255, 255, 0.62);
+	--glass-border: rgba(255, 255, 255, 0.82);
+	--glass-blur: 28px;
+	--glass-saturate: 1.18;
+	--glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+	--radius-panel: 1rem;
+	--radius-card: 1.25rem;
+	--radius-card-prominent: 1.5rem;
+	--radius-shell: 1.75rem;
+
+	--glow-violet: 139, 92, 246;
+	--glow-blue: 59, 130, 246;
+	--glow-cyan: 6, 182, 212;
+	--glow-pink: 236, 72, 153;
+	--glow-amber: 245, 158, 11;
+	--glow-green: 16, 185, 129;
+	--glow-teal: 20, 184, 166;
+}
+
+/* 页面底色（主题归属：亮色雾蓝底；暗色见 dark.css） */
+body {
+	background: #f6f8fc;
+	background-attachment: fixed;
+}

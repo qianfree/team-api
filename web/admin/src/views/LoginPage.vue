@@ -566,11 +566,6 @@ function backToLogin() {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
 
-/* 暗色主题：亮色薄荷渐变换为暗青渐变（移动端表单区背景） */
-body.arco-theme-dark .login-form-wrapper {
-  background: linear-gradient(to bottom, rgba(4, 47, 46, 0.6), var(--ta-bg-page), rgba(6, 78, 59, 0.4));
-}
-
 .login-form__header {
   margin-bottom: 32px;
 }
