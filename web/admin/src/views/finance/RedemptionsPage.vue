@@ -30,8 +30,9 @@ const columns: TableColumnData[] = [
   { title: '已用/总', dataIndex: 'usage', width: 90, render({ record }) { return `${record.used_count || 0}/${record.max_uses}` } },
   { title: '过期时间', dataIndex: 'expires_at', width: 170, render({ record }) { return record.expires_at?.substring(0, 19) || '-' } },
   { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
-    const map: any = { active: 'green', disabled: 'orangered', expired: undefined }
-    return h(Tag, { color: map[record.status], size: 'small' }, () => record.status)
+    const map: Record<string, string | undefined> = { active: 'green', disabled: 'orangered', expired: undefined }
+    const labels: Record<string, string> = { active: '启用', disabled: '禁用', expired: '已过期' }
+    return h(Tag, { color: map[record.status], size: 'small' }, () => labels[record.status] || record.status)
   }},
   {
     title: '操作', dataIndex: 'actions', width: 160, fixed: 'right',

@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const jobs = ref<any[]>([])
@@ -76,7 +77,7 @@ const columns: TableColumnData[] = [
     width: 180,
     render({ record }: { record: any }) {
       if (!record.last_started_at) return '-'
-      return new Date(record.last_at || record.last_started_at).toLocaleString('zh-CN')
+      return formatDateTime(record.last_at || record.last_started_at)
     },
   },
   {
@@ -149,7 +150,7 @@ const execColumns: TableColumnData[] = [
     dataIndex: 'started_at',
     width: 180,
     render({ record }: { record: any }) {
-      return new Date(record.started_at).toLocaleString('zh-CN')
+      return formatDateTime(record.started_at)
     },
   },
 ]

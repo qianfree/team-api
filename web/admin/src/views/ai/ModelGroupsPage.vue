@@ -5,6 +5,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 
 const loading = ref(false)
@@ -79,12 +80,12 @@ const columns: TableColumnData[] = [
       return record.is_default ? h(Tag, { color: 'blue', size: 'small' }, () => '默认') : '-'
     },
   },
-  { title: '模型数', dataIndex: 'model_count', width: 80 },
-  { title: '租户数', dataIndex: 'tenant_count', width: 80 },
+  { title: '模型数', dataIndex: 'model_count', width: 68 },
+  { title: '租户数', dataIndex: 'tenant_count', width: 68 },
   {
-    title: '创建时间', dataIndex: 'created_at', width: 170,
+    title: '创建时间', dataIndex: 'created_at', width: 176,
     render({ record }) {
-      return record.created_at ? new Date(record.created_at).toLocaleString() : '-'
+      return h('span', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums' }, formatDateTime(record.created_at))
     },
   },
   {
@@ -273,7 +274,7 @@ onMounted(() => {
         :loading="loading"
         :stripe="true"
         row-key="id"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1012 }"
         card-title-key="name"
         card-subtitle-key="code"
         card-badge-key="status"
@@ -287,7 +288,6 @@ onMounted(() => {
           :total="pagination.total"
           :show-page-size="pagination.showPageSize"
           :page-size-options="pagination.pageSizeOptions"
-          show-total
           @change="handlePageChange"
           @page-size-change="handlePageSizeChange"
         />

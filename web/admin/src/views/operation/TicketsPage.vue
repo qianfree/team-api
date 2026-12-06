@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const tickets = ref<any[]>([])
@@ -108,7 +109,7 @@ const columns: TableColumnData[] = [
   { title: '处理人', dataIndex: 'assigned_admin_name', width: 100, ellipsis: true, render({ record }) { return record.assigned_admin_name || '-' } },
   {
     title: '创建时间', dataIndex: 'created_at', width: 170,
-    render({ record }) { return record.created_at ? new Date(record.created_at).toLocaleString() : '-' },
+    render({ record }) { return formatDateTime(record.created_at) },
   },
   {
     title: '操作', dataIndex: 'actions', width: 240, fixed: 'right',
@@ -363,7 +364,7 @@ onMounted(fetchTickets)
               <span class="text-xs font-medium" :class="reply.user_type === 'admin' ? 'text-blue-700' : 'text-gray-700'">
                 {{ reply.user_name || (reply.user_type === 'admin' ? '管理员' : '用户') }}
               </span>
-              <span class="text-xs text-gray-400">{{ reply.created_at ? new Date(reply.created_at).toLocaleString() : '' }}</span>
+              <span class="text-xs text-gray-400">{{ reply.created_at ? formatDateTime(reply.created_at) : '' }}</span>
             </div>
             <p class="text-sm text-gray-700 whitespace-pre-wrap">{{ reply.content }}</p>
           </div>

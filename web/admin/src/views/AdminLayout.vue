@@ -1228,8 +1228,9 @@ onUnmounted(() => {
 
 .admin-sidebar__menu {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 8px 8px 28px;
   overflow-x: hidden;
 }
 

@@ -40,10 +40,7 @@ func HandleFilesUpload(r *ghttp.Request) {
 	}
 	defer f.Close()
 
-	contentType := fileHeader.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
+	contentType := commonlogic.NormalizeContentType(fileHeader.Header.Get("Content-Type"), fileHeader.Filename)
 
 	obj, err := relaylogic.UploadRelayFile(ctx,
 		middleware.GetTenantID(ctx), middleware.GetUserID(ctx),

@@ -144,8 +144,8 @@ const statusTagLabel: Record<string, string> = {
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '用户名', dataIndex: 'username', width: 120, ellipsis: true },
-  { title: '显示名', dataIndex: 'display_name', width: 100, ellipsis: true },
-  { title: '邮箱', dataIndex: 'email', width: 180, ellipsis: true },
+  { title: '显示名', dataIndex: 'display_name', width: 100, ellipsis: true, render({ record }) { return record.display_name || '-' } },
+  { title: '邮箱', dataIndex: 'email', width: 180, ellipsis: true, render({ record }) { return record.email || '-' } },
   {
     title: '角色',
     dataIndex: 'role',

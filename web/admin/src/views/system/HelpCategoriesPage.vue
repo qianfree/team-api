@@ -39,7 +39,7 @@ const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
   { title: '名称', dataIndex: 'name', width: 160, ellipsis: true, render({ record }) { return record.parent_id ? `└ ${record.name}` : record.name } },
   { title: '父分类', dataIndex: 'parent_id', width: 110, render({ record }) { return parentName(record.parent_id) }},
-  { title: 'Slug', dataIndex: 'slug', width: 140, ellipsis: true },
+  { title: '路径标识', dataIndex: 'slug', width: 140, ellipsis: true },
   { title: '描述', dataIndex: 'description', width: 180, ellipsis: true },
   { title: '排序', dataIndex: 'sort_order', width: 70 },
   { title: '文章数', dataIndex: 'article_count', width: 80 },
@@ -101,7 +101,7 @@ function openEdit(row: any) {
 
 async function handleSubmit() {
   if (!form.name.trim()) { Message.warning('请输入名称'); return }
-  if (!form.slug.trim()) { Message.warning('请输入 Slug'); return }
+  if (!form.slug.trim()) { Message.warning('请输入路径标识'); return }
   formLoading.value = true
   try {
     const payload = { ...form, icon: form.icon || '' }
@@ -141,7 +141,7 @@ onMounted(() => { fetchList(); fetchAllCategories() })
         <AFormItem label="父分类">
           <ASelect v-model="form.parent_id" :options="parentOptions" placeholder="选择父分类（默认顶级）" />
         </AFormItem>
-        <AFormItem label="Slug" required><AInput v-model="form.slug" placeholder="url-friendly-identifier（小写字母、数字、中划线）" /></AFormItem>
+        <AFormItem label="路径标识" required><AInput v-model="form.slug" placeholder="url-friendly-identifier（小写字母、数字、中划线）" /></AFormItem>
         <AFormItem label="描述"><ATextarea v-model="form.description" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="分类描述" /></AFormItem>
         <AFormItem label="排序"><AInputNumber v-model="form.sort_order" :min="0" placeholder="0" class="w-full" /></AFormItem>
         <AFormItem label="图标"><ASelect v-model="form.icon" :options="iconOptions" allow-clear placeholder="选择图标（可选）" /></AFormItem>

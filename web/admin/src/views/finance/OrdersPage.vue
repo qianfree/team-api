@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
 import { useDayShortcuts } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -47,7 +48,7 @@ const orderTypeLabel: Record<string, string> = {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '订单号', dataIndex: 'order_no', width: 180, ellipsis: true, tooltip: true },
+  { title: '订单号', dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
   { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
   {
     title: '类型', dataIndex: 'order_type', width: 80,
@@ -63,8 +64,10 @@ const columns: TableColumnData[] = [
     render({ record }) { return h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusLabel[record.status] || record.status) },
   },
   {
-    title: '创建时间', dataIndex: 'created_at', width: 170,
-    render({ record }) { return record.created_at ? new Date(record.created_at).toLocaleString() : '-' },
+    title: '创建时间', dataIndex: 'created_at', width: 180,
+    render({ record }) {
+      return h('span', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums' }, formatDateTime(record.created_at))
+    },
   },
   {
     title: '操作', dataIndex: 'actions', width: 120, fixed: 'right',
@@ -227,7 +230,7 @@ const { exporting, exportFile } = useExport({
         :data="orders"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 1020 }"
         card-title-key="order_no"
         card-badge-key="status"
         card-subtitle-key="created_at"

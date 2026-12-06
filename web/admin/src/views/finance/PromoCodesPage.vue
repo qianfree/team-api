@@ -29,8 +29,9 @@ const columns: TableColumnData[] = [
   { title: '折扣值', dataIndex: 'discount_value', width: 90 },
   { title: '已用/总量', dataIndex: 'usage', width: 90, render({ record }) { return `${record.used_count}/${record.total_count || '不限'}` } },
   { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
-    const map: any = { active: 'green', disabled: 'orangered', expired: undefined }
-    return h(Tag, { color: map[record.status], size: 'small' }, () => record.status)
+    const map: Record<string, string | undefined> = { active: 'green', disabled: 'orangered', expired: undefined }
+    const labels: Record<string, string> = { active: '启用', disabled: '禁用', expired: '已过期' }
+    return h(Tag, { color: map[record.status], size: 'small' }, () => labels[record.status] || record.status)
   }},
   { title: '有效期', dataIndex: 'valid_to', width: 110, render({ record }) { return record.valid_to?.substring(0, 10) || '-' } },
   {

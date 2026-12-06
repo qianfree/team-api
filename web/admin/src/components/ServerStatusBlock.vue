@@ -368,7 +368,7 @@ function fmtTokens(v: number): string {
 .svstat {
 	position: relative;
 	flex-shrink: 0;
-	margin: 0 8px 8px;
+	margin: 6px 8px 8px;
 	padding: 10px 10px 8px;
 	/* 面板底：微弱青绿顶光 + 蓝图网格纹理，营造监控终端质感 */
 	background-color: rgba(255, 255, 255, 0.03);

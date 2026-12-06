@@ -422,7 +422,7 @@ onMounted(() => {
           show-time
           :shortcuts="quickDateRanges"
           shortcuts-position="bottom"
-          style="width: 340px"
+          style="width: 380px"
           @change="handleFilter"
         />
         <AInput

@@ -1079,7 +1079,7 @@ const { exporting, exportFile } = useExport({
 					show-time
 					:shortcuts="quickDateRanges"
 					shortcuts-position="bottom"
-					style="width: 340px"
+					style="width: 380px"
 					@change="handleFilter"
 				/>
 				<!-- 常用筛选：租户/渠道/模型/状态/类型 -->

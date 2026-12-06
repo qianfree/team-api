@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
 
 // Helper: parse detail JSONB field
@@ -32,6 +33,35 @@ const opFilter = reactive({
   date_range: [] as string[],
 })
 
+// 操作日志 action 英文编码 → 中文可读文案映射
+const ACTION_LABELS: Record<string, string> = {
+  login_auth: '登录后台',
+  logout_auth: '退出登录',
+  test_channel: '测试渠道',
+  create_channel: '创建渠道',
+  update_channel: '更新渠道',
+  delete_channel: '删除渠道',
+  create_model: '创建模型',
+  update_model: '更新模型',
+  delete_model: '删除模型',
+  create_user: '创建用户',
+  update_user: '更新用户',
+  delete_user: '删除用户',
+  create_tenant: '创建租户',
+  update_tenant: '更新租户',
+  delete_tenant: '删除租户',
+  create_role: '创建角色',
+  update_role: '更新角色',
+  delete_role: '删除角色',
+  update_settings: '更新系统设置',
+  update_setting: '更新系统设置',
+}
+
+function formatActionLabel(action: string): string {
+  if (!action) return '-'
+  return ACTION_LABELS[action] || action
+}
+
 const opColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '用户ID', dataIndex: 'user_id', width: 80 },
@@ -43,7 +73,10 @@ const opColumns: TableColumnData[] = [
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
-  { title: '操作', dataIndex: 'action', width: 140, ellipsis: true },
+  {
+    title: '动作', dataIndex: 'action', width: 140, ellipsis: true, tooltip: true,
+    render({ record }) { return formatActionLabel(record.action) },
+  },
   {
     title: '资源', dataIndex: 'resource_type', width: 100,
     render({ record }) {
@@ -61,9 +94,12 @@ const opColumns: TableColumnData[] = [
     },
   },
   { title: 'IP', dataIndex: 'ip_address', width: 130 },
-  { title: '时间', dataIndex: 'created_at', width: 170 },
   {
-    title: '', dataIndex: 'actions', width: 60, fixed: 'right',
+    title: '时间', dataIndex: 'created_at', width: 170,
+    render({ record }) { return formatDateTime(record.created_at) },
+  },
+  {
+    title: '操作', dataIndex: 'actions', width: 64, fixed: 'right',
     render({ record }) {
       return h(Button, {
         size: 'mini', type: 'text',

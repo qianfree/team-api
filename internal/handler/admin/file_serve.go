@@ -56,20 +56,17 @@ func HandleFileServe(r *ghttp.Request) {
 	}
 	defer reader.Close()
 
-	contentType := record.MimeType
-	if contentType == "" {
-		contentType = "application/octet-stream"
+	filename := record.OriginalName
+	if filename == "" {
+		filename = record.Filename
 	}
+	contentType := common.NormalizeContentType(record.MimeType, filename)
 	// 存储型 XSS 纵深防御：mime_type 来自上传/上游响应头，不可信。inline 仅对
 	// 无脚本执行能力的位图图片与 PDF 放行；SVG（可内嵌脚本）、text/html 等一律
 	// 强制 attachment 下载，杜绝在管理后台同源下渲染执行。
 	disposition := "attachment"
 	if r.GetQuery("disposition").String() == "inline" && isInlineSafeContentType(contentType) {
 		disposition = "inline"
-	}
-	filename := record.OriginalName
-	if filename == "" {
-		filename = record.Filename
 	}
 
 	r.Response.Header().Set("Content-Type", contentType)

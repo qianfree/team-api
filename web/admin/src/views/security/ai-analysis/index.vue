@@ -388,7 +388,7 @@ function onAnalyzeSubmitted() {
               v-model:current="reportPage"
               v-model:page-size="reportPageSize"
               :total="reportTotal"
-              show-total show-page-size
+              show-page-size
               @change="fetchReports"
               @page-size-change="handleReportFilter"
             />

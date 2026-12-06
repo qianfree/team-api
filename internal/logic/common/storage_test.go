@@ -49,3 +49,27 @@ func TestProviderFullKeyNoPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeContentType(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		filename    string
+		want        string
+	}{
+		{"explicit image/png preserved", "image/png", "probe.bin", "image/png"},
+		{"octet-stream png inferred", "application/octet-stream", "probe.png", "image/png"},
+		{"empty png inferred", "", "头像.PNG", "image/png"},
+		{"octet-stream with charset jpeg inferred", "application/octet-stream; charset=binary", "photo.jpg", "image/jpeg"},
+		{"octet-stream webp inferred", "application/octet-stream", "banner.webp", "image/webp"},
+		{"unknown ext stays octet-stream", "application/octet-stream", "archive.unknownext", "application/octet-stream"},
+		{"no ext stays octet-stream", "", "README", "application/octet-stream"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := NormalizeContentType(tc.contentType, tc.filename); got != tc.want {
+				t.Fatalf("NormalizeContentType(%q, %q) = %q, want %q", tc.contentType, tc.filename, got, tc.want)
+			}
+		})
+	}
+}

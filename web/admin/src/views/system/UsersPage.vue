@@ -107,7 +107,7 @@ const statusOptions = [
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '用户名', dataIndex: 'username', width: 120 },
-  { title: '邮箱', dataIndex: 'email', width: 200 },
+  { title: '邮箱', dataIndex: 'email', width: 200, ellipsis: true, render({ record }) { return record.email || '-' } },
   {
     // 特权标记（sys_admin_users.role），不是业务角色 —— 业务角色在下一列。
     // 与编辑表单的 label 保持一致，避免表格里出现两个「角色」列。

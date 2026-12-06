@@ -229,7 +229,7 @@ function channelSummary(row: any): string {
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '模型标识', dataIndex: 'model_id', width: 180, ellipsis: true },
-  { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true },
+  { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true, render({ record }) { return record.model_name || '-' } },
   {
     title: '分类',
     dataIndex: 'category',

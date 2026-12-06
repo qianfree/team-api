@@ -32,7 +32,7 @@ const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
   { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
   { title: '分类', dataIndex: 'category_id', width: 120, render({ record }) { return categoryName(record.category_id) }},
-  { title: 'Slug', dataIndex: 'slug', width: 140, ellipsis: true },
+  { title: '路径标识', dataIndex: 'slug', width: 140, ellipsis: true },
   { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
     return h(Tag, { color: record.status === 'published' ? 'green' : undefined, size: 'small' }, () => record.status === 'published' ? '已发布' : '草稿')
   }},
@@ -135,7 +135,7 @@ function removeKeyword(idx: number) { form.keywords.splice(idx, 1) }
 
 async function handleSubmit() {
   if (!form.title.trim()) { Message.warning('请输入标题'); return }
-  if (!form.slug.trim()) { Message.warning('请输入 Slug'); return }
+  if (!form.slug.trim()) { Message.warning('请输入路径标识'); return }
   if (!form.content.trim()) { Message.warning('请输入内容'); return }
   formLoading.value = true
   try {
@@ -201,7 +201,7 @@ onMounted(() => { fetchCategories() })
       <ASpin :loading="detailLoading" class="w-full">
         <AForm :model="form" :auto-label-width="true" layout="vertical">
           <AFormItem label="标题" required><AInput v-model="form.title" placeholder="文章标题" /></AFormItem>
-          <AFormItem label="Slug" required><AInput v-model="form.slug" placeholder="url-friendly-identifier" /></AFormItem>
+          <AFormItem label="路径标识" required><AInput v-model="form.slug" placeholder="url-friendly-identifier" /></AFormItem>
           <div class="flex gap-4">
             <AFormItem label="分类" required class="flex-1 min-w-[160px]">
               <ASelect v-model="form.category_id" :options="categoryOptions" placeholder="选择分类" allow-clear />

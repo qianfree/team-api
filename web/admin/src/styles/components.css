@@ -279,6 +279,18 @@
   z-index: 12;
 }
 
+/* 横向可滚动表格的右侧固定列（如「操作」列）：在未滚到最右侧时增加柔和阴影分隔，
+   明确提示左侧有可横向滚动的内容，避免视觉上像硬生生裁切相邻列 */
+.arco-table-scroll-position-left .arco-table-col-fixed-right-first::after,
+.arco-table-scroll-position-middle .arco-table-col-fixed-right-first::after {
+  box-shadow: -6px 0 10px -4px rgba(15, 23, 42, 0.12);
+}
+
+/* 日期时间范围选择器统一使用等宽数字，避免秒数末位抖动或被裁切 */
+.arco-picker-range .arco-picker-input input {
+  font-variant-numeric: tabular-nums;
+}
+
 /* 右下角分页栏：表格底线（末行 td 的 border-bottom）即分隔线，
    footer 不再画 border-top / 留 margin-top，避免表格底部出现两条临近分割线，
    仅用 padding-top 与表格保持间距 */

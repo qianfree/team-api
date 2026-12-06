@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -78,7 +79,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'last_triggered_at',
     width: 160,
     render({ record }: { record: any }) {
-      return record.last_triggered_at ? new Date(record.last_triggered_at).toLocaleString('zh-CN') : '-'
+      return formatDateTime(record.last_triggered_at)
     },
   },
   {

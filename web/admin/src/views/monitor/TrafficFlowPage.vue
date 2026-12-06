@@ -121,7 +121,7 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（数据源自 bil_usage_daily，每日聚合）">
+    <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（按日聚合统计）">
       <template #actions>
         <a-space>
           <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />

@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
 const loading = ref(false)
@@ -96,7 +97,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
-      return new Date(record.created_at).toLocaleString('zh-CN')
+      return formatDateTime(record.created_at)
     },
   },
   {
@@ -385,8 +386,8 @@ onMounted(() => {
               <pre v-if="detailData.stack_trace" class="stack-trace">{{ detailData.stack_trace }}</pre>
               <span v-else>-</span>
             </a-descriptions-item>
-            <a-descriptions-item label="发生时间">{{ detailData.created_at ? new Date(detailData.created_at).toLocaleString('zh-CN') : '-' }}</a-descriptions-item>
-            <a-descriptions-item label="处理时间">{{ detailData.resolved_at ? new Date(detailData.resolved_at).toLocaleString('zh-CN') : '-' }}</a-descriptions-item>
+            <a-descriptions-item label="发生时间">{{ formatDateTime(detailData.created_at) }}</a-descriptions-item>
+            <a-descriptions-item label="处理时间">{{ formatDateTime(detailData.resolved_at) }}</a-descriptions-item>
           </a-descriptions>
 
           <div v-if="!detailData.resolved" style="margin-top: 16px; text-align: right">

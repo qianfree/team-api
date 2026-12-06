@@ -501,7 +501,7 @@ onMounted(() => {
           v-model:page-size="pagination.pageSize"
           :total="pagination.total"
           :page-size-options="pagination.pageSizeOptions"
-          show-total show-page-size
+          show-page-size
           @change="fetchList"
           @page-size-change="(s: number) => { pagination.pageSize = s; pagination.current = 1; fetchList() }"
         />
