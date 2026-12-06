@@ -304,10 +304,16 @@ onMounted(fetchModels)
 					功能
 				</p>
 			</div>
-			<router-link to="/tenant/model-comparison" class="btn btn-secondary flex-shrink-0 self-start sm:self-auto">
-				<Icon name="chart" size="sm" />
-				模型对比
-			</router-link>
+			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start sm:self-auto">
+				<router-link to="/marketplace" class="btn btn-secondary">
+					<Icon name="grid" size="sm" />
+					模型广场
+				</router-link>
+				<router-link to="/tenant/model-comparison" class="btn btn-secondary">
+					<Icon name="chart" size="sm" />
+					模型对比
+				</router-link>
+			</div>
 		</div>
 
 		<!-- Filters -->
