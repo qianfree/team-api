@@ -38,7 +38,10 @@ function selectTheme(mode: ThemeMode) {
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
 const userMenuOpen = ref(false)
-const announcePanelOpen = ref(false)
+const messagePanelOpen = ref(false)
+const messageTab = ref<'notifications' | 'announcements'>('notifications')
+const recentNotifications = ref<any[]>([])
+const recentNotificationsLoading = ref(false)
 const announceDetailItem = ref<any>(null)
 const consoleAnnouncements = ref<any[]>([])
 const { unreadCount: announceUnreadCount, markAsRead: markAnnouncementRead, markAllRead: markAllAnnouncementsRead, isRead: isAnnouncementRead } = useAnnouncementRead(consoleAnnouncements)
@@ -48,7 +51,8 @@ const walletBalance = ref<string>('')
 // 钱包余额轮询：页面隐藏时暂停，恢复可见时按剩余时间续排
 const walletPoller = createPoller(fetchWalletBalance, 5 * 60 * 1000)
 const memberQuota = ref<{ used: number; limit: number } | null>(null)
-const { unreadCount, startPolling: startNotificationPolling, stopPolling: stopNotificationPolling, setOnNewNotification } = useNotificationCount()
+const { unreadCount, decrement: decrementNotificationUnread, reset: resetNotificationUnread, startPolling: startNotificationPolling, stopPolling: stopNotificationPolling, setOnNewNotification } = useNotificationCount()
+const totalMessageUnread = computed(() => unreadCount.value + announceUnreadCount.value)
 setOnNewNotification((newCount: number) => {
 	if (newCount > 0) {
 		toast.info(newCount === 1 ? '收到 1 条新通知' : `收到 ${newCount} 条新通知`)
@@ -140,7 +144,7 @@ function handleBack() {
 }
 
 function isActive(path: string): boolean {
-	return activePath.value === path || activePath.value.startsWith(path + '/')
+	return activePath.value === path || activePath.value.startsWith(path + '/') || route.meta.parentPath === path
 }
 
 function toggleSidebar() {
@@ -168,15 +172,69 @@ function closeUserMenu() {
 	userMenuOpen.value = false
 }
 
-function toggleAnnouncePanel() {
-	announcePanelOpen.value = !announcePanelOpen.value
+function toggleMessagePanel() {
+	messagePanelOpen.value = !messagePanelOpen.value
+	if (messagePanelOpen.value) {
+		if (unreadCount.value === 0 && announceUnreadCount.value > 0) {
+			messageTab.value = 'announcements'
+		} else {
+			messageTab.value = 'notifications'
+			fetchRecentNotifications()
+		}
+	}
 }
 
+function switchMessageTab(tab: 'notifications' | 'announcements') {
+	messageTab.value = tab
+	if (tab === 'notifications') {
+		fetchRecentNotifications()
+	}
+}
+
+async function fetchRecentNotifications() {
+	recentNotificationsLoading.value = true
+	try {
+		const res: any = await request.get('/tenant/notifications', {
+			params: { page: 1, page_size: 5 },
+			_suppressErrorMsg: true,
+		} as any)
+		const raw = res.data?.data
+		recentNotifications.value = Array.isArray(raw) ? raw : (raw?.data || raw?.list || [])
+	} catch {
+		recentNotifications.value = []
+	} finally {
+		recentNotificationsLoading.value = false
+	}
+}
+
+async function handleRecentNotificationClick(item: any) {
+	if (!item.is_read) {
+		try {
+			await request.post(`/tenant/notifications/${item.id}/read`)
+			item.is_read = true
+			decrementNotificationUnread()
+		} catch {
+			// silently ignore
+		}
+	}
+	messagePanelOpen.value = false
+	router.push('/tenant/notifications')
+}
+
+async function markAllNotificationsRead() {
+	try {
+		await request.post('/tenant/notifications/read-all')
+		recentNotifications.value.forEach((n) => { n.is_read = true })
+		resetNotificationUnread()
+	} catch {
+		// silently ignore
+	}
+}
 
 function openAnnouncementDetail(item: any) {
 	markAnnouncementRead(item.id)
 	announceDetailItem.value = item
-	announcePanelOpen.value = false
+	messagePanelOpen.value = false
 }
 
 function closeAnnouncementDetail() {
@@ -206,8 +264,8 @@ function handleClickOutside(e: MouseEvent) {
 	if (!target.closest('[data-user-menu]')) {
 		userMenuOpen.value = false
 	}
-	if (!target.closest('[data-announce-panel]')) {
-		announcePanelOpen.value = false
+	if (!target.closest('[data-message-panel]')) {
+		messagePanelOpen.value = false
 	}
 	if (!target.closest('[data-theme-menu]')) {
 		themeMenuOpen.value = false
@@ -385,7 +443,7 @@ onBeforeUnmount(() => {
 		>
 			<!-- Header -->
 			<header class="sticky top-0 z-[25] px-3 pt-3 md:px-5 md:pt-5">
-				<div class="glass topbar-glass flex h-16 items-center justify-between rounded-2xl border border-line px-3 shadow-glass-sm md:px-5">
+				<div class="glass topbar-glass relative flex h-16 items-center justify-between rounded-2xl border border-line px-3 shadow-glass-sm md:px-5">
 					<!-- Left: Mobile Menu + Title -->
 					<div class="flex min-w-0 items-center gap-3">
 						<!-- Mobile: 返回按钮或菜单按钮 -->
@@ -425,6 +483,192 @@ onBeforeUnmount(() => {
 
 					<!-- Right: Actions -->
 					<div class="topbar-actions flex items-center gap-2">
+						<router-link
+							to="/tenant/docs"
+							class="docs-nav-entry"
+							:class="{ 'docs-nav-entry-active': isActive('/tenant/docs') }"
+							title="API 文档"
+						>
+							<Icon name="bookOpen" size="md" />
+							<span class="hidden lg:inline">API 文档</span>
+							<span class="docs-nav-badge hidden xl:inline-flex">DOCS</span>
+						</router-link>
+
+						<!-- Wallet Capsule -->
+						<router-link
+							v-if="canViewWallet"
+							to="/tenant/wallet"
+							class="topbar-wallet flex h-10 items-center gap-1.5 rounded-full px-3"
+							title="钱包"
+						>
+							<Icon name="wallet" size="sm" />
+							<span class="text-xs font-semibold tracking-tight">{{ walletBalance || formatBilling(0, 2) }}</span>
+						</router-link>
+						<!-- Member Quota Capsule -->
+						<router-link
+							v-if="!canViewWallet && memberQuota"
+							to="/tenant/personal-dashboard"
+							class="topbar-wallet flex h-9 items-center gap-1.5 rounded-full px-3"
+							title="额度"
+						>
+							<Icon name="chart" size="sm" />
+							<span class="text-xs font-semibold tracking-tight">${{ memberQuota.limit > 0 ? (memberQuota.used / memberQuota.limit * 100).toFixed(0) : 0 }}%</span>
+						</router-link>
+
+						<!-- Unified Messages: Notifications + Announcements -->
+						<div class="sm:relative" data-message-panel>
+							<button
+								@click="toggleMessagePanel"
+								class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
+								title="消息与公告"
+								:aria-expanded="messagePanelOpen"
+								:aria-label="totalMessageUnread > 0 ? `消息与公告，${totalMessageUnread > 99 ? '99+' : totalMessageUnread} 条未读` : '消息与公告'"
+							>
+								<Icon name="bell" size="md" :class="{ 'motion-safe:animate-swing': totalMessageUnread > 0 }" />
+								<span
+									v-if="totalMessageUnread > 0"
+									class="absolute -top-0.5 -right-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white ring-2 ring-white"
+								>
+									{{ totalMessageUnread > 99 ? '99+' : totalMessageUnread }}
+								</span>
+							</button>
+
+							<!-- Unified Message Dropdown Panel -->
+							<transition name="fade">
+								<div
+									v-if="messagePanelOpen"
+									class="absolute inset-x-0 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-96 bg-surface rounded-xl border border-line shadow-lg overflow-hidden z-50 animate-scale-in"
+								>
+									<!-- Panel Header with Tabs -->
+									<div class="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-line-soft">
+										<div class="inline-flex items-center gap-1 rounded-lg bg-surface-2 p-0.5" role="tablist">
+											<button
+												type="button"
+												role="tab"
+												:aria-selected="messageTab === 'notifications'"
+												@click="switchMessageTab('notifications')"
+												class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+												:class="messageTab === 'notifications' ? 'bg-surface text-ink shadow-xs' : 'text-ink-3 hover:text-ink-2'"
+											>
+												<span>通知</span>
+												<span
+													v-if="unreadCount > 0"
+													class="rounded-full bg-red-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-red-600"
+												>
+													{{ unreadCount > 99 ? '99+' : unreadCount }}
+												</span>
+											</button>
+											<button
+												type="button"
+												role="tab"
+												:aria-selected="messageTab === 'announcements'"
+												@click="switchMessageTab('announcements')"
+												class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+												:class="messageTab === 'announcements' ? 'bg-surface text-ink shadow-xs' : 'text-ink-3 hover:text-ink-2'"
+											>
+												<span>平台公告</span>
+												<span
+													v-if="announceUnreadCount > 0"
+													class="rounded-full bg-red-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-red-600"
+												>
+													{{ announceUnreadCount > 99 ? '99+' : announceUnreadCount }}
+												</span>
+											</button>
+										</div>
+
+										<button
+											v-if="messageTab === 'notifications' && unreadCount > 0"
+											type="button"
+											@click="markAllNotificationsRead"
+											class="text-xs text-primary-600 hover:text-primary-700 font-medium cursor-pointer"
+										>
+											全部已读
+										</button>
+										<button
+											v-else-if="messageTab === 'announcements' && announceUnreadCount > 0"
+											type="button"
+											@click="markAllAnnouncementsRead"
+											class="text-xs text-primary-600 hover:text-primary-700 font-medium cursor-pointer"
+										>
+											全部已读
+										</button>
+									</div>
+
+									<!-- Notifications Tab Body -->
+									<div v-if="messageTab === 'notifications'" class="max-h-72 overflow-y-auto">
+										<div v-if="recentNotificationsLoading && recentNotifications.length === 0" class="px-4 py-8 text-center text-xs text-ink-3">
+											加载中...
+										</div>
+										<div v-else-if="recentNotifications.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
+											暂无通知
+										</div>
+										<button
+											v-for="item in recentNotifications"
+											:key="item.id"
+											type="button"
+											@click="handleRecentNotificationClick(item)"
+											class="w-full px-4 py-3 flex items-start gap-3 text-left cursor-pointer transition-colors hover:bg-surface-2 border-b border-line-soft last:border-b-0"
+										>
+											<div
+												v-if="!item.is_read"
+												class="flex-shrink-0 mt-1.5 h-2 w-2 rounded-full bg-primary-500"
+											></div>
+											<div v-else class="flex-shrink-0 mt-1.5 h-2 w-2"></div>
+											<div class="flex-1 min-w-0">
+												<p
+													class="text-sm truncate"
+													:class="item.is_read ? 'text-ink-3' : 'text-ink font-medium'"
+												>
+													{{ item.title }}
+												</p>
+												<p class="text-xs text-ink-3 mt-0.5">{{ item.created_at }}</p>
+											</div>
+										</button>
+									</div>
+
+									<!-- Announcements Tab Body -->
+									<div v-else class="max-h-72 overflow-y-auto">
+										<div v-if="consoleAnnouncements.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
+											暂无公告
+										</div>
+										<button
+											v-for="item in consoleAnnouncements"
+											:key="item.id"
+											type="button"
+											@click="openAnnouncementDetail(item)"
+											class="w-full px-4 py-3 flex items-start gap-3 text-left cursor-pointer transition-colors hover:bg-surface-2 border-b border-line-soft last:border-b-0"
+										>
+											<div
+												v-if="!isAnnouncementRead(item.id)"
+												class="flex-shrink-0 mt-1.5 h-2 w-2 rounded-full bg-primary-500"
+											></div>
+											<div v-else class="flex-shrink-0 mt-1.5 h-2 w-2"></div>
+											<div class="flex-1 min-w-0">
+												<p
+													class="text-sm truncate"
+													:class="isAnnouncementRead(item.id) ? 'text-ink-3' : 'text-ink font-medium'"
+												>
+													{{ item.title }}
+												</p>
+												<p class="text-xs text-ink-3 mt-0.5">{{ item.created_at }}</p>
+											</div>
+										</button>
+									</div>
+
+									<!-- Panel Footer -->
+									<div class="border-t border-line-soft px-4 py-2.5 text-center bg-surface-2/40">
+										<router-link
+											to="/tenant/notifications"
+											class="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
+											@click="messagePanelOpen = false"
+										>
+											进入通知中心 →
+										</router-link>
+									</div>
+								</div>
+							</transition>
+						</div>
+
 						<!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
 						<div class="relative" data-theme-menu>
 							<button
@@ -457,122 +701,6 @@ onBeforeUnmount(() => {
 								</div>
 							</transition>
 						</div>
-
-						<router-link
-							to="/tenant/docs"
-							class="docs-nav-entry"
-							:class="{ 'docs-nav-entry-active': isActive('/tenant/docs') }"
-							title="API 文档"
-						>
-							<Icon name="bookOpen" size="md" />
-							<span class="hidden lg:inline">API 文档</span>
-							<span class="docs-nav-badge hidden xl:inline-flex">DOCS</span>
-						</router-link>
-
-						<!-- Announcements -->
-						<div class="relative" data-announce-panel>
-						<button
-							@click="toggleAnnouncePanel"
-							class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
-							title="平台公告"
-							:aria-expanded="announcePanelOpen"
-							:aria-label="announceUnreadCount > 0 ? `平台公告，${announceUnreadCount} 条未读` : '平台公告'"
-						>
-								<Icon name="megaphone" size="md" :class="{ 'motion-safe:animate-swing': announceUnreadCount > 0 }" />
-								<!-- 存在未读公告时喇叭摇摆 + 红点标记 -->
-								<span
-									v-if="announceUnreadCount > 0"
-									class="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white"
-								></span>
-							</button>
-
-							<!-- Announcement Dropdown Panel -->
-							<transition name="fade">
-								<div
-									v-if="announcePanelOpen"
-									class="absolute right-0 mt-2 w-80 bg-surface rounded-xl border border-line shadow-lg overflow-hidden z-50 animate-scale-in"
-								>
-									<!-- Panel Header -->
-									<div class="flex items-center justify-between px-4 py-3 border-b border-line-soft">
-										<h3 class="text-sm font-semibold text-ink">平台公告</h3>
-										<button
-											v-if="announceUnreadCount > 0"
-											@click="markAllAnnouncementsRead"
-											class="text-xs text-primary-600 hover:text-primary-700 font-medium"
-										>
-											全部已读
-										</button>
-									</div>
-									<!-- Panel Body -->
-									<div class="max-h-72 overflow-y-auto">
-										<div v-if="consoleAnnouncements.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
-											暂无公告
-										</div>
-										<button
-											v-for="item in consoleAnnouncements"
-											:key="item.id"
-											type="button"
-											@click="openAnnouncementDetail(item)"
-											class="w-full px-4 py-3 flex items-start gap-3 text-left cursor-pointer transition-colors hover:bg-surface-2 border-b border-line-soft last:border-b-0"
-										>
-											<!-- Unread dot -->
-											<div
-												v-if="!isAnnouncementRead(item.id)"
-												class="flex-shrink-0 mt-1.5 h-2 w-2 rounded-full bg-primary-500"
-											></div>
-											<div v-else class="flex-shrink-0 mt-1.5 h-2 w-2"></div>
-											<!-- Content -->
-											<div class="flex-1 min-w-0">
-												<p
-													class="text-sm truncate"
-													:class="isAnnouncementRead(item.id) ? 'text-ink-3' : 'text-ink font-medium'"
-												>
-													{{ item.title }}
-												</p>
-												<p class="text-xs text-ink-3 mt-0.5">{{ item.created_at }}</p>
-											</div>
-										</button>
-									</div>
-								</div>
-							</transition>
-						</div>
-
-						<!-- Notifications -->
-					<router-link
-						to="/tenant/notifications"
-						class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
-						title="通知中心"
-						:aria-label="unreadCount > 0 ? `通知中心，${unreadCount > 99 ? '99+' : unreadCount} 条未读` : '通知中心'"
-					>
-							<Icon name="bell" size="md" />
-							<span
-								v-if="unreadCount > 0"
-								class="absolute -top-0.5 -right-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white"
-							>
-								{{ unreadCount > 99 ? '99+' : unreadCount }}
-							</span>
-						</router-link>
-
-					<!-- Wallet Capsule -->
-					<router-link
-						v-if="canViewWallet"
-						to="/tenant/wallet"
-						class="topbar-wallet flex h-10 items-center gap-1.5 rounded-full px-3"
-							title="钱包"
-						>
-							<Icon name="currencyDollar" size="sm" />
-							<span class="text-xs font-semibold tracking-tight">{{ walletBalance || formatBilling(0, 2) }}</span>
-						</router-link>
-						<!-- Member Quota Capsule -->
-					<router-link
-						v-if="!canViewWallet && memberQuota"
-						to="/tenant/personal-dashboard"
-						class="topbar-wallet flex h-9 items-center gap-1.5 rounded-full px-3"
-							title="额度"
-						>
-							<Icon name="chart" size="sm" />
-							<span class="text-xs font-semibold tracking-tight">${{ memberQuota.limit > 0 ? (memberQuota.used / memberQuota.limit * 100).toFixed(0) : 0 }}%</span>
-						</router-link>
 						<!-- User Menu -->
 						<div class="relative" data-user-menu>
 						<button

@@ -108,13 +108,84 @@ const chartColors = computed(() => {
 	}
 })
 
+type TrendPoint = {
+	date: string
+	input_tokens: number
+	output_tokens: number
+	total_cost: number
+	requests: number
+}
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/
+
+function parseLocalDate(dateStr: string): Date | null {
+	const match = DATE_RE.exec(dateStr)
+	if (!match) return null
+	const year = Number(match[1])
+	const month = Number(match[2])
+	const day = Number(match[3])
+	const parsed = new Date(year, month - 1, day)
+	return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function formatIsoDate(date: Date): string {
+	const y = date.getFullYear()
+	const m = String(date.getMonth() + 1).padStart(2, '0')
+	const d = String(date.getDate()).padStart(2, '0')
+	return `${y}-${m}-${d}`
+}
+
+// 按完整日期序列补齐零消费日期，避免 X 轴跳过空档日期导致折线斜率与时间跨度失真
+const filledData = computed<TrendPoint[]>(() => {
+	if (props.data.length === 0) return []
+
+	const byDate = new Map<string, TrendPoint>()
+	let minDataDate: Date | null = null
+	let maxDataDate: Date | null = null
+
+	for (const item of props.data) {
+		const parsed = parseLocalDate(item.date)
+		if (!parsed) return props.data
+		const key = formatIsoDate(parsed)
+		byDate.set(key, { ...item, date: key })
+		if (!minDataDate || parsed < minDataDate) minDataDate = parsed
+		if (!maxDataDate || parsed > maxDataDate) maxDataDate = parsed
+	}
+
+	const now = new Date()
+	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+	const span = Math.max(1, props.days || 7)
+	const defaultStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (span - 1))
+
+	const start = minDataDate && minDataDate < defaultStart ? minDataDate : defaultStart
+	const end = maxDataDate && maxDataDate > today ? maxDataDate : today
+
+	const series: TrendPoint[] = []
+	const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+	while (cursor <= end) {
+		const key = formatIsoDate(cursor)
+		series.push(
+			byDate.get(key) ?? {
+				date: key,
+				input_tokens: 0,
+				output_tokens: 0,
+				total_cost: 0,
+				requests: 0,
+			},
+		)
+		cursor.setDate(cursor.getDate() + 1)
+	}
+	return series
+})
+
 // canvas 对读屏不可见，用文字概要替代（峰值/最新/合计，信息等价于看图）
 const chartSummary = computed(() => {
 	const cfg = activeMetric.value
-	if (props.data.length === 0) return `近 ${props.days} 天${cfg.label}趋势：暂无数据`
-	const values = props.data.map((item) => cfg.value(item))
+	const series = filledData.value
+	if (series.length === 0) return `近 ${props.days} 天${cfg.label}趋势：暂无数据`
+	const values = series.map((item) => cfg.value(item))
 	const maxIdx = values.indexOf(Math.max(...values))
-	return `近 ${props.days} 天${cfg.label}趋势：峰值 ${cfg.format(values[maxIdx])}（${props.data[maxIdx].date}），最新 ${cfg.format(values[values.length - 1])}，合计 ${cfg.format(values.reduce((a, b) => a + b, 0))}`
+	return `近 ${props.days} 天${cfg.label}趋势：峰值 ${cfg.format(values[maxIdx])}（${series[maxIdx].date}），最新 ${cfg.format(values[values.length - 1])}，合计 ${cfg.format(values.reduce((a, b) => a + b, 0))}`
 })
 
 function formatDateLabel(date: string): string {
@@ -124,17 +195,19 @@ function formatDateLabel(date: string): string {
 
 const chartData = computed<ChartData<'line'>>(() => {
 	const cfg = activeMetric.value
+	const series = filledData.value
 	return {
-		labels: props.data.map((item) => formatDateLabel(item.date)),
+		labels: series.map((item) => formatDateLabel(item.date)),
 		datasets: [
 			{
 				label: cfg.label,
-				data: props.data.map((item) => cfg.value(item)),
+				data: series.map((item) => cfg.value(item)),
 				borderColor: cfg.color,
 				backgroundColor: cfg.soft,
 				fill: true,
-				tension: 0.42,
-				pointRadius: 2.5,
+				tension: 0.3,
+				cubicInterpolationMode: 'monotone',
+				pointRadius: series.length >= 60 ? 1.5 : 2.5,
 				pointHoverRadius: 5,
 				pointBackgroundColor: chartColors.value.pointFill,
 				pointBorderColor: cfg.color,
@@ -174,7 +247,13 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 			x: {
 				border: { display: false },
 				grid: { display: false },
-				ticks: { color: chartColors.value.tick, font: { size: 10 }, maxRotation: 0 },
+				ticks: {
+					color: chartColors.value.tick,
+					font: { size: 10 },
+					maxRotation: 0,
+					autoSkip: true,
+					maxTicksLimit: props.days <= 7 ? 7 : 10,
+				},
 			},
 			y: {
 				position: 'left',

@@ -497,10 +497,20 @@ onBeforeUnmount(() => {
 				<h1 class="page-title">钱包</h1>
 				<p class="page-description">查看余额并为账户充值</p>
 			</div>
-			<button class="btn btn-secondary flex-shrink-0 self-start lg:self-auto" @click="openRedeemModal">
-				<Icon name="gift" size="sm" />
-				兑换码
-			</button>
+			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start lg:self-auto">
+				<router-link to="/tenant/transactions" class="btn btn-secondary">
+					<Icon name="document" size="sm" />
+					交易记录
+				</router-link>
+				<router-link to="/tenant/orders" class="btn btn-secondary">
+					<Icon name="receipt" size="sm" />
+					订单记录
+				</router-link>
+				<button class="btn btn-secondary" @click="openRedeemModal">
+					<Icon name="gift" size="sm" />
+					兑换码
+				</button>
+			</div>
 		</div>
 
 		<!-- Pay Result Banner -->

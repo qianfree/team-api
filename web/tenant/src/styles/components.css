@@ -652,16 +652,16 @@
 	}
 }
 .sidebar-header {
-	@apply h-20 px-5 flex items-center gap-3;
+	@apply h-[4.5rem] px-5 flex items-center gap-3;
 }
 .sidebar-nav {
 	@apply flex-1 overflow-y-auto px-3 py-2;
 }
 .sidebar-link {
-	@apply flex items-center gap-3 px-3 py-2.5;
+	@apply flex items-center gap-3 px-3 py-2;
 	position: relative;
 	overflow: hidden;
-	border-radius: 0.95rem;
+	border-radius: 0.85rem;
 	border: 1px solid transparent;
 	color: rgba(55, 65, 81, 0.78);
 	@apply text-sm font-medium transition-all duration-200;
@@ -700,11 +700,11 @@
 }
 .sidebar-toggle {
 	display: flex;
-	height: 2.75rem;
+	height: 2.5rem;
 	width: 100%;
 	align-items: center;
 	border: 1px solid transparent;
-	border-radius: 0.95rem;
+	border-radius: 0.85rem;
 	background: transparent;
 	color: rgba(71, 85, 105, 0.76);
 	font-size: 0.875rem;

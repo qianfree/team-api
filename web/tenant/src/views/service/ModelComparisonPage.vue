@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed, h } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, inject, computed, h } from 'vue'
+import { useRouter } from 'vue-router'
 import type { DataTableColumns } from 'naive-ui'
 import request from '@/utils/request'
 import { tableScrollX } from '@/utils/renderUtils'
@@ -34,7 +35,21 @@ const items = ref<ComparisonItem[]>([])
 const trends = ref<TrendDay[]>([])
 const summary = reactive({ total_requests: 0, total_cost: 0, recommended: '', reason: '' })
 
-onMounted(loadModels)
+const router = useRouter()
+const registerBackButton = inject<(config: { title: string; handler: () => void }) => void>('registerBackButton')
+const unregisterBackButton = inject<() => void>('unregisterBackButton')
+
+onMounted(() => {
+	registerBackButton?.({
+		title: '返回可用模型',
+		handler: () => router.push('/tenant/models'),
+	})
+	loadModels()
+})
+
+onBeforeUnmount(() => {
+	unregisterBackButton?.()
+})
 
 async function loadModels() {
 	try {

@@ -236,6 +236,12 @@ body.modal-open {
 	border-radius: 4px;
 }
 
+/* 程序化聚焦的主内容容器（路由切换 / skip-link 锚点）不显示外框描边 */
+#main-content:focus,
+#main-content:focus-visible {
+	outline: none;
+}
+
 /* 减少动效：前庭障碍用户与读屏用户关闭装饰动画（shimmer/swing/glow 等持续动画） */
 @media (prefers-reduced-motion: reduce) {
 	*,

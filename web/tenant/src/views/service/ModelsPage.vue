@@ -292,16 +292,22 @@ onMounted(fetchModels)
 
 <template>
 	<div>
-		<div class="page-header">
-			<h1 class="page-title">可用模型</h1>
-			<p class="page-description">
-				查看当前组织可使用的 AI 模型及其配置信息。如果需要体验模型，请前往
-				<a
-					class="font-medium text-primary-600 hover:text-primary-700 underline underline-offset-2 transition-colors cursor-pointer"
-					@click="goToPlayground"
-				>在线体验</a>
-				功能
-			</p>
+		<div class="page-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+			<div class="min-w-0">
+				<h1 class="page-title">可用模型</h1>
+				<p class="page-description">
+					查看当前组织可使用的 AI 模型及其配置信息。如果需要体验模型，请前往
+					<a
+						class="font-medium text-primary-600 hover:text-primary-700 underline underline-offset-2 transition-colors cursor-pointer"
+						@click="goToPlayground"
+					>在线体验</a>
+					功能
+				</p>
+			</div>
+			<router-link to="/tenant/model-comparison" class="btn btn-secondary flex-shrink-0 self-start sm:self-auto">
+				<Icon name="chart" size="sm" />
+				模型对比
+			</router-link>
 		</div>
 
 		<!-- Filters -->

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, h } from 'vue'
+import { ref, onMounted, onBeforeUnmount, inject, computed, h } from 'vue'
+import { useRouter } from 'vue-router'
 import type { DataTableColumns } from 'naive-ui'
 import { NButton, NDropdown } from 'naive-ui'
 import Icon from '@/components/common/Icon.vue'
@@ -176,8 +177,20 @@ function handlePageSizeChange() {
   fetchOrders()
 }
 
+const router = useRouter()
+const registerBackButton = inject<(config: { title: string; handler: () => void }) => void>('registerBackButton')
+const unregisterBackButton = inject<() => void>('unregisterBackButton')
+
 onMounted(() => {
+  registerBackButton?.({
+    title: '返回钱包',
+    handler: () => router.push('/tenant/wallet'),
+  })
   fetchOrders()
+})
+
+onBeforeUnmount(() => {
+  unregisterBackButton?.()
 })
 </script>
 
