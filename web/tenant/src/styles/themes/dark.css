@@ -395,6 +395,14 @@ body[data-theme='dark'] .docs-nav-entry-active {
 	box-shadow: none;
 }
 
+/* 暗色：顶栏与侧栏同为「框架层」——半透明 glass 在暗色下已关模糊，
+   只会透出页面底色形成脏边；换成 surface-2 实底 + line 描边，
+   与侧栏同色同级，恢复顶栏应有的框架感 */
+body[data-theme='dark'] .topbar-glass {
+	background: var(--color-surface-2);
+	border-color: var(--color-line);
+}
+
 /* 暗色：深玻璃胶囊（顶栏圆形图标按钮 / 钱包胶囊） */
 body[data-theme='dark'] .topbar-icon-button,
 body[data-theme='dark'] .topbar-wallet {
@@ -403,7 +411,8 @@ body[data-theme='dark'] .topbar-wallet {
 	box-shadow: none;
 }
 body[data-theme='dark'] .topbar-icon-button {
-	color: var(--color-ink-4);
+	/* 图标提亮一档：ink-4 在深底上轮廓发虚 */
+	color: var(--color-ink-3);
 }
 body[data-theme='dark'] .topbar-icon-button:hover {
 	background: rgba(30, 41, 59, 0.95);
