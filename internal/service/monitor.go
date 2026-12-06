@@ -25,6 +25,9 @@ type (
 		DBPool(ctx context.Context, _ *v1.MonitorDBPoolReq) (*v1.MonitorDBPoolRes, error)
 		RedisPool(ctx context.Context, _ *v1.MonitorRedisPoolReq) (*v1.MonitorRedisPoolRes, error)
 		Realtime(ctx context.Context, _ *v1.MonitorRealtimeReq) (*v1.MonitorRealtimeRes, error)
+		// StatusSummary 侧边栏服务器状态摘要：CPU/内存/网速取采集器最新快照（每分钟更新），
+		// RPM 走 Redis 60 秒滑动窗口。快照尚未生成（服务刚启动）时 Available=false，前端展示占位。
+		StatusSummary(ctx context.Context, _ *v1.MonitorStatusSummaryReq) (*v1.MonitorStatusSummaryRes, error)
 		AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq) (*v1.AlertRuleListRes, error)
 		AlertOptions(ctx context.Context, _ *v1.AlertOptionsReq) (*v1.AlertOptionsRes, error)
 		CreateAlertRule(ctx context.Context, req *v1.AlertRuleCreateReq) (*v1.AlertRuleCreateRes, error)

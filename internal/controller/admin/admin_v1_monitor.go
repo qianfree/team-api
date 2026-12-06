@@ -73,3 +73,6 @@ func (c *ControllerV1) AlertEventClear(ctx context.Context, req *v1.AlertEventCl
 func (c *ControllerV1) MonitorModelChannels(ctx context.Context, req *v1.MonitorModelChannelsReq) (res *v1.MonitorModelChannelsRes, err error) {
 	return service.Monitor().ModelChannels(ctx, req)
 }
+func (c *ControllerV1) MonitorStatusSummary(ctx context.Context, req *v1.MonitorStatusSummaryReq) (res *v1.MonitorStatusSummaryRes, err error) {
+	return service.Monitor().StatusSummary(ctx, req)
+}

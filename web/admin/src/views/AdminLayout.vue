@@ -83,6 +83,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { ADMIN_ROLES, hasPermission } from '@/utils/permission'
 import AiAssistantWindow from '@/components/aiassistant/AiAssistantWindow.vue'
+import ServerStatusBlock from '@/components/ServerStatusBlock.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -580,6 +581,32 @@ function handleClickOutside(e: MouseEvent) {
 const canSeeBell = computed(() =>
   isSuperAdminUser.value || permissionSet.value.has('support:view'),
 )
+
+// --- 侧边栏服务器状态块 ---
+// 数据端点挂 monitor:view 权限（/api/admin/monitor/ 前缀规则），无权限的账号
+// 不渲染也不轮询，避免每次刷新都弹「缺少权限」错误提示
+const canSeeServerStatus = computed(() =>
+  isSuperAdminUser.value || permissionSet.value.has('monitor:view'),
+)
+
+// 显隐开关（用户下拉菜单控制，localStorage 记忆，默认显示）：
+// v-if 卸载组件即停止轮询，菜单区收回全部空间
+const SERVER_STATUS_VISIBLE_KEY = 'admin_sidebar_server_status'
+const showServerStatus = ref(true)
+try {
+  showServerStatus.value = localStorage.getItem(SERVER_STATUS_VISIBLE_KEY) !== '0'
+} catch {
+  // localStorage 不可用（隐私模式等）时保持默认显示
+}
+
+function toggleServerStatusBlock() {
+  showServerStatus.value = !showServerStatus.value
+  try {
+    localStorage.setItem(SERVER_STATUS_VISIBLE_KEY, showServerStatus.value ? '1' : '0')
+  } catch {
+    // 忽略写入失败：本次会话内开关仍然生效
+  }
+}
 const bellVisible = ref(false)
 const bellData = ref<{
   tickets: number
@@ -755,6 +782,10 @@ onUnmounted(() => {
           </Transition>
         </div>
       </div>
+
+      <!-- 服务器状态信息块：菜单区 flex:1 滚动，此块钉在侧栏底部；
+           v-if 卸载即停轮询，菜单区收回全部空间 -->
+      <ServerStatusBlock v-if="canSeeServerStatus && showServerStatus" :collapsed="collapsed" />
 
     </div>
 
@@ -966,6 +997,11 @@ onUnmounted(() => {
                 <div class="admin-header__user-menu-item" @click="handleUserDropdown('guide')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
                   <span>使用引导</span>
+                </div>
+                <div v-if="canSeeServerStatus" class="admin-header__user-menu-item" @click="toggleServerStatusBlock">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+                  <span>状态面板</span>
+                  <svg v-if="showServerStatus" class="admin-header__user-menu-check" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                 </div>
                 <div class="admin-header__user-menu-divider" />
                 <div class="admin-header__user-menu-item admin-header__user-menu-item--danger" @click="handleUserDropdown('logout')">
@@ -1676,6 +1712,14 @@ onUnmounted(() => {
 .admin-header__user-menu-item--danger:hover {
   background: var(--color-danger-light-1);
   color: #ef4444;
+}
+
+/* 菜单项右侧的启用对勾（侧边栏状态面板开关） */
+.admin-header__user-menu-check {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--ta-primary);
 }
 
 .admin-header__user-menu-divider {
