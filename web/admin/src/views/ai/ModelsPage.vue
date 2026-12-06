@@ -720,7 +720,7 @@ function resetImport() {
   <div class="page-table">
     <PageHeader title="模型管理" description="管理 AI 模型配置">
       <template #actions>
-        <AButton type="primary" @click="openCreate">
+        <AButton type="primary" data-tour="models-create" @click="openCreate">
           <template #icon><IconPlus /></template>
           新建模型
         </AButton>

@@ -247,7 +247,7 @@ onMounted(() => {
   <div class="page-table">
     <PageHeader title="模型分组" description="通过分组批量管理租户可用的模型，新增模型加入分组后自动对组内租户生效">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建分组</AButton>
+        <AButton type="primary" data-tour="groups-create" @click="openCreate">创建分组</AButton>
       </template>
     </PageHeader>
 

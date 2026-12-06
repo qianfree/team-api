@@ -532,7 +532,7 @@ const { exporting, exportFile } = useExport({
   <div class="page-table">
     <PageHeader title="渠道管理" description="管理 AI 模型供应商渠道（每渠道一个 Key）">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建渠道</AButton>
+        <AButton type="primary" data-tour="channels-create" @click="openCreate">创建渠道</AButton>
         <AButton type="outline" status="success" @click="showOAuthDialog = true">官方渠道授权</AButton>
         <ADropdown trigger="hover">
           <AButton :loading="exporting">导出</AButton>

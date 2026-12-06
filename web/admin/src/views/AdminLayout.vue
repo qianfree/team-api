@@ -7,9 +7,11 @@ import { marked } from 'marked'
 import { sanitizeHtml } from '@/utils/sanitize'
 import request from '@/utils/request'
 import RouteErrorBoundary from '@/components/RouteErrorBoundary.vue'
+import OnboardingTour from '@/components/onboarding/OnboardingTour.vue'
 import { useWatermark } from '@/composables/useWatermark'
 import { useSiteName } from '@/composables/useSiteName'
 import { createPoller } from '@/composables/usePolling'
+import { useOnboarding } from '@/composables/useOnboarding'
 import {
   IconDesktop,
   IconDashboard,
@@ -535,6 +537,11 @@ async function handleLogout() {
 
 const displayLabel = computed(() => authStore.user?.display_name || authStore.user?.username || '管理员')
 
+// --- 新手引导（模型接入五步走，聚光高亮式） ---
+// 引导控制器挂在本布局底部，可见状态由 useOnboarding 模块级单例承载，
+// 这里只需要“首次自动开始”和“用户下拉菜单手动重开”两个触发口
+const { openGuide, isFirstVisit } = useOnboarding()
+
 const userMenuVisible = ref(false)
 
 function toggleUserMenu() {
@@ -549,6 +556,8 @@ function handleUserDropdown(key: string) {
   userMenuVisible.value = false
   if (key === 'profile') {
     router.push({ name: 'AdminProfile' })
+  } else if (key === 'guide') {
+    openGuide()
   } else if (key === 'logout') {
     handleLogout()
   }
@@ -660,6 +669,14 @@ onMounted(() => {
 
   fetchWorkbenchBadges()
   badgePoller.start()
+
+  // 新手引导：按管理员账号在 localStorage 记忆（theme.ts 同款模式），
+  // 首次使用延迟启动避开首屏加载；退出/关闭后不再自动启动，可从用户下拉菜单重开
+  if (authStore.user && isFirstVisit(authStore.user.id)) {
+    setTimeout(() => {
+      openGuide()
+    }, 600)
+  }
 
   axios.get('/api/settings/public').then((res) => {
     const settings = res.data?.data?.settings
@@ -946,6 +963,10 @@ onUnmounted(() => {
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                   <span>个人信息</span>
                 </div>
+                <div class="admin-header__user-menu-item" @click="handleUserDropdown('guide')">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                  <span>使用引导</span>
+                </div>
                 <div class="admin-header__user-menu-divider" />
                 <div class="admin-header__user-menu-item admin-header__user-menu-item--danger" @click="handleUserDropdown('logout')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
@@ -971,6 +992,9 @@ onUnmounted(() => {
 
     <!-- AI 助手全局浮动窗口 -->
     <AiAssistantWindow v-model:visible="aiAssistantVisible" />
+
+    <!-- 新手引导（聚光高亮式）：首次进入自动开始，也可从用户下拉菜单重新打开 -->
+    <OnboardingTour />
 
     <!-- Update Modal -->
     <a-modal
