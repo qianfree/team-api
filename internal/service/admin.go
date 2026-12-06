@@ -423,6 +423,18 @@ type (
 		UnlockMember(ctx context.Context, req *v1.AdminMemberUnlockReq) (*v1.AdminMemberUnlockRes, error)
 		// ExportMembers exports member list to CSV or Excel.
 		ExportMembers(ctx context.Context, req *v1.AdminMemberExportReq) (*v1.AdminMemberExportRes, error)
+		// GetMember returns detailed profile, quota, model scope, OAuth bindings, and resource counts for a tenant member.
+		GetMember(ctx context.Context, req *v1.AdminMemberGetReq) (*v1.AdminMemberGetRes, error)
+		// ListMemberApiKeys returns a paginated list of API keys created by the specified member.
+		ListMemberApiKeys(ctx context.Context, req *v1.AdminMemberApiKeysReq) (*v1.AdminMemberApiKeysRes, error)
+		// UpdateMemberApiKeyStatus toggles an API key's status (active/disabled) for a member and invalidates relay cache.
+		UpdateMemberApiKeyStatus(ctx context.Context, req *v1.AdminMemberApiKeyStatusReq) (*v1.AdminMemberApiKeyStatusRes, error)
+		// ListMemberSessions returns all active tenant console sessions for the member.
+		ListMemberSessions(ctx context.Context, req *v1.AdminMemberSessionsReq) (*v1.AdminMemberSessionsRes, error)
+		// RevokeMemberSession revokes a single active session belonging to the member.
+		RevokeMemberSession(ctx context.Context, req *v1.AdminMemberSessionRevokeReq) (*v1.AdminMemberSessionRevokeRes, error)
+		// RevokeAllMemberSessions revokes all active sessions for the member (force logout).
+		RevokeAllMemberSessions(ctx context.Context, req *v1.AdminMemberSessionsRevokeAllReq) (*v1.AdminMemberSessionsRevokeAllRes, error)
 		// ListModelOptions 获取模型选项列表（不分页，用于下拉选择）
 		ListModelOptions(ctx context.Context, req *v1.ModelOptionsReq) (*v1.ModelOptionsRes, error)
 		// ListModels 获取模型列表（含定价摘要）

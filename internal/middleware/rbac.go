@@ -286,13 +286,16 @@ var adminPermissionRules = []permissionRule{
 
 	// ── member 成员管理（管理后台维度） ──
 	{method: "GET", path: "/api/admin/members", perm: "member:view"},
+	{method: "GET", prefix: "/api/admin/members/", perm: "member:view"},
 	{method: "POST", path: "/api/admin/members", perm: "member:import"},
-	// 禁用/启用/改密/解锁都是对租户成员账号的处置（改密等于接管该成员账号，
-	// 进而可用其 API Key 消耗租户余额），必须走写权限点，不能沿用只读的 member:view。
+	// 禁用/启用/改密/解锁/Key启停/强制下线都是对租户成员账号或凭证的处置，
+	// 必须走写权限点，不能沿用只读的 member:view。
 	{method: "PUT", prefix: "/api/admin/members/", suffix: "/disable", perm: "member:manage"},
 	{method: "PUT", prefix: "/api/admin/members/", suffix: "/enable", perm: "member:manage"},
 	{method: "PUT", prefix: "/api/admin/members/", suffix: "/reset-password", perm: "member:manage"},
 	{method: "PUT", prefix: "/api/admin/members/", suffix: "/unlock", perm: "member:manage"},
+	{method: "PUT", prefix: "/api/admin/members/", suffix: "/status", perm: "member:manage"},
+	{method: "DELETE", prefix: "/api/admin/members/", perm: "member:manage"},
 
 	// ── redemption 兑换码管理 ──
 	{method: "GET", path: "/api/admin/redemptions", perm: "redemption:view"},

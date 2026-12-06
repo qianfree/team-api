@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * 侧边栏服务器状态信息块（仪表盘式混合布局）
+ * 侧边栏服务器状态信息块
  *
- * 分层展示：第一排 CPU 半圆速度表盘 + 内存液位水波球，第二排 RPM/TPM 双速率指标
- * + RPM 历史迷你柱状图，网速以双色方向图标单元收尾。
+ * 分层展示：第一排 RPM / TPM 双行速率指标，第二排 CPU / 内存图标数值双列，
+ * 第三排网速双色方向图标单元。
  * 数据来自轻量聚合端点 /admin/monitor/status-summary：CPU/内存/网速取自后端
- * 每分钟的采集快照，RPM 走 Redis 60 秒滑动窗口。60s 低频自动轮询 + 手动刷新
+ * 每分钟的采集快照，RPM/TPM 走 Redis 60 秒滑动窗口。60s 低频自动轮询 + 手动刷新
  * 按钮兜底。整块显隐由 AdminLayout 用户下拉菜单控制（v-if 卸载即停轮询），
  * 仅 monitor:view 权限可见，拉取失败静默保留上次数值。
  */
@@ -44,10 +44,6 @@ const summary = reactive<StatusSummary>({
 	collected_at: null,
 })
 
-// RPM 客户端历史（最近 N 次轮询），驱动迷你柱状图——真实数据带来的律动感
-const RPM_SPARK_SLOTS = 12
-const rpmHistory = ref<number[]>([])
-
 async function fetchSummary() {
 	try {
 		const res: any = await request.get('/admin/monitor/status-summary', {
@@ -56,7 +52,6 @@ async function fetchSummary() {
 		const data = res.data?.data
 		if (!data) return
 		Object.assign(summary, data)
-		rpmHistory.value = [...rpmHistory.value, Number(data.rpm) || 0].slice(-RPM_SPARK_SLOTS)
 	} catch {
 		// 静默：状态块拉取失败不打扰用户，保留上一次数值
 	}
@@ -93,90 +88,35 @@ onUnmounted(() => poller.stop())
 // --- 展示派生 ---
 // CPU/内存高负载阈值：≥90% 转紧急红（与侧栏 urgent 角标同色）
 const HIGH_THRESHOLD = 90
+const WARN_THRESHOLD = 80
 
 function clampPercent(v: number): number {
 	return Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0))
 }
 
-// 环形仪表周长（viewBox 60、半径 26），dashoffset = 周长 × (1 - 百分比)
-const RING_CIRC = 2 * Math.PI * 26
+const cpuPct = computed(() => Math.round(clampPercent(summary.cpu_percent)))
+const memPct = computed(() => Math.round(clampPercent(summary.mem_percent)))
+const cpuHigh = computed(() => cpuPct.value >= HIGH_THRESHOLD)
+const memHigh = computed(() => memPct.value >= HIGH_THRESHOLD)
+const memBarZone = computed(() =>
+	memPct.value >= HIGH_THRESHOLD ? 'high' : memPct.value >= WARN_THRESHOLD ? 'warn' : 'normal',
+)
 
-// 半表盘几何：viewBox 120×58，圆心 (60,52)，半径 44，弧从正左到正右
-const DIAL_LEN = Math.PI * 44
-
-// 表盘刻度：9 根，均匀覆盖 0% ~ 100%（-90° = 指向正左 = 0%）
-const DIAL_TICKS = Array.from({ length: 9 }, (_, i) => -90 + i * 22.5)
-
-interface Gauge {
-	key: string
-	label: string
-	pct: number
-	text: string
-	high: boolean
-	fromColor: string
-	toColor: string
-	tip: string
-	// 环形仪表用
-	ringDash: number
-	// 半表盘用：指针角度（-90° = 0%，+90° = 100%）与值弧偏移
-	needleDeg: number
-	dialDash: number
+/** 精简 GB 文本：去尾部 .0，≥100 取整，便于放进进度条上方 */
+function fmtMemGB(mb: number): string {
+	const gb = Math.max(0, Number.isFinite(mb) ? mb : 0) / 1024
+	if (gb >= 100) return Math.round(gb).toString()
+	const s = gb.toFixed(1)
+	return s.endsWith('.0') ? s.slice(0, -2) : s
 }
 
-// CPU 与内存仪表：正常态分别用青绿/天蓝渐变区分维度，高负载统一转红
-const gauges = computed<Gauge[]>(() => {
-	const cpuPct = clampPercent(summary.cpu_percent)
-	const memPct = clampPercent(summary.mem_percent)
-	const memUsedGB = (summary.mem_used_mb / 1024).toFixed(1)
-	const memTotalGB = (summary.mem_total_mb / 1024).toFixed(1)
-	return [
-		{
-			key: 'cpu',
-			label: 'CPU',
-			pct: cpuPct,
-			text: Math.round(cpuPct).toString(),
-			high: cpuPct >= HIGH_THRESHOLD,
-			fromColor: cpuPct >= HIGH_THRESHOLD ? '#f87f7f' : '#2dd4bf',
-			toColor: cpuPct >= HIGH_THRESHOLD ? '#f53f3f' : '#5eead4',
-			tip: `CPU 使用率 ${Math.round(cpuPct)}%`,
-			ringDash: RING_CIRC * (1 - cpuPct / 100),
-			needleDeg: -90 + 1.8 * cpuPct,
-			dialDash: DIAL_LEN * (1 - cpuPct / 100),
-		},
-		{
-			key: 'mem',
-			label: '内存',
-			pct: memPct,
-			text: Math.round(memPct).toString(),
-			high: memPct >= HIGH_THRESHOLD,
-			fromColor: memPct >= HIGH_THRESHOLD ? '#f87f7f' : '#38bdf8',
-			toColor: memPct >= HIGH_THRESHOLD ? '#f53f3f' : '#7dd3fc',
-			tip: `内存 ${memUsedGB} / ${memTotalGB} GB`,
-			ringDash: RING_CIRC * (1 - memPct / 100),
-			needleDeg: -90 + 1.8 * memPct,
-			dialDash: DIAL_LEN * (1 - memPct / 100),
-		},
-	]
-})
+const memUsageText = computed(() => `${fmtMemGB(summary.mem_used_mb)}/${fmtMemGB(summary.mem_total_mb)}G`)
 
-// 内存竖向容量条填充色区：≥90% 红、≥80% 琥珀、其余青绿
-const AMBER_THRESHOLD = 80
-const memZone = computed(() => {
-	const pct = gauges.value[1].pct
-	return pct >= HIGH_THRESHOLD ? 'red' : pct >= AMBER_THRESHOLD ? 'amber' : 'teal'
-})
-
-const memGBText = computed(() => {
+const cpuTip = computed(() => `CPU 使用率 ${cpuPct.value}%`)
+const memTip = computed(() => {
 	const used = (summary.mem_used_mb / 1024).toFixed(1)
 	const total = (summary.mem_total_mb / 1024).toFixed(1)
-	return `${used} / ${total} GB`
-})
-
-// 迷你柱状图高度（10% ~ 100%，按历史最大值归一化），无历史时保持静默低桩
-const sparkBars = computed<number[]>(() => {
-	const history = rpmHistory.value
-	const max = Math.max(...history, 1)
-	return history.map((v) => Math.max(10, Math.round((v / max) * 100)))
+	return `内存 ${used} / ${total} GB（${memPct.value}%）`
 })
 
 /**
@@ -200,15 +140,28 @@ const blockTip = computed(() =>
 )
 
 /**
- * TPM 缩写格式化：45.2K / 1.2M（大数在半宽单元里放不下完整数字）
+ * 紧凑数字格式化（RPM / TPM 共用）：输出最多 4~5 字符，避免大数撑破容器
+ * 例：999 → 999，1_234 → 1.2K，99_950 → 100K，999_500 → 1.0M，1_500_000_000 → 1.5B
  */
-function fmtTokens(v: number): string {
+function fmtCompact(v: number): string {
 	if (!Number.isFinite(v) || v <= 0) return '0'
-	if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-	if (v >= 100_000) return `${Math.round(v / 1_000)}K`
-	if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
-	return Math.round(v).toString()
+	const n = Math.round(v)
+	if (n < 1_000) return n.toString()
+	const units = ['K', 'M', 'B', 'T']
+	let scaled = n / 1_000
+	let idx = 0
+	while (idx < units.length - 1 && scaled >= 999.5) {
+		scaled /= 1_000
+		idx++
+	}
+	if (scaled >= 99.95) {
+		return `${Math.round(scaled)}${units[idx]}`
+	}
+	return `${scaled.toFixed(1)}${units[idx]}`
 }
+
+const rpmTip = computed(() => `最近 60 秒请求数（全平台）：${(Number(summary.rpm) || 0).toLocaleString()} RPM`)
+const tpmTip = computed(() => `最近 60 秒 Token 数（全平台）：${(Number(summary.tpm) || 0).toLocaleString()} TPM`)
 </script>
 
 <template>
@@ -230,124 +183,74 @@ function fmtTokens(v: number): string {
 		</div>
 
 		<template v-if="summary.available">
-			<!-- 第一排（展开态）：CPU 半圆速度表盘 + 内存竖向容量条 -->
-			<div v-if="!props.collapsed" class="svstat__row1">
-				<div class="svstat__dial-block" :title="gauges[0].tip">
-					<svg class="svstat__dial" viewBox="0 0 120 58">
-					<defs>
-						<linearGradient id="svstat-dial-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-							<stop offset="0%" :stop-color="gauges[0].fromColor" />
-							<stop offset="100%" :stop-color="gauges[0].toColor" />
-						</linearGradient>
-					</defs>
-					<!-- 底轨 -->
-					<path class="svstat__dial-track" d="M 16 52 A 44 44 0 0 1 104 52" />
-					<!-- 危险区（90%~100% 红线） -->
-					<path class="svstat__dial-danger" d="M 101.8 38.4 A 44 44 0 0 1 104 52" />
-					<!-- 值弧：dashoffset 控制填充比例 -->
-					<path
-						class="svstat__dial-value"
-						d="M 16 52 A 44 44 0 0 1 104 52"
-						stroke="url(#svstat-dial-grad)"
-						:stroke-dasharray="DIAL_LEN"
-						:stroke-dashoffset="gauges[0].dialDash"
-					/>
-					<!-- 刻度 -->
-					<g class="svstat__dial-ticks">
-						<line
-							v-for="a in DIAL_TICKS"
-							:key="a"
-							x1="60"
-							y1="15"
-							x2="60"
-							y2="10"
-							:transform="`rotate(${a} 60 52)`"
-						/>
-					</g>
-					<!-- 指针：弹簧曲线过渡，落位带轻微过冲回弹，模拟速度表质感 -->
-					<g class="svstat__dial-needle" :style="{ transform: `rotate(${gauges[0].needleDeg}deg)` }">
-						<line x1="60" y1="52" x2="60" y2="23" />
-					</g>
-					<circle class="svstat__dial-pivot" cx="60" cy="52" r="3" />
-				</svg>
-					<div class="svstat__dial-readout">
-						<span class="svstat__dial-num" :class="{ 'svstat__dial-num--high': gauges[0].high }">{{ gauges[0].text }}<i>%</i></span>
-					</div>
-				</div>
-
-				<!-- 内存液位水波球：水面高度=使用率，双层波浪旋转涌动，数值嵌在球心 -->
-				<div class="svstat__mem" :title="gauges[1].tip">
-					<div class="svstat__ball" :class="`svstat__ball--${memZone}`">
-						<div class="svstat__ball-water" :style="{ height: gauges[1].pct + '%' }">
-							<i class="svstat__ball-wave svstat__ball-wave--back"></i>
-							<i class="svstat__ball-wave"></i>
-						</div>
-						<span class="svstat__ball-gloss"></span>
-						<div class="svstat__ball-info">
-							<span class="svstat__ball-pct" :class="{ 'svstat__ball-pct--high': gauges[1].high }">{{ gauges[1].text }}<i>%</i></span>
-							<span class="svstat__ball-gb">{{ memGBText }}</span>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- 折叠态（64px）：双迷你环形仪表 -->
-			<div v-else class="svstat__gauges">
-				<div v-for="g in gauges" :key="g.key" class="svstat__gauge" :title="g.tip">
-					<div class="svstat__ring-wrap">
-						<svg class="svstat__ring" viewBox="0 0 60 60">
-							<defs>
-								<linearGradient :id="`svstat-grad-${g.key}`" x1="0%" y1="0%" x2="100%" y2="100%">
-									<stop offset="0%" :stop-color="g.fromColor" />
-									<stop offset="100%" :stop-color="g.toColor" />
-								</linearGradient>
-							</defs>
-							<circle class="svstat__ring-track" cx="30" cy="30" r="26" />
-							<circle
-								class="svstat__ring-bar"
-								cx="30"
-								cy="30"
-								r="26"
-								:stroke="`url(#svstat-grad-${g.key})`"
-								:stroke-dasharray="RING_CIRC"
-								:stroke-dashoffset="g.ringDash"
-							/>
-						</svg>
-						<span class="svstat__ring-num">{{ g.text }}<i class="svstat__ring-unit">%</i></span>
-					</div>
-				</div>
-			</div>
-
-			<!-- 第二排：RPM / TPM 双速率指标 -->
+			<!-- 第一排：RPM / TPM 双行速率指标（第一行 RPM，第二行 TPM） -->
 			<div class="svstat__rates" :class="{ 'svstat__rates--collapsed': props.collapsed }">
-				<div class="svstat__rate" title="最近 60 秒请求数（全平台）">
-					<IconThunderbolt class="svstat__rate-icon" />
-					<span class="svstat__rate-num">{{ summary.rpm }}</span>
-					<span class="svstat__rate-unit">RPM</span>
+				<div class="svstat__rate" :title="rpmTip">
+					<div class="svstat__rate-label">
+						<IconThunderbolt class="svstat__rate-icon" />
+						<span class="svstat__rate-unit">RPM</span>
+					</div>
+					<span class="svstat__rate-num">{{ fmtCompact(summary.rpm) }}</span>
 				</div>
-				<div class="svstat__rate" title="最近 60 秒 Token 数（全平台）">
-					<!-- 六边形代币造型：Arco 无令牌类图标，内联 SVG（六边形描边+中心实心圆，currentColor 跟随配色） -->
-					<svg class="svstat__rate-icon svstat__rate-icon--tpm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-						<path d="M12 3l7.79 4.5v9L12 21l-7.79-4.5v-9L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-						<circle cx="12" cy="12" r="3.2" fill="currentColor" />
+				<div class="svstat__rate" :title="tpmTip">
+					<div class="svstat__rate-label">
+						<!-- 六边形代币造型：Arco 无令牌类图标，内联 SVG（六边形描边+中心实心圆，currentColor 跟随配色） -->
+						<svg class="svstat__rate-icon svstat__rate-icon--tpm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+							<path d="M12 3l7.79 4.5v9L12 21l-7.79-4.5v-9L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+							<circle cx="12" cy="12" r="3.2" fill="currentColor" />
+						</svg>
+						<span class="svstat__rate-unit">TPM</span>
+					</div>
+					<span class="svstat__rate-num">{{ fmtCompact(summary.tpm) }}</span>
+				</div>
+			</div>
+
+			<!-- 第二排：CPU / 内存（左侧图标 + 右侧百分比数值） -->
+			<div class="svstat__sys" :class="{ 'svstat__sys--collapsed': props.collapsed }">
+				<div class="svstat__sys-cell" :title="cpuTip">
+					<!-- CPU 速度仪表盘图标 -->
+					<svg
+						class="svstat__sys-icon svstat__sys-icon--cpu"
+						:class="{ 'svstat__sys-icon--high': cpuHigh }"
+						viewBox="0 0 24 24"
+						fill="none"
+						aria-hidden="true"
+					>
+						<path d="M5.64 18.36a9 9 0 1 1 12.72 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+						<path d="M12 13l4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+						<circle cx="12" cy="13" r="1.8" fill="currentColor" />
 					</svg>
-					<span class="svstat__rate-num">{{ fmtTokens(summary.tpm) }}</span>
-					<span class="svstat__rate-unit">TPM</span>
+					<span class="svstat__sys-val" :class="{ 'svstat__sys-val--high': cpuHigh }">{{ cpuPct }}%</span>
+				</div>
+				<div class="svstat__sys-cell svstat__sys-cell--mem" :title="memTip">
+					<!-- 内存条图标：双颗粒 + 带防呆槽的金手指引脚 -->
+					<svg
+						class="svstat__sys-icon svstat__sys-icon--mem"
+						:class="{ 'svstat__sys-icon--high': memHigh }"
+						viewBox="0 0 24 24"
+						fill="none"
+						aria-hidden="true"
+					>
+						<rect x="2" y="5" width="20" height="10" rx="2" stroke="currentColor" stroke-width="2" />
+						<rect x="5.5" y="8" width="4.5" height="4" rx="0.6" fill="currentColor" />
+						<rect x="14" y="8" width="4.5" height="4" rx="0.6" fill="currentColor" />
+						<path d="M6 15v4M9.5 15v4M14.5 15v4M18 15v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+					</svg>
+					<div class="svstat__mem-mid">
+						<span class="svstat__mem-gb">{{ memUsageText }}</span>
+						<span class="svstat__mem-track">
+							<i
+								class="svstat__mem-fill"
+								:class="`svstat__mem-fill--${memBarZone}`"
+								:style="{ width: memPct + '%' }"
+							></i>
+						</span>
+					</div>
+					<span class="svstat__sys-val svstat__mem-pct" :class="{ 'svstat__sys-val--high': memHigh }">{{ memPct }}%</span>
 				</div>
 			</div>
 
-			<!-- RPM 历史迷你柱状图 -->
-			<div class="svstat__spark">
-				<i
-					v-for="(b, i) in sparkBars"
-					:key="i"
-					class="svstat__spark-bar"
-					:class="{ 'svstat__spark-bar--last': i === sparkBars.length - 1 }"
-					:style="{ height: b + '%' }"
-				></i>
-			</div>
-
-			<!-- 网速：上下行双色单元 -->
+			<!-- 第三排：网速上下行双色单元 -->
 			<div class="svstat__net">
 				<div class="svstat__net-cell" title="上行速率">
 					<IconArrowUp class="svstat__net-icon svstat__net-icon--up" />
@@ -404,7 +307,7 @@ function fmtTokens(v: number): string {
 	pointer-events: none;
 }
 
-/* --- 标题行 + 实时呼吸灯 --- */
+/* --- 标题行 --- */
 .svstat__head {
 	display: flex;
 	align-items: center;
@@ -473,331 +376,42 @@ function fmtTokens(v: number): string {
 	}
 }
 
-/* --- 第一排：CPU 半圆速度表盘 + 内存液位水波球 --- */
-.svstat__row1 {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.svstat__dial-block {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-}
-
-.svstat__dial {
-	display: block;
-	width: 104px;
-	height: auto;
-}
-
-.svstat__dial-track {
-	fill: none;
-	stroke: var(--ta-sidebar-badge-bg);
-	stroke-width: 5;
-	stroke-linecap: round;
-}
-
-/* 危险区红线（90%~100%）：常驻淡红，无需 JS 参与 */
-.svstat__dial-danger {
-	fill: none;
-	stroke: rgba(245, 63, 63, 0.35);
-	stroke-width: 5;
-	stroke-linecap: round;
-}
-
-.svstat__dial-value {
-	fill: none;
-	stroke-width: 5;
-	stroke-linecap: round;
-	filter: drop-shadow(0 0 3px rgba(20, 184, 166, 0.35));
-	transition: stroke-dashoffset 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.svstat__dial-ticks line {
-	stroke: rgba(148, 163, 184, 0.35);
-	stroke-width: 1;
-	stroke-linecap: round;
-}
-
-.svstat__dial-needle {
-	transform-origin: 60px 52px;
-	/* 弹簧曲线：落位带轻微过冲回弹，模拟速度表指针的机械惯性 */
-	transition: transform 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.svstat__dial-needle line {
-	stroke: #f8fafc;
-	stroke-width: 2;
-	stroke-linecap: round;
-	filter: drop-shadow(0 0 2px rgba(94, 234, 212, 0.5));
-}
-
-.svstat__dial-pivot {
-	fill: #0f172a;
-	stroke: #5eead4;
-	stroke-width: 1.5;
-}
-
-.svstat__dial-readout {
-	display: flex;
-	align-items: baseline;
-	justify-content: center;
-	gap: 5px;
-	margin-top: -4px;
-}
-
-.svstat__dial-num {
-	font-size: 15px;
-	font-weight: 700;
-	line-height: 1;
-	color: var(--ta-sidebar-text);
-	font-variant-numeric: tabular-nums;
-}
-
-.svstat__dial-num--high {
-	color: #f53f3f;
-}
-
-.svstat__dial-num i {
-	font-style: normal;
-	font-size: 8px;
-	font-weight: 500;
-	margin-left: 1px;
-	opacity: 0.55;
-}
-
-/* --- 内存液位水波球：水面高度=使用率，数值嵌在球心 --- */
-.svstat__mem {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 4px;
-}
-
-.svstat__ball {
-	position: relative;
-	width: 64px;
-	height: 64px;
-	border-radius: 50%;
-	overflow: hidden;
-	background: rgba(255, 255, 255, 0.05);
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-/* 水体：自底向上填充，高度=使用率 */
-.svstat__ball-water {
-	position: absolute;
-	left: 0;
-	bottom: 0;
-	width: 100%;
-	transition: height 0.6s ease;
-}
-
-/* 波浪：直径为球 2 倍的圆角方块绕自身旋转，顶缘在水面线附近起伏；
- * 用 margin 定位（不用 transform），把 transform 留给旋转关键帧 */
-.svstat__ball-wave {
-	position: absolute;
-	left: 50%;
-	top: 0;
-	width: 128px;
-	height: 128px;
-	margin: -64px 0 0 -64px;
-	border-radius: 43%;
-	animation: svstat-wave 7s linear infinite;
-}
-
-.svstat__ball-wave--back {
-	border-radius: 47%;
-	animation-duration: 11s;
-	animation-direction: reverse;
-}
-
-@keyframes svstat-wave {
-	from {
-		transform: rotate(0deg);
-	}
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-/* 色区：正常青绿 / ≥80% 琥珀 / ≥90% 红；back 波更透明形成前后层次 */
-.svstat__ball--teal .svstat__ball-water {
-	background: linear-gradient(180deg, rgba(45, 212, 191, 0.28), rgba(20, 184, 166, 0.5));
-}
-
-.svstat__ball--teal .svstat__ball-wave {
-	background: rgba(94, 234, 212, 0.35);
-}
-
-.svstat__ball--teal .svstat__ball-wave--back {
-	background: rgba(94, 234, 212, 0.18);
-}
-
-.svstat__ball--amber .svstat__ball-water {
-	background: linear-gradient(180deg, rgba(255, 171, 61, 0.28), rgba(255, 154, 46, 0.5));
-}
-
-.svstat__ball--amber .svstat__ball-wave {
-	background: rgba(255, 193, 122, 0.35);
-}
-
-.svstat__ball--amber .svstat__ball-wave--back {
-	background: rgba(255, 193, 122, 0.18);
-}
-
-.svstat__ball--red .svstat__ball-water {
-	background: linear-gradient(180deg, rgba(248, 127, 127, 0.3), rgba(245, 63, 63, 0.55));
-}
-
-.svstat__ball--red .svstat__ball-wave {
-	background: rgba(250, 160, 160, 0.4);
-}
-
-.svstat__ball--red .svstat__ball-wave--back {
-	background: rgba(250, 160, 160, 0.2);
-}
-
-/* 球面高光：左上弧形反光，强化球体质感 */
-.svstat__ball-gloss {
-	position: absolute;
-	top: 6%;
-	left: 10%;
-	width: 42%;
-	height: 26%;
-	border-radius: 50%;
-	background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.02));
-	transform: rotate(-18deg);
-	pointer-events: none;
-}
-
-/* 球心数值：白字 + 投影，保证水面上下都可读 */
-.svstat__ball-info {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 1px;
-	pointer-events: none;
-}
-
-.svstat__ball-pct {
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1;
-	color: #f8fafc;
-	text-shadow: 0 1px 3px rgba(2, 6, 23, 0.55);
-	font-variant-numeric: tabular-nums;
-}
-
-.svstat__ball-pct--high {
-	color: #fecaca;
-}
-
-.svstat__ball-pct i {
-	font-style: normal;
-	font-size: 8px;
-	font-weight: 500;
-	margin-left: 1px;
-	opacity: 0.8;
-}
-
-.svstat__ball-gb {
-	font-size: 8px;
-	color: rgba(248, 250, 252, 0.85);
-	text-shadow: 0 1px 2px rgba(2, 6, 23, 0.5);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.svstat__gauge {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 3px;
-}
-
-.svstat__ring-wrap {
-	position: relative;
-	width: 56px;
-	height: 56px;
-}
-
-.svstat__ring {
-	width: 100%;
-	height: 100%;
-	transform: rotate(-90deg); /* 起点转到 12 点方向 */
-}
-
-.svstat__ring-track {
-	fill: none;
-	stroke: var(--ta-sidebar-badge-bg);
-	stroke-width: 5;
-}
-
-.svstat__ring-bar {
-	fill: none;
-	stroke-width: 5;
-	stroke-linecap: round;
-	filter: drop-shadow(0 0 3px rgba(20, 184, 166, 0.35));
-	transition: stroke-dashoffset 0.6s ease;
-}
-
-.svstat__ring-num {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 12px;
-	font-weight: 700;
-	color: var(--ta-sidebar-text);
-	font-variant-numeric: tabular-nums;
-}
-
-.svstat__ring-num i {
-	font-style: normal;
-	font-size: 8px;
-	font-weight: 500;
-	margin-left: 1px;
-	opacity: 0.55;
-}
-
-/* --- 第二排：RPM / TPM 双速率指标 --- */
+/* --- 第一排：RPM / TPM 双行速率指标 --- */
 .svstat__rates {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	margin-top: 6px;
-	padding-top: 8px;
-	border-top: 1px solid var(--ta-sidebar-divider);
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 2px;
 }
 
 .svstat__rates--collapsed {
-	justify-content: center;
-	gap: 10px;
+	align-items: center;
+	gap: 3px;
+	width: 100%;
+	padding: 0 4px;
+	box-sizing: border-box;
 	margin-top: 0;
-	padding-top: 0;
-	border-top: none;
 }
 
 .svstat__rate {
 	display: flex;
-	align-items: baseline;
-	gap: 5px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
 	min-width: 0;
+	overflow: hidden;
+}
+
+.svstat__rate-label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
 }
 
 .svstat__rate-icon {
-	width: 14px;
-	height: 14px;
-	align-self: center;
+	width: 13px;
+	height: 13px;
 	color: #5eead4;
 	flex-shrink: 0;
 }
@@ -808,47 +422,152 @@ function fmtTokens(v: number): string {
 }
 
 .svstat__rate-num {
-	font-size: 17px;
+	font-size: 14px;
 	font-weight: 700;
-	line-height: 1;
+	line-height: 1.1;
 	color: var(--ta-sidebar-text);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .svstat__rate-unit {
-	font-size: 9px;
-	letter-spacing: 0.08em;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1;
+	letter-spacing: 0.06em;
 	color: var(--ta-sidebar-text-muted);
 	white-space: nowrap;
 }
 
-.svstat__spark {
-	display: flex;
-	align-items: flex-end;
-	gap: 2px;
-	height: 12px;
-	margin-top: 5px;
+/* --- 第二排：CPU（图标+百分比） + 内存（图标+用量进度条+百分比），与下方网速严格 1:1 垂直对齐 --- */
+.svstat__sys {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--ta-sidebar-divider);
 }
 
-.svstat__spark-bar {
+.svstat__sys--collapsed {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 3px;
+	width: 100%;
+	margin-top: 0;
+	padding: 0 4px;
+	box-sizing: border-box;
+	border-top: none;
+}
+
+.svstat__sys-cell {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.svstat__sys-cell--mem {
+	gap: 3px;
+}
+
+.svstat__sys-icon {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+}
+
+.svstat__sys-icon--cpu {
+	color: #5eead4;
+}
+
+.svstat__sys-icon--mem {
+	color: #7dd3fc;
+}
+
+.svstat__sys-icon--high {
+	color: #f53f3f;
+}
+
+.svstat__sys-val {
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.1;
+	color: var(--ta-sidebar-text);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.svstat__sys-val--high {
+	color: #f53f3f;
+}
+
+.svstat__mem-mid {
 	flex: 1;
-	min-width: 2px;
-	max-width: 4px;
-	border-radius: 1px;
-	background: rgba(94, 234, 212, 0.45);
-	transition: height 0.4s ease;
-}
-
-/* 最新一根高亮 + 发光，强调「正在发生」 */
-.svstat__spark-bar--last {
-	background: #5eead4;
-	box-shadow: 0 0 4px rgba(94, 234, 212, 0.6);
-}
-
-/* --- 网速双色单元 --- */
-.svstat__net {
+	min-width: 0;
 	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.svstat__mem-gb {
+	font-size: 9px;
+	line-height: 1;
+	color: var(--ta-sidebar-text-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: center;
+}
+
+.svstat__mem-track {
+	display: block;
+	width: 100%;
+	height: 3px;
+	border-radius: 999px;
+	background: var(--ta-sidebar-badge-bg);
+	overflow: hidden;
+}
+
+.svstat__mem-fill {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	transition: width 0.5s ease;
+}
+
+.svstat__mem-fill--normal {
+	background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+}
+
+.svstat__mem-fill--warn {
+	background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.svstat__mem-fill--high {
+	background: linear-gradient(90deg, #f87171, #f53f3f);
+}
+
+.svstat__mem-pct {
+	flex-shrink: 0;
+	font-size: 10.5px;
+	font-weight: 600;
+}
+
+/* --- 第三排：网速双色单元 --- */
+.svstat__net {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 8px;
 	margin-top: 8px;
 	padding-top: 8px;
@@ -892,7 +611,7 @@ function fmtTokens(v: number): string {
 	padding: 4px 0;
 }
 
-/* --- 折叠态（64px）：纵向紧凑，双迷你环形仪表 + RPM + 网速 --- */
+/* --- 折叠态（64px）：纵向紧凑，RPM/TPM + CPU/内存 + 网速 --- */
 .svstat--collapsed {
 	display: flex;
 	flex-direction: column;
@@ -914,35 +633,9 @@ function fmtTokens(v: number): string {
 	display: none;
 }
 
-.svstat--collapsed .svstat__gauges {
-	display: flex;
-	gap: 6px;
-}
-
-.svstat--collapsed .svstat__gauge {
-	gap: 0;
-}
-
-.svstat--collapsed .svstat__ring-wrap {
-	width: 26px;
-	height: 26px;
-}
-
-.svstat--collapsed .svstat__ring-track,
-.svstat--collapsed .svstat__ring-bar {
-	stroke-width: 7;
-}
-
-.svstat--collapsed .svstat__ring-num {
-	font-size: 8px;
-	font-weight: 600;
-}
-
-.svstat--collapsed .svstat__ring-num i {
-	display: none;
-}
-
 .svstat--collapsed .svstat__rate {
+	max-width: 100%;
+	justify-content: center;
 	gap: 3px;
 }
 
@@ -952,18 +645,40 @@ function fmtTokens(v: number): string {
 }
 
 .svstat--collapsed .svstat__rate-num {
-	font-size: 12px;
+	font-size: 11px;
+	line-height: 1;
 }
 
 .svstat--collapsed .svstat__rate-unit {
 	display: none;
 }
 
-.svstat--collapsed .svstat__spark {
+.svstat--collapsed .svstat__sys-cell {
+	max-width: 100%;
+	justify-content: center;
+	gap: 3px;
+}
+
+.svstat--collapsed .svstat__sys-cell--mem {
+	gap: 3px;
+}
+
+.svstat--collapsed .svstat__sys-icon {
+	width: 11px;
+	height: 11px;
+}
+
+.svstat--collapsed .svstat__sys-val {
+	font-size: 11px;
+	line-height: 1;
+}
+
+.svstat--collapsed .svstat__mem-mid {
 	display: none;
 }
 
 .svstat--collapsed .svstat__net {
+	display: flex;
 	justify-content: center;
 	margin-top: 0;
 	padding-top: 0;
@@ -979,17 +694,12 @@ function fmtTokens(v: number): string {
 	color: var(--ta-sidebar-text-muted);
 }
 
-/* 动效降噪：用户偏好减少动画时关闭刷新旋转、水波涌动与各过渡 */
+/* 动效降噪：用户偏好减少动画时关闭刷新旋转与进度过渡 */
 @media (prefers-reduced-motion: reduce) {
-	.svstat__refresh--spinning :deep(svg),
-	.svstat__ball-wave {
+	.svstat__refresh--spinning :deep(svg) {
 		animation: none;
 	}
-	.svstat__dial-needle,
-	.svstat__dial-value,
-	.svstat__ring-bar,
-	.svstat__ball-water,
-	.svstat__spark-bar {
+	.svstat__mem-fill {
 		transition: none;
 	}
 }

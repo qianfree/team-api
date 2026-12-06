@@ -296,6 +296,10 @@ onMounted(() => {
 	if (route.query.request_id) {
 		filter.request_id = String(route.query.request_id)
 	}
+	if (route.query.user_id) {
+		const uid = Number(route.query.user_id)
+		if (!Number.isNaN(uid) && uid > 0) filter.user_id = uid
+	}
 	fetchData()
 })
 </script>

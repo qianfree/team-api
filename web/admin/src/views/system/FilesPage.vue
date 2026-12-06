@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, h } from 'vue'
+import { useRoute } from 'vue-router'
 import { Tag, Button, Modal, Message, Checkbox, Space } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import {
@@ -416,6 +417,10 @@ async function submitExport() {
 }
 
 onMounted(() => {
+  const route = useRoute()
+  if (route.query.user_id) {
+    filter.user_id = String(route.query.user_id)
+  }
   fetchStats()
   fetchList()
   // 保留策略读的是系统设置接口（system:view/system:edit 权限域），

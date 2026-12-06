@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch, h } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
 } from '@arco-design/web-vue'
@@ -784,6 +784,15 @@ function handleRefresh() {
 }
 
 onMounted(() => {
+	const route = useRoute()
+	if (route.query.user_id) {
+		const uid = Number(route.query.user_id)
+		if (!Number.isNaN(uid) && uid > 0) filterUserId.value = uid
+	}
+	if (route.query.api_key_id) {
+		const kid = Number(route.query.api_key_id)
+		if (!Number.isNaN(kid) && kid > 0) filterApiKeyId.value = kid
+	}
 	fetchTenantOptions()
 	fetchModelOptions()
 	fetchChannelOptions()

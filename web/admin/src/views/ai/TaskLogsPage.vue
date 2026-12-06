@@ -406,6 +406,10 @@ onMounted(() => {
   if (route.query.public_task_id) {
     filterTaskId.value = String(route.query.public_task_id)
   }
+  if (route.query.user_id) {
+    const uid = Number(route.query.user_id)
+    if (!Number.isNaN(uid) && uid > 0) filterUserId.value = uid
+  }
   fetchData()
 })
 </script>

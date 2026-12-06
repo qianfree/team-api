@@ -136,6 +136,7 @@ type AdminTenantLoginHistoryReq struct {
 	Page        int    `json:"page" in:"query" d:"1" dc:"页码"`
 	PageSize    int    `json:"page_size" in:"query" d:"20" dc:"每页数量"`
 	TenantID    int64  `json:"tenant_id" in:"query" dc:"租户ID筛选"`
+	UserID      int64  `json:"user_id" in:"query" dc:"用户ID精确筛选"`
 	Username    string `json:"username" in:"query" dc:"用户名（模糊搜索）"`
 	IpAddress   string `json:"ip_address" in:"query" dc:"IP地址（模糊搜索）"`
 	Success     *bool  `json:"success" in:"query" dc:"登录状态：true成功/false失败"`
