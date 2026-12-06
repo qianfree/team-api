@@ -162,3 +162,12 @@ body[data-theme='dark'] .jd-route__type.is-dynamic {
 body[data-theme='dark'] .jd-ver.is-current {
   background: rgba(13, 148, 136, 0.1);
 }
+
+/* ── 表格空态插画（TableEmpty，public/empty.png）──
+   原图是浅色系插画（白/浅蓝色块 + 深蓝点缀、透明背景），暗色下原样显示会刺眼。
+   invert 把白/浅蓝翻成深色，hue-rotate(180deg) 把被反转成暖色的蓝色点缀转回
+   蓝色系，saturate/brightness 再压一点艳度，与暗色画布融合；
+   filter 不影响 alpha，透明背景保持透明 */
+body[data-theme='dark'] .table-empty__illustration {
+  filter: invert(1) hue-rotate(180deg) saturate(0.85) brightness(0.95);
+}
