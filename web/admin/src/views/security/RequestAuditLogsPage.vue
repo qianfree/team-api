@@ -11,6 +11,7 @@ import ForwardingTracePanel from '@/components/ForwardingTracePanel.vue'
 import ConversationDrawer from './ConversationDrawer.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import { useDateRange } from '@/composables/useDateRange'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
@@ -308,7 +309,7 @@ onMounted(() => {
 	<div class="page-table">
 		<a-card :bordered="false" class="mb-4">
 			<div class="filter-bar">
-				<a-range-picker
+				<ResponsiveRangePicker
 					v-model="filter.date_range"
 					show-time
 					:shortcuts="quickDateRanges"

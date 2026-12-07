@@ -9,6 +9,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import { useExport } from '@/composables/useExport'
 import { useDateRange } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -1083,7 +1084,7 @@ const { exporting, exportFile } = useExport({
 		<a-card :bordered="false" class="mb-4">
 			<div class="filter-bar">
 				<!-- 时间范围恒为首个筛选条件 -->
-				<a-range-picker
+				<ResponsiveRangePicker
 					v-model="filterDateRange"
 					show-time
 					:shortcuts="quickDateRanges"

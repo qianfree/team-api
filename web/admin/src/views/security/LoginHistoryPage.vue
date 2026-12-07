@@ -5,6 +5,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import request from '@/utils/request'
 
 const list = ref<any[]>([])
@@ -186,10 +187,10 @@ const columns: TableColumnData[] = [
           <ASelect v-model="searchForm.login_method" :options="methodOptions" placeholder="全部" allow-clear style="width: 120px" />
         </AFormItem>
         <AFormItem label="开始日期">
-          <ADatePicker v-model="searchForm.start_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'start')" />
+          <ResponsiveDatePicker v-model="searchForm.start_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'start')" />
         </AFormItem>
         <AFormItem label="结束日期">
-          <ADatePicker v-model="searchForm.end_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'end')" />
+          <ResponsiveDatePicker v-model="searchForm.end_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'end')" />
         </AFormItem>
         <AFormItem>
           <ASpace>

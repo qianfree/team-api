@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h, computed } from 'vue'
-import { Message, Modal, Tag, Button, Select, Input, DatePicker } from '@arco-design/web-vue'
+import { Message, Modal, Tag, Button, Select, Input } from '@arco-design/web-vue'
 import { IconDelete } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
@@ -302,12 +303,10 @@ onMounted(() => {
           allow-clear
           @input="(val: string) => filterStatusCode = val ? Number(val) : undefined"
         />
-        <DatePicker
-          :model-value="filterDateRange"
-          range
+        <ResponsiveRangePicker
+          v-model="filterDateRange"
           style="width: 240px"
           format="YYYY-MM-DD"
-          @change="(val: any) => filterDateRange = val"
         />
         <Button type="primary" @click="handleSearch">搜索</Button>
         <Button @click="handleReset">重置</Button>

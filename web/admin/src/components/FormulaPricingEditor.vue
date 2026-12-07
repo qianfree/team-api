@@ -4,6 +4,7 @@ import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { currencySymbol } from '@/composables/useCurrency'
 import RequestRulesEditor from './RequestRulesEditor.vue'
+import ResponsiveDatePicker from './ResponsiveDatePicker.vue'
 
 // 表达式计费编辑器（billing_mode=formula）：价格完全由公式决定——
 // 基础公式从 usage 变量环境求出「每 1M token 口径的价格系数」，金额 = 系数 / 1e6 × 租户乘数；
@@ -298,7 +299,7 @@ const factKeyEntries = computed<Array<[string, string]>>(() => {
 				<div class="fx-sim-grid">
 					<div class="fx-sim-field">
 						<div class="fx-sim-label">请求时间（浏览器本地时间，留空 = 当前时刻）</div>
-						<ADatePicker v-model="simAt" show-time format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" class="fx-sim-date" />
+						<ResponsiveDatePicker v-model="simAt" show-time format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" class="fx-sim-date" />
 					</div>
 					<div class="fx-sim-field">
 						<div class="fx-sim-label">请求头（每行「名称: 值」）</div>

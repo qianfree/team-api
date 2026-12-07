@@ -7,6 +7,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
@@ -269,7 +270,7 @@ const { exporting, exportFile } = useExport({
                 allow-clear
                 style="width: 140px"
               />
-              <ARangePicker
+              <ResponsiveRangePicker
                 v-model="opFilter.date_range"
                 style="width: 260px"
                 format="YYYY-MM-DD"
@@ -325,7 +326,7 @@ const { exporting, exportFile } = useExport({
                 allow-clear
                 style="width: 140px"
               />
-              <ARangePicker
+              <ResponsiveRangePicker
                 v-model="sensFilter.date_range"
                 style="width: 260px"
                 format="YYYY-MM-DD"

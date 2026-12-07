@@ -97,6 +97,7 @@ export function timeSegmentPayloadFrom(rows: TimeSegmentRow[], enabled: boolean)
 import { computed } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { formatBilling } from '@/composables/useCurrency'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 
 const props = withDefaults(
 	defineProps<{
@@ -269,7 +270,7 @@ defineExpose({ loadTimeSegments, resetTimeSegments, buildTimeSegmentsPayload })
 						</ARadioGroup>
 					</AFormItem>
 					<AFormItem label="有效期（促销/定时调价，可选）">
-						<ARangePicker v-model="seg.validRange" class="w-full" allow-clear />
+						<ResponsiveRangePicker v-model="seg.validRange" class="w-full" allow-clear disable-default-shortcuts />
 					</AFormItem>
 					<AFormItem v-if="seg.dayPreset === 'custom'" label="自定义星期" class="custom-days-item md:col-span-2">
 						<div class="custom-days">

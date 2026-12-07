@@ -559,6 +559,8 @@ function handleUserDropdown(key: string) {
     router.push({ name: 'AdminProfile' })
   } else if (key === 'guide') {
     openGuide()
+  } else if (key === 'ai-assistant') {
+    aiAssistantVisible.value = !aiAssistantVisible.value
   } else if (key === 'logout') {
     handleLogout()
   }
@@ -784,8 +786,8 @@ onUnmounted(() => {
       </div>
 
       <!-- 服务器状态信息块：菜单区 flex:1 滚动，此块钉在侧栏底部；
-           v-if 卸载即停轮询，菜单区收回全部空间 -->
-      <ServerStatusBlock v-if="canSeeServerStatus && showServerStatus" :collapsed="collapsed" />
+           桌面端与移动端各自按需挂载，避免隐藏侧栏在后台重复轮询 -->
+      <ServerStatusBlock v-if="!isMobile && canSeeServerStatus && showServerStatus" :collapsed="collapsed" />
 
     </div>
 
@@ -861,6 +863,9 @@ onUnmounted(() => {
               </Transition>
             </div>
           </div>
+
+          <!-- 移动端侧栏底部服务器状态信息块：随抽屉开合按需挂载/停轮询 -->
+          <ServerStatusBlock v-if="canSeeServerStatus && showServerStatus" :collapsed="false" />
         </div>
       </Transition>
     </Teleport>
@@ -957,9 +962,9 @@ onUnmounted(() => {
             </Transition>
           </div>
 
-          <!-- AI 助手：全局浮动窗口（可拖动），ai_assistant:use 权限可见，点击切换开合 -->
+          <!-- AI 助手：桌面端显示在顶栏，移动端收进用户信息下拉面板 -->
           <button
-            v-if="canUseAiAssistant"
+            v-if="!isMobile && canUseAiAssistant"
             type="button"
             class="admin-header__bell-btn"
             :class="{ 'admin-header__bell-btn--active': aiAssistantVisible }"
@@ -969,8 +974,9 @@ onUnmounted(() => {
             <IconRobot class="admin-header__bell-icon" />
           </button>
 
-          <!-- 帮助文档：新窗口打开文档站 -->
+          <!-- 帮助文档：桌面端显示在顶栏，移动端收进用户信息下拉面板 -->
           <a
+            v-if="!isMobile"
             class="admin-header__docs-btn"
             href="https://docs.team-api.net"
             target="_blank"
@@ -1003,6 +1009,28 @@ onUnmounted(() => {
                   <span>状态面板</span>
                   <svg v-if="showServerStatus" class="admin-header__user-menu-check" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                 </div>
+                <template v-if="isMobile">
+                  <div class="admin-header__user-menu-divider" />
+                  <div
+                    v-if="canUseAiAssistant"
+                    class="admin-header__user-menu-item"
+                    @click="handleUserDropdown('ai-assistant')"
+                  >
+                    <IconRobot class="h-4 w-4" />
+                    <span>AI 助手</span>
+                    <svg v-if="aiAssistantVisible" class="admin-header__user-menu-check" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
+                  </div>
+                  <a
+                    class="admin-header__user-menu-item"
+                    href="https://docs.team-api.net"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    @click="userMenuVisible = false"
+                  >
+                    <IconBook class="h-4 w-4" />
+                    <span>帮助文档</span>
+                  </a>
+                </template>
                 <div class="admin-header__user-menu-divider" />
                 <div class="admin-header__user-menu-item admin-header__user-menu-item--danger" @click="handleUserDropdown('logout')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
@@ -1191,6 +1219,7 @@ onUnmounted(() => {
   left: 0;
   z-index: 50;
   width: 264px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .admin-sidebar__logo {
@@ -1633,21 +1662,9 @@ onUnmounted(() => {
   font-size: 15px;
 }
 
-/* 窄屏收起文字，退化为纯图标小胶囊（与右侧用户名在移动端隐藏的处理一致） */
 @media (max-width: 480px) {
   .admin-header__bell-btn {
     margin-right: 8px;
-  }
-
-  .admin-header__docs-btn {
-    width: 34px;
-    padding: 0;
-    justify-content: center;
-    margin-right: 8px;
-  }
-
-  .admin-header__docs-text {
-    display: none;
   }
 }
 
@@ -1702,6 +1719,7 @@ onUnmounted(() => {
   cursor: pointer;
   font-size: 13px;
   color: var(--ta-text-secondary);
+  text-decoration: none;
   transition: all var(--ta-duration-fast) var(--ta-ease);
 }
 

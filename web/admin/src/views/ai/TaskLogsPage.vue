@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import { useDateRange } from '@/composables/useDateRange'
 import { formatBilling } from '@/composables/useCurrency'
 
@@ -421,7 +422,7 @@ onMounted(() => {
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4">
       <ASpace wrap>
-        <ARangePicker
+        <ResponsiveRangePicker
           v-model="filterDateRange"
           show-time
           :shortcuts="quickDateRanges"

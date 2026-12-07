@@ -8,6 +8,7 @@ import { IconSettings } from '@arco-design/web-vue/es/icon'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { hasPermission } from '@/utils/permission'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -346,7 +347,7 @@ function onAnalyzeSubmitted() {
           allow-clear style="width: 120px" @change="handleReportFilter" @clear="handleReportFilter" />
         <ASelect v-model="reportFilter.risk_level" :options="riskOptions" placeholder="风险等级"
           allow-clear style="width: 130px" @change="handleReportFilter" @clear="handleReportFilter" />
-        <ARangePicker
+        <ResponsiveRangePicker
           v-model="reportFilter.range"
           style="width: 280px"
           value-format="YYYY-MM-DD"

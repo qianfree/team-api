@@ -5,6 +5,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { useDayShortcuts } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -111,7 +112,7 @@ onMounted(() => {
     <ACard :bordered="false" class="mb-4">
       <div class="filter-bar">
         <!-- 时间范围恒为首个筛选条件 -->
-        <ARangePicker
+        <ResponsiveRangePicker
           v-model="dateRange"
           format="YYYY-MM-DD"
           :shortcuts="dayShortcuts"

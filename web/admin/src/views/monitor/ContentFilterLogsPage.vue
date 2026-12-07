@@ -6,6 +6,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
@@ -287,7 +288,7 @@ onMounted(() => {
 					@dropdown-scroll-reach-edge="handleTenantScrollReachEdge"
 					@popup-visible-change="(visible: boolean) => { if (visible) openTenantDropdown() }"
 				/>
-					<a-range-picker v-model="filterDateRange" style="width: 260px" />
+					<ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
 				<a-input v-model="filterKeyword" placeholder="搜索敏感词/路径" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
 				<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
 				<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>

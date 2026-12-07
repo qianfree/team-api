@@ -6,6 +6,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
 import request from '@/utils/request'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
@@ -476,7 +477,7 @@ function renderChannelMatrix(record: any) {
                 </a-button>
               </a-space>
               <!-- 自定义时间范围 -->
-              <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
+              <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
               <a-button type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
             </div>
           </div>

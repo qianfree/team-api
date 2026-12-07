@@ -6,6 +6,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
@@ -306,7 +307,7 @@ onMounted(() => {
           <a-option value="false">未处理</a-option>
           <a-option value="true">已处理</a-option>
         </a-select>
-        <a-range-picker v-model="filterDateRange" style="width: 260px" />
+        <ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
         <a-input v-model="filterKeyword" placeholder="搜索错误消息/路径" allow-clear style="width: 200px" />
         <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
         <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>

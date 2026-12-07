@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch, DatePicker } from '@arco-design/web-vue'
+import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
@@ -1772,13 +1773,11 @@ function formatHeaders(headers: Record<string, string>): string {
               <div class="flex items-center flex-wrap mb-3" style="gap: 8px;">
                 <Input v-model="debugFilter.request_id" placeholder="Request ID" size="small" style="width: 200px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <Input v-model="debugFilter.model_name" placeholder="模型名" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
-                <DatePicker
-                  :model-value="debugFilter.dateRange"
-                  range
+                <ResponsiveRangePicker
+                  v-model="debugFilter.dateRange"
                   size="small"
                   style="width: 240px"
                   format="YYYY-MM-DD"
-                  @change="(val: any) => { debugFilter.dateRange = val }"
                 />
                 <ASelect v-model="debugFilter.only_error" :options="[{ label: '全部记录', value: false }, { label: '仅错误', value: true }]" size="small" style="width: 110px" @change="handleDebugFilter" />
                 <AButton type="primary" size="small" @click="handleDebugFilter">搜索</AButton>

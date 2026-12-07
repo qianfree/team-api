@@ -7,6 +7,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import request from '@/utils/request'
 
 const loading = ref(false)
@@ -276,10 +277,10 @@ onMounted(fetchList)
           <ASelect v-model="form.display_position" :options="positionOptions" />
         </AFormItem>
         <AFormItem label="生效时间">
-          <ADatePicker v-model="form.effective_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则立即生效" />
+          <ResponsiveDatePicker v-model="form.effective_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则立即生效" />
         </AFormItem>
         <AFormItem label="过期时间">
-          <ADatePicker v-model="form.expires_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则永不过期" />
+          <ResponsiveDatePicker v-model="form.expires_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则永不过期" />
         </AFormItem>
       </AForm>
       <template #footer>

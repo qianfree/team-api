@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import { useTenantOptions } from '@/composables/useTenantOptions'
 
 // 发起按需分析弹窗（ai_analysis:analyze 权限入口）。
@@ -132,7 +133,7 @@ async function submit() {
         />
       </AFormItem>
       <AFormItem label="分析时间范围" required extra="单次窗口最多 31 天；建议先小范围验证 AI 配置">
-        <ARangePicker
+        <ResponsiveRangePicker
           v-model="form.range"
           style="width: 100%"
           show-time

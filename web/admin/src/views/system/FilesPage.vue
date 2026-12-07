@@ -9,6 +9,7 @@ import {
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { hasPermission } from '@/utils/permission'
 
@@ -485,7 +486,7 @@ onMounted(() => {
         <ASelect v-model="filter.provider" :options="providerOptions" style="width:150px" />
         <ASelect v-model="filter.category" :options="categoryOptions" style="width:130px" />
         <AInput v-model="filter.keyword" placeholder="文件名 / 路径" allow-clear style="width:200px" @press-enter="search" />
-        <ARangePicker v-model="filter.date_range" style="width:260px" format="YYYY-MM-DD" />
+        <ResponsiveRangePicker v-model="filter.date_range" style="width:260px" format="YYYY-MM-DD" />
         <AButton type="primary" @click="search">搜索</AButton>
         <AButton @click="resetFilter">重置</AButton>
       </ASpace>

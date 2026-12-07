@@ -6,6 +6,7 @@ import { SankeyChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
 import { useChartTheme } from '@/utils/chartTheme'
@@ -124,7 +125,7 @@ onMounted(() => {
     <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（按日聚合统计）">
       <template #actions>
         <a-space>
-          <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />
+          <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />
           <a-radio-group v-model="metric" type="button" @change="fetchFlow">
             <a-radio value="cost">成本</a-radio>
             <a-radio value="tokens">Token</a-radio>

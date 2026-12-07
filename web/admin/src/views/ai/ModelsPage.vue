@@ -15,6 +15,7 @@ import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
 import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { vendorOptions, vendorLabelMap, vendorTagColor, filterVendorOption } from '@/constants/vendor'
@@ -1029,7 +1030,7 @@ function resetImport() {
         <!-- 弃用时展示：下线日期 / 替代模型 -->
         <div v-if="editingId && form.status === 'deprecated'" class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
           <AFormItem label="下线日期">
-            <ADatePicker v-model="form.sunset_date" style="width: 100%" placeholder="模型将在此日期自动下线" />
+            <ResponsiveDatePicker v-model="form.sunset_date" style="width: 100%" placeholder="模型将在此日期自动下线" />
           </AFormItem>
           <AFormItem label="替代模型">
             <AInput v-model="form.replacement_model" placeholder="推荐用户迁移到的模型名" />

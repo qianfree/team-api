@@ -6,6 +6,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 
 const activeTab = ref<'send-logs' | 'verify-codes'>('send-logs')
@@ -195,7 +196,7 @@ onMounted(() => {
 							<a-option value="failed">发送失败</a-option>
 						</a-select>
 						<a-input v-model="sendFilter.recipient" placeholder="收件人" allow-clear style="width: 220px" @keydown.enter="handleSendFilter" />
-						<a-range-picker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
+						<ResponsiveRangePicker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
 						<a-button type="primary" @click="handleSendFilter"><template #icon><IconSearch /></template>搜索</a-button>
 						<a-button @click="handleSendReset"><template #icon><IconRefresh /></template>重置</a-button>
 					</a-space>
