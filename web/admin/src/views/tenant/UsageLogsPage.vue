@@ -4,12 +4,13 @@ import { useRouter, useRoute } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
 } from '@arco-design/web-vue'
-import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle, IconSearch, IconRefresh, IconSync, IconExport, IconDownload } from '@arco-design/web-vue/es/icon'
+import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle, IconSync, IconExport, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
 import { useExport } from '@/composables/useExport'
 import { useDateRange } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -779,9 +780,110 @@ function handleReset() {
 	fetchData().then(() => fetchSummary())
 }
 
-// 刷新：清空所有筛选条件，仅按当天起始时间查询最新记录（截止留空 = 到现在）
-function handleRefresh() {
-	handleReset()
+// 已生效的筛选条件胶囊（桌面端收起时只显示隐藏在展开区的项，移动端显示全部非时间项）
+const filterChips = computed<FilterChip[]>(() => {
+	const chips: FilterChip[] = []
+	if (filterTenantId.value !== undefined && filterTenantId.value !== null) {
+		const opt = tenantOptions.value.find(o => o.value === filterTenantId.value)
+		chips.push({
+			key: 'tenant',
+			label: '租户',
+			value: opt?.label || `#${filterTenantId.value}`,
+			inMainRow: true,
+			onRemove: () => { filterTenantId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterModel.value) {
+		const opt = modelOptions.value.find(o => o.value === filterModel.value)
+		chips.push({
+			key: 'model',
+			label: '模型',
+			value: opt?.label || filterModel.value,
+			inMainRow: true,
+			onRemove: () => { filterModel.value = undefined; handleFilter() },
+		})
+	}
+	if (filterChannelId.value !== undefined && filterChannelId.value !== null) {
+		const opt = channelOptions.value.find(o => o.value === filterChannelId.value)
+		chips.push({
+			key: 'channel',
+			label: '渠道',
+			value: opt?.label || `#${filterChannelId.value}`,
+			inMainRow: true,
+			onRemove: () => { filterChannelId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterStatus.value) {
+		const opt = statusOptions.find(o => o.value === filterStatus.value)
+		chips.push({
+			key: 'status',
+			label: '状态',
+			value: opt?.label || filterStatus.value,
+			onRemove: () => { filterStatus.value = undefined; handleFilter() },
+		})
+	}
+	if (filterRequestType.value) {
+		const opt = requestTypeOptions.find(o => o.value === filterRequestType.value)
+		chips.push({
+			key: 'request_type',
+			label: '请求类型',
+			value: opt?.label || filterRequestType.value,
+			onRemove: () => { filterRequestType.value = undefined; handleFilter() },
+		})
+	}
+	if (filterId.value) {
+		chips.push({
+			key: 'id',
+			label: '记录ID',
+			value: String(filterId.value),
+			onRemove: () => { filterId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterUserId.value) {
+		chips.push({
+			key: 'user_id',
+			label: '用户ID',
+			value: String(filterUserId.value),
+			onRemove: () => { filterUserId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterApiKeyId.value) {
+		chips.push({
+			key: 'api_key_id',
+			label: 'API Key ID',
+			value: String(filterApiKeyId.value),
+			onRemove: () => { filterApiKeyId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterUpstreamRequestId.value) {
+		chips.push({
+			key: 'upstream_request_id',
+			label: '上游请求ID',
+			value: filterUpstreamRequestId.value,
+			onRemove: () => { filterUpstreamRequestId.value = undefined; handleFilter() },
+		})
+	}
+	return chips
+})
+
+// 浮层/移动端抽屉草稿：打开时快照，取消或点击外部时回滚
+function snapshotFilters() {
+	return {
+		id: filterId.value, tenantId: filterTenantId.value, userId: filterUserId.value,
+		model: filterModel.value, apiKeyId: filterApiKeyId.value, requestType: filterRequestType.value,
+		channelId: filterChannelId.value, status: filterStatus.value, upstreamRequestId: filterUpstreamRequestId.value,
+	}
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+	filterId.value = s.id
+	filterTenantId.value = s.tenantId
+	filterUserId.value = s.userId
+	filterModel.value = s.model
+	filterApiKeyId.value = s.apiKeyId
+	filterRequestType.value = s.requestType
+	filterChannelId.value = s.channelId
+	filterStatus.value = s.status
+	filterUpstreamRequestId.value = s.upstreamRequestId
 }
 
 onMounted(() => {
@@ -1081,113 +1183,171 @@ const { exporting, exportFile } = useExport({
 
 <template>
 	<div class="page-table">
-		<a-card :bordered="false" class="mb-4">
-			<div class="filter-bar">
-				<!-- 时间范围恒为首个筛选条件 -->
-				<ResponsiveRangePicker
-					v-model="filterDateRange"
-					show-time
-					:shortcuts="quickDateRanges"
-					shortcuts-position="bottom"
-					style="width: 380px"
-					@change="handleFilter"
-				/>
-				<!-- 常用筛选：租户/渠道/模型/状态/类型 -->
-				<a-select
-					v-model="filterTenantId"
-					:options="tenantOptions"
-					placeholder="租户"
-					allow-search
-					allow-clear
-					:filter-option="false"
-					style="width: 200px"
-					@search="handleTenantSearch"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterChannelId"
-					:options="channelOptions"
-					placeholder="渠道"
-					allow-search
-					allow-clear
-					style="width: 200px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterModel"
-					:options="modelOptions"
-					placeholder="模型"
-					allow-search
-					allow-clear
-					:filter-option="filterModelOption"
-					style="width: 220px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterStatus"
-					:options="statusOptions"
-					placeholder="状态"
-					allow-clear
-					style="width: 140px"
-					@change="handleFilter"
-				/>
-				<a-select
-					v-model="filterRequestType"
-					:options="requestTypeOptions"
-					placeholder="请求类型"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-				/>
-				<!-- 精确 ID 排查条件 -->
-				<a-input-number
-					v-model="filterId"
-					placeholder="记录ID"
-					:min="1"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input-number
-					v-model="filterUserId"
-					placeholder="用户ID"
-					:min="1"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input-number
-					v-model="filterApiKeyId"
-					placeholder="API Key ID"
-					:min="1"
-					allow-clear
-					style="width: 160px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input
-					v-model="filterUpstreamRequestId"
-					placeholder="上游请求ID"
-					allow-clear
-					style="width: 180px"
-					@keydown.enter="handleFilter"
-					@clear="handleFilter"
-				/>
-				<div class="filter-actions">
-					<a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
-					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置筛选</a-button>
-					<a-button @click="handleRefresh"><template #icon><IconSync /></template>刷新</a-button>
-					<a-button v-if="canExport" :loading="exporting" @click="openExportModal"><template #icon><IconExport /></template>导出对账单</a-button>
-				</div>
-			</div>
+		<a-card :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
+			<FilterBar
+				storage-key="admin-usage-logs"
+				:more-min-width="154"
+				more-fit
+				:chips="filterChips"
+				:loading="loading"
+				:snapshot="snapshotFilters"
+				:restore="restoreFilters"
+				@search="handleFilter"
+				@reset="handleReset"
+			>
+				<!-- 时间范围恒为首个筛选条件（移动端留在顶部条） -->
+				<template #main="{ apply }">
+					<ResponsiveRangePicker
+						v-model="filterDateRange"
+						show-time
+						:shortcuts="quickDateRanges"
+						shortcuts-position="bottom"
+						class="usage-range-picker"
+						@change="apply"
+					/>
+				</template>
+
+				<!-- 常驻高频筛选：租户 / 模型 / 渠道（按钮收窄为图标后可轻松同行展示 4 项） -->
+				<template #default="{ apply }">
+					<a-select
+						v-model="filterTenantId"
+						:options="tenantOptions"
+						placeholder="租户"
+						allow-search
+						allow-clear
+						:filter-option="false"
+						class="usage-filter-select"
+						@search="handleTenantSearch"
+						@change="apply"
+						@clear="apply"
+					>
+						<template v-if="filterTenantId !== undefined && filterTenantId !== null" #prefix>
+							<span class="fb-prefix">租户</span>
+						</template>
+					</a-select>
+					<a-select
+						v-model="filterModel"
+						:options="modelOptions"
+						placeholder="模型"
+						allow-search
+						allow-clear
+						:filter-option="filterModelOption"
+						class="usage-filter-select"
+						@change="apply"
+						@clear="apply"
+					>
+						<template v-if="filterModel" #prefix>
+							<span class="fb-prefix">模型</span>
+						</template>
+					</a-select>
+					<a-select
+						v-model="filterChannelId"
+						:options="channelOptions"
+						placeholder="渠道"
+						allow-search
+						allow-clear
+						class="usage-filter-select"
+						@change="apply"
+						@clear="apply"
+					>
+						<template v-if="filterChannelId !== undefined && filterChannelId !== null" #prefix>
+							<span class="fb-prefix">渠道</span>
+						</template>
+					</a-select>
+				</template>
+
+				<!-- 展开区：状态 / 请求类型 + 4 项精确 ID 排查（全宽 6 格单行铺满，无空位） -->
+				<template #more="{ apply }">
+					<a-select
+						v-model="filterStatus"
+						:options="statusOptions"
+						placeholder="状态"
+						allow-clear
+						@change="apply"
+					>
+						<template v-if="filterStatus" #prefix>
+							<span class="fb-prefix">状态</span>
+						</template>
+					</a-select>
+					<a-select
+						v-model="filterRequestType"
+						:options="requestTypeOptions"
+						placeholder="请求类型"
+						allow-clear
+						@change="apply"
+					>
+						<template v-if="filterRequestType" #prefix>
+							<span class="fb-prefix">类型</span>
+						</template>
+					</a-select>
+					<a-input-number
+						v-model="filterId"
+						placeholder="记录 ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					/>
+					<a-input-number
+						v-model="filterUserId"
+						placeholder="用户 ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					/>
+					<a-input-number
+						v-model="filterApiKeyId"
+						placeholder="API Key ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					/>
+					<a-input
+						v-model="filterUpstreamRequestId"
+						placeholder="上游请求 ID"
+						allow-clear
+						@keydown.enter="apply"
+						@clear="apply"
+					/>
+				</template>
+			</FilterBar>
 		</a-card>
 
-		<a-card :bordered="false">
+		<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+				<span class="text-xs text-[var(--color-text-3)]">用量明细</span>
+				<div class="flex items-center gap-0.5">
+					<a-button
+						type="text"
+						size="small"
+						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+						:loading="loading"
+						@click="handleFilter"
+					>
+						<template #icon><IconSync /></template>
+						刷新
+					</a-button>
+					<a-button
+						v-if="canExport"
+						type="text"
+						size="small"
+						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+						:loading="exporting"
+						@click="openExportModal"
+					>
+						<template #icon><IconExport /></template>
+						导出对账单
+					</a-button>
+				</div>
+			</div>
 			<ResponsiveTable
 				:columns="columns"
 				:data="data"
@@ -2236,26 +2396,17 @@ const { exporting, exportFile } = useExport({
 	margin-bottom: 0;
 }
 
-/* 筛选栏：条件与按钮同流排布——空间足够时同行显示；不足时条件自动换行，按钮组始终落在末行右侧（右下角） */
-.filter-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-/* 按钮组：margin-left:auto 在所在行内靠右；换行独占末行时仍靠右，形成右下角对齐 */
-.filter-actions {
-	margin-left: auto;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-/* 移动端：筛选条件各占整行，按钮组落到最后一行并靠右 */
-@media (max-width: 768px) {
-	.filter-bar > *:not(.filter-actions) {
-		flex: 1 1 100%;
-		width: 100% !important;
+/* 顶部主行：日期保持 374px 不截断秒数，租户/模型/渠道等分剩余空间撑满整行 */
+@media (min-width: 768px) {
+	:deep(.usage-range-picker) {
+		width: 374px !important;
+		flex: 0 0 374px;
+	}
+
+	:deep(.usage-filter-select) {
+		width: auto !important;
+		flex: 1 1 0;
+		min-width: 112px;
 	}
 }
 

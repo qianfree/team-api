@@ -232,6 +232,26 @@ const triggerText = computed(() => {
   }
   const nowYear = new Date().getFullYear()
   const showYear = d0.getFullYear() !== nowYear || d1.getFullYear() !== nowYear
+  const sameDay =
+    d0.getFullYear() === d1.getFullYear()
+    && d0.getMonth() === d1.getMonth()
+    && d0.getDate() === d1.getDate()
+  const startTime = `${pad2(d0.getHours())}:${pad2(d0.getMinutes())}`
+  const endTime = `${pad2(d1.getHours())}:${pad2(d1.getMinutes())}`
+  // 已有「今天/昨天」快捷标签时仅展示起止时分，避免 390px 窄屏截断结束时间
+  if (activeShortcutLabel.value === '今天' || activeShortcutLabel.value === '昨天') {
+    return `${startTime} ~ ${endTime}`
+  }
+  if (sameDay) {
+    if (activeShortcutLabel.value) {
+      return `${startTime} ~ ${endTime}`
+    }
+    return `${formatCompactPart(d0, showYear)} ~ ${endTime}`
+  }
+  // 其余多日快捷选项（如近7天/近30天）在移动端省略 00:00 时分，展示清晰日期区间
+  if (activeShortcutLabel.value) {
+    return `${pad2(d0.getMonth() + 1)}-${pad2(d0.getDate())} ~ ${pad2(d1.getMonth() + 1)}-${pad2(d1.getDate())}`
+  }
   return `${formatCompactPart(d0, showYear)} ~ ${formatCompactPart(d1, showYear)}`
 })
 
