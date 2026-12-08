@@ -14,6 +14,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/middleware"
 	"github.com/qianfree/team-api/internal/utility/export"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // TenantTaskList 租户异步任务列表
@@ -71,6 +72,7 @@ func (s *sTenant) TenantTaskList(ctx context.Context, req *v1.TenantTaskListReq)
 		BillingSettled  bool    `json:"billing_settled"`
 		ResultUrl       string  `json:"result_url"`
 		Username        string  `json:"username"`
+		RequestMeta     string  `json:"request_meta"`
 		SubmitTime      *string `json:"submit_time"`
 		FinishTime      *string `json:"finish_time"`
 		CreatedAt       *string `json:"created_at"`
@@ -99,6 +101,7 @@ func (s *sTenant) TenantTaskList(ctx context.Context, req *v1.TenantTaskListReq)
 			BillingSettled:  t.BillingSettled,
 			ResultURL:       t.ResultUrl,
 			Username:        t.Username,
+			RequestMeta:     relaycommon.ParseRequestMeta(t.RequestMeta),
 		}
 		if t.SubmitTime != nil {
 			item.SubmitTime = *t.SubmitTime
@@ -141,6 +144,7 @@ func (s *sTenant) TenantTaskDetail(ctx context.Context, req *v1.TenantTaskDetail
 		BillingSettled  bool    `json:"billing_settled"`
 		ResultUrl       string  `json:"result_url"`
 		UserId          int64   `json:"user_id"`
+		RequestMeta     string  `json:"request_meta"`
 		SubmitTime      *string `json:"submit_time"`
 		FinishTime      *string `json:"finish_time"`
 		CreatedAt       *string `json:"created_at"`
@@ -173,6 +177,7 @@ func (s *sTenant) TenantTaskDetail(ctx context.Context, req *v1.TenantTaskDetail
 		ActualCost:      task.ActualCost,
 		BillingSettled:  task.BillingSettled,
 		ResultURL:       task.ResultUrl,
+		RequestMeta:     relaycommon.ParseRequestMeta(task.RequestMeta),
 	}
 	if task.SubmitTime != nil {
 		item.SubmitTime = *task.SubmitTime

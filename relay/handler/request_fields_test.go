@@ -61,10 +61,10 @@ func TestParseRequestBodyFields_JSONWithoutContentType(t *testing.T) {
 	}
 }
 
-// 官方 SDK / curl 形态：image[] 多文件 + mask 文件 + 标量字段，模型名可正常提取
+// 官方 SDK / curl 形态：image[] 多文件 + mask 文件 + 标量字段，模型名与规格字段可正常提取
 func TestParseRequestBodyFields_MultipartImagesEdits(t *testing.T) {
 	body, contentType := buildEditsMultipart(t,
-		map[string]string{"model": "gpt-image-1", "prompt": "a cat on sofa", "size": "1024x1024"},
+		map[string]string{"model": "gpt-image-1", "prompt": "a cat on sofa", "size": "1024x1024", "quality": "high"},
 		map[string][]byte{
 			"image[]": []byte("fake-png-bytes-1"),
 			"mask":    []byte("fake-mask-bytes"),
@@ -76,12 +76,18 @@ func TestParseRequestBodyFields_MultipartImagesEdits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var model string
+	var model, size, quality string
 	if err := json.Unmarshal(fields["model"], &model); err != nil || model != "gpt-image-1" {
 		t.Fatalf("model = %q, err = %v", model, err)
 	}
-	// 白名单外的标量字段（prompt/size）不收集；文件 part 更不进 map
-	for _, key := range []string{"prompt", "size", "image[]", "mask"} {
+	if err := json.Unmarshal(fields["size"], &size); err != nil || size != "1024x1024" {
+		t.Fatalf("size = %q, err = %v", size, err)
+	}
+	if err := json.Unmarshal(fields["quality"], &quality); err != nil || quality != "high" {
+		t.Fatalf("quality = %q, err = %v", quality, err)
+	}
+	// 白名单外的标量字段（prompt）不收集；文件 part 更不进 map
+	for _, key := range []string{"prompt", "image[]", "mask"} {
 		if _, ok := fields[key]; ok {
 			t.Errorf("unexpected field %q collected", key)
 		}

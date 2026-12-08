@@ -48,4 +48,5 @@ type AudRequestLogs struct {
 	LastAsstMsgHash     string      `json:"last_asst_msg_hash"    orm:"last_asst_msg_hash"    description:"本条请求 messages 最后一条 assistant 消息规范化哈希 mh1:sha256，与上一轮 resp_msg_hash 相等即两轮衔接"`                     // 本条请求 messages 最后一条 assistant 消息规范化哈希 mh1:sha256，与上一轮 resp_msg_hash 相等即两轮衔接
 	IsContextReset      bool        `json:"is_context_reset"      orm:"is_context_reset"      description:"写时检测到上下文压缩/重写标记（best-effort，权威判定在会话重组查询时按消息量骤降判定）"`                                              // 写时检测到上下文压缩/重写标记（best-effort，权威判定在会话重组查询时按消息量骤降判定）
 	UserField           string      `json:"user_field"            orm:"user_field"            description:"请求体 user 字段原文（OpenAI 协议 hint，不参与会话键解析）"`                                                         // 请求体 user 字段原文（OpenAI 协议 hint，不参与会话键解析）
+	RequestMeta         string      `json:"request_meta"          orm:"request_meta"          description:"请求规格元数据 JSONB"`                                                                                   // 请求规格元数据 JSONB
 }

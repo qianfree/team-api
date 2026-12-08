@@ -1,6 +1,10 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+
+	relaycommon "github.com/qianfree/team-api/relay/common"
+)
 
 // === 大模型异步任务管理 ===
 
@@ -46,8 +50,9 @@ type ModelTaskItem struct {
 	RequestID string `json:"request_id,omitempty"`
 	// 上游排障标识（仅任务详情返回；从 private_data 提取，其余内部字段不外露）：
 	// UpstreamTaskID 任务句柄（上游轮询查询用）；UpstreamRequestID 提交调用追踪 ID（部分上游返回）
-	UpstreamTaskID    string `json:"upstream_task_id,omitempty"`
-	UpstreamRequestID string `json:"upstream_request_id,omitempty"`
+	UpstreamTaskID    string                   `json:"upstream_task_id,omitempty"`
+	UpstreamRequestID string                   `json:"upstream_request_id,omitempty"`
+	RequestMeta       *relaycommon.RequestMeta `json:"request_meta,omitempty"`
 }
 
 type TaskListRes struct {

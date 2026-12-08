@@ -219,3 +219,24 @@ func TestBuildTaskUsageRecord_ChannelAndLatency(t *testing.T) {
 		t.Errorf("task/request id = %q/%q", rec.TaskID, rec.RequestID)
 	}
 }
+
+func TestBuildTaskUsageRecord_RequestMeta(t *testing.T) {
+	task := testUsageTask()
+	task.PrivateData = []byte(`{"task_type":"sync_image"}`)
+	task.RequestMeta = &common.RequestMeta{
+		Resolution:  "4K",
+		AspectRatio: "16:9",
+		Quality:     "high",
+		Count:       2,
+		HasRefImage: true,
+	}
+
+	rec := buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 0.2, ActualCost: 0.2})
+	if rec.RequestMeta == nil || *rec.RequestMeta != *task.RequestMeta {
+		t.Fatalf("RequestMeta = %+v, want %+v", rec.RequestMeta, task.RequestMeta)
+	}
+	if rec.ImageCount != 2 || rec.ImageSize != "4K" {
+		t.Errorf("ImageCount/ImageSize = %d/%q, want 2/4K", rec.ImageCount, rec.ImageSize)
+	}
+}
+

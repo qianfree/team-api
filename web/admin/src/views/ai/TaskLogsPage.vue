@@ -14,6 +14,7 @@ import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
 import { formatBilling } from '@/composables/useCurrency'
+import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 
@@ -130,6 +131,14 @@ const baseColumns: TableColumnData[] = [
     width: 150,
     ellipsis: true,
     tooltip: true,
+  },
+  {
+    title: '规格',
+    dataIndex: 'request_meta',
+    width: 180,
+    render({ record }) {
+      return renderRequestMetaCell(record.request_meta)
+    },
   },
   {
     title: '费用',
@@ -634,6 +643,16 @@ onMounted(() => {
             <span class="detail-grid__k">用户ID</span>
             <span class="detail-grid__v">#{{ detailData.user_id }}</span>
           </div>
+
+          <template v-if="requestMetaEntries(detailData.request_meta).length">
+            <h3 class="detail-section-title">请求规格</h3>
+            <div class="detail-grid">
+              <template v-for="entry in requestMetaEntries(detailData.request_meta)" :key="entry.label">
+                <span class="detail-grid__k">{{ entry.label }}</span>
+                <span class="detail-grid__v detail-mono">{{ entry.value }}</span>
+              </template>
+            </div>
+          </template>
 
           <h3 class="detail-section-title">计费</h3>
           <div class="detail-metrics">

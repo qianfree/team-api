@@ -256,9 +256,25 @@ func TestBuildUsageLogDO_FieldMapping(t *testing.T) {
 		t.Errorf("empty BillingSnapshot should map to nil, got %v", d.BillingSnapshot)
 	}
 
-	rec2 := &common.UsageRecord{BillingSnapshot: `{"k":1}`}
-	if got := buildUsageLogDO(rec2).BillingSnapshot; got != `{"k":1}` {
+	rec2 := &common.UsageRecord{
+		BillingSnapshot: `{"k":1}`,
+		RequestMeta: &common.RequestMeta{
+			Resolution:  "2K",
+			Quality:     "high",
+			Count:       2,
+			HasRefImage: true,
+		},
+	}
+	d2 := buildUsageLogDO(rec2)
+	if got := d2.BillingSnapshot; got != `{"k":1}` {
 		t.Errorf("non-empty BillingSnapshot should pass through, got %v", got)
+	}
+	if d.RequestMeta != nil {
+		t.Errorf("empty RequestMeta should map to nil, got %v", d.RequestMeta)
+	}
+	wantMeta := `{"resolution":"2K","quality":"high","count":2,"has_ref_image":true}`
+	if d2.RequestMeta != wantMeta {
+		t.Errorf("RequestMeta = %v, want %s", d2.RequestMeta, wantMeta)
 	}
 }
 

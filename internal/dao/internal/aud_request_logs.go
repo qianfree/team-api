@@ -59,6 +59,7 @@ type AudRequestLogsColumns struct {
 	LastAsstMsgHash     string // 本条请求 messages 最后一条 assistant 消息规范化哈希 mh1:sha256，与上一轮 resp_msg_hash 相等即两轮衔接
 	IsContextReset      string // 写时检测到上下文压缩/重写标记（best-effort，权威判定在会话重组查询时按消息量骤降判定）
 	UserField           string // 请求体 user 字段原文（OpenAI 协议 hint，不参与会话键解析）
+	RequestMeta         string // 请求规格元数据 JSONB
 }
 
 // audRequestLogsColumns holds the columns for the table aud_request_logs.
@@ -101,6 +102,7 @@ var audRequestLogsColumns = AudRequestLogsColumns{
 	LastAsstMsgHash:     "last_asst_msg_hash",
 	IsContextReset:      "is_context_reset",
 	UserField:           "user_field",
+	RequestMeta:         "request_meta",
 }
 
 // NewAudRequestLogsDao creates and returns a new DAO object for table data access.

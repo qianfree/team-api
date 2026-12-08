@@ -50,6 +50,7 @@ func asyncTaskFromEntity(row *entity.TskModelTasks) *common.AsyncTask {
 		ResultURL:       row.ResultUrl,
 		Data:            json.RawMessage(row.Data),
 		PrivateData:     json.RawMessage(row.PrivateData),
+		RequestMeta:     common.ParseRequestMeta(row.RequestMeta),
 		SubmitTime:      timePtrFromGTime(row.SubmitTime),
 		StartTime:       timePtrFromGTime(row.StartTime),
 		FinishTime:      timePtrFromGTime(row.FinishTime),
@@ -96,6 +97,11 @@ func (p *AsyncProvider) CreateTask(ctx context.Context, task *common.AsyncTask) 
 		submitTime = gtime.NewFromTime(*task.SubmitTime)
 	}
 
+	var requestMetaVal any
+	if metaJSON := task.RequestMeta.MarshalJSONString(); metaJSON != "" {
+		requestMetaVal = metaJSON
+	}
+
 	result, err := dao.TskModelTasks.Ctx(ctx).Data(do.TskModelTasks{
 		PublicTaskId:    task.PublicTaskID,
 		RequestId:       task.RequestID,
@@ -116,6 +122,7 @@ func (p *AsyncProvider) CreateTask(ctx context.Context, task *common.AsyncTask) 
 		ResultUrl:       task.ResultURL,
 		Data:            task.Data,
 		PrivateData:     task.PrivateData,
+		RequestMeta:     requestMetaVal,
 		SubmitTime:      submitTime,
 	}).Insert()
 	if err != nil {
@@ -144,20 +151,24 @@ func (p *AsyncProvider) CreateTask(ctx context.Context, task *common.AsyncTask) 
 
 // UpdateTask 更新任务记录
 func (p *AsyncProvider) UpdateTask(ctx context.Context, task *common.AsyncTask) error {
+	updateFields := map[string]any{
+		"status":          task.Status,
+		"progress":        task.Progress,
+		"fail_reason":     task.FailReason,
+		"actual_cost":     task.ActualCost,
+		"billing_settled": task.BillingSettled,
+		"result_url":      task.ResultURL,
+		"data":            task.Data,
+		"start_time":      task.StartTime,
+		"finish_time":     task.FinishTime,
+		"updated_at":      time.Now(),
+	}
+	if metaJSON := task.RequestMeta.MarshalJSONString(); metaJSON != "" {
+		updateFields["request_meta"] = metaJSON
+	}
 	_, err := dao.TskModelTasks.Ctx(ctx).
 		Where("id", task.ID).
-		Update(map[string]any{
-			"status":          task.Status,
-			"progress":        task.Progress,
-			"fail_reason":     task.FailReason,
-			"actual_cost":     task.ActualCost,
-			"billing_settled": task.BillingSettled,
-			"result_url":      task.ResultURL,
-			"data":            task.Data,
-			"start_time":      task.StartTime,
-			"finish_time":     task.FinishTime,
-			"updated_at":      time.Now(),
-		})
+		Update(updateFields)
 	if err != nil {
 		return gerror.Wrapf(err, "update async task failed: id=%d", task.ID)
 	}

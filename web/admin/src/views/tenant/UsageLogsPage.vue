@@ -19,6 +19,7 @@ import { useTenantOptions } from '@/composables/useTenantOptions'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 import { hasPermission } from '@/utils/permission'
+import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 const isMobileView = useIsMobile()
@@ -586,6 +587,12 @@ const baseColumns: TableColumnData[] = [
 		render({ record }) {
 			if (!record.reasoning_effort) return '-'
 			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
+		},
+	},
+	{
+		title: '规格', dataIndex: 'request_meta', width: 170,
+		render({ record }) {
+			return renderRequestMetaCell(record.request_meta)
 		},
 	},
 	{
@@ -1584,6 +1591,19 @@ const { exporting, exportFile } = useExport({
 						<div v-if="detailLog.user_agent" class="detail-item detail-item-full">
 							<span class="detail-label">User-Agent</span>
 							<span class="detail-value sub-text detail-ellipsis" :title="detailLog.user_agent">{{ detailLog.user_agent }}</span>
+						</div>
+					</div>
+				</div>
+
+				<div v-if="requestMetaEntries(detailLog.request_meta).length" class="detail-section">
+					<div class="detail-section-title">
+						<span class="detail-icon"><IconCamera /></span>
+						请求规格
+					</div>
+					<div class="detail-grid">
+						<div v-for="entry in requestMetaEntries(detailLog.request_meta)" :key="entry.label" class="detail-item">
+							<span class="detail-label">{{ entry.label }}</span>
+							<span class="detail-value mono-text">{{ entry.value }}</span>
 						</div>
 					</div>
 				</div>

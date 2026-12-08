@@ -12,6 +12,7 @@ import { tableScrollX } from '@/utils/renderUtils'
 import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
 import DateTimeRangePicker from '@/components/common/DateTimeRangePicker.vue'
+import { renderRequestMetaCell, requestMetaEntries, type RequestMeta } from '@/utils/requestMeta'
 
 // 日期辅助（native，避免引入 dayjs 依赖）
 function pad2(n: number): string {
@@ -45,6 +46,7 @@ interface TaskItem {
 	submit_time?: string
 	finish_time?: string
 	created_at: string
+	request_meta?: RequestMeta
 }
 
 const loading = ref(false)
@@ -379,6 +381,12 @@ const columns = computed<DataTableColumns<TaskItem>>(() => [
 		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.model_name || '-'),
 	},
 	{
+		title: '规格',
+		key: 'request_meta',
+		width: 180,
+		render: (row) => renderRequestMetaCell(row.request_meta),
+	},
+	{
 		title: '费用',
 		key: 'cost',
 		width: 110,
@@ -605,6 +613,20 @@ onMounted(() => {
 						<div class="flex items-center gap-2">
 							<span class="w-[60px] shrink-0 text-ink-3">执行耗时</span>
 							<span class="min-w-0 truncate text-xs text-ink-2">{{ detailDurationText }}</span>
+						</div>
+					</div>
+				</div>
+
+				<!-- Request Meta -->
+				<div v-if="requestMetaEntries(detailTask.request_meta).length">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
+						<Icon name="document" size="sm" class="text-primary-500" />
+						请求规格
+					</h4>
+					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
+						<div v-for="entry in requestMetaEntries(detailTask.request_meta)" :key="entry.label" class="flex items-center gap-2">
+							<span class="w-[60px] shrink-0 text-ink-3">{{ entry.label }}</span>
+							<span class="min-w-0 truncate font-mono text-xs text-ink-2">{{ entry.value }}</span>
 						</div>
 					</div>
 				</div>

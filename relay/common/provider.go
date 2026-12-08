@@ -231,6 +231,8 @@ type UsageRecord struct {
 	// 异步任务关联
 	TaskID string // 异步任务公开ID（task_xxxxx），普通请求为空
 
+	// 请求规格元数据（分辨率/尺寸/比例/质量/数量/时长/参考图/参考视频）
+	RequestMeta *RequestMeta
 }
 
 // AuditRecord 请求审计日志记录
@@ -265,6 +267,9 @@ type AuditRecord struct {
 	TaskResult          string            // 上游最终响应体
 	TaskUpstreamHeaders map[string]string // 上游最终轮询的响应头
 	TaskCompletedAt     *time.Time        // 任务到达终态的时间
+
+	// 请求规格元数据（在脱敏/截断前提取，不受审计级别影响）
+	RequestMeta *RequestMeta
 }
 
 // ModelInfo 模型信息（用于 /v1/models 端点）

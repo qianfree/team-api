@@ -44,6 +44,7 @@ type RelayContext struct {
 	KeyUsedQuota    float64                 // API Key 已用额度（仅展示/审计，额度检查会鲜读 DB）
 	ForwardingTrace *common.ForwardingTrace // 转发路径追踪（仅管理员可见）
 	Debug           *common.DebugSession    // 渠道调试日志会话（仅调试开关开启的请求非 nil）
+	RequestMeta     *common.RequestMeta     // 请求规格元数据（用量日志与审计日志共用，避免重复解析）
 }
 
 // BillingResult 计费结果（返回给调用方用于设置响应头）
@@ -67,6 +68,7 @@ type relayValidation struct {
 	imageCount      int    // 图片协议顶层 n（生成张数），n>1 时按次计费按张数放大
 	reasoningEffort string // 请求体推理强度/思考预算（OpenAI effort 枚举 / Claude budget:N / Gemini level），用量日志展示
 	serviceTier     string // 请求体服务等级（OpenAI/Claude 顶层 service_tier），用量日志展示
+	requestMeta     *common.RequestMeta
 	depInfo         *common.DeprecationInfo
 	billingResult   *BillingResult
 	sessionSignals  dispatch.SessionSignals // 请求体中的会话信号（影子模式/新调度用）
@@ -241,6 +243,8 @@ func validateRelayRequest(
 	if err != nil {
 		return nil, constant.NewRequestError("invalid request body", err)
 	}
+	requestMeta := common.ExtractRelayRequestMeta(relayMode, rawRequest)
+	rc.RequestMeta = requestMeta
 
 	modelName := ""
 	if v, ok := rawRequest["model"]; ok {
@@ -364,6 +368,7 @@ func validateRelayRequest(
 		imageCount:      imageCount,
 		reasoningEffort: extractReasoningEffort(rawRequest),
 		serviceTier:     extractServiceTier(rawRequest),
+		requestMeta:     requestMeta,
 		depInfo:         depInfo,
 		billingResult:   billingResult,
 		sessionSignals:  extractSessionSignals(rawRequest),
@@ -687,6 +692,19 @@ func settleSuccessfulRequest(
 
 		// 重试
 		RetryIndex: info.RetryIndex,
+
+		// 请求规格元数据
+		RequestMeta: v.requestMeta,
+	}
+	if v.requestMeta != nil {
+		if v.requestMeta.Count > 0 {
+			usageRecord.ImageCount = v.requestMeta.Count
+		}
+		if v.requestMeta.Size != "" {
+			usageRecord.ImageSize = v.requestMeta.Size
+		} else if v.requestMeta.Resolution != "" {
+			usageRecord.ImageSize = v.requestMeta.Resolution
+		}
 	}
 
 	// 流式追踪：正常结束也落库（done / eof）。eof（上游未发 [DONE] 即结束）按正常结束
@@ -1507,6 +1525,7 @@ func recordFailedUsage(provider common.DataProvider, rc *RelayContext, selection
 		// 完整原始错误保留在应用日志与审计 ForwardingTrace（仅管理员可见）
 		ErrorMessage:    helper.SafeUpstreamErrorMessage(err),
 		ReasoningEffort: reasoningEffort,
+		RequestMeta:     rc.RequestMeta,
 	}
 	applyStreamEndDiag(record, streamStatus, err)
 	record.UpstreamRequestID = upstreamRequestID
@@ -1540,6 +1559,7 @@ func recordFailedUsageWithTokens(provider common.DataProvider, rc *RelayContext,
 		// 完整原始错误保留在应用日志与审计 ForwardingTrace（仅管理员可见）
 		ErrorMessage:    helper.SafeUpstreamErrorMessage(err),
 		ReasoningEffort: reasoningEffort,
+		RequestMeta:     rc.RequestMeta,
 	}
 	applyStreamEndDiag(record, streamStatus, err)
 	record.UpstreamRequestID = upstreamRequestID

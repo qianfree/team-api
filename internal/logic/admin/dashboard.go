@@ -19,6 +19,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/utility/export"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // dashboardCache 仪表盘聚合接口的短缓存（L1 内存 + L2 Redis）。
@@ -492,7 +493,7 @@ const usageLogJoinedFrom = "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id 
 // 禁止改回全字段 —— 列表每页最多 100 行，快照 JSONB 会成倍放大响应体积。
 const usageLogListFields = `u.id, u.tenant_id, COALESCE(tn.name, '') AS tenant_name, COALESCE(t.username, '') AS username,
 		COALESCE(p.name, '') AS project_name, u.api_key_id, COALESCE(ak.name, '') AS api_key_name,
-		u.channel_name, u.model_name, u.upstream_model, u.request_type, u.billing_mode, u.reasoning_effort,
+		u.channel_name, u.model_name, u.upstream_model, u.request_type, u.billing_mode, u.reasoning_effort, u.request_meta,
 		u.input_tokens, u.output_tokens, u.cache_creation_tokens, u.cache_read_tokens,
 		u.cache_creation_5m_tokens, u.cache_creation_1h_tokens, u.reasoning_tokens,
 		u.audio_input_tokens, u.audio_output_tokens, u.image_output_tokens,
@@ -539,6 +540,7 @@ func (s *sAdmin) GetAllUsageLogs(ctx context.Context, req *v1.AdminUsageLogListR
 		if err := row.Struct(item); err != nil {
 			continue
 		}
+		item.RequestMeta = relaycommon.ParseRequestMeta(row["request_meta"].Val())
 		logs = append(logs, item)
 	}
 
@@ -571,6 +573,7 @@ func (s *sAdmin) GetUsageLogDetail(ctx context.Context, req *v1.AdminUsageLogDet
 	if err := result[0].Struct(item); err != nil {
 		return nil, err
 	}
+	item.RequestMeta = relaycommon.ParseRequestMeta(result[0]["request_meta"].Val())
 	return &v1.AdminUsageLogDetailRes{Data: item}, nil
 }
 

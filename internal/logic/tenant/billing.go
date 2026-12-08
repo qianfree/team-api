@@ -17,6 +17,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
 	"github.com/qianfree/team-api/internal/middleware"
 	"github.com/qianfree/team-api/internal/utility/export"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // Wallet 获取租户钱包余额
@@ -271,7 +272,7 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 	// billing_snapshot（含上游模型与模型倍率）给租户。billing_summary / error_message /
 	// user_agent 等大字段只进详情接口（UsageLogDetail）。新增展示需求时在此追加列。
 	dataSQL := fmt.Sprintf(
-		`SELECT u.id, u.api_key_id, u.model_name, u.request_type, u.billing_mode, u.reasoning_effort, u.rate_multiplier, u.status, u.retry_index,
+		`SELECT u.id, u.api_key_id, u.model_name, u.request_type, u.billing_mode, u.reasoning_effort, u.request_meta, u.rate_multiplier, u.status, u.retry_index,
 		       u.input_tokens, u.output_tokens, u.cache_creation_tokens, u.cache_read_tokens,
 		       u.cache_creation_5m_tokens, u.cache_creation_1h_tokens, u.reasoning_tokens,
 		       u.audio_input_tokens, u.audio_output_tokens, u.image_output_tokens,
@@ -291,6 +292,12 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 	for _, row := range result {
 		m := make(map[string]any, len(row))
 		for k, v := range row {
+			if k == "request_meta" {
+				if rm := relaycommon.ParseRequestMeta(v.Val()); rm != nil {
+					m[k] = rm
+				}
+				continue
+			}
 			switch raw := v.Val().(type) {
 			case []byte:
 				s := string(raw)
@@ -342,7 +349,7 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 		       u.request_id, u.task_id, u.relay_mode, u.inbound_endpoint, u.billing_source, u.stream_end_reason,
 		       u.error_message, u.client_ip, u.user_agent, u.service_tier, u.reasoning_effort,
 		       u.image_count, u.image_size, u.billing_summary,
-		       u.tool_usage, u.tool_surcharge_cost,
+		       u.tool_usage, u.tool_surcharge_cost, u.request_meta,
 		       COALESCE(t.username, '') AS username, COALESCE(p.name, '') AS project_name, COALESCE(ak.name, '') AS api_key_name
 		 FROM bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id
 		 WHERE ` + conditions + ` LIMIT 1`
@@ -356,6 +363,12 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 
 	m := make(map[string]any, len(result[0]))
 	for k, v := range result[0] {
+		if k == "request_meta" {
+			if rm := relaycommon.ParseRequestMeta(v.Val()); rm != nil {
+				m[k] = rm
+			}
+			continue
+		}
 		switch raw := v.Val().(type) {
 		case []byte:
 			s := string(raw)

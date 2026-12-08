@@ -35,6 +35,11 @@ var consumedMultipartFields = map[string]bool{
 	"max_completion_tokens": true,
 	"max_output_tokens":     true,
 	"n":                     true, // 图片协议张数（images/edits multipart 形态），计费放大用
+	"size":                  true, // 图片尺寸（request_meta 展示用）
+	"quality":               true, // 图片质量（request_meta 展示用）
+	"aspect_ratio":          true, // 图片比例（request_meta 展示用）
+	"ratio":                 true, // 图片比例别名（request_meta 展示用）
+	"resolution":            true, // 分辨率档位（request_meta 展示用）
 	"metadata":              true,
 	"previous_response_id":  true,
 	"conversation_id":       true,

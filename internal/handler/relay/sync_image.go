@@ -172,6 +172,9 @@ func HandleSyncImageSubmit(r *ghttp.Request, body []byte, rc *relay_handler.Task
 			"pre_deduct": preDeduct.InexactFloat64(),
 		},
 	})
+	requestMeta := relay_common.ExtractTaskRequestMeta(relay_constant.RelayMode(syncImageRelayMode), cleanBody, estimateRatios)
+	rc.RequestMeta = requestMeta
+
 	asyncTask := &relay_common.AsyncTask{
 		PublicTaskID:    publicTaskID,
 		RequestID:       rc.RequestID,
@@ -186,6 +189,7 @@ func HandleSyncImageSubmit(r *ghttp.Request, body []byte, rc *relay_handler.Task
 		ModelName:       modelName,
 		PreDeductAmount: preDeduct,
 		PrivateData:     privateData,
+		RequestMeta:     requestMeta,
 		SubmitTime:      &now,
 	}
 	if err := taskDataProvider.CreateTask(ctx, asyncTask); err != nil {
@@ -221,6 +225,7 @@ func HandleSyncImageSubmit(r *ghttp.Request, body []byte, rc *relay_handler.Task
 		RequestBody:     cleanBody,
 		PreDeductAmount: preDeduct,
 		Ratios:          estimateRatios,
+		RequestMeta:     requestMeta,
 		SubmitTime:      now,
 	}
 	if !task.EnqueueSyncImageJob(job) {

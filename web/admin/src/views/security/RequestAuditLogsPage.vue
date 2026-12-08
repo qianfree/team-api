@@ -15,6 +15,7 @@ import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
+import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 
@@ -177,6 +178,12 @@ const baseColumns: TableColumnData[] = [
 	{ title: '模型', dataIndex: 'model_name', width: 150, ellipsis: true, render({ record }) {
 			return record.model_name || '-'
 		}},
+	{
+		title: '规格', dataIndex: 'request_meta', width: 170,
+		render({ record }) {
+			return renderRequestMetaCell(record.request_meta)
+		},
+	},
 	{
 		title: '状态码', dataIndex: 'status_code', width: 80,
 		render({ record }) {
@@ -481,6 +488,20 @@ onMounted(() => {
 						<a-descriptions-item label="审计级别">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</a-descriptions-item>
 						<a-descriptions-item label="时间">{{ detailRecord.created_at }}</a-descriptions-item>
 					</a-descriptions>
+
+					<!-- 请求规格 -->
+					<div v-if="requestMetaEntries(detailRecord.request_meta).length" class="mt-4">
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求规格</h4>
+						<a-descriptions :column="2" bordered size="medium">
+							<a-descriptions-item
+								v-for="entry in requestMetaEntries(detailRecord.request_meta)"
+								:key="entry.label"
+								:label="entry.label"
+							>
+								{{ entry.value }}
+							</a-descriptions-item>
+						</a-descriptions>
+					</div>
 
 					<!-- 异步任务信息（紧跟基础信息） -->
 					<div v-if="detailRecord.task_id" class="mt-4">
