@@ -58,5 +58,5 @@ func HandleTaskContent(r *ghttp.Request) {
 		writeVideosError(r, http.StatusBadRequest, "content is not available until the task is completed", "content_not_ready")
 		return
 	}
-	relay_handler.ServeTaskContent(ctx, r.Response.Writer, task, key, taskDataProvider)
+	relay_handler.ServeTaskContent(ctx, r.Response.Writer, r.Request, task, key, taskDataProvider)
 }

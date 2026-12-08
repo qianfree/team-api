@@ -73,3 +73,22 @@ func TestNormalizeContentType(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeOSSEndpoint(t *testing.T) {
+	cases := []struct {
+		endpoint string
+		useSSL   bool
+		want     string
+	}{
+		{"oss-cn-hangzhou.aliyuncs.com", true, "https://oss-cn-hangzhou.aliyuncs.com"},
+		{"oss-cn-hangzhou.aliyuncs.com", false, "http://oss-cn-hangzhou.aliyuncs.com"},
+		{"https://oss-cn-hangzhou.aliyuncs.com", false, "https://oss-cn-hangzhou.aliyuncs.com"},
+		{"http://oss-cn-hangzhou.aliyuncs.com", true, "http://oss-cn-hangzhou.aliyuncs.com"},
+		{"  ", true, ""},
+	}
+	for _, tc := range cases {
+		if got := normalizeOSSEndpoint(tc.endpoint, tc.useSSL); got != tc.want {
+			t.Fatalf("normalizeOSSEndpoint(%q, %v) = %q, want %q", tc.endpoint, tc.useSSL, got, tc.want)
+		}
+	}
+}

@@ -169,6 +169,7 @@ func HandleVideoContent(r *ghttp.Request) {
 		ProjectID: middleware.GetProjectID(r.Context()),
 		RequestID: r.GetCtxVar("RequestId").String(),
 		Writer:    r.Response.Writer,
+		Request:   r.Request,
 	}
 
 	relay_handler.HandleVideosContent(r.Context(), videoID, r.Get("variant", "video").String(), rc, taskDataProvider)

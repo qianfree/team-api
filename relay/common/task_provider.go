@@ -50,9 +50,31 @@ type TaskDataProvider interface {
 
 // StoredArtifact 任务产物内容读取句柄（调用方负责 Close）。
 type StoredArtifact struct {
-	Body        io.ReadCloser
-	ContentType string
-	Size        int64 // 0 = 未知
+	Body         io.ReadCloser
+	ContentType  string
+	Size         int64  // 0 = 未知
+	StatusCode   int    // 0 = 200 OK；回源代理透传 Range 响应时可为 206 / 416
+	ContentRange string // 上游返回 206 / 416 时的 Content-Range 头
+	AcceptRanges string // 上游返回的 Accept-Ranges 头
+}
+
+type contentRangeCtxKey struct{}
+
+// WithContentRange 将客户端的 Range 请求头写入上下文，供 TaskContentOpener 回源代理透传。
+func WithContentRange(ctx context.Context, rangeHeader string) context.Context {
+	if rangeHeader == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, contentRangeCtxKey{}, rangeHeader)
+}
+
+// ContentRangeFromContext 从上下文读取客户端的 Range 请求头。
+func ContentRangeFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(contentRangeCtxKey{}).(string)
+	return v
 }
 
 // TaskContentOpener TaskDataProvider 的可选能力：打开任务产物内容（key 为空 = 主产物）。

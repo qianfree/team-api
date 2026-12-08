@@ -285,9 +285,12 @@ async function generate() {
 		},
 	}
 	messages.value.push(msg)
+	// push 后取回数组里的响应式 Proxy：避免后续写入 phase/task/videoUrl 绕过 Proxy 导致
+	// resultStatus（头部徽标）与异步 loadVideoContent 不刷新
+	const reactiveMsg = messages.value[messages.value.length - 1] as VideoAssistantMsg
 	scrollToBottom(true)
 
-	await runGenerate(raw, attachments, msg)
+	await runGenerate(raw, attachments, reactiveMsg)
 }
 
 // regenerate 从一条历史记录重发：复用其提示词、素材与参数快照，追加新的生成记录
@@ -315,9 +318,10 @@ async function regenerate(msg: VideoAssistantMsg) {
 		spec: { ...msg.spec },
 	}
 	messages.value.push(newMsg)
+	const reactiveMsg = messages.value[messages.value.length - 1] as VideoAssistantMsg
 	scrollToBottom(true)
 
-	await runGenerate(userMsg.text, userMsg.attachments, newMsg)
+	await runGenerate(userMsg.text, userMsg.attachments, reactiveMsg)
 }
 
 // runGenerate 一次生成的执行段（首次发送与重新生成共用）：结果写回 msg
