@@ -173,6 +173,7 @@ type AdminUsageLogListItem struct {
 	UpstreamModel         string      `json:"upstream_model"`
 	RequestType           int         `json:"request_type"`
 	BillingMode           string      `json:"billing_mode"`
+	ReasoningEffort       string      `json:"reasoning_effort"`
 	InputTokens           int         `json:"input_tokens"`
 	OutputTokens          int         `json:"output_tokens"`
 	CacheCreationTokens   int         `json:"cache_creation_tokens"`

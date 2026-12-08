@@ -144,6 +144,22 @@ const requestTypeColor: Record<string, string> = {
 	'4': 'purple',
 }
 
+// 思考强度 tag 着色：枚举按强度渐进（xhigh/max/ultra 为各家厂商的超高档），
+// budget:N 等其他值统一绿色
+const reasoningEffortColor: Record<string, string> = {
+	none: 'gray',
+	minimal: 'gray',
+	low: 'cyan',
+	medium: 'blue',
+	high: 'purple',
+	enabled: 'purple',
+	adaptive: 'arcoblue',
+	dynamic: 'arcoblue',
+	xhigh: 'magenta',
+	max: 'magenta',
+	ultra: 'magenta',
+}
+
 const billingModeLabel: Record<string, string> = {
 	token: '按量',
 	per_request: '按次',
@@ -561,6 +577,13 @@ const columns: TableColumnData[] = [
 				tags.push(h(Tag, { color: billingModeColor[record.billing_mode], size: 'small' }, () => billingModeLabel[record.billing_mode] || record.billing_mode))
 			}
 			return h(Space, { size: 4 }, () => tags)
+		},
+	},
+	{
+		title: '思考强度', dataIndex: 'reasoning_effort', width: 110,
+		render({ record }) {
+			if (!record.reasoning_effort) return '-'
+			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
 		},
 	},
 	{
@@ -1515,7 +1538,7 @@ const { exporting, exportFile } = useExport({
 							<span class="detail-value">{{ detailLog.service_tier }}</span>
 						</div>
 						<div v-if="detailLog.reasoning_effort" class="detail-item">
-							<span class="detail-label">Reasoning Effort</span>
+							<span class="detail-label">思考强度</span>
 							<span class="detail-value">{{ detailLog.reasoning_effort }}</span>
 						</div>
 						<div v-if="detailLog.user_agent" class="detail-item detail-item-full">
