@@ -3,8 +3,8 @@
  * 列表页通用筛选栏（单行主栏 + 紧凑图标按钮 + 页内平滑展开更多筛选）。
  *
  * 桌面端：
- *   - 主行：左侧为常驻高频条件（#main + #default），右侧为超紧凑图标按钮区
- *     （查询 / 重置 / 展开收起，总宽仅 ~108px），把最大宽度留给筛选输入框。
+ *   - 主行：左侧为常驻高频条件（#main + #default），右侧为紧凑图标+文字按钮区
+ *     （查询 / 重置 / 展开收起），把最大宽度留给筛选输入框。
  *   - 展开区（#more）：点击展开图标后在主行下方占满整卡 100% 宽度按统一网格排布，
  *     不再被右侧按钮列切出空白死区；展开/收起时按钮区宽度不变，零跳动。
  *   - 收起态若隐藏条件中有已生效项，按钮右上角显示数量角标，下方展示「已选筛选」胶囊条，
@@ -176,44 +176,39 @@ function apply() {
         </div>
 
         <div class="fb-icon-actions">
-          <a-tooltip content="查询">
-            <a-button
-              type="primary"
-              class="fb-icon-btn"
-              aria-label="查询"
-              :loading="loading"
-              @click="emit('search')"
-            >
-              <template #icon><IconSearch /></template>
-            </a-button>
-          </a-tooltip>
+          <a-button
+            type="primary"
+            class="fb-action-btn"
+            :loading="loading"
+            @click="emit('search')"
+          >
+            <template #icon><IconSearch /></template>
+            查询
+          </a-button>
 
-          <a-tooltip content="重置筛选">
-            <a-button
-              class="fb-icon-btn"
-              :class="{ 'fb-icon-btn--tinted': hasAnyActive }"
-              aria-label="重置筛选"
-              @click="emit('reset')"
-            >
-              <template #icon><IconRefresh /></template>
-            </a-button>
-          </a-tooltip>
+          <a-button
+            class="fb-action-btn"
+            :class="{ 'fb-icon-btn--tinted': hasAnyActive }"
+            @click="emit('reset')"
+          >
+            <template #icon><IconRefresh /></template>
+            重置
+          </a-button>
 
-          <a-tooltip v-if="hasMore" :content="expanded ? '收起筛选' : '展开更多筛选'">
-            <a-button
-              class="fb-icon-btn fb-expand-btn"
-              :class="{ 'fb-icon-btn--active': expanded || moreActiveCount > 0 }"
-              :aria-label="expanded ? '收起筛选' : '展开更多筛选'"
-              @click="toggleExpanded"
-            >
-              <template #icon>
-                <IconDown class="fb-expand-arrow" :class="{ 'fb-expand-arrow--up': expanded }" />
-              </template>
-              <span v-if="!expanded && moreActiveCount > 0" class="fb-corner-badge">
-                {{ moreActiveCount }}
-              </span>
-            </a-button>
-          </a-tooltip>
+          <a-button
+            v-if="hasMore"
+            class="fb-action-btn fb-expand-btn"
+            :class="{ 'fb-icon-btn--active': expanded || moreActiveCount > 0 }"
+            @click="toggleExpanded"
+          >
+            <template #icon>
+              <IconDown class="fb-expand-arrow" :class="{ 'fb-expand-arrow--up': expanded }" />
+            </template>
+            {{ expanded ? '收起' : '展开' }}
+            <span v-if="!expanded && moreActiveCount > 0" class="fb-corner-badge">
+              {{ moreActiveCount }}
+            </span>
+          </a-button>
         </div>
       </div>
 
@@ -301,7 +296,7 @@ function apply() {
   gap: 8px;
 }
 
-/* 桌面端主行：左宽右窄（图标按钮区固定 ~108px，最大化输入区宽度） */
+/* 桌面端主行：左宽右窄（右侧按钮区不换行，最大化输入区宽度） */
 .fb-primary-row {
   display: flex;
   align-items: center;
@@ -323,10 +318,11 @@ function apply() {
   gap: 6px;
 }
 
-.fb-icon-btn {
-  width: 32px !important;
+/* 桌面端主行文字按钮（图标 + 文字） */
+.fb-action-btn {
+  flex-shrink: 0;
   height: 32px !important;
-  padding: 0 !important;
+  padding: 0 12px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
