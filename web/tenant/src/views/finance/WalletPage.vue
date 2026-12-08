@@ -347,7 +347,7 @@ const redeemHistoryColumns = computed<DataTableColumns<any>>(() => [
 		title: '时间',
 		key: 'created_at',
 		width: 170,
-		render: (row) => h('span', { class: 'text-gray-400 text-xs' }, row.created_at?.substring(0, 16)),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at?.substring(0, 16)),
 	},
 ])
 
@@ -497,10 +497,20 @@ onBeforeUnmount(() => {
 				<h1 class="page-title">钱包</h1>
 				<p class="page-description">查看余额并为账户充值</p>
 			</div>
-			<button class="btn btn-secondary flex-shrink-0 self-start lg:self-auto" @click="openRedeemModal">
-				<Icon name="gift" size="sm" />
-				兑换码
-			</button>
+			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start lg:self-auto">
+				<router-link to="/tenant/transactions" class="btn btn-secondary">
+					<Icon name="document" size="sm" />
+					交易记录
+				</router-link>
+				<router-link to="/tenant/orders" class="btn btn-secondary">
+					<Icon name="receipt" size="sm" />
+					订单记录
+				</router-link>
+				<button class="btn btn-secondary" @click="openRedeemModal">
+					<Icon name="gift" size="sm" />
+					兑换码
+				</button>
+			</div>
 		</div>
 
 		<!-- Pay Result Banner -->
@@ -560,10 +570,10 @@ onBeforeUnmount(() => {
 				<div
 					v-for="order in pendingOrders"
 					:key="order.id"
-					class="flex flex-wrap items-center gap-2.5 rounded-xl bg-white/80 px-3.5 py-2.5"
+					class="flex flex-wrap items-center gap-2.5 rounded-xl bg-surface/80 px-3.5 py-2.5"
 				>
-					<span class="font-mono text-xs text-slate-500">{{ order.order_no }}</span>
-					<span class="text-sm font-semibold text-slate-800">¥{{ Number(order.final_amount || 0).toFixed(2) }}</span>
+					<span class="font-mono text-xs text-ink-3">{{ order.order_no }}</span>
+					<span class="text-sm font-semibold text-ink">¥{{ Number(order.final_amount || 0).toFixed(2) }}</span>
 					<span v-if="orderRemainingText(order)" class="badge badge-warning">{{ orderRemainingText(order) }}</span>
 					<span class="flex-1"></span>
 					<button
@@ -601,15 +611,15 @@ onBeforeUnmount(() => {
 						<div class="flex items-center gap-3">
 							<div class="balance-icon"><Icon name="wallet" size="md" /></div>
 							<div>
-								<h2 class="text-base font-semibold text-slate-900">账户余额</h2>
-								<p class="mt-0.5 text-xs text-slate-400">当前可用于模型调用</p>
+								<h2 class="text-base font-semibold text-ink">账户余额</h2>
+								<p class="mt-0.5 text-xs text-ink-3">当前可用于模型调用</p>
 							</div>
 						</div>
 						<span class="currency-badge">{{ displayCurrency }}</span>
 					</div>
 
 					<div class="mt-8">
-						<p class="text-xs font-medium text-slate-400">余额</p>
+						<p class="text-xs font-medium text-ink-3">余额</p>
 						<div class="mt-1 flex items-baseline gap-1.5">
 							<strong class="balance-value">{{ formatBilling(wallet?.balance, 2) }}</strong>
 						</div>
@@ -618,23 +628,23 @@ onBeforeUnmount(() => {
 					<button class="frozen-balance-row mt-8" @click="openFrozenModal">
 						<div class="flex items-center gap-2.5">
 							<span class="h-2 w-2 rounded-full bg-amber-400"></span>
-							<span class="text-sm text-slate-500">冻结金额</span>
+							<span class="text-sm text-ink-3">冻结金额</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<strong class="text-sm font-semibold tabular-nums text-slate-700">{{ formatBilling(wallet?.frozen_balance, 2) }}</strong>
-							<Icon name="chevronRight" size="xs" class="text-slate-300" />
+							<strong class="text-sm font-semibold tabular-nums text-ink-2">{{ formatBilling(wallet?.frozen_balance, 2) }}</strong>
+							<Icon name="chevronRight" size="xs" class="text-ink-weak" />
 						</div>
 					</button>
 
 					<button class="threshold-row mt-3" @click="openThresholdModal">
 						<div class="flex items-center gap-2.5">
 							<span class="h-2 w-2 rounded-full" :class="thresholdActive ? 'bg-primary-400' : 'bg-slate-300'"></span>
-							<span class="text-sm text-slate-500">余额预警</span>
+							<span class="text-sm text-ink-3">余额预警</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<strong v-if="thresholdActive" class="text-sm font-semibold tabular-nums text-slate-700">{{ formatBilling(wallet?.warning_threshold, 2) }}</strong>
-							<span v-else class="text-sm text-slate-400">已关闭</span>
-							<Icon name="chevronRight" size="xs" class="text-slate-300" />
+							<strong v-if="thresholdActive" class="text-sm font-semibold tabular-nums text-ink-2">{{ formatBilling(wallet?.warning_threshold, 2) }}</strong>
+							<span v-else class="text-sm text-ink-3">已关闭</span>
+							<Icon name="chevronRight" size="xs" class="text-ink-weak" />
 						</div>
 					</button>
 
@@ -648,12 +658,12 @@ onBeforeUnmount(() => {
 			</div>
 
 			<div class="card wallet-card overflow-hidden">
-				<div class="border-b border-slate-100/80 px-5 py-4 sm:px-6">
+				<div class="border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div class="flex min-w-0 items-center gap-3">
 						<div class="recharge-icon"><Icon name="plus" size="md" /></div>
 						<div class="min-w-0">
-							<h2 class="text-base font-semibold text-slate-900">钱包充值</h2>
-							<p class="mt-0.5 text-xs text-slate-400">选择金额和支付方式后前往收银台</p>
+							<h2 class="text-base font-semibold text-ink">钱包充值</h2>
+							<p class="mt-0.5 text-xs text-ink-3">选择金额和支付方式后前往收银台</p>
 						</div>
 					</div>
 				</div>
@@ -667,8 +677,8 @@ onBeforeUnmount(() => {
 				<div v-else class="p-5 sm:p-6">
 					<div>
 						<div class="flex items-center justify-between">
-							<label class="text-xs font-semibold text-slate-600">充值金额</label>
-							<span class="text-[11px] text-slate-400">最低 {{ formatOrder(minimumAmount, 2) }} · 最高 {{ formatOrder(MAX_RECHARGE_CNY, 0) }}</span>
+							<label class="text-xs font-semibold text-ink-2">充值金额</label>
+							<span class="text-[11px] text-ink-3">最低 {{ formatOrder(minimumAmount, 2) }} · 最高 {{ formatOrder(MAX_RECHARGE_CNY, 0) }}</span>
 						</div>
 						<div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
 							<button
@@ -684,7 +694,7 @@ onBeforeUnmount(() => {
 							</button>
 						</div>
 						<div class="relative mt-3">
-							<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">{{ currencySymbol }}</span>
+							<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">{{ currencySymbol }}</span>
 							<n-input-number
 								v-model:value="customAmount"
 								:min="displayMinAmount"
@@ -699,10 +709,10 @@ onBeforeUnmount(() => {
 						<p v-if="rechargeValidationMessage" class="mt-1.5 text-xs text-red-500">{{ rechargeValidationMessage }}</p>
 					</div>
 
-					<div class="my-5 border-t border-slate-100"></div>
+					<div class="my-5 border-t border-line-soft"></div>
 
 					<div>
-						<label class="text-xs font-semibold text-slate-600">支付方式</label>
+						<label class="text-xs font-semibold text-ink-2">支付方式</label>
 						<div v-if="payMethods.length" class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
 							<button
 								v-for="method in payMethods"
@@ -718,21 +728,21 @@ onBeforeUnmount(() => {
 								}">
 									{{ method.type === 'alipay' ? '支' : method.type === 'wxpay' ? '微' : method.name.substring(0, 1) }}
 								</span>
-								<span class="min-w-0 flex-1 truncate text-left text-sm font-medium text-slate-700">{{ method.name }}</span>
+								<span class="min-w-0 flex-1 truncate text-left text-sm font-medium text-ink-2">{{ method.name }}</span>
 								<Icon v-if="selectedChannel === method.channel && selectedPaymentMethod === method.type" name="checkCircle" size="sm" class="text-primary-500" />
 							</button>
 						</div>
-						<div v-else class="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-400">
+						<div v-else class="mt-3 rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-ink-3">
 							暂无可用支付渠道
 						</div>
 					</div>
 
-					<div class="my-5 border-t border-slate-100"></div>
+					<div class="my-5 border-t border-line-soft"></div>
 
 					<div>
 						<div class="flex items-center justify-between">
-							<label class="text-xs font-semibold text-slate-600">优惠码</label>
-							<span class="text-[11px] text-slate-400">可选</span>
+							<label class="text-xs font-semibold text-ink-2">优惠码</label>
+							<span class="text-[11px] text-ink-3">可选</span>
 						</div>
 						<div class="mt-3 flex gap-2.5">
 							<div class="min-w-0 flex-1">
@@ -760,15 +770,15 @@ onBeforeUnmount(() => {
 							<Icon name="checkCircle" size="xs" />
 							已抵扣 {{ formatOrder(promoResult.discount, 2) }}
 						</div>
-						<p v-else class="mt-1.5 text-[11px] text-slate-400">折扣作用于实付金额，到账金额不受影响</p>
+						<p v-else class="mt-1.5 text-[11px] text-ink-3">折扣作用于实付金额，到账金额不受影响</p>
 					</div>
 
 					<div class="recharge-summary mt-5">
 						<div class="min-w-0">
-							<p class="text-[11px] text-slate-400">本次实付</p>
+							<p class="text-[11px] text-ink-3">本次实付</p>
 							<div class="mt-0.5 flex items-baseline gap-2">
-								<strong class="text-xl font-bold tabular-nums text-slate-800">{{ formatBilling(finalPayAmount, 2) }}</strong>
-								<span v-if="hasPayDiscount" class="text-xs text-slate-400 line-through">{{ formatBilling(rechargeAmount, 2) }}</span>
+								<strong class="text-xl font-bold tabular-nums text-ink">{{ formatBilling(finalPayAmount, 2) }}</strong>
+								<span v-if="hasPayDiscount" class="text-xs text-ink-3 line-through">{{ formatBilling(rechargeAmount, 2) }}</span>
 							</div>
 							<p v-if="promoResult" class="mt-0.5 text-[11px] text-emerald-600">优惠码已抵扣 {{ formatOrder(promoResult.discount, 2) }}</p>
 							<p v-if="hasPayDiscount" class="mt-0.5 text-[11px] text-emerald-600">到账仍按 {{ formatBilling(rechargeAmount, 2) }} 全额折算</p>
@@ -801,35 +811,35 @@ onBeforeUnmount(() => {
 		>
 			<!-- Loading -->
 			<div v-if="frozenLoading && frozenItems.length === 0" class="space-y-3">
-				<div v-for="i in 3" :key="i" class="h-14 bg-gray-100 rounded-xl animate-pulse"></div>
+				<div v-for="i in 3" :key="i" class="h-14 bg-surface-3 rounded-xl animate-pulse"></div>
 			</div>
 			<!-- Empty -->
 			<div v-else-if="frozenItems.length === 0" class="py-10 text-center">
-				<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-gray-50 mb-3">
-					<Icon name="checkCircle" size="lg" class="text-gray-300" />
+				<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-2 mb-3">
+					<Icon name="checkCircle" size="lg" class="text-ink-weak" />
 				</div>
-				<p class="text-gray-500 text-sm">当前没有冻结的资金</p>
+				<p class="text-ink-3 text-sm">当前没有冻结的资金</p>
 			</div>
 			<!-- Items list -->
 			<div v-else class="space-y-2">
 				<div v-for="item in frozenItems" :key="item.request_id"
-					class="flex items-center justify-between p-3.5 bg-gray-50/80 rounded-xl hover:bg-gray-100/80 transition-colors">
+					class="flex items-center justify-between p-3.5 bg-surface-2/80 rounded-xl hover:bg-surface-3/80 transition-colors">
 					<div class="min-w-0 flex-1">
-						<p class="text-sm font-medium text-gray-900 truncate">{{ item.model_name || '未知模型' }}</p>
-						<p class="text-xs text-gray-400 truncate mt-0.5">
+						<p class="text-sm font-medium text-ink truncate">{{ item.model_name || '未知模型' }}</p>
+						<p class="text-xs text-ink-3 truncate mt-0.5">
 							{{ item.request_id.substring(0, 16) }}...
 							<span class="ml-2">{{ formatTime(item.created_at) }}</span>
 						</p>
 					</div>
 					<div class="text-right ml-3 flex-shrink-0">
 						<p class="text-sm font-semibold text-amber-600">{{ formatBilling(item.amount, 4) }}</p>
-						<p class="text-xs text-gray-400">剩余 {{ formatRemaining(item.remaining) }}</p>
+						<p class="text-xs text-ink-3">剩余 {{ formatRemaining(item.remaining) }}</p>
 					</div>
 				</div>
 			</div>
 			<template #footer>
 				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs text-gray-400 flex-1 flex items-center gap-1.5">
+					<p class="text-xs text-ink-3 flex-1 flex items-center gap-1.5">
 						<span class="w-1.5 h-1.5 rounded-full bg-primary-400 animate-pulse"></span>
 						自动刷新中 · 每 10 秒更新
 					</p>
@@ -850,7 +860,7 @@ onBeforeUnmount(() => {
 		>
 			<!-- Redeem input -->
 			<div>
-				<p class="text-sm text-gray-500 mb-3">输入兑换码领取额度、套餐时长等福利</p>
+				<p class="text-sm text-ink-3 mb-3">输入兑换码领取额度、套餐时长等福利</p>
 				<div class="flex gap-3">
 					<div class="flex-1">
 						<n-input
@@ -890,11 +900,11 @@ onBeforeUnmount(() => {
 			</div>
 
 			<!-- Divider -->
-			<div class="border-t border-gray-100"></div>
+			<div class="border-t border-line-soft"></div>
 
 			<!-- Redeem history -->
 			<div>
-				<h4 class="text-sm font-semibold text-gray-900 mb-3">兑换记录</h4>
+				<h4 class="text-sm font-semibold text-ink mb-3">兑换记录</h4>
 
 				<!-- History table -->
 				<ResponsiveDataTable
@@ -911,10 +921,10 @@ onBeforeUnmount(() => {
 				>
 					<template #empty>
 						<div class="flex flex-col items-center justify-center py-8 text-center">
-							<div class="mb-3 text-gray-300">
+							<div class="mb-3 text-ink-weak">
 								<Icon name="document" size="lg" />
 							</div>
-							<p class="text-sm text-gray-500">暂无兑换记录</p>
+							<p class="text-sm text-ink-3">暂无兑换记录</p>
 						</div>
 					</template>
 				</ResponsiveDataTable>
@@ -942,9 +952,9 @@ onBeforeUnmount(() => {
 					<p>当可用余额低于预警线时，向组织 owner / admin 发送通知。设为 0 可关闭预警。</p>
 				</div>
 				<div>
-					<label class="text-xs font-semibold text-slate-600">预警阈值（{{ displayCurrency }}）</label>
+					<label class="text-xs font-semibold text-ink-2">预警阈值（{{ displayCurrency }}）</label>
 					<div class="relative mt-3">
-						<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">{{ currencySymbol }}</span>
+						<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">{{ currencySymbol }}</span>
 						<n-input-number
 							v-model:value="thresholdInput"
 							:min="0"
@@ -956,7 +966,7 @@ onBeforeUnmount(() => {
 						/>
 					</div>
 					<p v-if="thresholdValidationError" class="mt-1.5 text-xs text-red-500">{{ thresholdValidationError }}</p>
-					<p v-else class="mt-1.5 text-xs text-slate-400">设为 0 表示关闭预警</p>
+					<p v-else class="mt-1.5 text-xs text-ink-3">设为 0 表示关闭预警</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					<!-- 快捷按钮展示跟随本位币，thresholdInput 表单值保持存储币种原值不变 -->
@@ -1074,11 +1084,11 @@ onBeforeUnmount(() => {
 
 .currency-badge {
 	flex-shrink: 0;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 9999px;
-	background: #f8fafc;
+	background: var(--color-surface-2);
 	padding: 0.25rem 0.55rem;
-	color: #64748b;
+	color: var(--color-ink-3);
 	font-size: 0.6875rem;
 	font-weight: 700;
 }
@@ -1100,9 +1110,9 @@ onBeforeUnmount(() => {
 	align-items: center;
 	justify-content: space-between;
 	width: 100%;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.75rem;
-	background: #f8fafc;
+	background: var(--color-surface-2);
 	padding: 0.875rem 1rem;
 	transition: border-color 180ms ease, background-color 180ms ease;
 }
@@ -1117,9 +1127,9 @@ onBeforeUnmount(() => {
 	align-items: center;
 	justify-content: space-between;
 	width: 100%;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.75rem;
-	background: #f8fafc;
+	background: var(--color-surface-2);
 	padding: 0.875rem 1rem;
 	transition: border-color 180ms ease, background-color 180ms ease;
 }
@@ -1143,13 +1153,13 @@ onBeforeUnmount(() => {
 }
 
 .threshold-quick {
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.5rem;
 	background: rgba(255, 255, 255, 0.72);
 	padding: 0.375rem 0.875rem;
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #475569;
+	color: var(--color-ink-2);
 	transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 .threshold-quick:hover {
@@ -1168,10 +1178,10 @@ onBeforeUnmount(() => {
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.75rem;
 	background: rgba(255, 255, 255, 0.72);
-	color: #475569;
+	color: var(--color-ink-2);
 	font-size: 0.9375rem;
 	font-weight: 700;
 	transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
@@ -1193,7 +1203,7 @@ onBeforeUnmount(() => {
 	min-height: 3.5rem;
 	align-items: center;
 	gap: 0.625rem;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--color-line);
 	border-radius: 0.75rem;
 	background: rgba(255, 255, 255, 0.72);
 	padding: 0.625rem 0.75rem;
@@ -1229,7 +1239,7 @@ onBeforeUnmount(() => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	border-top: 1px solid #f1f5f9;
+	border-top: 1px solid var(--color-line-soft);
 	padding-top: 1.25rem;
 }
 
@@ -1238,9 +1248,9 @@ onBeforeUnmount(() => {
 	align-items: flex-start;
 	gap: 0.5rem;
 	border-radius: 0.75rem;
-	background: #f8fafc;
+	background: var(--color-surface-2);
 	padding: 0.65rem 0.75rem;
-	color: #64748b;
+	color: var(--color-ink-3);
 }
 
 .recharge-note p { font-size: 0.6875rem; line-height: 1.5; }
@@ -1270,4 +1280,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
 	.wallet-page > * { animation: none !important; }
 }
+
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 </style>

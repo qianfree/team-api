@@ -4,7 +4,23 @@
 >
 > 当前版本：2026-07-27
 >
-> 实现来源：`src/styles/main.css`、`src/views/Layout.vue`、`src/views/dashboard/DashboardPage.vue`
+> 实现来源：`src/styles/`（base / components / themes）、`src/views/Layout.vue`、`src/views/dashboard/DashboardPage.vue`
+
+## 0. 样式文件组织
+
+全局样式按「入口编排 + 基础 + 组件 + 多主题」拆分，位于 `src/styles/`：
+
+| 文件 | 职责 |
+|------|------|
+| `main.css` | 入口，只做 `@import` 编排（顺序约束见文件头注释），不放规则 |
+| `base.css` | Tailwind `@theme` token 注册 + 主题无关基础样式（body/滚动条/动画/无障碍），含 `@custom-variant dark` |
+| `components.css` | `@layer components` 全部组件类（按钮/输入框/玻璃卡片/表格/侧边栏等） |
+| `themes/light.css` | 亮色主题（默认）：玻璃配方变量、页面底色，作用域 `:root` |
+| `themes/dark.css` | 暗色主题：变量翻转 + 组件表面覆盖 + 工具类矫正 + 页面级补丁，作用域 `body[data-theme='dark']` |
+
+主题切换约定：`stores/theme.ts` 切换 `body[data-theme]`（亮色 = 删除该属性），
+Naive UI 走 `n-config-provider` 的 `utils/naiveTheme.ts`。各组件 scoped 样式只写亮色，
+暗色覆盖统一收口到 `themes/dark.css`。新增主题的步骤见 `themes/light.css` 文件头注释。
 
 ## 1. 设计定位
 
@@ -118,6 +134,52 @@ radial-gradient(at 45% 100%, rgba(99, 102, 241, 0.035) 0, transparent 42%)
 ```
 
 背景光晕只用于提供环境色，不应成为页面的视觉主体。
+
+### 3.5 暗色主题（`body[data-theme='dark']`）
+
+路线：**精密仪器感（Ion）**。科技感不靠堆霓虹，靠"底够黑 + 线够脆 + 荧光够省"。
+
+全部 token 定义在 `src/styles/main.css` 的 `body[data-theme='dark']` 块里。组件层一律引用语义工具类（`bg-surface` / `text-ink-2` / `border-line`），**不要在组件里硬编码色阶**。
+
+| 语义 token | 暗色值 | 用途 |
+|---|---|---|
+| 页面底 `background` | `#040507` | 最底层（L≈0.0015，黑到能让荧光发光） |
+| `--color-surface` | `#171e2b` | 卡片 / 面板底 |
+| `--color-surface-2` | `#222c40` | 柔和底色 / 轻悬停 |
+| `--color-surface-3` | `#2c3751` | 填充 / 强悬停 / 骨架屏 |
+| `--color-line` | `#364464` | 常规边框（**分层主力**） |
+| `--color-line-soft` | `#222c40` | 弱分隔线 |
+| `--color-line-strong` | `#485c86` | 强边框 / 输入框 hover |
+| `--color-ink` | `#fbfbfb` | 主文字 |
+| `--color-ink-2` | `#d1d3d7` | 常规文字 |
+| `--color-ink-3` | `#a1a7b0` | 次要文字 |
+| `--color-ink-4` | `#7b8595` | 辅助文字 / 图标 |
+| `--color-ink-weak` | `#575e6c` | 占位符 / 空态图标 |
+| 荧光青 `--color-primary` | `#2dd4bf` | 激活态 / 关键数值 |
+| 亮青（Hover / 强调文字） | `#5eead4` | 激活态文字、tooltip 数值 |
+
+**色值是按对比度目标反解出来的，不是手调的。** 改任何一档前先量：
+
+| 层级关系 | 实测 | 目标 | 说明 |
+|---|---|---|---|
+| `surface` / 页面底 | 1.22 | ≥1.18 | 卡片只比底亮一档，再亮整屏发灰 |
+| `surface-2` / `surface` | 1.20 | ≥1.15 | 三级表面必须可分辨 |
+| `line` / `surface` | 1.72 | ≥1.7 | **暗色分层主要靠描边，不靠卡片提亮**；低于 1.5 描边就"糊" |
+| `ink-3` / `surface` | 6.90 | ≥4.5 | WCAG AA 正文 |
+| `ink-4` / `surface` | 4.48 | ≥3.0 | WCAG AA 大字 |
+| `ink-3` / `ink-4` | 1.54 | ≥1.25 | 文字层级必须拉开 |
+
+四条硬约束：
+
+1. **底色饱和度必须压住。** 现在 `#040507`（hue 221° / 饱和度 43%）。早期深空靛蓝版是 `#020617`（饱和度 91%），在暗色下会"蓝到发紫"，整屏读起来脏。科技感来自明度对比，不来自高饱和度。
+2. **`ink-3` 与 `ink-4` 必须是两个不同的值。** 早期版本两者同为 `#94a3b8`（对比度 1.00），次要文字与辅助文字在视觉上完全无法区分。
+3. **氛围是"细网格 + 单点光晕"，不是多色大光斑。** `.bg-mesh-gradient` 在暗色下是 32px 网格（线 rgba 0.055）+ 顶部一枚椭圆青色光晕。旧版用四团青/电蓝/紫大光晕，三个色相在暗底上互相污染，整屏发花。
+4. **荧光只此一色，且只用在"你在哪 / 值是多少"。** 常驻发光的元素只有侧栏激活项的 2px 竖条与告警状态条；其余地方一律不给 glow。多一处发光，精密感就掉一档。
+
+**材质**：暗色下不再是玻璃。`--glass-blur: 0px`、`--glass-border` 改为实色 `#364464`——暗背景上 `backdrop-filter` 既看不出效果又让描边发虚，而 1px 实色描边才锐利。圆角也收紧一档（`--radius-card` 1.25rem → 0.75rem），仅在暗色生效，不影响亮色版几何。
+
+canvas 图表（Chart.js）读不到 CSS 变量，需在 `computed` 里用 `getComputedStyle(document.body).getPropertyValue('--color-surface')` 取当前主题值，并依赖 `themeStore.isDark` 触发重算。参考 `TokenTrendChart.vue` / `ModelDistChart.vue` 的 `chartColors`。
+
 
 ## 4. 液态玻璃系统
 

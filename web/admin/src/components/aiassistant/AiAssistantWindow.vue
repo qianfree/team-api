@@ -1671,12 +1671,12 @@ watch(activeView, (v) => {
 .ai-think__meta {
   margin-left: auto;
   font-size: 11px;
-  color: var(--ta-text-tertiary, #94a3b8);
+  color: var(--ta-text-tertiary, var(--ta-text-tertiary));
   font-variant-numeric: tabular-nums;
 }
 .ai-think__chev {
   font-size: 11px;
-  color: var(--ta-text-tertiary, #94a3b8);
+  color: var(--ta-text-tertiary, var(--ta-text-tertiary));
 }
 .ai-think__head:hover .ai-think__chev {
   color: var(--ta-primary);
@@ -2091,7 +2091,7 @@ watch(activeView, (v) => {
   width: 9px;
   height: 9px;
   border-radius: 2px;
-  background: #fff;
+  background: var(--ta-bg-card);
 }
 
 @keyframes aiRowIn {

@@ -1,10 +1,13 @@
 package artifact
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -273,5 +276,54 @@ func TestDeliveryContentURLDirectFirst(t *testing.T) {
 	stubFileSvc(t, &fakePresignProvider{err: errors.New("presign unsupported")})
 	if got := deliveryContentURL(ctx, task, stored); !strings.HasPrefix(got, "https://api.example.com/v1/tasks/task_x/content?") {
 		t.Fatalf("签名失败应回落平台链接: %s", got)
+	}
+}
+
+func TestOpenFromSource_InlineImplementsReadSeeker(t *testing.T) {
+	payload := []byte("hello-inline-video")
+	encoded := base64.StdEncoding.EncodeToString(payload)
+	task := &rcommon.AsyncTask{
+		ID:       1,
+		TenantID: 1,
+		Data:     []byte(`{"b64":"` + encoded + `"}`),
+	}
+	row := &artifactRow{
+		ArtifactKey: "video",
+		SourceType:  "inline",
+		SourcePath:  "b64",
+		MimeType:    "video/mp4",
+	}
+	art, err := openFromSource(context.Background(), task, row)
+	if err != nil {
+		t.Fatalf("openFromSource inline failed: %v", err)
+	}
+	defer art.Body.Close()
+	if _, ok := art.Body.(io.ReadSeeker); !ok {
+		t.Fatalf("inline artifact Body 应实现 io.ReadSeeker 以支持 Range")
+	}
+}
+
+func TestDoSourceRequestWithRange_PartialContent(t *testing.T) {
+	payload := []byte("0123456789abcdef")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "video.mp4", time.Time{}, bytes.NewReader(payload))
+	}))
+	defer srv.Close()
+
+	resp, err := doSourceRequestWithRange(context.Background(), srv.Client(), sourceTarget{URL: srv.URL + "/video.mp4"}, 0, "bytes=4-7")
+	if err != nil {
+		t.Fatalf("doSourceRequestWithRange failed: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("expected 206, got %d", resp.StatusCode)
+	}
+	got, _ := io.ReadAll(resp.Body)
+	if string(got) != "4567" {
+		t.Fatalf("unexpected body %q, want %q", string(got), "4567")
+	}
+	if cr := resp.Header.Get("Content-Range"); cr != "bytes 4-7/16" {
+		t.Fatalf("unexpected Content-Range %q", cr)
 	}
 }

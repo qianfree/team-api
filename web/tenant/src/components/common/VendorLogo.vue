@@ -69,7 +69,7 @@ const chipClass = computed(() => {
 	const base = 'inline-flex shrink-0 items-center justify-center'
 	// 多色 logo 用浅色底 + 细边框；未知/未设置用中性灰
 	if (logoSrc.value && !meta.value?.colored) return `${base} ${sizeClass}`
-	return `${base} ${sizeClass} border border-gray-200/80 bg-gray-100 text-gray-500`
+	return `${base} ${sizeClass} border border-line/80 bg-surface-3 text-ink-3`
 })
 
 const chipStyle = computed(() => {
@@ -88,6 +88,6 @@ const nameClass = computed(() => ({ xs: 'text-[10px]', sm: 'text-xs', md: 'text-
 			<img v-if="logoSrc" :src="logoSrc" :alt="vendorLabel(vendor)" class="object-contain" :class="imgClass" />
 			<span v-else class="font-bold leading-none" :class="nameClass">{{ fallbackInitial }}</span>
 		</span>
-		<span v-if="showName" class="truncate font-medium text-gray-600" :class="nameClass">{{ vendorLabel(vendor) }}</span>
+		<span v-if="showName" class="truncate font-medium text-ink-2" :class="nameClass">{{ vendorLabel(vendor) }}</span>
 	</span>
 </template>

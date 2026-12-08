@@ -418,10 +418,10 @@ onBeforeUnmount(() => {
 	<div class="dashboard-shell">
 		<section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-[28px]">
+				<h1 class="text-2xl font-bold tracking-tight text-ink md:text-[28px]">
 					{{ greeting }}，{{ authStore.user?.username || 'Admin' }} <span class="inline-block origin-bottom-right animate-wave">👋</span>
 				</h1>
-				<p class="mt-1 text-sm text-slate-400">今天是 {{ formattedDate }}，以下是整个组织的用量与开支。</p>
+				<p class="mt-1 text-sm text-ink-3">今天是 {{ formattedDate }}，以下是整个组织的用量与开支。</p>
 			</div>
 			<div class="flex items-center gap-3">
 				<div v-if="dashboardData" class="rate-pill" title="最近 60 秒滑动窗口实时速率">
@@ -482,10 +482,10 @@ onBeforeUnmount(() => {
 			/>
 
 			<div class="card card-prominent flex flex-col">
-				<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-slate-900">需要处理</h2>
-						<p class="mt-0.5 text-xs text-slate-400">超阈预算与被浪费掉的支出</p>
+						<h2 class="text-base font-semibold text-ink">需要处理</h2>
+						<p class="mt-0.5 text-xs text-ink-3">超阈预算与被浪费掉的支出</p>
 					</div>
 					<span v-if="!alertsLoading" class="status-dot" :class="alertItems.length ? 'status-warning' : 'status-ok'">
 						{{ alertItems.length ? `${alertItems.length} 项` : '运行正常' }}
@@ -510,36 +510,36 @@ onBeforeUnmount(() => {
 								:class="alert.percent >= 90 ? 'text-red-500' : 'text-amber-500'"
 							/>
 							<div class="min-w-0 flex-1">
-								<p class="truncate text-xs font-medium text-slate-700">{{ alert.name }}</p>
-								<p class="text-[10px] text-slate-400">{{ alert.type }} · {{ alert.detail }}</p>
+								<p class="truncate text-xs font-medium text-ink-2">{{ alert.name }}</p>
+								<p class="text-[10px] text-ink-3">{{ alert.type }} · {{ alert.detail }}</p>
 							</div>
 							<span class="text-xs font-bold tabular-nums" :class="alert.percent >= 90 ? 'text-red-600' : 'text-amber-600'">
 								{{ alert.percent.toFixed(0) }}%
 							</span>
 						</div>
 					</div>
-					<p v-else class="py-3 text-center text-xs text-slate-400">暂无超阈的项目预算或成员额度</p>
+					<p v-else class="py-3 text-center text-xs text-ink-3">暂无超阈的项目预算或成员额度</p>
 				</div>
 
-				<div v-if="dashboardData" class="mt-auto border-t border-slate-100/80 px-5 py-4 sm:px-6">
+				<div v-if="dashboardData" class="mt-auto border-t border-line-soft/80 px-5 py-4 sm:px-6">
 					<div class="flex items-center justify-between gap-3">
 						<div>
-							<p class="text-sm font-semibold text-slate-700">无效支出</p>
-							<p class="mt-0.5 text-[11px] text-slate-400">本月失败请求已产生的费用</p>
+							<p class="text-sm font-semibold text-ink-2">无效支出</p>
+							<p class="mt-0.5 text-[11px] text-ink-3">本月失败请求已产生的费用</p>
 						</div>
 						<div class="text-right">
 							<p class="text-base font-bold tabular-nums text-red-500">{{ formatCost(dashboardData.waste.wasted_cost) }}</p>
-							<p class="mt-0.5 text-[11px] text-slate-400">占本月 {{ dashboardData.waste.share_percent.toFixed(1) }}%</p>
+							<p class="mt-0.5 text-[11px] text-ink-3">占本月 {{ dashboardData.waste.share_percent.toFixed(1) }}%</p>
 						</div>
 					</div>
 					<div class="mt-3 grid grid-cols-2 gap-2.5">
 						<div class="mini-tile">
-							<p class="text-[11px] text-slate-400">失败请求</p>
-							<p class="mt-0.5 text-sm font-bold tabular-nums text-slate-700">{{ formatNumber(dashboardData.waste.failed_requests) }}</p>
+							<p class="text-[11px] text-ink-3">失败请求</p>
+							<p class="mt-0.5 text-sm font-bold tabular-nums text-ink-2">{{ formatNumber(dashboardData.waste.failed_requests) }}</p>
 						</div>
 						<div class="mini-tile">
-							<p class="text-[11px] text-slate-400">触发重试</p>
-							<p class="mt-0.5 text-sm font-bold tabular-nums text-slate-700">{{ formatNumber(dashboardData.waste.retried_requests) }}</p>
+							<p class="text-[11px] text-ink-3">触发重试</p>
+							<p class="mt-0.5 text-sm font-bold tabular-nums text-ink-2">{{ formatNumber(dashboardData.waste.retried_requests) }}</p>
 						</div>
 					</div>
 				</div>
@@ -548,10 +548,10 @@ onBeforeUnmount(() => {
 
 		<section class="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.9fr)]">
 			<div class="card card-prominent overflow-hidden">
-				<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-slate-900">成员用量排行</h2>
-						<p class="mt-0.5 text-xs text-slate-400">
+						<h2 class="text-base font-semibold text-ink">成员用量排行</h2>
+						<p class="mt-0.5 text-xs text-ink-3">
 							近 {{ selectedDays }} 天团队调用费用{{ memberPrevAvailable ? '，含环比' : '' }}
 						</p>
 					</div>
@@ -565,10 +565,10 @@ onBeforeUnmount(() => {
 					<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-400">
 						<Icon name="users" size="lg" />
 					</div>
-					<p class="mt-3 text-sm font-medium text-slate-600">暂无成员用量</p>
-					<p class="mt-1 text-xs text-slate-400">成员产生调用后将在这里展示</p>
+					<p class="mt-3 text-sm font-medium text-ink-2">暂无成员用量</p>
+					<p class="mt-1 text-xs text-ink-3">成员产生调用后将在这里展示</p>
 				</div>
-				<div v-else class="divide-y divide-slate-100/80 px-5 sm:px-6">
+				<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 					<div
 						v-for="(member, index) in memberUsageData"
 						:key="member.user_id"
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
 					>
 						<span
 							class="flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold"
-							:class="index < 3 ? 'bg-primary-50 text-primary-600' : 'bg-slate-50 text-slate-400'"
+							:class="index < 3 ? 'bg-primary-50 text-primary-600' : 'bg-surface-2 text-ink-3'"
 						>{{ index + 1 }}</span>
 						<div class="flex min-w-0 items-center gap-3">
 							<div class="member-avatar" :style="{ '--avatar-hue': `${(member.user_id * 43) % 360}` }">
@@ -584,12 +584,12 @@ onBeforeUnmount(() => {
 							</div>
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
-									<p class="truncate text-sm font-medium text-slate-700">{{ member.display_name || member.username }}</p>
+									<p class="truncate text-sm font-medium text-ink-2">{{ member.display_name || member.username }}</p>
 									<span v-if="member.has_quota && member.quota_percent >= 80" class="quota-flag">
 										额度 {{ member.quota_percent.toFixed(0) }}%
 									</span>
 								</div>
-								<p class="truncate text-xs text-slate-400">
+								<p class="truncate text-xs text-ink-3">
 									{{ formatNumber(member.requests) }} 次请求 · {{ formatNumber(member.input_tokens + member.output_tokens) }} Token
 								</p>
 							</div>
@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
 							>
 								{{ member.delta_percent > 0 ? '+' : '' }}{{ member.delta_percent.toFixed(1) }}%
 							</span>
-							<span class="min-w-[5rem] text-right text-sm font-semibold tabular-nums text-slate-700">{{ formatCost(member.total_cost) }}</span>
+							<span class="min-w-[5rem] text-right text-sm font-semibold tabular-nums text-ink-2">{{ formatCost(member.total_cost) }}</span>
 						</div>
 					</div>
 				</div>
@@ -613,11 +613,11 @@ onBeforeUnmount(() => {
 
 		<section class="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.9fr)]">
 			<div class="card card-prominent overflow-hidden">
-				<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-slate-900">项目预算</h2>
+						<h2 class="text-base font-semibold text-ink">项目预算</h2>
 						<!-- 预算是累计口径（与 CheckProjectBudget 同源），不随上方时间窗变化 -->
-						<p class="mt-0.5 text-xs text-slate-400">各项目累计已用与预算上限</p>
+						<p class="mt-0.5 text-xs text-ink-3">各项目累计已用与预算上限</p>
 					</div>
 					<router-link to="/tenant/projects" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">项目管理 →</router-link>
 				</div>
@@ -629,18 +629,18 @@ onBeforeUnmount(() => {
 					<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-400">
 						<Icon name="project" size="lg" />
 					</div>
-					<p class="mt-3 text-sm font-medium text-slate-600">暂无设置预算的项目</p>
-					<p class="mt-1 text-xs text-slate-400">为项目设置预算后可在这里跟踪消耗</p>
+					<p class="mt-3 text-sm font-medium text-ink-2">暂无设置预算的项目</p>
+					<p class="mt-1 text-xs text-ink-3">为项目设置预算后可在这里跟踪消耗</p>
 				</div>
-				<div v-else class="divide-y divide-slate-100/80 px-5 sm:px-6">
+				<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 					<div v-for="project in budgetedProjects" :key="project.id" class="py-3.5">
 						<div class="flex items-center justify-between gap-3">
-							<span class="truncate text-sm font-medium text-slate-700">{{ project.name }}</span>
-							<span class="flex-shrink-0 text-xs tabular-nums text-slate-500">
+							<span class="truncate text-sm font-medium text-ink-2">{{ project.name }}</span>
+							<span class="flex-shrink-0 text-xs tabular-nums text-ink-3">
 								{{ formatCost(project.used) }} / {{ formatCost(project.budget) }}
 								<b
 									class="ml-1.5"
-									:class="project.usage_percent >= 90 ? 'text-red-500' : project.usage_percent >= 70 ? 'text-amber-500' : 'text-slate-600'"
+									:class="project.usage_percent >= 90 ? 'text-red-500' : project.usage_percent >= 70 ? 'text-amber-500' : 'text-ink-2'"
 								>{{ project.usage_percent.toFixed(0) }}%</b>
 							</span>
 						</div>
@@ -658,8 +658,8 @@ onBeforeUnmount(() => {
 			<div class="card card-prominent p-5 sm:p-6">
 				<div class="mb-4 flex items-center justify-between">
 					<div>
-						<h2 class="text-base font-semibold text-slate-900">团队运行质量</h2>
-						<p class="mt-0.5 text-xs text-slate-400">本月整体可靠性与性能</p>
+						<h2 class="text-base font-semibold text-ink">团队运行质量</h2>
+						<p class="mt-0.5 text-xs text-ink-3">本月整体可靠性与性能</p>
 					</div>
 					<span
 						v-if="teamHealth"
@@ -675,23 +675,23 @@ onBeforeUnmount(() => {
 				</div>
 				<div v-else-if="teamHealth && teamHealth.total_requests > 0" class="grid grid-cols-2 gap-3">
 					<div class="mini-tile">
-						<p class="text-[11px] text-slate-400">调用成功率</p>
+						<p class="text-[11px] text-ink-3">调用成功率</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-emerald-600">{{ (teamHealth.success_rate * 100).toFixed(1) }}%</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-slate-400">P95 响应</p>
-						<p class="mt-1 text-base font-bold tabular-nums text-slate-700">{{ formatMs(teamHealth.p95_ms) }}</p>
+						<p class="text-[11px] text-ink-3">P95 响应</p>
+						<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(teamHealth.p95_ms) }}</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-slate-400">缓存命中率</p>
+						<p class="text-[11px] text-ink-3">缓存命中率</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-cyan-600">{{ (teamHealth.cache_hit_ratio * 100).toFixed(1) }}%</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-slate-400">平均首 Token</p>
-						<p class="mt-1 text-base font-bold tabular-nums text-slate-700">{{ formatMs(teamHealth.avg_first_token_ms) }}</p>
+						<p class="text-[11px] text-ink-3">平均首 Token</p>
+						<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(teamHealth.avg_first_token_ms) }}</p>
 					</div>
 				</div>
-				<p v-else class="py-8 text-center text-xs text-slate-400">本月暂无调用记录</p>
+				<p v-else class="py-8 text-center text-xs text-ink-3">本月暂无调用记录</p>
 			</div>
 		</section>
 
@@ -719,11 +719,11 @@ onBeforeUnmount(() => {
 	gap: 0.5rem;
 	height: 2.5rem;
 	padding: 0 1rem;
-	border: 1px solid rgba(255, 255, 255, 0.88);
+	border: 1px solid var(--glass-border);
 	border-radius: 9999px;
-	background: rgba(255, 255, 255, 0.68);
+	background: var(--glass-bg);
 	box-shadow: 0 8px 24px rgba(87, 102, 151, 0.08);
-	color: #64748b;
+	color: var(--color-ink-3);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	transition: all 180ms ease;
@@ -731,7 +731,7 @@ onBeforeUnmount(() => {
 
 .refresh-button:hover:not(:disabled) {
 	transform: translateY(-1px);
-	background: white;
+	background: var(--glass-bg-strong);
 	color: #0d9488;
 }
 
@@ -747,9 +747,9 @@ onBeforeUnmount(() => {
 	gap: 0.5rem;
 	height: 2.5rem;
 	padding: 0 1rem;
-	border: 1px solid rgba(255, 255, 255, 0.88);
+	border: 1px solid var(--glass-border);
 	border-radius: 9999px;
-	background: rgba(255, 255, 255, 0.68);
+	background: var(--glass-bg);
 	box-shadow: 0 8px 24px rgba(87, 102, 151, 0.08);
 }
 
@@ -757,7 +757,7 @@ onBeforeUnmount(() => {
 	font-size: 0.6875rem;
 	font-weight: 600;
 	letter-spacing: 0.05em;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 }
 
 .rate-pill-value {
@@ -770,7 +770,7 @@ onBeforeUnmount(() => {
 .rate-pill-sep {
 	width: 1px;
 	height: 0.875rem;
-	background: #e2e8f0;
+	background: var(--color-line);
 }
 
 /* ── 指标卡 ──────────────────────────────────────────────
@@ -797,7 +797,7 @@ onBeforeUnmount(() => {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 	.metric-card {
-		background: rgba(255, 255, 255, 0.97);
+		background: var(--color-surface);
 	}
 }
 
@@ -816,17 +816,19 @@ onBeforeUnmount(() => {
 	left: 0;
 	width: 3px;
 	border-radius: 0 3px 3px 0;
-	background: rgba(148, 163, 184, 0.22);
+	background: var(--color-line-strong);
 	content: '';
 	transition: background 220ms ease;
 }
 
 .metric-warn::before {
 	background: #f59e0b;
+	box-shadow: 0 0 9px rgba(245, 158, 11, 0.55);
 }
 
 .metric-crit::before {
 	background: #ef4444;
+	box-shadow: 0 0 9px rgba(239, 68, 68, 0.55);
 }
 
 .metric-head {
@@ -839,7 +841,7 @@ onBeforeUnmount(() => {
 .metric-label {
 	min-width: 0;
 	overflow: hidden;
-	color: #64748b;
+	color: var(--color-ink-3);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	letter-spacing: 0.01em;
@@ -871,7 +873,7 @@ onBeforeUnmount(() => {
 .metric-value {
 	min-width: 0;
 	overflow: hidden;
-	color: #172033;
+	color: var(--color-ink);
 	font-size: 1.875rem;
 	font-weight: 720;
 	font-variant-numeric: tabular-nums;
@@ -907,8 +909,8 @@ onBeforeUnmount(() => {
 }
 
 .delta-flat {
-	background: #f1f5f9;
-	color: #94a3b8;
+	background: var(--color-surface-3);
+	color: var(--color-ink-4);
 }
 
 /* 脚注贴底，保证四张卡在有无进度条时高度一致 */
@@ -916,7 +918,7 @@ onBeforeUnmount(() => {
 	margin-top: auto;
 	overflow: hidden;
 	padding-top: 0.8rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	font-size: 0.6875rem;
 	line-height: 1.4;
 	text-overflow: ellipsis;
@@ -937,9 +939,9 @@ onBeforeUnmount(() => {
 }
 
 .mini-tile {
-	border: 1px solid rgba(255, 255, 255, 0.85);
+	border: 1px solid var(--glass-border);
 	border-radius: 0.85rem;
-	background: rgba(255, 255, 255, 0.6);
+	background: var(--glass-bg);
 	padding: 0.7rem 0.8rem;
 }
 
@@ -990,8 +992,8 @@ onBeforeUnmount(() => {
 }
 
 .chip-flat {
-	background: #f1f5f9;
-	color: #94a3b8;
+	background: var(--color-surface-3);
+	color: var(--color-ink-4);
 }
 
 .status-dot {
@@ -1045,4 +1047,6 @@ onBeforeUnmount(() => {
 		transition: none;
 	}
 }
+
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 </style>

@@ -175,12 +175,12 @@ onMounted(() => {
 		<!-- Loading -->
 		<div v-if="loading" class="card p-8 text-center">
 			<div class="spinner mx-auto mb-3"></div>
-			<p class="text-sm text-gray-500">加载中...</p>
+			<p class="text-sm text-ink-3">加载中...</p>
 		</div>
 
 		<!-- Empty -->
 		<div v-else-if="notifications.length === 0" class="empty-state card">
-			<Icon name="bell" size="xl" class="empty-state-icon text-gray-300" />
+			<Icon name="bell" size="xl" class="empty-state-icon text-ink-weak" />
 			<p class="empty-state-title">暂无通知</p>
 			<p class="empty-state-description">您的通知消息将显示在这里</p>
 		</div>
@@ -204,12 +204,12 @@ onMounted(() => {
 
 							<div class="flex-1 min-w-0">
 								<div class="flex items-center gap-2 mb-1">
-									<span class="text-sm font-medium" :class="n.is_read ? 'text-gray-600' : 'text-gray-900'">{{ n.title }}</span>
+									<span class="text-sm font-medium" :class="n.is_read ? 'text-ink-2' : 'text-ink'">{{ n.title }}</span>
 									<span v-if="n.type" class="badge" :class="typeBadgeClass[n.type] || 'badge-gray'">
 										{{ typeLabel[n.type] || n.type }}
 									</span>
 								</div>
-								<div class="text-sm text-gray-600 notification-content" v-html="sanitizeHtml(n.content)"></div>
+								<div class="text-sm text-ink-2 notification-content" v-html="sanitizeHtml(n.content)"></div>
 							</div>
 						</div>
 
@@ -220,12 +220,12 @@ onMounted(() => {
 									<svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
 								</button>
 								<template v-else>
-									<span class="text-xs text-gray-400">删除？</span>
+									<span class="text-xs text-ink-3">删除？</span>
 									<button class="btn btn-danger btn-sm text-xs" @click.stop="deleteNotification(n)">确认</button>
 									<button class="btn btn-secondary btn-sm text-xs" @click.stop="confirmDeleteId = null">取消</button>
 								</template>
 							</template>
-							<span class="text-xs text-gray-400">
+							<span class="text-xs text-ink-3">
 								{{ n.created_at ? new Date(n.created_at).toLocaleString() : '' }}
 							</span>
 						</div>
@@ -245,14 +245,14 @@ onMounted(() => {
 	gap: 0.25rem;
 	padding: 0.25rem;
 	border-radius: 0.75rem;
-	background: #f3f4f6;
+	background: var(--color-surface-3);
 }
 .tab {
 	border-radius: 0.5rem;
 	padding: 0.5rem 1rem;
 	font-size: 0.875rem;
 	font-weight: 500;
-	color: #4b5563;
+	color: var(--color-ink-2);
 	transition: all 0.15s;
 	cursor: pointer;
 	border: none;
@@ -260,7 +260,7 @@ onMounted(() => {
 }
 .tab-active {
 	background: white;
-	color: #111827;
+	color: var(--color-ink);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .notification-content :deep(p) {
@@ -271,6 +271,6 @@ onMounted(() => {
 }
 .notification-content :deep(strong) {
 	font-weight: 600;
-	color: #111827;
+	color: var(--color-ink);
 }
 </style>

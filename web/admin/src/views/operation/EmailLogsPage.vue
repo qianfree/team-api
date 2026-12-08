@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch, h } from 'vue'
 import { Tag, Button } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 
 const activeTab = ref<'send-logs' | 'verify-codes'>('send-logs')
@@ -188,16 +190,18 @@ onMounted(() => {
 			<!-- 邮件发送记录 -->
 			<a-tab-pane key="send-logs" title="邮件发送记录">
 				<a-card :bordered="false" class="mb-4">
-					<a-space wrap>
+					<div class="filter-bar">
 						<a-select v-model="sendFilter.status" placeholder="状态" allow-clear style="width: 140px" @change="handleSendFilter">
 							<a-option value="sent">已发送</a-option>
 							<a-option value="failed">发送失败</a-option>
 						</a-select>
 						<a-input v-model="sendFilter.recipient" placeholder="收件人" allow-clear style="width: 220px" @keydown.enter="handleSendFilter" />
-						<a-range-picker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
-						<a-button type="primary" @click="handleSendFilter">搜索</a-button>
-						<a-button @click="handleSendReset">重置</a-button>
-					</a-space>
+						<ResponsiveRangePicker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
+						<div class="filter-actions">
+							<a-button type="primary" @click="handleSendFilter"><template #icon><IconSearch /></template>搜索</a-button>
+							<a-button @click="handleSendReset"><template #icon><IconRefresh /></template>重置</a-button>
+						</div>
+					</div>
 				</a-card>
 
 				<a-card :bordered="false">
@@ -231,23 +235,25 @@ onMounted(() => {
 			</a-tab-pane>
 
 			<!-- 验证码记录 -->
-			<a-tab-pane key="verify-codes" title="验证码记录">
-				<a-card :bordered="false" class="mb-4">
-					<a-space wrap>
-						<a-input v-model="codeFilter.email" placeholder="邮箱" allow-clear style="width: 220px" @keydown.enter="handleCodeFilter" />
-						<a-select v-model="codeFilter.purpose" placeholder="用途" allow-clear style="width: 140px" @change="handleCodeFilter">
-							<a-option value="register">注册</a-option>
-							<a-option value="reset_password">重置密码</a-option>
-							<a-option value="change_email">更换邮箱</a-option>
-						</a-select>
-						<a-select v-model="codeFilter.used" placeholder="是否已用" allow-clear style="width: 140px" @change="handleCodeFilter">
-							<a-option value="true">已使用</a-option>
-							<a-option value="false">未使用</a-option>
-						</a-select>
-						<a-button type="primary" @click="handleCodeFilter">搜索</a-button>
-						<a-button @click="handleCodeReset">重置</a-button>
-					</a-space>
-				</a-card>
+				<a-tab-pane key="verify-codes" title="验证码记录">
+					<a-card :bordered="false" class="mb-4">
+						<div class="filter-bar">
+							<a-input v-model="codeFilter.email" placeholder="邮箱" allow-clear style="width: 220px" @keydown.enter="handleCodeFilter" />
+							<a-select v-model="codeFilter.purpose" placeholder="用途" allow-clear style="width: 140px" @change="handleCodeFilter">
+								<a-option value="register">注册</a-option>
+								<a-option value="reset_password">重置密码</a-option>
+								<a-option value="change_email">更换邮箱</a-option>
+							</a-select>
+							<a-select v-model="codeFilter.used" placeholder="是否已用" allow-clear style="width: 140px" @change="handleCodeFilter">
+								<a-option value="true">已使用</a-option>
+								<a-option value="false">未使用</a-option>
+							</a-select>
+							<div class="filter-actions">
+								<a-button type="primary" @click="handleCodeFilter"><template #icon><IconSearch /></template>搜索</a-button>
+								<a-button @click="handleCodeReset"><template #icon><IconRefresh /></template>重置</a-button>
+							</div>
+						</div>
+					</a-card>
 
 				<a-card :bordered="false">
 					<ResponsiveTable
@@ -315,7 +321,7 @@ onMounted(() => {
 	padding-top: 16px;
 }
 .email-body {
-	background: var(--color-fill-2, #f7f8fa);
+	background: var(--color-fill-2, var(--color-fill-2));
 	padding: 12px;
 	border-radius: 6px;
 	font-size: 12px;

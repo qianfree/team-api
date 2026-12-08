@@ -305,50 +305,50 @@ const isFormMode = computed(() => {
 
 				<n-form-item label="可用模型">
 					<div class="w-full">
-						<p class="mb-2 text-xs text-gray-500">留空表示不限制。</p>
+						<p class="mb-2 text-xs text-ink-3">留空表示不限制。</p>
 						<div class="mb-2 flex items-center gap-2">
 							<div class="flex-1">
 								<n-input v-model:value="modelSearch" clearable placeholder="搜索模型...">
 									<template #prefix>
-										<Icon name="search" size="sm" class="text-gray-400" />
+										<Icon name="search" size="sm" class="text-ink-3" />
 									</template>
 								</n-input>
 							</div>
 							<n-button size="small" secondary @click="selectAllModels">全选</n-button>
 							<n-button size="small" secondary @click="clearAllModels">清空</n-button>
 						</div>
-						<div class="max-h-60 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-200">
+						<div class="max-h-60 overflow-y-auto divide-y divide-line rounded-xl border border-line">
 							<template v-for="(items, cat) in groupedFilteredModels" :key="cat">
-								<div class="sticky top-0 px-4 py-2 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+								<div class="sticky top-0 px-4 py-2 bg-surface-2 text-xs font-semibold text-ink-3 uppercase tracking-wider">
 									{{ categoryLabel[cat as string] || cat }}
-									<span class="text-gray-300">({{ items.length }})</span>
+									<span class="text-ink-weak">({{ items.length }})</span>
 								</div>
 								<label
 									v-for="m in items"
 									:key="m.id"
-									class="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-gray-50"
+									class="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-surface-2"
 								>
 									<input
 										type="checkbox"
 										:checked="selectedModelNames.includes(m.model_id)"
 										@change="toggleModelName(m.model_id)"
-										class="h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500/30"
+										class="h-4 w-4 rounded border-line-strong text-primary-500 focus:ring-primary-500/30"
 									/>
 									<div class="min-w-0 flex-1">
-										<p class="truncate text-sm font-medium text-gray-900">{{ m.model_name || m.model_id }}</p>
-										<p class="truncate font-mono text-xs text-gray-400">{{ m.model_id }}</p>
+										<p class="truncate text-sm font-medium text-ink">{{ m.model_name || m.model_id }}</p>
+										<p class="truncate font-mono text-xs text-ink-3">{{ m.model_id }}</p>
 									</div>
 									<span class="badge shrink-0" :class="categoryBadgeClass[m.category] || 'badge-gray'">
 										{{ categoryLabel[m.category] || m.category }}
 									</span>
 								</label>
 							</template>
-							<div v-if="filteredModels.length === 0" class="px-4 py-6 text-center text-sm text-gray-400">
+							<div v-if="filteredModels.length === 0" class="px-4 py-6 text-center text-sm text-ink-3">
 								没有匹配的模型
 							</div>
 						</div>
-						<p class="mt-1 text-xs text-gray-500">
-							已选择 <span class="font-medium text-gray-700">{{ selectedModelNames.length }}</span> 个模型
+						<p class="mt-1 text-xs text-ink-3">
+							已选择 <span class="font-medium text-ink-2">{{ selectedModelNames.length }}</span> 个模型
 							<template v-if="selectedModelNames.length === 0">（不限制）</template>
 						</p>
 					</div>
@@ -408,7 +408,7 @@ const isFormMode = computed(() => {
 					<Icon name="checkCircle" size="md" class="text-emerald-600" />
 				</div>
 				<div>
-					<p class="text-sm text-gray-500">请复制并妥善保存密钥，之后仍可在密钥列表中重新复制</p>
+					<p class="text-sm text-ink-3">请复制并妥善保存密钥，之后仍可在密钥列表中重新复制</p>
 				</div>
 			</div>
 			<div class="p-3 bg-gray-900 rounded-xl">

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, h } from 'vue'
 import { Tag, Message, Table, Spin, Empty } from '@arco-design/web-vue'
-import { IconInfoCircle } from '@arco-design/web-vue/es/icon'
+import { IconInfoCircle, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
 import request from '@/utils/request'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
@@ -162,7 +163,7 @@ const channelColumns: TableColumnData[] = [
 // 页头描述：追加当前筛选提示，避免「跨渠道」文案与实际筛选状态不符
 const pageDescription = computed(() => {
   const base =
-    '各模型跨渠道的成功率 / 延迟 / 吞吐 / 缓存命中（历史数据源自 bil_usage_daily 每日聚合，当天实时统计；延迟为总延迟/总请求数均值。Token 命中率对 OpenAI 原生渠道为保守值）'
+    '各模型跨渠道的成功率 / 延迟 / 吞吐 / 缓存命中（历史数据按日聚合，当天实时统计；延迟为总延迟/总请求数均值。Token 命中率对 OpenAI 原生渠道为保守值）'
   const parts: string[] = []
   if (filterChannelId.value) {
     const ch = channelOptions.value.find((c) => c.value === filterChannelId.value)
@@ -476,8 +477,8 @@ function renderChannelMatrix(record: any) {
                 </a-button>
               </a-space>
               <!-- 自定义时间范围 -->
-              <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
-              <a-button type="primary" :loading="loading" @click="fetchData">查询</a-button>
+              <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
+              <a-button class="time-range-query" type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
             </div>
           </div>
         </div>
@@ -493,7 +494,7 @@ function renderChannelMatrix(record: any) {
     <a-modal v-model:visible="showMetricsGuide" title="模型性能指标说明" :width="720" :footer="false">
       <div class="metrics-guide">
         <p class="guide-intro">
-          以下指标按所选时间区间逐模型聚合：历史数据（昨天及以前）源自 <code>bil_usage_daily</code> 每日聚合，
+          以下指标按所选时间区间逐模型聚合：历史数据（昨天及以前）按日聚合统计，
           当天数据来自 Redis 实时热桶（小时粒度）；选择渠道筛选后，当天数据改为从请求明细（<code>bil_usage_logs</code>）实时聚合。
           两段口径一致、合并计算。顶部概览卡为当前筛选范围的汇总。
         </p>
@@ -809,6 +810,11 @@ function renderChannelMatrix(record: any) {
   flex-wrap: wrap;
   flex: 1;
   min-width: 0;
+}
+
+/* 查询按钮：脱离快捷时间组靠右，与其余列表页搜索按钮位置统一 */
+.time-range-query {
+  margin-left: auto;
 }
 
 @media (max-width: 768px) {

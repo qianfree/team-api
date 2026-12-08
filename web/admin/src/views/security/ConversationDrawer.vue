@@ -220,7 +220,7 @@ function openRecord(id: number) {
 }
 .conv-meta {
 	font-size: 12px;
-	color: var(--color-text-3, #86909c);
+	color: var(--color-text-3, var(--ta-text-tertiary));
 }
 .conv-seg-line {
 	display: flex;
@@ -228,7 +228,7 @@ function openRecord(id: number) {
 	flex-wrap: wrap;
 	gap: 6px;
 	font-size: 12px;
-	color: var(--color-text-2, #4e5969);
+	color: var(--color-text-2, var(--ta-text-secondary));
 }
 .conv-seg-break {
 	color: var(--color-warning-6, #ff7d00);
@@ -242,7 +242,7 @@ function openRecord(id: number) {
 }
 .conv-summary summary {
 	cursor: pointer;
-	color: var(--color-text-2, #4e5969);
+	color: var(--color-text-2, var(--ta-text-secondary));
 	user-select: none;
 }
 .conv-flow {
@@ -262,13 +262,13 @@ function openRecord(id: number) {
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
-	background: var(--color-fill-2, #f7f8fa);
+	background: var(--color-fill-2, var(--color-fill-2));
 	border-radius: 6px;
 	padding: 8px 12px;
 	font-size: 12px;
 }
 .conv-system-text {
-	color: var(--color-text-2, #4e5969);
+	color: var(--color-text-2, var(--ta-text-secondary));
 	white-space: pre-wrap;
 	word-break: break-word;
 	max-height: 120px;
@@ -277,7 +277,7 @@ function openRecord(id: number) {
 .conv-role-tag {
 	flex-shrink: 0;
 	font-weight: 600;
-	color: var(--color-text-3, #86909c);
+	color: var(--color-text-3, var(--ta-text-tertiary));
 }
 /* 工具结果卡片：等宽字体展示返回内容，头部带归属调用 ID */
 .conv-row-tool {
@@ -289,7 +289,7 @@ function openRecord(id: number) {
 	border-left: 3px solid var(--color-primary-6, #165dff);
 	border-radius: 6px;
 	padding: 8px 12px;
-	background: var(--color-fill-1, #f2f3f5);
+	background: var(--color-fill-1, var(--color-fill-2));
 }
 .conv-tool-head {
 	display: flex;
@@ -304,7 +304,7 @@ function openRecord(id: number) {
 }
 .conv-tool-card .conv-pre {
 	max-height: 220px;
-	background: var(--color-fill-2, #f7f8fa);
+	background: var(--color-fill-2, var(--color-fill-2));
 }
 .conv-row {
 	display: flex;
@@ -324,11 +324,11 @@ function openRecord(id: number) {
 }
 .conv-bubble-user {
 	background: var(--color-primary-light-1, #e8f3ff);
-	color: var(--color-text-1, #1d2129);
+	color: var(--color-text-1, var(--ta-text-primary));
 }
 .conv-bubble-asst {
-	background: var(--color-fill-2, #f7f8fa);
-	color: var(--color-text-1, #1d2129);
+	background: var(--color-fill-2, var(--color-fill-2));
+	color: var(--color-text-1, var(--ta-text-primary));
 }
 .conv-text {
 	white-space: pre-wrap;
@@ -340,7 +340,7 @@ function openRecord(id: number) {
 }
 .conv-tools summary {
 	cursor: pointer;
-	color: var(--color-text-3, #86909c);
+	color: var(--color-text-3, var(--ta-text-tertiary));
 	user-select: none;
 }
 .conv-tool-item {
@@ -348,10 +348,10 @@ function openRecord(id: number) {
 }
 .conv-tool-name {
 	font-weight: 600;
-	color: var(--color-text-2, #4e5969);
+	color: var(--color-text-2, var(--ta-text-secondary));
 }
 .conv-pre {
-	background: var(--color-fill-1, #f2f3f5);
+	background: var(--color-fill-1, var(--color-fill-2));
 	padding: 6px;
 	border-radius: 4px;
 	font-size: 12px;

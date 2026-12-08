@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h } from 'vue'
+import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Tag, Button, Space, Popconfirm, Message, Tooltip,
 } from '@arco-design/web-vue'
 import {
-  IconPlus, IconUpload, IconDownload, IconSearch, IconRefresh,
+  IconPlus, IconUpload, IconDownload, IconSearch,
 } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import ModelPricingModal from '@/components/ModelPricingModal.vue'
 import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
 import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { vendorOptions, vendorLabelMap, vendorTagColor, filterVendorOption } from '@/constants/vendor'
@@ -40,20 +43,20 @@ const filterRecommended = ref<string | null>(null)
 const filterIsNew = ref<string | null>(null)
 
 const pricingStatusOptions = [
-  { label: '全部定价', value: '' },
+  { label: '全部', value: '' },
   { label: '已定价', value: 'priced' },
   { label: '未定价', value: 'unpriced' },
 ]
 
 // 广场展示位筛选（值为 'true'/'false' 字符串，与后端布尔筛选约定一致）
 const recommendedOptions = [
-  { label: '全部推荐位', value: '' },
+  { label: '全部', value: '' },
   { label: '在推荐位', value: 'true' },
   { label: '不在推荐位', value: 'false' },
 ]
 
 const isNewOptions = [
-  { label: '全部上新位', value: '' },
+  { label: '全部', value: '' },
   { label: '在上新位', value: 'true' },
   { label: '不在上新位', value: 'false' },
 ]
@@ -63,13 +66,13 @@ const pricingDrawerVisible = ref(false)
 const pricingDrawerModelId = ref<number | null>(null)
 const pricingDrawerModelIdStr = ref('')
 
-// 筛选下拉带「全部分类」项；表单分类单选用 categoryOptions.filter(o => o.value) 排除
-const categoryOptions = [{ label: '全部分类', value: '' }, ...modelCategoryOptions]
+// 筛选下拉带「全部」项；表单分类单选用 categoryOptions.filter(o => o.value) 排除
+const categoryOptions = [{ label: '全部', value: '' }, ...modelCategoryOptions]
 
-const vendorFilterOptions = [{ label: '全部厂商', value: '' }, ...vendorOptions]
+const vendorFilterOptions = [{ label: '全部', value: '' }, ...vendorOptions]
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
+  { label: '全部', value: '' },
   { label: '启用', value: 'active' },
   { label: '弃用', value: 'deprecated' },
   { label: '下线', value: 'offline' },
@@ -229,7 +232,7 @@ function channelSummary(row: any): string {
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '模型标识', dataIndex: 'model_id', width: 180, ellipsis: true },
-  { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true },
+  { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true, render({ record }) { return record.model_name || '-' } },
   {
     title: '分类',
     dataIndex: 'category',
@@ -388,6 +391,86 @@ function resetFilters() {
   filterIsNew.value = null
   filterSearch.value = ''
   handleFilter()
+}
+
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (filterCategory.value) {
+    const opt = categoryOptions.find(o => o.value === filterCategory.value)
+    chips.push({
+      key: 'category',
+      label: '分类',
+      value: opt?.label || filterCategory.value,
+      onRemove: () => { filterCategory.value = null; handleFilter() },
+    })
+  }
+  if (filterVendor.value) {
+    const opt = vendorFilterOptions.find(o => o.value === filterVendor.value)
+    chips.push({
+      key: 'vendor',
+      label: '厂商',
+      value: opt?.label || filterVendor.value,
+      onRemove: () => { filterVendor.value = null; handleFilter() },
+    })
+  }
+  if (filterStatus.value) {
+    const opt = statusOptions.find(o => o.value === filterStatus.value)
+    chips.push({
+      key: 'status',
+      label: '状态',
+      value: opt?.label || filterStatus.value,
+      onRemove: () => { filterStatus.value = null; handleFilter() },
+    })
+  }
+  if (filterPricingStatus.value) {
+    const opt = pricingStatusOptions.find(o => o.value === filterPricingStatus.value)
+    chips.push({
+      key: 'pricing',
+      label: '定价状态',
+      value: opt?.label || filterPricingStatus.value,
+      onRemove: () => { filterPricingStatus.value = null; handleFilter() },
+    })
+  }
+  if (filterRecommended.value) {
+    const opt = recommendedOptions.find(o => o.value === filterRecommended.value)
+    chips.push({
+      key: 'recommended',
+      label: '广场推荐位',
+      value: opt?.label || filterRecommended.value,
+      onRemove: () => { filterRecommended.value = null; handleFilter() },
+    })
+  }
+  if (filterIsNew.value) {
+    const opt = isNewOptions.find(o => o.value === filterIsNew.value)
+    chips.push({
+      key: 'is_new',
+      label: '广场上新位',
+      value: opt?.label || filterIsNew.value,
+      onRemove: () => { filterIsNew.value = null; handleFilter() },
+    })
+  }
+  return chips
+})
+
+// 浮层/移动端抽屉草稿：打开时快照，取消或点击外部时回滚
+function snapshotFilters() {
+  return {
+    category: filterCategory.value,
+    vendor: filterVendor.value,
+    status: filterStatus.value,
+    pricingStatus: filterPricingStatus.value,
+    recommended: filterRecommended.value,
+    isNew: filterIsNew.value,
+  }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  filterCategory.value = s.category
+  filterVendor.value = s.vendor
+  filterStatus.value = s.status
+  filterPricingStatus.value = s.pricingStatus
+  filterRecommended.value = s.recommended
+  filterIsNew.value = s.isNew
 }
 
 function openCreate() {
@@ -720,7 +803,7 @@ function resetImport() {
   <div class="page-table">
     <PageHeader title="模型管理" description="管理 AI 模型配置">
       <template #actions>
-        <AButton type="primary" @click="openCreate">
+        <AButton type="primary" data-tour="models-create" @click="openCreate">
           <template #icon><IconPlus /></template>
           新建模型
         </AButton>
@@ -740,81 +823,121 @@ function resetImport() {
     </PageHeader>
 
     <!-- Filters -->
-    <ACard :bordered="false" class="mb-3" :body-style="{ padding: '14px 16px' }">
-      <div class="flex flex-wrap items-center gap-2">
-        <AInput
-          v-model="filterSearch"
-          placeholder="搜索模型标识 / 显示名..."
-          allow-clear
-          class="!w-56"
-          @keydown.enter="handleFilter"
-          @clear="handleFilter"
-        >
-          <template #prefix>
-            <IconSearch class="text-[var(--color-text-3)]" />
-          </template>
-        </AInput>
-        <ASelect
-          v-model="filterCategory"
-          :options="categoryOptions"
-          placeholder="分类"
-          allow-clear
-          class="!w-32"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterVendor"
-          :options="vendorFilterOptions"
-          placeholder="厂商"
-          allow-clear
-          allow-search
-          :filter-option="filterVendorOption"
-          class="!w-36"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterStatus"
-          :options="statusOptions"
-          placeholder="状态"
-          allow-clear
-          class="!w-28"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterPricingStatus"
-          :options="pricingStatusOptions"
-          placeholder="定价状态"
-          allow-clear
-          class="!w-28"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterRecommended"
-          :options="recommendedOptions"
-          placeholder="广场推荐位"
-          allow-clear
-          class="!w-32"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterIsNew"
-          :options="isNewOptions"
-          placeholder="广场上新位"
-          allow-clear
-          class="!w-32"
-          @change="handleFilter"
-        />
-        <div class="ml-auto flex items-center gap-2">
-          <AButton type="primary" @click="handleFilter">
-            <template #icon><IconSearch /></template>
-            搜索
-          </AButton>
-          <AButton @click="resetFilters">
-            <template #icon><IconRefresh /></template>
-            重置
-          </AButton>
-        </div>
-      </div>
+    <ACard :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
+      <FilterBar
+        layout="grid"
+        storage-key="admin-models"
+        :chips="filterChips"
+        :has-active-filters="Boolean(filterSearch.trim())"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="handleFilter"
+        @reset="resetFilters"
+      >
+        <!-- 统一栅格：搜索/分类/厂商/状态为高频（primary），定价与广场展示位跟随其后补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem primary name="search">
+            <AInput
+              v-model="filterSearch"
+              placeholder="搜索模型标识 / 显示名"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <IconSearch class="text-[var(--color-text-3)]" />
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem primary name="category">
+            <ASelect
+              v-model="filterCategory"
+              :options="categoryOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterCategory }">分类</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="vendor">
+            <ASelect
+              v-model="filterVendor"
+              :options="vendorFilterOptions"
+              placeholder="全部"
+              allow-clear
+              allow-search
+              :filter-option="filterVendorOption"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterVendor }">厂商</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="status">
+            <ASelect
+              v-model="filterStatus"
+              :options="statusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="pricing">
+            <ASelect
+              v-model="filterPricingStatus"
+              :options="pricingStatusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPricingStatus }">定价</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="recommended">
+            <ASelect
+              v-model="filterRecommended"
+              :options="recommendedOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRecommended }">推荐位</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="is_new">
+            <ASelect
+              v-model="filterIsNew"
+              :options="isNewOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterIsNew }">上新位</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+        </template>
+      </FilterBar>
     </ACard>
 
     <!-- Table -->
@@ -1029,7 +1152,7 @@ function resetImport() {
         <!-- 弃用时展示：下线日期 / 替代模型 -->
         <div v-if="editingId && form.status === 'deprecated'" class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
           <AFormItem label="下线日期">
-            <ADatePicker v-model="form.sunset_date" style="width: 100%" placeholder="模型将在此日期自动下线" />
+            <ResponsiveDatePicker v-model="form.sunset_date" style="width: 100%" placeholder="模型将在此日期自动下线" />
           </AFormItem>
           <AFormItem label="替代模型">
             <AInput v-model="form.replacement_model" placeholder="推荐用户迁移到的模型名" />
@@ -1133,6 +1256,8 @@ function resetImport() {
 </template>
 
 <style scoped>
+/* 筛选区已由 FilterBar layout="grid" 统一栅格接管（列宽随容器自适应），
+   不再需要旧的弹性搜索框/下拉宽度样式 */
 .table-footer {
   display: flex;
   align-items: center;

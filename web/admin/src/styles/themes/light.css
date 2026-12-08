@@ -1,0 +1,167 @@
+/* ============================================================
+   亮色主题（默认主题）
+   作用域约定：亮色值挂在 :root 上，body 不带任何主题标记即为亮色
+   （见 stores/theme.ts 的 apply：亮色时会移除 data-theme）。
+   新增主题三步：
+     1. 复制本文件（或 dark.css）为 themes/<name>.css，
+        作用域改为 body[data-theme='<name>'] 并调整取值；
+     2. 在 styles/main.css 末尾追加 @import（必须在 arco.css 之后）；
+     3. 在 stores/theme.ts 与切换 UI（AdminLayout 主题下拉）注册选项。
+   ============================================================ */
+
+/* ===== Design System CSS Variables ===== */
+:root {
+  /* Primary — Teal */
+  --ta-primary: #0d9488;
+  --ta-primary-hover: #0f766e;
+  --ta-primary-light: #f0fdfa;
+  --ta-primary-gradient: linear-gradient(135deg, #14b8a6, #0d9488);
+  --ta-primary-glow: 0 0 20px rgba(13, 148, 136, 0.2);
+
+  /* Semantic */
+  --ta-success: #10b981;
+  --ta-warning: #f59e0b;
+  --ta-danger: #ef4444;
+  --ta-info: #06b6d4;
+
+  /* Text — Light mode */
+  --ta-text-primary: #1e293b;
+  --ta-text-secondary: #475569;
+  --ta-text-tertiary: #94a3b8;
+  --ta-text-weakest: #cbd5e1;
+
+  /* Background — Light mode */
+  --ta-bg-page: #f8fafc;
+  --ta-bg-card: #ffffff;
+  --ta-bg-secondary: #f1f5f9;
+  --ta-bg-glass: rgba(255, 255, 255, 0.8);
+
+  /* Border */
+  --ta-border: #e2e8f0;
+  --ta-border-light: #f1f5f9;
+
+  /* Sidebar（方案 B：浅色主题下也用深色导航，与浅色内容区强对比；
+     深色主题再压暗一档，见 dark.css） */
+  --ta-sidebar-bg: #0f172a;
+  --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-text: rgba(255, 255, 255, 0.72);
+  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.36);
+  --ta-sidebar-icon: rgba(255, 255, 255, 0.42);
+  --ta-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-hover-text: #ffffff;
+  --ta-sidebar-active-bg: rgba(20, 184, 166, 0.16);
+  --ta-sidebar-active-text: #5eead4;
+  --ta-sidebar-logo-text: #f1f5f9;
+  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.14);
+  --ta-sidebar-chip-text: #5eead4;
+  --ta-sidebar-badge-bg: rgba(255, 255, 255, 0.12);
+  --ta-sidebar-badge-text: rgba(255, 255, 255, 0.82);
+
+  /* Radius */
+  --ta-radius: 10px;
+  --ta-radius-lg: 14px;
+  --ta-radius-xl: 20px;
+
+  /* Shadow */
+  --ta-shadow-default: 0 1px 2px rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.04);
+  --ta-shadow-hover: 0 8px 24px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.03);
+  --ta-shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+  --ta-shadow-button: 0 4px 12px rgba(13,148,136,0.3);
+  --ta-shadow-button-hover: 0 6px 16px rgba(13,148,136,0.4);
+
+  /* Transition */
+  --ta-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ta-duration-fast: 0.15s;
+  --ta-duration-normal: 0.2s;
+  --ta-duration-slow: 0.25s;
+
+  /* Glass */
+  --ta-glass-blur: 16px;
+
+  /* Selection */
+  --ta-selection-bg: rgba(13, 148, 136, 0.15);
+  --ta-selection-text: #042f2e;
+}
+
+/* ===== Arco Design Token Override — Light ===== */
+/* ⚠️ 只能挂在 :root 上，绝不要给 body 加 arco-theme-light 之类的 class：
+   Arco 把亮色 token 定义在裸 body 选择器上，body 自身的定义对内部所有元素
+   优先于从 html（:root）继承的值 —— 所以此处的亮色覆盖对组件实际不生效
+   （保留仅为声明设计意图），亮色组件渲染走 Arco 原生值（卡片纯白等）。
+   暗色则不同：暗色块与 Arco 同特异性(body 级)且写在 arco.css 之后，覆盖真实生效。
+   历史教训：曾给 body 挂 arco-theme-light 激活本块，--color-bg-2:#f8fafc 生效后
+   卡片失去纯白背景，视觉上与页面同灰。 */
+:root {
+  --color-primary-1: #f0fdfa;
+  --color-primary-2: #99f6e4;
+  --color-primary-3: #5eead4;
+  --color-primary-4: #2dd4bf;
+  --color-primary-5: #14b8a6;
+  --color-primary-6: #0d9488;
+  --color-primary-7: #0f766e;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #f8fafc;
+  --color-bg-3: #f1f5f9;
+  --color-bg-4: #f1f5f9;
+  --color-bg-5: #e2e8f0;
+  --color-text-1: #1e293b;
+  --color-text-2: #475569;
+  --color-text-3: #94a3b8;
+  --color-text-4: #cbd5e1;
+  --color-border: #e2e8f0;
+  --color-border-2: #f1f5f9;
+  --color-fill-2: #f1f5f9;
+  --color-fill-3: #e2e8f0;
+  --color-success-light-1: #ecfdf5;
+  --color-success-light-2: #d1fae5;
+  --color-warning-light-1: #fffbeb;
+  --color-warning-light-2: #fef3c7;
+  --color-danger-light-1: #fef2f2;
+  --color-danger-light-2: #fee2e2;
+  --border-radius-medium: var(--ta-radius);
+  --border-radius-small: 6px;
+}
+
+/* ── 代码高亮 token（highlight.js，插件生成工作台与 AI 助手代码卡共用）──
+   只定义颜色，不设背景（容器自带底色）；暗色覆盖见 dark.css */
+.hljs-comment,
+.hljs-quote {
+  color: #6a737d;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag {
+  color: #cf222e;
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string {
+  color: #0a3069;
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-attr,
+.hljs-property,
+.hljs-selector-attr {
+  color: #0550ae;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.function_ {
+  color: #8250df;
+}
+.hljs-built_in,
+.hljs-variable.language_ {
+  color: #b35900;
+}
+.hljs-params,
+.hljs-variable,
+.hljs-type {
+  color: inherit;
+}
+.hljs-meta,
+.hljs-punctuation {
+  color: #57606a;
+}

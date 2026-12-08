@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Modal, Tag } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh, IconDelete } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
 const loading = ref(false)
@@ -166,7 +169,7 @@ const columns: TableColumnData[] = [
 		width: 160,
 		render: ({ record }: any) => {
 			if (!record.created_at) return '-'
-			return new Date(record.created_at).toLocaleString('zh-CN')
+			return formatDateTime(record.created_at)
 		},
 	},
 ]
@@ -255,13 +258,14 @@ onMounted(() => {
 		<PageHeader title="过滤拦截日志" description="查看内容过滤拦截记录，分析敏感词触发趋势">
 			<template #actions>
 				<a-button v-if="hasPermission('audit:clear')" status="danger" @click="clearLogs">
+					<template #icon><IconDelete /></template>
 					清空日志
 				</a-button>
 			</template>
 		</PageHeader>
 
 		<a-card :bordered="false" class="mb-4">
-			<a-space wrap>
+			<div class="filter-bar">
 				<a-select v-model="filterMode" placeholder="过滤模式" allow-clear style="width: 130px">
 					<a-option value="log">仅记录</a-option>
 					<a-option value="replace">替换</a-option>
@@ -284,11 +288,13 @@ onMounted(() => {
 					@dropdown-scroll-reach-edge="handleTenantScrollReachEdge"
 					@popup-visible-change="(visible: boolean) => { if (visible) openTenantDropdown() }"
 				/>
-					<a-range-picker v-model="filterDateRange" style="width: 260px" />
+					<ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
 				<a-input v-model="filterKeyword" placeholder="搜索敏感词/路径" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
-				<a-button type="primary" @click="handleSearch">搜索</a-button>
-				<a-button @click="handleReset">重置</a-button>
-			</a-space>
+				<div class="filter-actions">
+					<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
+					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
+				</div>
+			</div>
 		</a-card>
 
 		<a-card :bordered="false">

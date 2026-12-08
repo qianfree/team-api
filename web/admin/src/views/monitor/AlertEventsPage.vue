@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, h } from 'vue'
 import { Message, Modal, Tag, Button, Space } from '@arco-design/web-vue'
+import { IconSearch, IconDelete } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
 const loading = ref(false)
@@ -72,7 +74,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
-      return new Date(record.created_at).toLocaleString('zh-CN')
+      return formatDateTime(record.created_at)
     },
   },
   {
@@ -180,13 +182,14 @@ onUnmounted(() => {
     <PageHeader title="告警记录" description="查看和管理告警事件">
       <template #actions>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearEvents">
+          <template #icon><IconDelete /></template>
           清空记录
         </a-button>
       </template>
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
-      <a-space>
+      <div class="filter-bar">
         <a-select v-model="filterStatus" placeholder="状态" allow-clear style="width: 120px">
           <a-option value="firing">触发中</a-option>
           <a-option value="acknowledged">已确认</a-option>
@@ -197,8 +200,10 @@ onUnmounted(() => {
           <a-option value="warning">警告</a-option>
           <a-option value="critical">严重</a-option>
         </a-select>
-        <a-button @click="fetchData">搜索</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+        </div>
+      </div>
     </a-card>
 
     <a-card :bordered="false">

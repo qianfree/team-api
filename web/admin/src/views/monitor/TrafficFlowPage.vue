@@ -6,11 +6,16 @@ import { SankeyChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
+import { useChartTheme } from '@/utils/chartTheme'
 
 // 桑基图无需 GridComponent（无笛卡尔坐标轴）
 use([CanvasRenderer, SankeyChart, TooltipComponent])
+
+// 图表底板配色（tooltip/label）按明暗主题切换
+const chartTheme = useChartTheme()
 
 const loading = ref(false)
 const metric = ref<'cost' | 'tokens' | 'requests'>('cost')
@@ -117,10 +122,10 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（数据源自 bil_usage_daily，每日聚合）">
+    <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（按日聚合统计）">
       <template #actions>
         <a-space>
-          <a-range-picker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />
+          <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />
           <a-radio-group v-model="metric" type="button" @change="fetchFlow">
             <a-radio value="cost">成本</a-radio>
             <a-radio value="tokens">Token</a-radio>
@@ -139,7 +144,7 @@ onMounted(() => {
             <a-tag v-if="dateRange && dateRange.length === 2" size="small">{{ dateRange[0] }} ~ {{ dateRange[1] }}</a-tag>
           </div>
         </template>
-        <v-chart v-if="nodes.length > 0" :option="sankeyOption" style="height: 560px" autoresize />
+        <v-chart v-if="nodes.length > 0" :option="sankeyOption" :theme="chartTheme" style="height: 560px" autoresize />
         <a-empty v-else description="所选区间暂无用量数据" style="padding: 120px 0" />
       </a-card>
     </a-spin>

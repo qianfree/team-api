@@ -52,7 +52,7 @@ async function fetchTemplates() {
     if (channelFilter.value) params.channel = channelFilter.value
     const res = await request.get('/admin/notification/templates', { params })
     const data = res.data?.data
-    templates.value = data?.data || []
+    templates.value = data?.list || data?.data || []
     pagination.total = data?.total || 0
   } catch {
     // error auto-displayed by Axios interceptor

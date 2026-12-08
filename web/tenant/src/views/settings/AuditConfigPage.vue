@@ -56,7 +56,7 @@ onMounted(() => {
 
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-gray-900">审计级别</h2>
+				<h2 class="text-lg font-semibold text-ink">审计级别</h2>
 			</div>
 			<div class="card-body space-y-4">
 				<!-- Level selector -->
@@ -70,22 +70,22 @@ onMounted(() => {
 							:class="[
 								auditLevel === opt.value
 									? 'border-primary-500 bg-primary-50'
-									: 'border-gray-200 hover:border-gray-300',
+									: 'border-line hover:border-line-strong',
 							]"
 							@click="auditLevel = opt.value"
 						>
 							<div class="flex items-center gap-2">
 								<div
 									class="h-4 w-4 rounded-full border-2 flex items-center justify-center"
-									:class="auditLevel === opt.value ? 'border-primary-500' : 'border-gray-300'"
+									:class="auditLevel === opt.value ? 'border-primary-500' : 'border-line-strong'"
 								>
 									<div v-if="auditLevel === opt.value" class="h-2 w-2 rounded-full bg-primary-500"></div>
 								</div>
-								<span class="text-sm font-medium" :class="auditLevel === opt.value ? 'text-primary-700' : 'text-gray-700'">
+								<span class="text-sm font-medium" :class="auditLevel === opt.value ? 'text-primary-700' : 'text-ink-2'">
 									{{ opt.label }}
 								</span>
 							</div>
-							<p class="text-xs text-gray-500 mt-1 ml-6">{{ opt.desc }}</p>
+							<p class="text-xs text-ink-3 mt-1 ml-6">{{ opt.desc }}</p>
 						</div>
 					</div>
 				</div>

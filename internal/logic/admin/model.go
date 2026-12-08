@@ -115,7 +115,8 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 		query = query.Where("status", req.Status)
 	}
 	if req.Search != "" {
-		query = query.Where("model_id LIKE ? OR model_name LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		// ILIKE：模型名称搜索不区分大小写
+		query = query.Where("model_id ILIKE ? OR model_name ILIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
 	}
 	// 广场展示位筛选（"true"/"false"，空=不过滤；布尔字符串约定与告警规则 Enabled 筛选一致）
 	if req.IsRecommended == "true" || req.IsRecommended == "false" {

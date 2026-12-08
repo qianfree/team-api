@@ -1,17 +1,33 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch, DatePicker } from '@arco-design/web-vue'
+import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
-import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
+import { useChartTheme } from '@/utils/chartTheme'
+import { useThemeStore } from '@/stores/theme'
 
 const route = useRoute()
 const router = useRouter()
+const themeStore = useThemeStore()
+// ECharts 主题名（ta-light / ta-dark），明暗切换时需销毁实例按新主题重建
+const chartTheme = useChartTheme()
+
+// 明暗主题切换：ECharts 实例的主题只能在 init 时指定，销毁后按新主题重建再重绘
+watch(() => themeStore.isDark, () => {
+  if (trendChart) {
+    trendChart.dispose()
+    trendChart = null
+    nextTick(renderTrendChart)
+  }
+})
 
 const channelId = route.params.id as string
 
@@ -93,6 +109,24 @@ watch(() => editForm.type, (t) => {
   else loadPluginOptions()
 })
 
+// === 编辑弹窗供应商分类胶囊（与创建渠道表单一致）：按分类过滤类型下拉 ===
+const editProviderCategory = ref('basic')
+// 当前分类下的类型选项；未知/已下线编号补一个显示项，避免回显成裸数字
+const editTypeOptions = computed(() => {
+  const opts = filterTypeOptionsByCategory(editProviderCategory.value)
+  if (!opts.some(o => o.value === editForm.type)) {
+    return [...opts, providerTypeOptions.find(o => o.value === editForm.type) ?? { label: `Unknown (${editForm.type})`, value: editForm.type }]
+  }
+  return opts
+})
+// 切换分类：已知类型不在分类内时回落到首个选项（插件单选项分类即自动选中）；
+// 未知类型保持不动，避免仅切胶囊就被动改写渠道类型
+watch(editProviderCategory, () => {
+  if (!categoryOfType(editForm.type)) return
+  const opts = filterTypeOptionsByCategory(editProviderCategory.value)
+  if (!opts.some(o => o.value === editForm.type)) editForm.type = opts[0].value
+})
+
 function openEditModal() {
   if (!detail.value) return
   Object.assign(editForm, {
@@ -112,6 +146,8 @@ function openEditModal() {
     web_search_to_google_search: detail.value.web_search_to_google_search || false,
     plugin_key: detail.value.plugin_key || '',
   })
+  // 按当前类型定位分类胶囊（未知类型落到「模型厂商」）
+  editProviderCategory.value = categoryOfType(editForm.type) ?? 'builtin'
   if (detail.value.type === 43) loadPluginOptions()
   showEditModal.value = true
 }
@@ -867,7 +903,7 @@ function renderTrendChart() {
   const el = document.getElementById('health-trend-chart')
   if (!el) return
   if (!trendChart) {
-    trendChart = echarts.init(el)
+    trendChart = echarts.init(el, chartTheme.value)
   }
   if (trendData.value.length === 0) {
     trendChart.clear()
@@ -1487,7 +1523,7 @@ function formatHeaders(headers: Record<string, string>): string {
                 <ADescriptionsItem label="权重">{{ detail.weight }}</ADescriptionsItem>
                 <ADescriptionsItem label="最大并发">
                   <span v-if="detail.max_concurrency > 0">{{ detail.max_concurrency }}</span>
-                  <span v-else style="color: #94a3b8">自动</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">自动</span>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="调度层级">
                   <ATag :color="tierTagColor[detail.tier] || 'gray'" size="small">{{ tierLabel[detail.tier] || detail.tier || '-' }}</ATag>
@@ -1500,7 +1536,7 @@ function formatHeaders(headers: Record<string, string>): string {
                   <span v-if="detail.health_score != null" :style="{ color: healthColor(detail.health_score), fontWeight: 600 }">
                     {{ detail.health_score.toFixed(0) }}
                   </span>
-                  <span v-else style="color: #94a3b8">N/A</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">N/A</span>
                   <!-- 渠道分是各模型均值，单个模型全挂会被摊薄；最差项低于健康档时点名 -->
                   <span
                     v-if="detail.status === 'active' && detail.worst_model && detail.worst_model_score != null && detail.worst_model_score < 80"
@@ -1519,7 +1555,7 @@ function formatHeaders(headers: Record<string, string>): string {
                       {{ detail.breaker_models }} 个模型受影响
                     </span>
                   </template>
-                  <span v-else style="color: #94a3b8">—</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">—</span>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="代理">
                   <ATag v-if="detail.use_proxy" color="arcoblue" size="small">已启用</ATag>
@@ -1755,20 +1791,20 @@ function formatHeaders(headers: Record<string, string>): string {
               </template>
 
               <!-- 查询过滤 -->
-              <div class="flex items-center flex-wrap mb-3" style="gap: 8px;">
+              <div class="filter-bar mb-3">
                 <Input v-model="debugFilter.request_id" placeholder="Request ID" size="small" style="width: 200px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <Input v-model="debugFilter.model_name" placeholder="模型名" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
-                <DatePicker
-                  :model-value="debugFilter.dateRange"
-                  range
+                <ResponsiveRangePicker
+                  v-model="debugFilter.dateRange"
                   size="small"
                   style="width: 240px"
                   format="YYYY-MM-DD"
-                  @change="(val: any) => { debugFilter.dateRange = val }"
                 />
                 <ASelect v-model="debugFilter.only_error" :options="[{ label: '全部记录', value: false }, { label: '仅错误', value: true }]" size="small" style="width: 110px" @change="handleDebugFilter" />
-                <AButton type="primary" size="small" @click="handleDebugFilter">搜索</AButton>
-                <AButton size="small" @click="resetDebugFilter">重置</AButton>
+                <div class="filter-actions">
+                  <AButton type="primary" size="small" @click="handleDebugFilter"><template #icon><IconSearch /></template>搜索</AButton>
+                  <AButton size="small" @click="resetDebugFilter">重置</AButton>
+                </div>
               </div>
 
               <!-- 日志表格 -->
@@ -1797,6 +1833,13 @@ function formatHeaders(headers: Record<string, string>): string {
     <!-- Edit Channel Modal -->
     <AModal v-model:visible="showEditModal" title="编辑渠道" :width="920" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
       <AForm :model="editForm" :rules="editFormRules" :auto-label-width="true" layout="vertical">
+        <!-- 供应商分类胶囊：过滤下方类型下拉（与创建渠道表单一致） -->
+        <div class="provider-capsules">
+          <span class="provider-capsules__label">分类</span>
+          <ARadioGroup v-model="editProviderCategory" type="button" size="small">
+            <Radio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</Radio>
+          </ARadioGroup>
+        </div>
         <!-- 基础信息 -->
         <div class="form-group-title">基础信息</div>
         <ARow :gutter="16">
@@ -1804,7 +1847,7 @@ function formatHeaders(headers: Record<string, string>): string {
             <AFormItem label="供应商类型" required>
               <ASelect
                 v-model="editForm.type"
-                :options="providerTypeOptions"
+                :options="editTypeOptions"
                 placeholder="搜索或选择供应商"
                 allow-search
                 :filter-option="filterProviderOption"
@@ -2145,6 +2188,21 @@ function formatHeaders(headers: Record<string, string>): string {
   padding-left: 8px;
   border-left: 3px solid #165dff;
   line-height: 1.2;
+}
+/* 供应商分类胶囊条：置于表单顶部，视觉上与表单分组标题对齐（与创建渠道弹窗一致） */
+.provider-capsules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.provider-capsules__label {
+  font-size: 12px;
+  color: var(--color-text-3);
 }
 
 /* === 添加模型能力弹窗 === */

@@ -191,6 +191,12 @@ const adminRoutes: RouteRecordRaw[] = [
         meta: { title: '成员列表', perm: 'member:view' },
       },
       {
+        path: 'members/:id',
+        name: 'AdminMemberDetail',
+        component: () => import('@/views/tenant/MemberDetailPage.vue'),
+        meta: { title: '成员详情', perm: 'member:view' },
+      },
+      {
         path: 'audit',
         name: 'AdminAudit',
         component: () => import('@/views/security/AuditPage.vue'),

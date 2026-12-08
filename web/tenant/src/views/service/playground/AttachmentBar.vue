@@ -85,7 +85,7 @@ defineExpose({ pick })
 		<div
 			v-for="att in attachments"
 			:key="att.id"
-			class="group relative flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 py-0.5 pl-0.5 pr-6 transition-colors duration-150 hover:border-primary-300 hover:bg-primary-50/40"
+			class="group relative flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 py-0.5 pl-0.5 pr-6 transition-colors duration-150 hover:border-primary-300 hover:bg-primary-50/40"
 		>
 			<button
 				class="flex items-center gap-1.5 cursor-pointer"
@@ -98,16 +98,16 @@ defineExpose({ pick })
 					class="h-6 w-6 rounded object-cover"
 					alt=""
 				/>
-				<span v-else class="flex h-6 w-6 items-center justify-center rounded bg-white text-gray-500">
+				<span v-else class="flex h-6 w-6 items-center justify-center rounded bg-surface text-ink-3">
 					<Icon :name="att.kind === 'audio' ? 'musicalNote' : 'film'" size="xs" />
 				</span>
 				<span class="flex items-baseline gap-1 leading-none">
-					<span class="text-xs font-medium text-gray-700">{{ att.name }}</span>
-					<span class="text-[10px] text-gray-400">{{ formatBytes(att.bytes) }}</span>
+					<span class="text-xs font-medium text-ink-2">{{ att.name }}</span>
+					<span class="text-[10px] text-ink-3">{{ formatBytes(att.bytes) }}</span>
 				</span>
 			</button>
 			<button
-				class="absolute right-0.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-300 transition-colors duration-150 hover:bg-white hover:text-red-500"
+				class="absolute right-0.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-weak transition-colors duration-150 hover:bg-surface hover:text-red-500"
 				title="移除"
 				aria-label="移除附件"
 				@click="emit('remove', att.id)"
@@ -130,7 +130,7 @@ defineExpose({ pick })
 	<div
 		v-else
 		class="rounded-xl border border-dashed px-3 py-2 transition-colors duration-150"
-		:class="dragging ? 'border-primary-400 bg-primary-50/60' : 'border-gray-200 bg-gray-50/60'"
+		:class="dragging ? 'border-primary-400 bg-primary-50/60' : 'border-line bg-surface-2/60'"
 		@dragover.prevent="onDragOver"
 		@dragleave="dragging = false"
 		@drop.prevent="onDrop"
@@ -140,7 +140,7 @@ defineExpose({ pick })
 			<div
 				v-for="att in attachments"
 				:key="att.id"
-				class="group relative flex items-center gap-2 rounded-lg border border-gray-200 bg-white py-1 pl-1 pr-7 transition-colors duration-150 hover:border-primary-300"
+				class="group relative flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pl-1 pr-7 transition-colors duration-150 hover:border-primary-300"
 			>
 				<button
 					class="flex items-center gap-2 cursor-pointer"
@@ -153,16 +153,16 @@ defineExpose({ pick })
 						class="h-8 w-8 rounded object-cover"
 						alt=""
 					/>
-					<span v-else class="flex h-8 w-8 items-center justify-center rounded bg-gray-100 text-gray-500">
+					<span v-else class="flex h-8 w-8 items-center justify-center rounded bg-surface-3 text-ink-3">
 						<Icon :name="att.kind === 'audio' ? 'musicalNote' : 'film'" size="sm" />
 					</span>
 					<span class="flex flex-col items-start leading-tight">
-						<span class="text-xs font-medium text-gray-700">{{ att.name }}</span>
-						<span class="text-[11px] text-gray-400">{{ formatBytes(att.bytes) }}</span>
+						<span class="text-xs font-medium text-ink-2">{{ att.name }}</span>
+						<span class="text-[11px] text-ink-3">{{ formatBytes(att.bytes) }}</span>
 					</span>
 				</button>
 				<button
-					class="absolute right-1 top-1 rounded p-0.5 text-gray-300 transition-colors duration-150 hover:bg-gray-100 hover:text-red-500"
+					class="absolute right-1 top-1 rounded p-0.5 text-ink-weak transition-colors duration-150 hover:bg-surface-3 hover:text-red-500"
 					title="移除"
 					aria-label="移除附件"
 					@click="emit('remove', att.id)"
@@ -183,7 +183,7 @@ defineExpose({ pick })
 			</button>
 
 			<span v-if="disabled && disabledReason" class="text-xs text-amber-600">{{ disabledReason }}</span>
-			<span v-else-if="!attachments.length" class="text-xs text-gray-400">
+			<span v-else-if="!attachments.length" class="text-xs text-ink-3">
 				可拖拽文件到此处，或在输入框直接粘贴图片
 			</span>
 		</div>

@@ -9,12 +9,23 @@ import (
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
-// deriveFileCategory 由存储路径与 MIME 类型推导文件分类：export / image / other。
-func deriveFileCategory(storagePath, mimeType string) string {
+// imageFileSQLCond 匹配图片文件：MIME 为 image/*，或存量记录 MIME 缺失/为 application/octet-stream 但文件名扩展名为常见图片格式。
+// 所有列均使用 COALESCE，保证在 PostgreSQL 中恒为 TRUE/FALSE（不会产生 NULL 导致 NOT 漏行）。
+const imageFileSQLCond = "(COALESCE(mime_type,'') LIKE 'image/%' OR (" +
+	"COALESCE(mime_type,'') IN ('', 'application/octet-stream') AND (" +
+	"COALESCE(LOWER(original_name),'') LIKE '%.png' OR COALESCE(LOWER(original_name),'') LIKE '%.jpg' OR " +
+	"COALESCE(LOWER(original_name),'') LIKE '%.jpeg' OR COALESCE(LOWER(original_name),'') LIKE '%.gif' OR " +
+	"COALESCE(LOWER(original_name),'') LIKE '%.webp' OR COALESCE(LOWER(original_name),'') LIKE '%.bmp' OR " +
+	"COALESCE(LOWER(original_name),'') LIKE '%.svg' OR COALESCE(LOWER(original_name),'') LIKE '%.ico' OR " +
+	"COALESCE(LOWER(original_name),'') LIKE '%.avif' OR COALESCE(LOWER(original_name),'') LIKE '%.heic' OR " +
+	"COALESCE(LOWER(original_name),'') LIKE '%.heif')))"
+
+// deriveFileCategory 由存储路径、原始文件名与 MIME 类型推导文件分类：export / image / other。
+func deriveFileCategory(storagePath, originalName, mimeType string) string {
 	if strings.HasPrefix(storagePath, "exports/") {
 		return "export"
 	}
-	if strings.HasPrefix(mimeType, "image/") {
+	if strings.HasPrefix(common.NormalizeContentType(mimeType, originalName), "image/") {
 		return "image"
 	}
 	return "other"
@@ -52,9 +63,9 @@ func (s *sAdmin) FileList(ctx context.Context, req *v1.FileListReq) (*v1.FileLis
 	case "export":
 		query = query.Where("storage_path LIKE ?", "exports/%")
 	case "image":
-		query = query.Where("mime_type LIKE ?", "image/%").Where("storage_path NOT LIKE ?", "exports/%")
+		query = query.Where(imageFileSQLCond).Where("storage_path NOT LIKE ?", "exports/%")
 	case "other":
-		query = query.Where("COALESCE(mime_type,'') NOT LIKE ?", "image/%").Where("storage_path NOT LIKE ?", "exports/%")
+		query = query.Where("NOT "+imageFileSQLCond).Where("storage_path NOT LIKE ?", "exports/%")
 	}
 	if req.Keyword != "" {
 		kw := "%" + strings.TrimSpace(req.Keyword) + "%"
@@ -76,7 +87,8 @@ func (s *sAdmin) FileList(ctx context.Context, req *v1.FileListReq) (*v1.FileLis
 		return nil, err
 	}
 	for _, r := range rows {
-		r.Category = deriveFileCategory(r.StoragePath, r.MimeType)
+		r.MimeType = common.NormalizeContentType(r.MimeType, r.OriginalName)
+		r.Category = deriveFileCategory(r.StoragePath, r.OriginalName, r.MimeType)
 	}
 
 	return &v1.FileListRes{List: rows, Total: total, Page: page, PageSize: pageSize}, nil
@@ -144,9 +156,9 @@ func (s *sAdmin) fileCategoryStat(ctx context.Context, category string) (int64, 
 	case "export":
 		m = m.Where("storage_path LIKE ?", "exports/%")
 	case "image":
-		m = m.Where("mime_type LIKE ?", "image/%").Where("storage_path NOT LIKE ?", "exports/%")
+		m = m.Where(imageFileSQLCond).Where("storage_path NOT LIKE ?", "exports/%")
 	default: // other
-		m = m.Where("COALESCE(mime_type,'') NOT LIKE ?", "image/%").Where("storage_path NOT LIKE ?", "exports/%")
+		m = m.Where("NOT "+imageFileSQLCond).Where("storage_path NOT LIKE ?", "exports/%")
 	}
 	var r struct {
 		Count int64 `json:"count"`

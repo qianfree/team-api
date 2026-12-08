@@ -168,7 +168,7 @@ const categoryBadgeStyle: Record<string, string> = {
 	image: 'background:rgba(245,158,11,0.1);color:#d97706',
 	audio: 'background:rgba(16,185,129,0.1);color:#059669',
 	video: 'background:rgba(244,63,94,0.1);color:#e11d48',
-	rerank: 'background:rgba(107,114,128,0.1);color:#4b5563',
+	rerank: 'background:rgba(107,114,128,0.1);color:var(--color-ink-2)',
 }
 
 const filteredModels = computed(() => {
@@ -292,16 +292,28 @@ onMounted(fetchModels)
 
 <template>
 	<div>
-		<div class="page-header">
-			<h1 class="page-title">可用模型</h1>
-			<p class="page-description">
-				查看当前组织可使用的 AI 模型及其配置信息。如果需要体验模型，请前往
-				<a
-					class="font-medium text-primary-600 hover:text-primary-700 underline underline-offset-2 transition-colors cursor-pointer"
-					@click="goToPlayground"
-				>在线体验</a>
-				功能
-			</p>
+		<div class="page-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+			<div class="min-w-0">
+				<h1 class="page-title">可用模型</h1>
+				<p class="page-description">
+					查看当前组织可使用的 AI 模型及其配置信息。如果需要体验模型，请前往
+					<a
+						class="font-medium text-primary-600 hover:text-primary-700 underline underline-offset-2 transition-colors cursor-pointer"
+						@click="goToPlayground"
+					>在线体验</a>
+					功能
+				</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start sm:self-auto">
+				<router-link to="/marketplace" class="btn btn-secondary">
+					<Icon name="grid" size="sm" />
+					模型广场
+				</router-link>
+				<router-link to="/tenant/model-comparison" class="btn btn-secondary">
+					<Icon name="chart" size="sm" />
+					模型对比
+				</router-link>
+			</div>
 		</div>
 
 		<!-- Filters -->
@@ -316,31 +328,31 @@ onMounted(fetchModels)
 						@click="activeCategory = cat.value"
 					>
 						{{ cat.label }}
-						<span v-if="cat.value" class="ml-1 text-xs text-gray-400">
+						<span v-if="cat.value" class="ml-1 text-xs text-ink-3">
 							({{ models.filter((m) => m.category === cat.value).length }})
 						</span>
-						<span v-else class="ml-1 text-xs text-gray-400">
+						<span v-else class="ml-1 text-xs text-ink-3">
 							({{ models.length }})
 						</span>
 					</button>
 				</div>
 				<div class="w-full sm:w-64">
 					<n-input v-model:value="searchQuery" type="text" placeholder="搜索模型...">
-						<template #prefix><Icon name="search" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
 					</n-input>
 				</div>
 			</div>
 
 			<!-- 厂商平铺多选：只显示当前条件下有模型的厂商，点选过滤（OR），「全部」清空 -->
-			<div v-if="vendorChips.length" class="flex flex-wrap items-center gap-2 border-t border-gray-100 px-6 pb-4 pt-3">
-				<span class="mr-1 text-xs font-medium text-gray-400">厂商</span>
+			<div v-if="vendorChips.length" class="flex flex-wrap items-center gap-2 border-t border-line-soft px-6 pb-4 pt-3">
+				<span class="mr-1 text-xs font-medium text-ink-3">厂商</span>
 				<button
 					type="button"
 					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-[0.98]"
 					:class="
 						activeVendors.length === 0
 							? 'border-transparent bg-gray-900 text-white'
-							: 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-700'
+							: 'border-line bg-surface text-ink-2 hover:border-primary-300 hover:text-primary-700'
 					"
 					@click="activeVendors = []"
 				>
@@ -354,7 +366,7 @@ onMounted(fetchModels)
 					:class="
 						activeVendors.includes(vendor.value)
 							? 'border-transparent bg-gray-900 text-white'
-							: 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-700'
+							: 'border-line bg-surface text-ink-2 hover:border-primary-300 hover:text-primary-700'
 					"
 					@click="toggleVendor(vendor.value)"
 				>
@@ -391,9 +403,9 @@ onMounted(fetchModels)
 		<!-- Model list grouped by category -->
 		<div v-else class="space-y-6">
 			<div v-for="(items, cat) in groupedModels" :key="cat">
-				<h2 class="mb-3 text-sm font-semibold text-gray-500 uppercase tracking-wider">
+				<h2 class="mb-3 text-sm font-semibold text-ink-3 uppercase tracking-wider">
 					{{ categoryLabel[cat] || cat }}
-					<span class="text-gray-300">({{ items.length }})</span>
+					<span class="text-ink-weak">({{ items.length }})</span>
 				</h2>
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					<div
@@ -421,7 +433,7 @@ onMounted(fetchModels)
 							>
 								{{ categoryLabel[m.category] || m.category }}
 							</span>
-							<h3 class="text-sm font-semibold text-gray-900 truncate">{{ m.model_name || m.model_id }}</h3>
+							<h3 class="text-sm font-semibold text-ink truncate">{{ m.model_name || m.model_id }}</h3>
 							<span
 								v-if="m.discount_label"
 								class="shrink-0 px-1.5 py-0.5 text-[10px] font-semibold text-white rounded-md"
@@ -433,9 +445,9 @@ onMounted(fetchModels)
 
 						<!-- Model ID + Copy -->
 						<div class="flex items-center gap-1 mt-1">
-							<span class="text-xs text-gray-400 font-mono truncate">{{ m.model_id }}</span>
+							<span class="text-xs text-ink-3 font-mono truncate">{{ m.model_id }}</span>
 							<button
-								class="shrink-0 p-0.5 rounded text-gray-300 hover:text-primary-500 transition-colors duration-150"
+								class="shrink-0 p-0.5 rounded text-ink-weak hover:text-primary-500 transition-colors duration-150"
 								title="复制模型编码"
 								@click="copyModelId(m.model_id)"
 							>
@@ -445,17 +457,17 @@ onMounted(fetchModels)
 						</div>
 
 						<!-- Description (only if exists) -->
-						<p v-if="m.description" class="mt-2.5 text-xs text-gray-500 line-clamp-2 leading-relaxed">
+						<p v-if="m.description" class="mt-2.5 text-xs text-ink-3 line-clamp-2 leading-relaxed">
 							{{ m.description }}
 						</p>
 
 						<!-- Key specs (dot-separated) -->
-						<div class="mt-2.5 flex items-center gap-1.5 text-[11px] text-gray-400">
+						<div class="mt-2.5 flex items-center gap-1.5 text-[11px] text-ink-3">
 							<span v-if="m.max_context_tokens">{{ formatTokens(m.max_context_tokens) }} 上下文</span>
-							<span v-if="m.max_context_tokens && m.max_output_tokens" class="text-gray-200">·</span>
+							<span v-if="m.max_context_tokens && m.max_output_tokens" class="text-ink-weak">·</span>
 							<span v-if="m.max_output_tokens">{{ formatTokens(m.max_output_tokens) }} 输出</span>
 							<template v-if="m.max_concurrency">
-								<span class="text-gray-200">·</span>
+								<span class="text-ink-weak">·</span>
 								<span>并发 {{ m.max_concurrency }}</span>
 							</template>
 						</div>
@@ -471,7 +483,7 @@ onMounted(fetchModels)
 							</span>
 							<span
 								v-if="parseCapabilities(m.capabilities).length > 4"
-								class="inline-flex items-center rounded-md bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-400"
+								class="inline-flex items-center rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-3"
 							>
 								+{{ parseCapabilities(m.capabilities).length - 4 }}
 							</span>
@@ -487,29 +499,29 @@ onMounted(fetchModels)
 						</div>
 
 						<!-- Pricing (pushed to bottom) -->
-						<div v-if="hasPricing(m)" class="mt-auto pt-3 border-t border-gray-100">
+						<div v-if="hasPricing(m)" class="mt-auto pt-3 border-t border-line-soft">
 							<template v-if="m.billing_mode === 'token'">
 								<div class="flex items-baseline gap-3 text-xs">
 									<span>
-										<span class="text-gray-400">输入</span>
-										<span class="ml-1 font-semibold text-gray-800">{{ formatPrice(m.input_price) }}</span>
+										<span class="text-ink-3">输入</span>
+										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.input_price) }}</span>
 									</span>
 									<span>
-										<span class="text-gray-400">输出</span>
-										<span class="ml-1 font-semibold text-gray-800">{{ formatPrice(m.output_price) }}</span>
+										<span class="text-ink-3">输出</span>
+										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.output_price) }}</span>
 									</span>
 									<span v-if="m.cache_read_price">
-										<span class="text-gray-400">缓存读取</span>
-										<span class="ml-1 font-semibold text-gray-800">{{ formatPrice(m.cache_read_price) }}</span>
+										<span class="text-ink-3">缓存读取</span>
+										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.cache_read_price) }}</span>
 									</span>
-									<span class="text-gray-300">/1M tokens</span>
+									<span class="text-ink-weak">/1M tokens</span>
 								</div>
 							</template>
 
 							<template v-else-if="m.billing_mode === 'per_request'">
 								<div class="text-xs">
-									<span class="font-semibold text-gray-800">{{ formatPrice(m.per_request_price) }}</span>
-									<span class="text-gray-400"> /次</span>
+									<span class="font-semibold text-ink">{{ formatPrice(m.per_request_price) }}</span>
+									<span class="text-ink-3"> /次</span>
 								</div>
 							</template>
 
@@ -521,9 +533,9 @@ onMounted(fetchModels)
 										v-for="([spec, price], idx) in perSecondEntries(m)"
 										:key="idx"
 									>
-										<span class="text-gray-400">{{ spec === '*' ? '其他' : spec }}</span>
-										<span class="ml-1 font-semibold text-gray-800">{{ formatPrice(price) }}</span>
-										<span class="text-gray-400">/秒</span>
+										<span class="text-ink-3">{{ spec === '*' ? '其他' : spec }}</span>
+										<span class="ml-1 font-semibold text-ink">{{ formatPrice(price) }}</span>
+										<span class="text-ink-3">/秒</span>
 									</span>
 								</div>
 							</template>
@@ -531,8 +543,8 @@ onMounted(fetchModels)
 							<template v-else-if="m.billing_mode === 'tiered'">
 								<div class="flex items-center justify-between">
 									<div class="text-xs">
-										<span class="font-semibold text-gray-800">{{ getTieredStartPrice(m) }}</span>
-										<span class="text-gray-400"> 起 /1M tokens</span>
+										<span class="font-semibold text-ink">{{ getTieredStartPrice(m) }}</span>
+										<span class="text-ink-3"> 起 /1M tokens</span>
 									</div>
 									<button
 										class="flex items-center gap-0.5 text-xs text-primary-500 hover:text-primary-600 transition-colors"
@@ -542,36 +554,36 @@ onMounted(fetchModels)
 										<Icon :name="expandedPricingId === m.id ? 'chevronUp' : 'chevronDown'" size="xs" />
 									</button>
 								</div>
-								<div v-if="expandedPricingId === m.id && m.pricing_tiers?.length" class="mt-2 bg-gray-50 rounded-lg p-2.5 space-y-1.5">
+								<div v-if="expandedPricingId === m.id && m.pricing_tiers?.length" class="mt-2 bg-surface-2 rounded-lg p-2.5 space-y-1.5">
 									<div
 										v-for="(tier, idx) in m.pricing_tiers"
 										:key="idx"
 										class="flex items-center justify-between text-xs"
 									>
-										<span class="text-gray-500 font-mono">{{ formatTokenRange(tier.min_tokens, tier.max_tokens) }}</span>
+										<span class="text-ink-3 font-mono">{{ formatTokenRange(tier.min_tokens, tier.max_tokens) }}</span>
 										<span>
-											<span class="text-gray-400">输入</span>
-											<span class="font-medium text-gray-700 ml-0.5">{{ formatPrice(tier.input_price) }}</span>
-											<span class="text-gray-300 mx-1">|</span>
-											<span class="text-gray-400">输出</span>
-											<span class="font-medium text-gray-700 ml-0.5">{{ formatPrice(tier.output_price) }}</span>
+											<span class="text-ink-3">输入</span>
+											<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.input_price) }}</span>
+											<span class="text-ink-weak mx-1">|</span>
+											<span class="text-ink-3">输出</span>
+											<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.output_price) }}</span>
 										</span>
 									</div>
 								</div>
 							</template>
 
 							<!-- 时段价目（平台配置了时段定价时展示，价格为换算后的展示价） -->
-							<div v-if="m.time_prices?.length" class="mt-2 space-y-1 border-t border-dashed border-gray-100 pt-2">
+							<div v-if="m.time_prices?.length" class="mt-2 space-y-1 border-t border-dashed border-line-soft pt-2">
 								<div
 									v-for="(tp, idx) in m.time_prices"
 									:key="idx"
 									class="flex items-center justify-between gap-2 text-xs"
 								>
-									<span class="text-gray-500 truncate">
+									<span class="text-ink-3 truncate">
 										{{ tp.name }}
-										<span class="text-gray-400 ml-1">{{ timeWindow(tp) }}</span>
+										<span class="text-ink-3 ml-1">{{ timeWindow(tp) }}</span>
 									</span>
-									<span class="shrink-0 text-gray-600">{{ timePriceText(m, tp) }}</span>
+									<span class="shrink-0 text-ink-2">{{ timePriceText(m, tp) }}</span>
 								</div>
 							</div>
 						</div>

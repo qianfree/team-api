@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -137,6 +136,13 @@ func Open(ctx context.Context, task *rcommon.AsyncTask, key string) (*rcommon.St
 	return artifact, true, nil
 }
 
+// nopReadSeekCloser 保留 *bytes.Reader 的 io.Seeker 能力，使 inline 产物可直接走 http.ServeContent 支持 Range。
+type nopReadSeekCloser struct {
+	*bytes.Reader
+}
+
+func (nopReadSeekCloser) Close() error { return nil }
+
 // openFromSource 按产物声明回源。
 func openFromSource(ctx context.Context, task *rcommon.AsyncTask, row *artifactRow) (*rcommon.StoredArtifact, error) {
 	var data map[string]any
@@ -162,7 +168,7 @@ func openFromSource(ctx context.Context, task *rcommon.AsyncTask, row *artifactR
 			return nil, fmt.Errorf("inline base64 解码失败: %w", err)
 		}
 		return &rcommon.StoredArtifact{
-			Body:        io.NopCloser(bytes.NewReader(decoded)),
+			Body:        nopReadSeekCloser{bytes.NewReader(decoded)},
 			ContentType: row.MimeType,
 			Size:        int64(len(decoded)),
 		}, nil
@@ -182,7 +188,7 @@ func openFromSource(ctx context.Context, task *rcommon.AsyncTask, row *artifactR
 		if target.FromChannel {
 			client = channelProxyClient
 		}
-		resp, err := doSourceRequest(ctx, client, target, task.ChannelID)
+		resp, err := doSourceRequestWithRange(ctx, client, target, task.ChannelID, rcommon.ContentRangeFromContext(ctx))
 		if err != nil {
 			return nil, fmt.Errorf("回源失败: %w", err)
 		}
@@ -191,9 +197,12 @@ func openFromSource(ctx context.Context, task *rcommon.AsyncTask, row *artifactR
 			size = 0
 		}
 		return &rcommon.StoredArtifact{
-			Body:        resp.Body,
-			ContentType: firstNonEmpty(row.MimeType, resp.Header.Get("Content-Type")),
-			Size:        size,
+			Body:         resp.Body,
+			ContentType:  firstNonEmpty(row.MimeType, resp.Header.Get("Content-Type")),
+			Size:         size,
+			StatusCode:   resp.StatusCode,
+			ContentRange: resp.Header.Get("Content-Range"),
+			AcceptRanges: resp.Header.Get("Accept-Ranges"),
 		}, nil
 	default:
 		return nil, fmt.Errorf("未知 source type %q", row.SourceType)

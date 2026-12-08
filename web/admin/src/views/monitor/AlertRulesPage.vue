@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Tag, Button, Space, Popconfirm } from '@arco-design/web-vue'
+import { IconPlus, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -77,7 +79,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'last_triggered_at',
     width: 160,
     render({ record }: { record: any }) {
-      return record.last_triggered_at ? new Date(record.last_triggered_at).toLocaleString('zh-CN') : '-'
+      return formatDateTime(record.last_triggered_at)
     },
   },
   {
@@ -218,12 +220,12 @@ onMounted(() => {
   <div class="page-table">
     <PageHeader title="告警规则" description="配置系统告警规则">
       <template #actions>
-        <a-button type="primary" @click="openCreate">创建规则</a-button>
+        <a-button type="primary" @click="openCreate"><template #icon><IconPlus /></template>创建规则</a-button>
       </template>
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
-      <a-space>
+      <div class="filter-bar">
         <a-select v-model="filterMetricType" :options="metricTypeOptions" placeholder="指标类型" allow-clear style="width: 180px" value-key="value" />
         <a-select v-model="filterLevel" placeholder="级别" allow-clear style="width: 120px">
           <a-option value="info">信息</a-option>
@@ -234,8 +236,10 @@ onMounted(() => {
           <a-option value="true">启用</a-option>
           <a-option value="false">禁用</a-option>
         </a-select>
-        <a-button @click="fetchData">搜索</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+        </div>
+      </div>
     </a-card>
 
     <a-card :bordered="false">

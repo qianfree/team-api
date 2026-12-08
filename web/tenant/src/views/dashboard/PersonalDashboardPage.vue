@@ -239,10 +239,10 @@ onMounted(refreshAll)
 	<div class="personal-dashboard">
 		<section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div>
-				<h1 class="text-2xl font-bold text-slate-900 md:text-[28px]">
+				<h1 class="text-2xl font-bold text-ink md:text-[28px]">
 					{{ greeting }}，{{ authStore.user?.username || '用户' }}
 				</h1>
-				<p class="mt-1 text-sm text-slate-400">{{ formattedDate }} · 这里只统计你自己发起的调用</p>
+				<p class="mt-1 text-sm text-ink-3">{{ formattedDate }} · 这里只统计你自己发起的调用</p>
 			</div>
 			<button class="personal-refresh" :disabled="loading || chartsLoading" @click="refreshAll">
 				<Icon name="refresh" size="sm" :class="{ 'animate-spin': loading || chartsLoading }" />
@@ -273,10 +273,10 @@ onMounted(refreshAll)
 						<div class="flex min-w-0 items-center gap-3">
 							<div class="quota-icon"><Icon name="shield" size="md" /></div>
 							<div class="min-w-0">
-								<h2 class="truncate text-base font-semibold text-slate-900">
+								<h2 class="truncate text-base font-semibold text-ink">
 									{{ overviewData.quota ? '本期可用上限' : '未设置个人上限' }}
 								</h2>
-								<p class="mt-0.5 truncate text-xs text-slate-400">
+								<p class="mt-0.5 truncate text-xs text-ink-3">
 									{{ overviewData.quota ? '团队为你设定的消费控制线' : '你的调用直接由团队钱包结算' }}
 								</p>
 							</div>
@@ -291,23 +291,23 @@ onMounted(refreshAll)
 							<template v-if="overviewData.quota">
 								<div class="flex items-end justify-between gap-3">
 									<div class="min-w-0">
-										<p class="text-xs font-medium text-slate-400">剩余可用</p>
+										<p class="text-xs font-medium text-ink-3">剩余可用</p>
 										<p class="quota-figure">{{ formatCost(quotaRemaining) }}</p>
 									</div>
-									<p class="flex-shrink-0 text-sm font-semibold tabular-nums text-slate-600">
+									<p class="flex-shrink-0 text-sm font-semibold tabular-nums text-ink-2">
 										{{ overviewData.quota.usage_percent.toFixed(1) }}%
 									</p>
 								</div>
 								<div class="progress mt-3">
 									<div class="progress-bar" :class="`bar-${quotaState.tone}`" :style="{ width: `${quotaPercent}%` }"></div>
 								</div>
-								<div class="mt-2 flex items-center justify-between text-xs text-slate-400">
+								<div class="mt-2 flex items-center justify-between text-xs text-ink-3">
 									<span>已用 {{ formatCost(overviewData.quota.quota_used) }}</span>
 									<span>上限 {{ formatCost(overviewData.quota.quota_limit) }}</span>
 								</div>
 							</template>
 							<template v-else>
-								<p class="text-xs font-medium text-slate-400">本月我的消费</p>
+								<p class="text-xs font-medium text-ink-3">本月我的消费</p>
 								<p class="quota-figure">{{ formatCost(overviewData.month.total_cost) }}</p>
 							</template>
 						</div>
@@ -315,16 +315,16 @@ onMounted(refreshAll)
 						<div class="quota-side">
 							<div class="quota-tiles">
 								<div class="quota-tile">
-									<p class="text-[11px] text-slate-400">{{ overviewData.quota ? '额度周期' : '本月请求' }}</p>
-									<p class="mt-0.5 truncate text-sm font-semibold text-slate-700">
+									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? '额度周期' : '本月请求' }}</p>
+									<p class="mt-0.5 truncate text-sm font-semibold text-ink-2">
 										{{ overviewData.quota
 											? (overviewData.quota.period || overviewData.quota.quota_type)
 											: `${formatNumber(overviewData.month.requests)} 次` }}
 									</p>
 								</div>
 								<div class="quota-tile">
-									<p class="text-[11px] text-slate-400">{{ overviewData.quota ? '下次重置' : '本月 Token' }}</p>
-									<p class="mt-0.5 truncate text-sm font-semibold text-slate-700">
+									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? '下次重置' : '本月 Token' }}</p>
+									<p class="mt-0.5 truncate text-sm font-semibold text-ink-2">
 										{{ overviewData.quota
 											? formatResetAt(overviewData.quota.next_reset_at)
 											: formatNumber(overviewData.month.input_tokens + overviewData.month.output_tokens) }}
@@ -339,7 +339,7 @@ onMounted(refreshAll)
 								class="quota-note"
 								title="这是团队给你划的消费控制线，不是你的钱包余额。用尽后调用会暂停，不会扣除你的个人资金——需要更多额度请联系团队管理员。"
 							>
-								<Icon name="infoCircle" size="xs" class="mt-px flex-shrink-0 text-slate-400" />
+								<Icon name="infoCircle" size="xs" class="mt-px flex-shrink-0 text-ink-3" />
 								<span>控制线而非钱包余额，用尽后调用暂停、不扣个人资金</span>
 							</p>
 						</div>
@@ -381,10 +381,10 @@ onMounted(refreshAll)
 
 				<!-- 看到成功率之后，使用者的下一个动作一定是「哪几次失败了」 -->
 				<div class="card card-prominent flex flex-col">
-					<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-slate-900">最近失败的调用</h2>
-							<p class="mt-0.5 text-xs text-slate-400">
+							<h2 class="text-base font-semibold text-ink">最近失败的调用</h2>
+							<p class="mt-0.5 text-xs text-ink-3">
 								本月 {{ formatNumber(failedCount) }} 次未成功，成功率 {{ (overviewData.error_rate.rate * 100).toFixed(1) }}%
 							</p>
 						</div>
@@ -395,22 +395,22 @@ onMounted(refreshAll)
 						<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
 							<Icon name="checkCircle" size="lg" />
 						</div>
-						<p class="mt-3 text-sm font-medium text-slate-600">本月没有失败的调用</p>
-						<p class="mt-1 text-xs text-slate-400">一切正常</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">本月没有失败的调用</p>
+						<p class="mt-1 text-xs text-ink-3">一切正常</p>
 					</div>
-					<div v-else class="divide-y divide-slate-100/80 px-5 sm:px-6">
+					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="(item, index) in failures" :key="index" class="flex gap-3 py-3">
 							<span class="failure-badge">{{ FAILURE_LABELS[item.status] || item.status }}</span>
 							<div class="min-w-0 flex-1">
-								<p class="truncate font-mono text-xs text-slate-700" :title="item.error_message">
+								<p class="truncate font-mono text-xs text-ink-2" :title="item.error_message">
 									{{ item.error_message || '上游未返回错误信息' }}
 								</p>
-								<p class="mt-0.5 text-[11px] text-slate-400">{{ item.created_at }} · {{ item.model_name }}</p>
+								<p class="mt-0.5 text-[11px] text-ink-3">{{ item.created_at }} · {{ item.model_name }}</p>
 							</div>
 						</div>
 					</div>
 
-					<div v-if="failures.length" class="mt-auto border-t border-slate-100/80 px-5 py-3.5 sm:px-6">
+					<div v-if="failures.length" class="mt-auto border-t border-line-soft/80 px-5 py-3.5 sm:px-6">
 						<router-link to="/tenant/usage-logs" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">
 							在用量日志里查看全部 →
 						</router-link>
@@ -424,8 +424,8 @@ onMounted(refreshAll)
 						<div class="flex items-center gap-3">
 							<div class="section-icon quality-icon"><Icon name="checkCircle" size="md" /></div>
 							<div>
-								<h2 class="text-base font-semibold text-slate-900">运行质量</h2>
-								<p class="mt-0.5 text-xs text-slate-400">本月请求可靠性与性能</p>
+								<h2 class="text-base font-semibold text-ink">运行质量</h2>
+								<p class="mt-0.5 text-xs text-ink-3">本月请求可靠性与性能</p>
 							</div>
 						</div>
 						<strong
@@ -439,30 +439,30 @@ onMounted(refreshAll)
 					<div class="mt-5 grid gap-5 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
 						<div class="grid grid-cols-2 gap-3 self-start">
 							<div class="quality-metric">
-								<p class="text-[11px] text-slate-400">平均响应</p>
-								<p class="mt-1 text-base font-bold tabular-nums text-slate-700">{{ formatMs(overviewData.latency.avg_ms) }}</p>
+								<p class="text-[11px] text-ink-3">平均响应</p>
+								<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(overviewData.latency.avg_ms) }}</p>
 							</div>
 							<div class="quality-metric">
-								<p class="text-[11px] text-slate-400">首 Token</p>
-								<p class="mt-1 text-base font-bold tabular-nums text-slate-700">{{ formatMs(overviewData.latency.avg_first_token_ms) }}</p>
+								<p class="text-[11px] text-ink-3">首 Token</p>
+								<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(overviewData.latency.avg_first_token_ms) }}</p>
 							</div>
 						</div>
 
-						<div class="border-t border-slate-100 pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+						<div class="border-t border-line-soft pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
 							<div class="mb-3 flex items-center justify-between">
-								<p class="text-xs font-semibold text-slate-600">请求方式</p>
-								<p class="text-[11px] text-slate-400">{{ formatNumber(overviewData.error_rate.total) }} 次</p>
+								<p class="text-xs font-semibold text-ink-2">请求方式</p>
+								<p class="text-[11px] text-ink-3">{{ formatNumber(overviewData.error_rate.total) }} 次</p>
 							</div>
 							<div v-if="overviewData.request_types.length" class="space-y-3">
 								<div v-for="item in overviewData.request_types" :key="item.type">
 									<div class="mb-1.5 flex items-center justify-between text-xs">
-										<span class="text-slate-500">{{ item.label }}</span>
-										<span class="font-semibold tabular-nums text-slate-600">{{ item.percentage.toFixed(1) }}%</span>
+										<span class="text-ink-3">{{ item.label }}</span>
+										<span class="font-semibold tabular-nums text-ink-2">{{ item.percentage.toFixed(1) }}%</span>
 									</div>
 									<div class="mini-progress"><span :style="{ width: `${Math.min(item.percentage, 100)}%` }"></span></div>
 								</div>
 							</div>
-							<p v-else class="py-4 text-center text-xs text-slate-400">暂无请求数据</p>
+							<p v-else class="py-4 text-center text-xs text-ink-3">暂无请求数据</p>
 						</div>
 					</div>
 
@@ -470,8 +470,8 @@ onMounted(refreshAll)
 					<div class="mt-4 grid gap-2.5 md:grid-cols-2">
 						<div class="grid grid-cols-3 gap-2.5">
 							<div v-for="item in latencyItems" :key="item.label" class="quality-metric">
-								<p class="text-[11px] text-slate-400">{{ item.label }}</p>
-								<p class="mt-1 text-sm font-bold tabular-nums text-slate-700">{{ item.value }}</p>
+								<p class="text-[11px] text-ink-3">{{ item.label }}</p>
+								<p class="mt-1 text-sm font-bold tabular-nums text-ink-2">{{ item.value }}</p>
 							</div>
 						</div>
 						<div class="quality-metric quality-metric-cache flex items-center gap-3">
@@ -481,9 +481,9 @@ onMounted(refreshAll)
 							<div class="min-w-0">
 								<div class="flex items-baseline gap-1.5">
 									<span class="text-base font-bold tabular-nums text-cyan-600">{{ (overviewData.cache.hit_ratio * 100).toFixed(1) }}%</span>
-									<span class="text-[11px] text-slate-400">缓存命中率</span>
+									<span class="text-[11px] text-ink-3">缓存命中率</span>
 								</div>
-								<p class="mt-0.5 text-[11px] text-slate-400">
+								<p class="mt-0.5 text-[11px] text-ink-3">
 									已命中 {{ formatNumber(overviewData.cache.cache_read_tokens) }} Token，约省下 {{ formatCost(overviewData.cache.saved_cost) }}
 								</p>
 							</div>
@@ -496,10 +496,10 @@ onMounted(refreshAll)
 
 			<section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
 				<div class="card card-prominent overflow-hidden">
-					<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-slate-900">我的 API Key 用量</h2>
-							<p class="mt-0.5 text-xs text-slate-400">近 {{ selectedDays }} 天个人密钥调用排行</p>
+							<h2 class="text-base font-semibold text-ink">我的 API Key 用量</h2>
+							<p class="mt-0.5 text-xs text-ink-3">近 {{ selectedDays }} 天个人密钥调用排行</p>
 						</div>
 						<Icon name="key" size="md" class="text-blue-400" />
 					</div>
@@ -508,20 +508,20 @@ onMounted(refreshAll)
 					</div>
 					<div v-else-if="topApiKeys.length === 0" class="flex min-h-64 flex-col items-center justify-center px-6 text-center">
 						<div class="empty-icon"><Icon name="key" size="lg" /></div>
-						<p class="mt-3 text-sm font-medium text-slate-600">暂无密钥用量</p>
-						<p class="mt-1 text-xs text-slate-400">使用个人 API Key 调用后将在这里展示</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">暂无密钥用量</p>
+						<p class="mt-1 text-xs text-ink-3">使用个人 API Key 调用后将在这里展示</p>
 					</div>
-					<div v-else class="divide-y divide-slate-100/80 px-5 sm:px-6">
+					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="item in topApiKeys" :key="item.api_key_id" class="usage-row">
 							<div class="usage-icon key-usage-icon"><Icon name="key" size="sm" /></div>
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center justify-between gap-3">
-									<p class="truncate text-sm font-semibold text-slate-700">{{ item.key_name }}</p>
-									<span class="text-sm font-bold tabular-nums text-slate-700">{{ formatCost(item.total_cost) }}</span>
+									<p class="truncate text-sm font-semibold text-ink-2">{{ item.key_name }}</p>
+									<span class="text-sm font-bold tabular-nums text-ink-2">{{ formatCost(item.total_cost) }}</span>
 								</div>
 								<div class="mt-1.5 flex items-center gap-3">
 									<div class="usage-progress"><span :style="{ width: `${(item.requests / maxApiKeyRequests) * 100}%` }"></span></div>
-									<span class="flex-shrink-0 text-[11px] text-slate-400">{{ formatNumber(item.requests) }} 次 · {{ item.key_prefix }}***</span>
+									<span class="flex-shrink-0 text-[11px] text-ink-3">{{ formatNumber(item.requests) }} 次 · {{ item.key_prefix }}***</span>
 								</div>
 							</div>
 						</div>
@@ -529,10 +529,10 @@ onMounted(refreshAll)
 				</div>
 
 				<div class="card card-prominent overflow-hidden">
-					<div class="flex items-center justify-between border-b border-slate-100/80 px-5 py-4 sm:px-6">
+					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-slate-900">模型用量明细</h2>
-							<p class="mt-0.5 text-xs text-slate-400">近 {{ selectedDays }} 天请求与费用排行</p>
+							<h2 class="text-base font-semibold text-ink">模型用量明细</h2>
+							<p class="mt-0.5 text-xs text-ink-3">近 {{ selectedDays }} 天请求与费用排行</p>
 						</div>
 						<Icon name="cube" size="md" class="text-violet-400" />
 					</div>
@@ -541,20 +541,20 @@ onMounted(refreshAll)
 					</div>
 					<div v-else-if="topModels.length === 0" class="flex min-h-64 flex-col items-center justify-center px-6 text-center">
 						<div class="empty-icon model-empty-icon"><Icon name="cube" size="lg" /></div>
-						<p class="mt-3 text-sm font-medium text-slate-600">暂无模型用量</p>
-						<p class="mt-1 text-xs text-slate-400">产生模型调用后将在这里展示</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">暂无模型用量</p>
+						<p class="mt-1 text-xs text-ink-3">产生模型调用后将在这里展示</p>
 					</div>
-					<div v-else class="divide-y divide-slate-100/80 px-5 sm:px-6">
+					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="item in topModels" :key="item.model_name" class="usage-row">
 							<div class="usage-icon model-usage-icon"><Icon name="cube" size="sm" /></div>
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center justify-between gap-3">
-									<p class="truncate text-sm font-semibold text-slate-700" :title="item.model_name">{{ item.model_name }}</p>
+									<p class="truncate text-sm font-semibold text-ink-2" :title="item.model_name">{{ item.model_name }}</p>
 									<span class="text-sm font-bold tabular-nums text-emerald-600">{{ formatCost(item.total_cost) }}</span>
 								</div>
 								<div class="mt-1.5 flex items-center gap-3">
 									<div class="usage-progress model-progress"><span :style="{ width: `${(item.total_cost / maxModelCost) * 100}%` }"></span></div>
-									<span class="flex-shrink-0 text-[11px] text-slate-400">
+									<span class="flex-shrink-0 text-[11px] text-ink-3">
 										{{ formatNumber(item.requests) }} 次 · {{ formatNumber(item.input_tokens + item.output_tokens) }} Token
 									</span>
 								</div>
@@ -589,11 +589,11 @@ onMounted(refreshAll)
 	justify-content: center;
 	gap: 0.5rem;
 	padding: 0 1rem;
-	border: 1px solid rgba(255, 255, 255, 0.88);
+	border: 1px solid var(--glass-border);
 	border-radius: 9999px;
-	background: rgba(255, 255, 255, 0.68);
+	background: var(--glass-bg);
 	box-shadow: 0 8px 24px rgba(87, 102, 151, 0.08);
-	color: #64748b;
+	color: var(--color-ink-3);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	transition: all 180ms ease;
@@ -601,7 +601,7 @@ onMounted(refreshAll)
 
 .personal-refresh:hover:not(:disabled) {
 	transform: translateY(-1px);
-	background: white;
+	background: var(--glass-bg-strong);
 	color: #0d9488;
 }
 
@@ -647,10 +647,9 @@ onMounted(refreshAll)
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	border: 1px solid rgba(255, 255, 255, 0.82);
+	border: 1px solid var(--glass-border);
 	border-radius: 0.75rem;
 	background: rgba(13, 148, 136, 0.14);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 	color: #0d9488;
 }
 
@@ -727,7 +726,7 @@ onMounted(refreshAll)
 .quota-figure {
 	margin-top: 0.3rem;
 	overflow: hidden;
-	color: #172033;
+	color: var(--color-ink);
 	font-size: 1.875rem;
 	font-weight: 720;
 	font-variant-numeric: tabular-nums;
@@ -743,7 +742,7 @@ onMounted(refreshAll)
 	flex-direction: column;
 	justify-content: center;
 	gap: 0.7rem;
-	border-left: 1px solid rgba(226, 232, 240, 0.9);
+	border-left: 1px solid var(--color-line);
 	padding-left: 1.25rem;
 }
 
@@ -755,9 +754,9 @@ onMounted(refreshAll)
 
 .quota-tile {
 	min-width: 0;
-	border: 1px solid rgba(255, 255, 255, 0.85);
+	border: 1px solid var(--glass-border);
 	border-radius: 0.7rem;
-	background: rgba(255, 255, 255, 0.6);
+	background: var(--glass-bg);
 	padding: 0.55rem 0.7rem;
 }
 
@@ -765,7 +764,7 @@ onMounted(refreshAll)
 	display: flex;
 	align-items: flex-start;
 	gap: 0.35rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	font-size: 0.6875rem;
 	line-height: 1.5;
 }
@@ -778,7 +777,7 @@ onMounted(refreshAll)
 	}
 
 	.quota-side {
-		border-top: 1px solid rgba(226, 232, 240, 0.9);
+		border-top: 1px solid var(--color-line);
 		border-left: 0;
 		padding-top: 1rem;
 		padding-left: 0;
@@ -803,7 +802,7 @@ onMounted(refreshAll)
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 	.metric-card {
-		background: rgba(255, 255, 255, 0.97);
+		background: var(--color-surface);
 	}
 }
 
@@ -835,7 +834,7 @@ onMounted(refreshAll)
 .metric-label {
 	min-width: 0;
 	overflow: hidden;
-	color: #64748b;
+	color: var(--color-ink-3);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	letter-spacing: 0.01em;
@@ -866,7 +865,7 @@ onMounted(refreshAll)
 .metric-value {
 	min-width: 0;
 	overflow: hidden;
-	color: #172033;
+	color: var(--color-ink);
 	font-size: 1.875rem;
 	font-weight: 720;
 	font-variant-numeric: tabular-nums;
@@ -880,7 +879,7 @@ onMounted(refreshAll)
 	margin-top: auto;
 	overflow: hidden;
 	padding-top: 0.8rem;
-	color: #94a3b8;
+	color: var(--color-ink-4);
 	font-size: 0.6875rem;
 	line-height: 1.4;
 	text-overflow: ellipsis;
@@ -895,9 +894,8 @@ onMounted(refreshAll)
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	border: 1px solid rgba(255, 255, 255, 0.82);
+	border: 1px solid var(--glass-border);
 	border-radius: 0.75rem;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .quality-icon {
@@ -906,9 +904,9 @@ onMounted(refreshAll)
 }
 
 .quality-metric {
-	border: 1px solid rgba(255, 255, 255, 0.85);
+	border: 1px solid var(--glass-border);
 	border-radius: 0.85rem;
-	background: rgba(255, 255, 255, 0.6);
+	background: var(--glass-bg);
 	padding: 0.7rem 0.8rem;
 }
 
@@ -1016,4 +1014,6 @@ onMounted(refreshAll)
 		transition: none;
 	}
 }
+
+/* 暗色覆盖已收口到 src/styles/themes/dark.css「页面级补丁」段 */
 </style>

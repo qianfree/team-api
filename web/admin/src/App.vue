@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import TopProgress from '@/components/TopProgress.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
+import { useThemeStore } from '@/stores/theme'
+
+// 挂载前同步一次主题（正常路径 index.html 防闪烁脚本已挂好 class，这里补上
+// 系统偏好监听，auto 模式下系统切换主题实时生效）
+useThemeStore().init()
 </script>
 
 <template>

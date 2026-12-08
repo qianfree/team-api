@@ -1,0 +1,173 @@
+/* ============================================================
+   暗色主题
+   作用域：body[data-theme='dark']（stores/theme.ts 切换；Arco 官方暗色
+   另靠 store 同步挂的 body.arco-theme-dark class + body[arco-theme] 属性，
+   本文件只管自定义样式的暗色侧）。
+   加载顺序：必须在 arco.css 之后（main.css 已保证），同特异性靠后生效。
+   新增主题：见 light.css 头部说明。
+   ============================================================ */
+
+/* ===== Arco Design Theme Override — Dark Mode ===== */
+/* 注意：Arco 的暗色样式由 body[arco-theme="dark"] 驱动，会在暗色下用官方蓝重设
+   全套 token；本块必须把用到的 token 全部重新覆盖一遍（同特异性、写在 arco.css
+   之后生效），否则暗色下主色系会回退成 Arco 蓝 */
+body[data-theme='dark'] {
+  --ta-bg-page: #020617;
+  --ta-bg-card: #0f172a;
+  --ta-bg-secondary: #1e293b;
+  --ta-text-primary: #f1f5f9;
+  --ta-text-secondary: #cbd5e1;
+  --ta-text-weakest: #475569;
+  --ta-border: #1e293b;
+  --ta-border-light: #1e293b;
+  --ta-primary-light: rgba(13, 148, 136, 0.14);
+  --ta-selection-bg: rgba(20, 184, 166, 0.3);
+  --ta-selection-text: #ecfdf5;
+  --ta-shadow-default: 0 1px 2px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.15);
+  --ta-shadow-hover: 0 8px 24px rgba(0,0,0,0.25), 0 2px 6px rgba(0,0,0,0.15);
+  --ta-shadow-card: 0 1px 3px rgba(0,0,0,0.15);
+  --ta-bg-glass: rgba(15, 23, 42, 0.85);
+
+  /* Sidebar — 深色主题：比内容卡片（#0f172a）再压暗一档，导航成为最底层的凹面 */
+  --ta-sidebar-bg: #020617;
+  --ta-sidebar-divider: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-text: rgba(255, 255, 255, 0.72);
+  --ta-sidebar-text-muted: rgba(255, 255, 255, 0.36);
+  --ta-sidebar-icon: rgba(255, 255, 255, 0.42);
+  --ta-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --ta-sidebar-hover-text: #ffffff;
+  --ta-sidebar-active-bg: rgba(20, 184, 166, 0.16);
+  --ta-sidebar-active-text: #5eead4;
+  --ta-sidebar-logo-text: #f1f5f9;
+  --ta-sidebar-chip-bg: rgba(20, 184, 166, 0.14);
+  --ta-sidebar-chip-text: #5eead4;
+  --ta-sidebar-badge-bg: rgba(255, 255, 255, 0.12);
+  --ta-sidebar-badge-text: rgba(255, 255, 255, 0.82);
+
+  /* 主色系（官方暗色会回退 Arco 蓝，这里按品牌青绿重设） */
+  --color-primary-1: rgba(20, 184, 166, 0.06);
+  --color-primary-2: rgba(20, 184, 166, 0.18);
+  --color-primary-3: rgba(20, 184, 166, 0.35);
+  --color-primary-4: #14b8a6;
+  --color-primary-5: #14b8a6;
+  --color-primary-6: #0d9488;
+  --color-primary-7: #0f766e;
+
+  --color-bg-1: #0f172a;
+  --color-bg-2: #020617;
+  --color-bg-3: #1e293b;
+  --color-bg-4: #1e293b;
+  --color-bg-5: #334155;
+  --color-text-1: #f1f5f9;
+  --color-text-2: #cbd5e1;
+  --color-text-3: #64748b;
+  --color-text-4: #475569;
+  --color-border: #1e293b;
+  --color-border-2: #334155;
+  --color-fill-1: rgba(255, 255, 255, 0.04);
+  --color-fill-2: #1e293b;
+  --color-fill-3: #334155;
+
+  /* 语义色浅底：亮色的浅色实底在暗色下改为半透明色块（tag/alert/hover 底色用） */
+  --color-success-light-1: rgba(16, 185, 129, 0.15);
+  --color-success-light-2: rgba(16, 185, 129, 0.3);
+  --color-warning-light-1: rgba(245, 158, 11, 0.15);
+  --color-warning-light-2: rgba(245, 158, 11, 0.3);
+  --color-danger-light-1: rgba(239, 68, 68, 0.15);
+  --color-danger-light-2: rgba(239, 68, 68, 0.3);
+}
+
+/* ===== Glassmorphism — 暗色描边 ===== */
+body[data-theme='dark'] .glass {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ── 代码高亮 token — 暗色（同 light.css 的亮色 token，按主题换配色）── */
+body[data-theme='dark'] .hljs-comment,
+body[data-theme='dark'] .hljs-quote {
+  color: #8b949e;
+}
+body[data-theme='dark'] .hljs-keyword,
+body[data-theme='dark'] .hljs-selector-tag,
+body[data-theme='dark'] .hljs-literal,
+body[data-theme='dark'] .hljs-doctag {
+  color: #ff7b72;
+}
+body[data-theme='dark'] .hljs-string,
+body[data-theme='dark'] .hljs-regexp,
+body[data-theme='dark'] .hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+body[data-theme='dark'] .hljs-number,
+body[data-theme='dark'] .hljs-symbol,
+body[data-theme='dark'] .hljs-attr,
+body[data-theme='dark'] .hljs-property,
+body[data-theme='dark'] .hljs-selector-attr {
+  color: #79c0ff;
+}
+body[data-theme='dark'] .hljs-title,
+body[data-theme='dark'] .hljs-title.class_,
+body[data-theme='dark'] .hljs-title.function_ {
+  color: #d2a8ff;
+}
+body[data-theme='dark'] .hljs-built_in,
+body[data-theme='dark'] .hljs-variable.language_ {
+  color: #ffa657;
+}
+body[data-theme='dark'] .hljs-meta,
+body[data-theme='dark'] .hljs-punctuation {
+  color: #8b949e;
+}
+
+/* ── 登录页（LoginPage）── */
+/* 暗色主题：亮色薄荷渐变换为暗青渐变（移动端表单区背景） */
+body[data-theme='dark'] .login-form-wrapper {
+  background: linear-gradient(to bottom, rgba(4, 47, 46, 0.6), var(--ta-bg-page), rgba(6, 78, 59, 0.4));
+}
+
+/* ── JS 插件详情抽屉（JSPluginDetailDrawer）──
+   状态色 / 类型色都是按浅底挑的深色值，直接落到 #0f172a 上对比度只有 3 出头，
+   这里按主题换一套亮值（主色令牌在 :root 里不随主题切换，无法复用）。 */
+body[data-theme='dark'] .jd-status.is-live,
+body[data-theme='dark'] .jd-pill.is-live,
+body[data-theme='dark'] .jd-hint.is-live {
+  color: #34d399;
+}
+
+body[data-theme='dark'] .jd-status.is-pending,
+body[data-theme='dark'] .jd-hint.is-pending {
+  color: #fbbf24;
+}
+
+body[data-theme='dark'] .jd-pill.is-builtin,
+body[data-theme='dark'] .jd-ver__meta .is-builtin {
+  color: #c4b5fd;
+}
+
+body[data-theme='dark'] .jd-route__type {
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.14);
+}
+
+body[data-theme='dark'] .jd-route__type.is-query {
+  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.18);
+}
+
+body[data-theme='dark'] .jd-route__type.is-dynamic {
+  color: #c4b5fd;
+  background: rgba(124, 58, 237, 0.24);
+}
+
+body[data-theme='dark'] .jd-ver.is-current {
+  background: rgba(13, 148, 136, 0.1);
+}
+
+/* ── 表格空态插画（TableEmpty，public/empty.png）──
+   原图是浅色系插画（白/浅蓝色块 + 深蓝点缀、透明背景），暗色下原样显示会刺眼。
+   invert 把白/浅蓝翻成深色，hue-rotate(180deg) 把被反转成暖色的蓝色点缀转回
+   蓝色系，saturate/brightness 再压一点艳度，与暗色画布融合；
+   filter 不影响 alpha，透明背景保持透明 */
+body[data-theme='dark'] .table-empty__illustration {
+  filter: invert(1) hue-rotate(180deg) saturate(0.85) brightness(0.95);
+}

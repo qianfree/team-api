@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, h } from 'vue'
+import { ref, onMounted, onBeforeUnmount, inject, computed, h } from 'vue'
+import { useRouter } from 'vue-router'
 import type { DataTableColumns } from 'naive-ui'
 import { NInput, NInputNumber, NSelect, NDropdown } from 'naive-ui'
 import Icon from '@/components/common/Icon.vue'
@@ -151,27 +152,27 @@ const columns = computed<DataTableColumns<any>>(() => [
 		title: '余额',
 		key: 'balance_after',
 		width: 120,
-		render: (row) => h('span', { class: 'text-gray-700' }, row.balance_after != null ? formatBilling(row.balance_after, 6) : '--'),
+		render: (row) => h('span', { class: 'text-ink-2' }, row.balance_after != null ? formatBilling(row.balance_after, 6) : '--'),
 	},
-	{ title: '用户', key: 'username', width: 140, render: (row) => h('span', { class: 'text-gray-700 text-sm' }, row.username || '--') },
+	{ title: '用户', key: 'username', width: 140, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.username || '--') },
 	{
 		title: '请求ID',
 		key: 'request_id',
 		width: 200,
-		render: (row) => h('span', { class: 'text-gray-500 text-xs font-mono' }, row.request_id || '--'),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs font-mono' }, row.request_id || '--'),
 	},
-	{ title: '模型', key: 'model_name', width: 160, render: (row) => h('span', { class: 'text-gray-700 text-sm' }, row.model_name || '--') },
+	{ title: '模型', key: 'model_name', width: 160, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.model_name || '--') },
 	{
 		title: '时间',
 		key: 'created_at',
 		width: 160,
-		render: (row) => h('span', { class: 'text-gray-500 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
+		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
 	},
 	{
 		title: '描述',
 		key: 'description',
 		width: 240,
-		render: (row) => h('span', { class: 'text-gray-500 text-sm' }, row.description || '--'),
+		render: (row) => h('span', { class: 'text-ink-3 text-sm' }, row.description || '--'),
 	},
 ])
 
@@ -180,7 +181,21 @@ function handlePageSizeChange() {
 	fetchTransactions()
 }
 
-onMounted(fetchTransactions)
+const router = useRouter()
+const registerBackButton = inject<(config: { title: string; handler: () => void }) => void>('registerBackButton')
+const unregisterBackButton = inject<() => void>('unregisterBackButton')
+
+onMounted(() => {
+	registerBackButton?.({
+		title: '返回钱包',
+		handler: () => router.push('/tenant/wallet'),
+	})
+	fetchTransactions()
+})
+
+onBeforeUnmount(() => {
+	unregisterBackButton?.()
+})
 </script>
 
 <template>
@@ -195,7 +210,7 @@ onMounted(fetchTransactions)
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">类型</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">类型</label>
 						<n-select
 							v-model:value="filters.type"
 							:options="[
@@ -214,19 +229,19 @@ onMounted(fetchTransactions)
 						/>
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">最小金额</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">最小金额</label>
 						<n-input-number v-model:value="filters.amountMin" placeholder="最小" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">最大金额</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">最大金额</label>
 						<n-input-number v-model:value="filters.amountMax" placeholder="最大" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">用户名</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
 						<n-input v-model:value="filters.username" placeholder="搜索用户" style="width:120px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">模型</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">模型</label>
 						<n-input v-model:value="filters.model" placeholder="例如：gpt-4o" style="width:150px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="ml-auto flex items-center gap-2">
@@ -239,7 +254,7 @@ onMounted(fetchTransactions)
 							<Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
 							刷新
 						</button>
-						<span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true"></span>
+						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true"></span>
 						<n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
 							<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading">
 								<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />

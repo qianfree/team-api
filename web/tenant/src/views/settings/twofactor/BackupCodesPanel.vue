@@ -41,7 +41,7 @@ function downloadCodes() {
 			<div
 				v-for="codeItem in props.codes"
 				:key="codeItem"
-				class="px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 text-center font-mono text-sm tracking-wide cursor-pointer select-all hover:border-primary-400 hover:bg-primary-50/50 transition-colors"
+				class="px-3 py-2 rounded-lg border border-line bg-surface-2 text-center font-mono text-sm tracking-wide cursor-pointer select-all hover:border-primary-400 hover:bg-primary-50/50 transition-colors"
 				role="button"
 				tabindex="0"
 				:aria-label="`复制恢复码 ${codeItem}`"

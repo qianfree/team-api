@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, h } from 'vue'
+import { useRoute } from 'vue-router'
 import { Tag, Button, Modal, Message, Checkbox, Space } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import {
@@ -8,6 +9,9 @@ import {
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import request from '@/utils/request'
 import { hasPermission } from '@/utils/permission'
 
@@ -89,12 +93,12 @@ const pagination = reactive({
   current: 1, pageSize: 20, total: 0, showPageSize: true, pageSizeOptions: [10, 20, 50],
 })
 const filter = reactive({
-  tenant_id: '',
-  user_id: '',
-  provider: '',
-  category: '',
-  keyword: '',
-  date_range: [] as string[],
+	tenant_id: undefined as number | undefined,
+	user_id: undefined as number | undefined,
+	provider: '',
+	category: '',
+	keyword: '',
+	date_range: [] as string[],
 })
 
 const providerOptions = [
@@ -156,8 +160,8 @@ async function fetchList() {
       page: pagination.current,
       page_size: pagination.pageSize,
     }
-    if (filter.tenant_id) params.tenant_id = parseInt(filter.tenant_id)
-    if (filter.user_id) params.user_id = parseInt(filter.user_id)
+    if (filter.tenant_id) params.tenant_id = filter.tenant_id
+    if (filter.user_id) params.user_id = filter.user_id
     if (filter.provider) params.provider = filter.provider
     if (filter.category) params.category = filter.category
     if (filter.keyword) params.keyword = filter.keyword.trim()
@@ -183,13 +187,69 @@ function search() {
 }
 
 function resetFilter() {
-  filter.tenant_id = ''
-  filter.user_id = ''
+  filter.tenant_id = undefined
+  filter.user_id = undefined
   filter.provider = ''
   filter.category = ''
   filter.keyword = ''
   filter.date_range = []
   search()
+}
+
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (filter.tenant_id) {
+    chips.push({
+      key: 'tenant_id',
+      label: '租户ID',
+      value: filter.tenant_id,
+      onRemove: () => { filter.tenant_id = ''; search() },
+    })
+  }
+  if (filter.user_id) {
+    chips.push({
+      key: 'user_id',
+      label: '上传者ID',
+      value: filter.user_id,
+      onRemove: () => { filter.user_id = ''; search() },
+    })
+  }
+  if (filter.provider) {
+    const opt = providerOptions.find(o => o.value === filter.provider)
+    chips.push({
+      key: 'provider',
+      label: '供应商',
+      value: opt?.label || filter.provider,
+      onRemove: () => { filter.provider = ''; search() },
+    })
+  }
+  if (filter.category) {
+    const opt = categoryOptions.find(o => o.value === filter.category)
+    chips.push({
+      key: 'category',
+      label: '分类',
+      value: opt?.label || filter.category,
+      onRemove: () => { filter.category = ''; search() },
+    })
+  }
+  if (filter.keyword.trim()) {
+    chips.push({
+      key: 'keyword',
+      label: '文件名',
+      value: filter.keyword.trim(),
+      onRemove: () => { filter.keyword = ''; search() },
+    })
+  }
+  return chips
+})
+
+// 移动端抽屉草稿：打开时快照，取消或点击外部时回滚（date_range 单独拷贝，避免浅拷贝共用引用）
+function snapshotFilters() {
+  return { ...filter, date_range: [...filter.date_range] }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  Object.assign(filter, s)
 }
 
 // ============================================================
@@ -416,6 +476,10 @@ async function submitExport() {
 }
 
 onMounted(() => {
+  const route = useRoute()
+  if (route.query.user_id) {
+    filter.user_id = String(route.query.user_id)
+  }
   fetchStats()
   fetchList()
   // 保留策略读的是系统设置接口（system:view/system:edit 权限域），
@@ -474,16 +538,111 @@ onMounted(() => {
 
     <!-- 列表 -->
     <ACard :bordered="false">
-      <ASpace wrap style="margin-bottom:16px">
-        <AInput v-model="filter.tenant_id" placeholder="租户ID" allow-clear style="width:110px" />
-        <AInput v-model="filter.user_id" placeholder="上传者ID" allow-clear style="width:110px" />
-        <ASelect v-model="filter.provider" :options="providerOptions" style="width:150px" />
-        <ASelect v-model="filter.category" :options="categoryOptions" style="width:130px" />
-        <AInput v-model="filter.keyword" placeholder="文件名 / 路径" allow-clear style="width:200px" @press-enter="search" />
-        <ARangePicker v-model="filter.date_range" style="width:260px" format="YYYY-MM-DD" />
-        <AButton type="primary" @click="search">搜索</AButton>
-        <AButton @click="resetFilter">重置</AButton>
-      </ASpace>
+      <FilterBar
+        layout="grid"
+        storage-key="admin-files"
+        class="mb-4"
+        :chips="filterChips"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="search"
+        @reset="resetFilter"
+      >
+        <!-- 统一栅格：关键词/时间/分类为高频（primary），供应商与精确 ID 跟随补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem primary name="keyword" :mobile-span="2">
+            <AInput
+              v-model="filter.keyword"
+              placeholder="文件名 / 路径"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.keyword.trim() }">关键词</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem :span="2" primary name="time">
+            <ResponsiveRangePicker
+              v-model="filter.date_range"
+              format="YYYY-MM-DD"
+              :placeholder="['开始日期', '结束日期']"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix">时间</span>
+              </template>
+            </ResponsiveRangePicker>
+          </FilterItem>
+
+          <FilterItem primary name="category">
+            <ASelect
+              v-model="filter.category"
+              :options="categoryOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.category }">分类</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="provider">
+            <ASelect
+              v-model="filter.provider"
+              :options="providerOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.provider }">存储</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="tenant_id">
+            <AInputNumber
+              v-model="filter.tenant_id"
+              placeholder="输入 ID"
+              :min="1"
+              hide-button
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.tenant_id }">租户</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+
+          <FilterItem name="user_id">
+            <AInputNumber
+              v-model="filter.user_id"
+              placeholder="输入 ID"
+              :min="1"
+              hide-button
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.user_id }">上传者</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+        </template>
+      </FilterBar>
 
       <ResponsiveTable
         :columns="columns" :data="data" :loading="loading"
@@ -501,7 +660,7 @@ onMounted(() => {
           v-model:page-size="pagination.pageSize"
           :total="pagination.total"
           :page-size-options="pagination.pageSizeOptions"
-          show-total show-page-size
+          show-page-size
           @change="fetchList"
           @page-size-change="(s: number) => { pagination.pageSize = s; pagination.current = 1; fetchList() }"
         />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { IconRefresh, IconLock, IconUnlock } from '@arco-design/web-vue/es/icon'
 import request, { extractApiError } from '@/utils/request'
 import { announce } from '@/utils/announce'
 import { useAuthStore } from '@/stores/auth'
@@ -132,10 +133,10 @@ watch(regenCodes, (v) => {
 		<!-- 操作区 -->
 		<div class="tf-actions">
 			<template v-if="enabled">
-				<a-button @click="showRegen = true">重新生成恢复码</a-button>
-				<a-button status="danger" @click="showDisable = true">关闭两步验证</a-button>
+				<a-button @click="showRegen = true"><template #icon><IconRefresh /></template>重新生成恢复码</a-button>
+				<a-button status="danger" @click="showDisable = true"><template #icon><IconUnlock /></template>关闭两步验证</a-button>
 			</template>
-			<a-button v-else type="primary" @click="showSetup = true">开启两步验证</a-button>
+			<a-button v-else type="primary" @click="showSetup = true"><template #icon><IconLock /></template>开启两步验证</a-button>
 		</div>
 	</div>
 
@@ -183,7 +184,7 @@ watch(regenCodes, (v) => {
 			</a-form>
 			<div v-if="regenError" role="alert" class="field-error">{{ regenError }}</div>
 			<div class="regen-footer">
-				<a-button type="primary" :loading="regenLoading" @click="handleRegen">生成新恢复码</a-button>
+				<a-button type="primary" :loading="regenLoading" @click="handleRegen"><template #icon><IconRefresh /></template>生成新恢复码</a-button>
 			</div>
 		</template>
 		<template v-else>

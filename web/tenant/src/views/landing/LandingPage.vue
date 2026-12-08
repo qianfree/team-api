@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="lp" :data-lp-theme="theme">
+  <div ref="rootEl" class="lp" :class="{ 'is-paused': isPaused }" :data-lp-theme="theme">
 
     <!-- ===================== 背景 ===================== -->
     <div class="bg" aria-hidden="true">
@@ -98,8 +98,17 @@
         <div class="snippet">
           <span class="snippet__prompt">&gt;_</span>
           <span class="snippet__code">base_url = <b>"{{ apiBaseUrl }}"</b></span>
-          <button class="snippet__copy" title="复制" aria-label="复制接入地址" @click="copyBaseUrl">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <button
+            class="snippet__copy"
+            :class="{ 'is-copied': copied }"
+            :title="copied ? '已复制' : '复制'"
+            :aria-label="copied ? '已复制接入地址' : '复制接入地址'"
+            @click="copyBaseUrl"
+          >
+            <svg v-if="copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 13l4 4L19 7"/>
+            </svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 019.75 12.375v-1.5m6 7.875a3.375 3.375 0 01-3.375 3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-4.5a1.125 1.125 0 011.125-1.125h1.5a3.375 3.375 0 013.375 3.375z"/>
             </svg>
           </button>
@@ -111,8 +120,8 @@
             <div class="stat__label">用量与账单</div>
           </div>
           <div class="stat">
-            <div class="stat__num"><span data-count="99.97" data-decimals="2">99.97</span><i>%</i></div>
-            <div class="stat__label">网关可用性</div>
+            <div class="stat__num"><span data-count="100" data-decimals="0">100</span><i>%</i></div>
+            <div class="stat__label">OpenAI 协议兼容</div>
           </div>
           <div class="stat">
             <div class="stat__num"><span data-count="1" data-decimals="0">1</span><i>行</i></div>
@@ -130,8 +139,6 @@
       <section class="stage" aria-hidden="true">
         <div class="stage__inner">
           <div class="panel">
-            <div class="panel__scan"></div>
-
             <header class="panel__head">
               <div class="panel__title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -143,7 +150,7 @@
             </header>
 
             <div class="panel__body">
-              <svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMid meet">
+              <svg ref="stageSvgEl" viewBox="0 0 900 460" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <linearGradient id="litGrad" x1="0" y1="0" x2="1" y2="0">
                     <stop offset="0" stop-color="var(--teal)" stop-opacity=".12"/>
@@ -164,12 +171,27 @@
                     <stop offset=".55" stop-color="var(--cyan)"/>
                     <stop offset="1" stop-color="var(--violet)"/>
                   </linearGradient>
-                  <filter id="soft" x="-70%" y="-70%" width="240%" height="240%">
-                    <feGaussianBlur stdDeviation="4"/>
-                  </filter>
-                  <filter id="softer" x="-90%" y="-90%" width="280%" height="280%">
-                    <feGaussianBlur stdDeviation="10"/>
-                  </filter>
+                  <!-- 用径向渐变替代 feGaussianBlur 实时模糊滤镜，避免每帧对运动光点做高斯模糊重算 -->
+                  <radialGradient id="pktTeal">
+                    <stop offset="0" stop-color="var(--teal)" stop-opacity=".95"/>
+                    <stop offset=".45" stop-color="var(--teal)" stop-opacity=".35"/>
+                    <stop offset="1" stop-color="var(--teal)" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="pktCyan">
+                    <stop offset="0" stop-color="var(--cyan)" stop-opacity=".95"/>
+                    <stop offset=".45" stop-color="var(--cyan)" stop-opacity=".35"/>
+                    <stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="pktViolet">
+                    <stop offset="0" stop-color="var(--violet)" stop-opacity=".95"/>
+                    <stop offset=".45" stop-color="var(--violet)" stop-opacity=".35"/>
+                    <stop offset="1" stop-color="var(--violet)" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="pktAmber">
+                    <stop offset="0" stop-color="var(--amber)" stop-opacity=".95"/>
+                    <stop offset=".45" stop-color="var(--amber)" stop-opacity=".35"/>
+                    <stop offset="1" stop-color="var(--amber)" stop-opacity="0"/>
+                  </radialGradient>
 
                   <path id="pIn" d="M126 230 C 176 230, 206 230, 264 230"/>
                   <path id="p1" d="M396 230 C 500 230, 536 34, 638 34"/>
@@ -187,10 +209,10 @@
                 <use href="#p3" class="link-path"/>
                 <use href="#p4" class="link-path"/>
                 <use href="#p5" class="link-path"/>
-                <use href="#p1" class="link-path link-path--lit" style="animation-delay:-.25s"/>
-                <use href="#p2" class="link-path link-path--lit" style="animation-delay:-.9s"/>
-                <use href="#p4" class="link-path link-path--lit" style="animation-delay:-1.35s"/>
-                <use href="#p5" class="link-path link-path--lit" style="animation-delay:-.6s"/>
+                <use href="#p1" class="link-path link-path--lit"/>
+                <use href="#p2" class="link-path link-path--lit"/>
+                <use href="#p4" class="link-path link-path--lit"/>
+                <use href="#p5" class="link-path link-path--lit"/>
 
                 <!-- 调用方 -->
                 <g>
@@ -207,16 +229,12 @@
                 <g>
                   <circle cx="330" cy="230" r="134" fill="url(#coreGlow)" class="core__glow"/>
                   <circle cx="330" cy="230" r="84" fill="none" stroke="var(--panel-line)" stroke-width="1"/>
-                  <circle cx="330" cy="230" r="98" fill="none" stroke="var(--teal)" stroke-width="1.3"
-                          stroke-dasharray="3 11" opacity=".55" class="core__ring-a"/>
-                  <circle cx="330" cy="230" r="112" fill="none" stroke="var(--violet)" stroke-width="1"
-                          stroke-dasharray="1 15" opacity=".4" class="core__ring-b"/>
 
                   <!-- 主体圆：内圈渐变底 + 本体 + 外描边发光 -->
                   <circle cx="330" cy="230" r="72" fill="var(--node-bg)"/>
                   <circle cx="330" cy="230" r="72" fill="url(#coreInner)"/>
                   <circle cx="330" cy="230" r="72" fill="none" stroke="url(#coreFill)" stroke-width="1.8"/>
-                  <circle cx="330" cy="230" r="72" fill="none" stroke="url(#coreFill)" stroke-width="9" opacity=".2" filter="url(#soft)"/>
+                  <circle cx="330" cy="230" r="72" fill="none" stroke="url(#coreFill)" stroke-width="8" opacity=".14"/>
 
                   <!-- 品牌 mark：项目轨道 logo（public/favicon.svg），与顶部导航同源。
                        34px 见方，使轨道的实际显示宽度与原 28px 底砖相当（logo 自身留白约 26%）。 -->
@@ -268,24 +286,37 @@
                   <text x="866" y="437" text-anchor="end" class="sup-sub">健康 95</text>
                 </g>
 
-                <!-- 流动数据包 -->
-                <circle r="4.5" fill="var(--teal)" filter="url(#soft)"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#pIn"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#pIn"/></animateMotion></circle>
-
-                <circle r="4.5" fill="var(--teal)" filter="url(#soft)"><animateMotion dur="3.2s" begin="0s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="3.2s" begin="0s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
-
-                <circle r="4.5" fill="var(--cyan)" filter="url(#soft)"><animateMotion dur="3.6s" begin="-1.4s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="3.6s" begin="-1.4s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
-
-                <circle r="4.5" fill="var(--violet)" filter="url(#soft)"><animateMotion dur="3.1s" begin="-.6s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="3.1s" begin="-.6s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
-
-                <circle r="4.5" fill="var(--amber)" filter="url(#soft)"><animateMotion dur="4.2s" begin="-2.4s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="4.2s" begin="-2.4s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle>
-
-                <circle r="4.5" fill="var(--cyan)" filter="url(#soft)"><animateMotion dur="3.8s" begin="-1s" repeatCount="indefinite"><mpath href="#p5"/></animateMotion></circle>
-                <circle r="2.6" fill="#fff"><animateMotion dur="3.8s" begin="-1s" repeatCount="indefinite"><mpath href="#p5"/></animateMotion></circle>
+                <!-- 流动数据包：光晕与内核合并在单个 <g> 中，SMIL 动画数量减半且无高斯模糊滤镜 -->
+                <g>
+                  <circle r="9" fill="url(#pktTeal)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#pIn"/></animateMotion>
+                </g>
+                <g>
+                  <circle r="9" fill="url(#pktTeal)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="3.2s" begin="0s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion>
+                </g>
+                <g>
+                  <circle r="9" fill="url(#pktCyan)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="3.6s" begin="-1.4s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion>
+                </g>
+                <g>
+                  <circle r="9" fill="url(#pktViolet)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="3.1s" begin="-.6s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion>
+                </g>
+                <g>
+                  <circle r="9" fill="url(#pktAmber)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="4.2s" begin="-2.4s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion>
+                </g>
+                <g>
+                  <circle r="9" fill="url(#pktCyan)"/>
+                  <circle r="2.6" fill="#fff"/>
+                  <animateMotion dur="3.8s" begin="-1s" repeatCount="indefinite"><mpath href="#p5"/></animateMotion>
+                </g>
               </svg>
             </div>
 
@@ -455,6 +486,8 @@ const apiBaseUrl = `${window.location.origin}/v1`
 const currentYear = new Date().getFullYear()
 
 const rootEl = ref<HTMLElement | null>(null)
+const stageSvgEl = ref<SVGSVGElement | null>(null)
+const isPaused = ref(false)
 
 /* ==================== 主题 ====================
    主题挂在落地页容器上（.lp[data-lp-theme]），**不写 <html>** ——
@@ -642,13 +675,28 @@ useHead({
    纯装饰性的实时效果：日志滚动、消耗累加、故障熔断提示、能力跑马灯。
    定时器统一收集，卸载时清理，避免路由切走后还在跑。 */
 const timers: number[] = []
+let toastTimer: number | null = null
 let disposed = false
+let prefersReducedMotion = false
+
+function handleVisibilityChange() {
+  const hidden = document.hidden
+  isPaused.value = hidden
+  if (hidden || prefersReducedMotion) {
+    stageSvgEl.value?.pauseAnimations?.()
+  } else {
+    stageSvgEl.value?.unpauseAnimations?.()
+  }
+}
 
 function setupPanelFx() {
   const root = rootEl.value
   if (!root) return
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduce) return
+  prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (prefersReducedMotion) {
+    stageSvgEl.value?.pauseAnimations?.()
+    return
+  }
 
   /* 指标数字递增 */
   root.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
@@ -663,7 +711,7 @@ function setupPanelFx() {
       el.textContent = (target * (1 - Math.pow(1 - p, 3))).toFixed(decimals)
       if (p < 1) requestAnimationFrame(step)
     }
-    window.setTimeout(() => requestAnimationFrame(step), 660)
+    timers.push(window.setTimeout(() => requestAnimationFrame(step), 660))
   })
 
   /* 日志滚动：口径围绕成员额度 / 项目预算 / 熔断 */
@@ -684,12 +732,13 @@ function setupPanelFx() {
   if (logs) {
     timers.push(
       window.setInterval(() => {
+        if (document.hidden) return
         const el = document.createElement('div')
         el.className = 'log-line is-enter'
         el.innerHTML = logPool[li % logPool.length]
         li++
         logs.appendChild(el)
-        while (logs.children.length > 4 && logs.firstElementChild) {
+        while (logs.children.length > 3 && logs.firstElementChild) {
           logs.removeChild(logs.firstElementChild)
         }
         requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('is-enter')))
@@ -706,30 +755,33 @@ function setupPanelFx() {
     const budget = 200
     timers.push(
       window.setInterval(() => {
+        if (document.hidden) return
         spent += Math.random() * 0.05
         const pct = (spent / budget) * 100
         spendEl.textContent = `${currencySymbol.value}${spent.toFixed(2)}`
         if (pctEl) pctEl.textContent = `${pct.toFixed(0)}%`
-        if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`
+        if (fillEl) fillEl.style.transform = `scaleX(${Math.min(pct / 100, 1).toFixed(3)})`
       }, 2000),
     )
   }
 
-  /* 熔断提示轮播 */
+  /* 熔断提示轮播：复用单个定时器句柄，避免长时间停留导致 timers 数组无限增长 */
   const toast = root.querySelector<HTMLElement>('[data-toast]')
   if (toast) {
     const loopToast = () => {
-      const t = window.setTimeout(() => {
+      toastTimer = window.setTimeout(() => {
         if (disposed) return
+        if (document.hidden) {
+          loopToast()
+          return
+        }
         toast.classList.add('is-on')
-        const t2 = window.setTimeout(() => {
+        toastTimer = window.setTimeout(() => {
           if (disposed) return
           toast.classList.remove('is-on')
           loopToast()
         }, 4200)
-        timers.push(t2)
       }, 3600)
-      timers.push(t)
     }
     loopToast()
   }
@@ -760,12 +812,19 @@ onMounted(async () => {
   await fetchSettings()
   fetchAndShowAnnouncement()
   setupPanelFx()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  handleVisibilityChange()
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   timers.forEach((t) => window.clearInterval(t))
   timers.length = 0
+  if (toastTimer !== null) {
+    window.clearTimeout(toastTimer)
+    toastTimer = null
+  }
 })
 </script>
 
@@ -814,7 +873,6 @@ onBeforeUnmount(() => {
   --glow-strength: 1.4;
   --noise: .04;
   --noise-blend: overlay;
-  --scan-o: .2;
   --title-glow: 0 0 30px rgba(45, 212, 191, .32);
   --core-glow-mul: 1;
 
@@ -852,7 +910,6 @@ onBeforeUnmount(() => {
   --glow-strength: .36;   /* 浅底上大面积染色会显脏，压低 */
   --noise: .018;
   --noise-blend: multiply;
-  --scan-o: .075;         /* 扫描带在浅底上只要一丝痕迹 */
   --title-glow: none;     /* 浅底上青色 drop-shadow 会发灰，关掉 */
   --core-glow-mul: .55;
 
@@ -895,20 +952,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ==========================================================================
    2. Background
    ========================================================================== */
-.bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+/* 整个背景层保持静态且隔离渲染，避免全屏 blur / background-position / mix-blend-mode 每帧重绘 */
+.bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; }
 
 .bg__wash {
-  position: absolute; inset: -22%;
+  position: absolute; inset: -12%;
   background:
     radial-gradient(58% 50% at 14% 12%, rgba(var(--glow-a), calc(.24 * var(--glow-strength))) 0%, transparent 64%),
     radial-gradient(52% 46% at 88% 18%, rgba(var(--glow-b), calc(.2 * var(--glow-strength))) 0%, transparent 66%),
     radial-gradient(64% 52% at 60% 100%, rgba(var(--glow-c), calc(.16 * var(--glow-strength))) 0%, transparent 68%);
-  filter: blur(10px);
-  animation: washDrift 26s var(--ease-io) infinite alternate;
-}
-@keyframes washDrift {
-  from { transform: translate3d(-1.2%, -1%, 0) scale(1); }
-  to   { transform: translate3d(1.6%, 1.4%, 0) scale(1.07); }
 }
 
 .bg__grid {
@@ -919,11 +971,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background-size: 56px 56px;
   mask-image: radial-gradient(circle at 52% 44%, #000 0%, transparent 80%);
   -webkit-mask-image: radial-gradient(circle at 52% 44%, #000 0%, transparent 80%);
-  animation: gridPan 40s linear infinite;
 }
-@keyframes gridPan { to { background-position: 56px 56px, 56px 56px; } }
 
-/* 噪点：消除大片纯色的塑料感 */
+/* 噪点：消除大片纯色的塑料感（背景静态后仅首次光栅化一次并缓存） */
 .bg__noise {
   position: absolute; inset: 0;
   opacity: var(--noise);
@@ -935,14 +985,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .bg__ring--1 {
   width: 1240px; height: 1240px; margin: -620px 0 0 -620px;
   border: 1px dashed rgba(var(--glow-a), .17);
-  animation: spin 130s linear infinite;
 }
 .bg__ring--2 {
   width: 1680px; height: 1680px; margin: -840px 0 0 -840px;
   border: 1px solid rgba(var(--glow-b), .12);
-  animation: spin 210s linear infinite reverse;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ==========================================================================
    3. Navigation
@@ -1053,18 +1100,23 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: inline-flex; align-items: center; gap: 9px; align-self: flex-start;
   padding: 7px 14px 7px 12px; border-radius: 999px;
   background: var(--panel); border: 1px solid var(--panel-line);
-  backdrop-filter: blur(10px);
   font-size: 12.5px; color: var(--text-dim);
   animation: riseIn .8s var(--ease-out) backwards;
 }
 .pill__dot {
+  position: relative;
   width: 6px; height: 6px; border-radius: 50%; background: var(--teal);
+}
+.pill__dot::after,
+.tag-live i::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: rgba(var(--glow-a), .65);
   animation: liveDot 2.2s var(--ease-io) infinite;
 }
 @keyframes liveDot {
-  0%   { box-shadow: 0 0 0 0 rgba(var(--glow-a), .75); }
-  70%  { box-shadow: 0 0 0 9px rgba(var(--glow-a), 0); }
-  100% { box-shadow: 0 0 0 0 rgba(var(--glow-a), 0); }
+  0%   { transform: scale(1); opacity: .75; }
+  70%  { transform: scale(3.4); opacity: 0; }
+  100% { transform: scale(3.4); opacity: 0; }
 }
 .pill__sep { color: var(--text-mute); opacity: .5; }
 
@@ -1083,14 +1135,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   to   { transform: translateY(0); opacity: 1; }
 }
 .title__grad {
-  background: linear-gradient(96deg, var(--teal) 0%, var(--cyan) 32%, var(--violet) 66%, var(--teal) 100%);
-  background-size: 280% 100%;
+  background: linear-gradient(96deg, var(--teal) 0%, var(--cyan) 48%, var(--violet) 100%);
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
-  animation: titleRise 1.05s var(--ease-out) .22s backwards, gradFlow 9s linear infinite;
+  animation: titleRise 1.05s var(--ease-out) .22s backwards;
   filter: drop-shadow(var(--title-glow));
 }
-@keyframes gradFlow { to { background-position: 280% 0; } }
 
 .sub {
   max-width: 31em;
@@ -1113,7 +1163,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   align-self: flex-start; max-width: 100%;
   padding: 11px 14px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--panel-line);
-  backdrop-filter: blur(10px);
   font-family: var(--font-mono); font-size: 12.5px;
   animation: riseIn .9s var(--ease-out) .52s backwards;
 }
@@ -1126,7 +1175,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   color: var(--text-mute);
   transition: color .2s, background .2s;
 }
-.snippet__copy:hover { color: var(--teal); background: rgba(var(--glow-a), .1); }
+.snippet__copy:hover,
+.snippet__copy.is-copied { color: var(--teal); background: rgba(var(--glow-a), .12); }
 .snippet__copy svg { width: 14px; height: 14px; }
 
 .stats {
@@ -1206,24 +1256,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: linear-gradient(90deg, transparent, rgba(var(--glow-a), .75), rgba(var(--glow-b), .6), transparent);
 }
 
-/* 扫描带：随面板高度自适应 */
-.panel__scan {
-  position: absolute; inset: 0; pointer-events: none; z-index: 1;
-  background: linear-gradient(180deg,
-    transparent 0%, transparent 43.6%,
-    rgba(var(--glow-c), var(--scan-o)) 49.7%, rgba(var(--glow-c), var(--scan-o)) 50.3%,
-    transparent 56.4%, transparent 100%);
-  background-size: 100% 260%;
-  background-repeat: no-repeat;
-  opacity: 0;
-  animation: scanSweep 9.5s var(--ease-io) infinite;
-}
-@keyframes scanSweep {
-  0%        { background-position: 0 -135%; opacity: 0; }
-  10%, 86%  { opacity: 1; }
-  100%      { background-position: 0 135%; opacity: 0; }
-}
-
 .panel__head {
   position: relative; z-index: 2;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -1239,19 +1271,20 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   color: var(--teal); background: rgba(var(--glow-a), .1);
   border: 1px solid rgba(var(--glow-a), .3);
 }
-.tag-live i { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); animation: liveDot 2s var(--ease-io) infinite; }
+.tag-live i { position: relative; width: 5px; height: 5px; border-radius: 50%; background: var(--teal); }
+.tag-live i::after { animation-duration: 2s; }
 
 .panel__body { position: relative; min-height: 0; z-index: 2; }
 .panel__body svg { display: block; width: 100%; height: 100%; }
 
 /* SVG 元素 */
 .link-path { fill: none; stroke: var(--panel-line); stroke-width: var(--stroke-w); }
+/* 静态虚线高光，流动感由数据包承担，避免 6 条 SVG 路径每帧 stroke-dashoffset 重绘 */
 .link-path--lit {
   stroke: url(#litGrad); stroke-width: 1.5;
   stroke-dasharray: 5 13;
-  animation: dashFlow 1.6s linear infinite;
+  opacity: .72;
 }
-@keyframes dashFlow { to { stroke-dashoffset: -36; } }
 
 .sup-node rect { fill: var(--node-bg); stroke: var(--node-line); stroke-width: var(--stroke-w); }
 .sup-name { font-family: var(--font-sans); font-size: 13.5px; font-weight: 600; fill: var(--text); }
@@ -1263,37 +1296,33 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sup-node--warn .sup-lat { fill: var(--amber); }
 .sup-node--warn .sup-sub { fill: var(--amber); opacity: .85; }
 
-/* 管控连线：虚线缓慢流动 —— 比数据流(1.6s)慢，读作「持续校验」而非「传数据」 */
+/* 管控连线：指向顶部看板的静态虚线 */
 .link-dashed {
   fill: none; stroke: var(--teal); stroke-width: 1.5;
   stroke-dasharray: 4 7; opacity: .62;
-  animation: dashFlowSlow 3.4s linear infinite;
 }
-@keyframes dashFlowSlow { to { stroke-dashoffset: -22; } }
 
-.core__ring-a { transform-origin: 330px 230px; animation: spin 8s linear infinite; }
-.core__ring-b { transform-origin: 330px 230px; animation: spin 15s linear infinite reverse; }
-.core__glow { transform-origin: 330px 230px; filter: opacity(var(--core-glow-mul)); animation: corePulse 4.2s var(--ease-io) infinite; }
+.core__glow { transform-origin: 330px 230px; opacity: calc(.75 * var(--core-glow-mul)); animation: corePulse 4.2s var(--ease-io) infinite; }
 @keyframes corePulse {
-  0%, 100% { opacity: .5; transform: scale(1); }
-  50%      { opacity: 1; transform: scale(1.08); }
+  0%, 100% { opacity: calc(.45 * var(--core-glow-mul)); transform: scale(1); }
+  50%      { opacity: var(--core-glow-mul); transform: scale(1.06); }
 }
 .core__label { font-family: var(--font-sans); font-size: 14.5px; font-weight: 700; fill: var(--text); letter-spacing: -.025em; }
 .core__sub { font-family: var(--font-mono); font-size: 9.5px; fill: var(--text-mute); letter-spacing: .12em; }
 .app-label { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; fill: var(--text); letter-spacing: .04em; }
 
-/* 日志浮层：只占左侧 ~2/3，右侧留给模型节点，避免遮挡 */
+/* 日志浮层：限制 3 行以内并收窄宽度，给中心球和右侧节点留出呼吸感 */
 .logs {
   position: absolute; left: 0; bottom: 0; z-index: 3;
-  width: 68%; height: 116px;
-  padding: 24px 26px 15px 22px;
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 5px;
+  width: 62%; height: 96px;
+  padding: 22px 24px 14px 22px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, var(--panel-solid) 44%, var(--panel-solid) 100%);
+  background: linear-gradient(180deg, transparent 0%, var(--panel-solid) 42%, var(--panel-solid) 100%);
   mask-image: linear-gradient(90deg, #000 0%, #000 84%, transparent 100%);
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 84%, transparent 100%);
-  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;
 }
 .logs::before {
   content: "request log"; position: absolute; left: 22px; top: 8px;
@@ -1394,12 +1423,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   overflow: hidden; margin-top: 7px;
 }
 .dash__fill {
-  display: block; height: 100%; width: 64%; border-radius: 99px;
+  display: block; height: 100%; width: 100%; border-radius: 99px;
   background: linear-gradient(90deg, var(--teal), var(--cyan));
   box-shadow: 0 0 10px rgba(var(--glow-a), .8);
+  transform-origin: left center;
+  transform: scaleX(.64);
   animation: fillGrow 2.1s var(--ease-out) .9s backwards;
 }
-@keyframes fillGrow { from { width: 0; } }
+@keyframes fillGrow { from { transform: scaleX(0); } }
 .dash__meta {
   display: flex; gap: 13px;
   margin-top: 7px; font-size: 10px; color: var(--text-mute);
@@ -1408,16 +1439,17 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .chain { display: inline-flex; align-items: center; gap: 7px; }
 .chain--short { display: none; }
 
+/* 熔断提示：停靠在面板顶栏右侧空白区，避免遮挡右侧模型节点 */
 .toast {
-  position: absolute; right: 20px; bottom: 132px; z-index: 4;
-  display: flex; align-items: center; gap: 9px;
-  padding: 10px 14px; border-radius: 12px;
+  position: absolute; right: 16px; top: 10px; z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 10px;
   background: var(--panel-solid);
   border: 1px solid rgba(251, 191, 36, .36);
-  box-shadow: 0 18px 46px -18px rgba(0, 0, 0, .75);
-  font-size: 11.5px; color: var(--text-dim); white-space: nowrap;
-  opacity: 0; transform: translateY(12px) scale(.96);
-  transition: opacity .45s var(--ease-out), transform .45s var(--ease-out);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, .7);
+  font-size: 11px; color: var(--text-dim); white-space: nowrap;
+  opacity: 0; transform: translateY(-8px) scale(.97);
+  transition: opacity .4s var(--ease-out), transform .4s var(--ease-out);
   pointer-events: none;
 }
 .toast.is-on { opacity: 1; transform: translateY(0) scale(1); }
@@ -1512,7 +1544,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 @media (max-width: 1180px) {
   .main { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 28px; }
-  .toast { right: 14px; bottom: 126px; }
+  .toast { right: 12px; top: 10px; }
 }
 
 @media (max-width: 960px) {
@@ -1559,11 +1591,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .stats { grid-template-columns: repeat(2, 1fr); row-gap: 18px; }
   .stat:nth-child(3)::before { display: none; }
   .brand__tag { display: none; }
-  .toast { right: 10px; left: 10px; bottom: 118px; justify-content: center; }
+  .toast { top: auto; right: 10px; left: 10px; bottom: 14px; justify-content: center; }
   .snippet { font-size: 12px; }
   /* 更窄时 Capabilities 标签也撤掉，版权 + 跑马灯并排 */
   .band__label { display: none; }
   .band__copy { font-size: 12px; }
+}
+
+/* 标签页不可见时冻结所有 CSS 动画，后台零消耗 */
+.lp.is-paused *,
+.lp.is-paused *::before,
+.lp.is-paused *::after {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1573,8 +1612,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     transition-duration: .001ms !important;
   }
   .title__line > span, .title__grad { animation: none; opacity: 1; transform: none; }
-  .panel__scan, .bg__wash, .bg__grid, .bg__ring { animation: none; }
-  .panel__scan { opacity: .7; }
 }
 
 /* ================================================

@@ -1,29 +1,31 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h } from 'vue'
+import { ref, reactive, computed, onMounted, h } from 'vue'
 import { Tag } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import request from '@/utils/request'
 
 const list = ref<any[]>([])
 const loading = ref(false)
 const pagination = reactive({
-  current: 1,
-  pageSize: 20,
-  total: 0,
-  showTotal: true,
+	current: 1,
+	pageSize: 20,
+	total: 0,
+	showTotal: true,
 })
 
 const searchForm = reactive({
-  tenant_id: undefined as number | undefined,
-  username: '',
-  ip_address: '',
-  success: undefined as boolean | undefined,
-  login_method: '',
-  start_time: '',
-  end_time: '',
+	tenant_id: undefined as number | undefined,
+	username: '',
+	ip_address: '',
+	success: undefined as boolean | undefined,
+	login_method: '',
+	date_range: [] as string[],
 })
 
 const successOptions = [
@@ -72,8 +74,10 @@ async function fetchData() {
     if (searchForm.ip_address) params.ip_address = searchForm.ip_address
     if (searchForm.success !== undefined) params.success = searchForm.success
     if (searchForm.login_method) params.login_method = searchForm.login_method
-    if (searchForm.start_time) params.start_time = searchForm.start_time
-    if (searchForm.end_time) params.end_time = searchForm.end_time
+    if (searchForm.date_range.length === 2) {
+      params.start_time = searchForm.date_range[0]
+      params.end_time = searchForm.date_range[1]
+    }
 
     const res = await request.get('/admin/security/tenant-login-history', { params })
     if (res.data?.code === 0) {
@@ -101,8 +105,7 @@ function onReset() {
   searchForm.ip_address = ''
   searchForm.success = undefined
   searchForm.login_method = ''
-  searchForm.start_time = ''
-  searchForm.end_time = ''
+  searchForm.date_range = []
   pagination.current = 1
   fetchData()
 }
@@ -127,12 +130,67 @@ function methodColor(method: string) {
   return map[method] || 'gray'
 }
 
-function onDateChange(dateString: string | undefined, type: 'start' | 'end') {
-  if (type === 'start') {
-    searchForm.start_time = dateString || ''
-  } else {
-    searchForm.end_time = dateString || ''
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (searchForm.tenant_id) {
+    const opt = tenantOptions.value.find(o => o.value === searchForm.tenant_id)
+    chips.push({
+      key: 'tenant_id',
+      label: '租户',
+      value: opt?.label || `#${searchForm.tenant_id}`,
+      onRemove: () => { searchForm.tenant_id = undefined; onSearch() },
+    })
   }
+  if (searchForm.username) {
+    chips.push({
+      key: 'username',
+      label: '用户名',
+      value: searchForm.username,
+      onRemove: () => { searchForm.username = ''; onSearch() },
+    })
+  }
+  if (searchForm.ip_address) {
+    chips.push({
+      key: 'ip_address',
+      label: 'IP',
+      value: searchForm.ip_address,
+      onRemove: () => { searchForm.ip_address = ''; onSearch() },
+    })
+  }
+  if (searchForm.success !== undefined) {
+    chips.push({
+      key: 'success',
+      label: '状态',
+      value: searchForm.success ? '成功' : '失败',
+      onRemove: () => { searchForm.success = undefined; onSearch() },
+    })
+  }
+  if (searchForm.login_method) {
+    const opt = methodOptions.find(o => o.value === searchForm.login_method)
+    chips.push({
+      key: 'login_method',
+      label: '登录方式',
+      value: opt?.label || searchForm.login_method,
+      onRemove: () => { searchForm.login_method = ''; onSearch() },
+    })
+  }
+  return chips
+})
+
+// 移动端抽屉草稿：打开时快照，取消或点击外部时回滚
+function snapshotFilters() {
+  return {
+    tenantId: searchForm.tenant_id, username: searchForm.username, ip: searchForm.ip_address,
+    success: searchForm.success, method: searchForm.login_method,
+  }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  searchForm.tenant_id = s.tenantId
+  searchForm.username = s.username
+  searchForm.ip_address = s.ip
+  searchForm.success = s.success
+  searchForm.login_method = s.method
 }
 
 const columns: TableColumnData[] = [
@@ -191,45 +249,109 @@ const columns: TableColumnData[] = [
   <div class="page-table">
     <PageHeader title="租户登录历史" description="查看所有租户用户的登录记录" />
 
-    <ACard :bordered="false" style="margin-bottom: 16px">
-      <AForm :model="searchForm" layout="inline" @submit="onSearch">
-        <AFormItem label="租户">
-          <ASelect
-            v-model="searchForm.tenant_id"
-            :options="tenantOptions"
-            placeholder="选择租户"
-            allow-clear
-            allow-search
-            :filter-option="false"
-            style="width: 220px"
-            @search="fetchTenantOptions"
-          />
-        </AFormItem>
-        <AFormItem label="用户名">
-          <AInput v-model="searchForm.username" placeholder="搜索用户名" allow-clear style="width: 140px" />
-        </AFormItem>
-        <AFormItem label="IP 地址">
-          <AInput v-model="searchForm.ip_address" placeholder="搜索 IP" allow-clear style="width: 140px" />
-        </AFormItem>
-        <AFormItem label="状态">
-          <ASelect v-model="searchForm.success" :options="successOptions" placeholder="全部" allow-clear style="width: 100px" />
-        </AFormItem>
-        <AFormItem label="登录方式">
-          <ASelect v-model="searchForm.login_method" :options="methodOptions" placeholder="全部" allow-clear style="width: 120px" />
-        </AFormItem>
-        <AFormItem label="开始日期">
-          <ADatePicker v-model="searchForm.start_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'start')" />
-        </AFormItem>
-        <AFormItem label="结束日期">
-          <ADatePicker v-model="searchForm.end_time" style="width: 150px" @change="(v: any) => onDateChange(v, 'end')" />
-        </AFormItem>
-        <AFormItem>
-          <ASpace>
-            <AButton type="primary" html-type="submit">搜索</AButton>
-            <AButton @click="onReset">重置</AButton>
-          </ASpace>
-        </AFormItem>
-      </AForm>
+    <ACard :bordered="false" style="margin-bottom: 16px" :body-style="{ padding: '12px 16px' }">
+      <FilterBar
+        layout="grid"
+        storage-key="admin-tenant-login-history"
+        :chips="filterChips"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="onSearch"
+        @reset="onReset"
+      >
+        <!-- 统一栅格：时间/租户/用户名/状态为高频（primary），登录方式与 IP 跟随补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem :span="2" primary name="time">
+            <ResponsiveRangePicker
+              v-model="searchForm.date_range"
+              format="YYYY-MM-DD"
+              :placeholder="['开始日期', '结束日期']"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix">时间</span>
+              </template>
+            </ResponsiveRangePicker>
+          </FilterItem>
+
+          <FilterItem primary name="tenant_id" :mobile-span="2">
+            <ASelect
+              v-model="searchForm.tenant_id"
+              :options="tenantOptions"
+              placeholder="全部"
+              allow-clear
+              allow-search
+              :filter-option="false"
+              @search="fetchTenantOptions"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.tenant_id !== undefined }">租户</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="username" :mobile-span="2">
+            <AInput
+              v-model="searchForm.username"
+              placeholder="搜索用户名"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.username }">用户名</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem primary name="success">
+            <ASelect
+              v-model="searchForm.success"
+              :options="successOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.success !== undefined }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="login_method">
+            <ASelect
+              v-model="searchForm.login_method"
+              :options="methodOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.login_method }">方式</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="ip_address">
+            <AInput
+              v-model="searchForm.ip_address"
+              placeholder="搜索 IP"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.ip_address }">IP</span>
+              </template>
+            </AInput>
+          </FilterItem>
+        </template>
+      </FilterBar>
     </ACard>
 
     <ACard :bordered="false">
@@ -260,3 +382,7 @@ const columns: TableColumnData[] = [
     </ACard>
   </div>
 </template>
+
+<style scoped>
+/* 筛选区已由 FilterBar layout="grid" 统一栅格接管 */
+</style>

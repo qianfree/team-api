@@ -207,13 +207,13 @@ function copyToClipboard(text: string) {
           <div class="flex items-start justify-between">
             <div class="flex-1">
               <div class="flex items-center gap-3 mb-1">
-                <h3 class="text-lg font-semibold text-gray-900">{{ app.name }}</h3>
+                <h3 class="text-lg font-semibold text-ink">{{ app.name }}</h3>
                 <span :class="app.status === 'active' ? 'badge-success' : 'badge-danger'" class="badge">
                   {{ app.status === 'active' ? '已启用' : '已禁用' }}
                 </span>
               </div>
-              <p class="text-sm text-gray-500 mb-2">{{ app.description || '无描述' }}</p>
-              <div class="flex items-center gap-4 text-xs text-gray-400">
+              <p class="text-sm text-ink-3 mb-2">{{ app.description || '无描述' }}</p>
+              <div class="flex items-center gap-4 text-xs text-ink-3">
                 <span class="font-mono">{{ app.app_id }}</span>
                 <span>限制: {{ app.rate_limit }}/min</span>
                 <span>创建于: {{ app.created_at }}</span>

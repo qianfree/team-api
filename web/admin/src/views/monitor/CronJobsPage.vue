@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Tag, Button, Space } from '@arco-design/web-vue'
+import { IconRefresh } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const jobs = ref<any[]>([])
@@ -75,7 +77,7 @@ const columns: TableColumnData[] = [
     width: 180,
     render({ record }: { record: any }) {
       if (!record.last_started_at) return '-'
-      return new Date(record.last_at || record.last_started_at).toLocaleString('zh-CN')
+      return formatDateTime(record.last_at || record.last_started_at)
     },
   },
   {
@@ -148,7 +150,7 @@ const execColumns: TableColumnData[] = [
     dataIndex: 'started_at',
     width: 180,
     render({ record }: { record: any }) {
-      return new Date(record.started_at).toLocaleString('zh-CN')
+      return formatDateTime(record.started_at)
     },
   },
 ]
@@ -225,7 +227,7 @@ onMounted(() => {
   <div class="page-table">
     <PageHeader title="定时任务" description="查看系统定时任务运行状态和执行历史">
       <template #actions>
-        <a-button @click="fetchJobs">刷新</a-button>
+        <a-button @click="fetchJobs"><template #icon><IconRefresh /></template>刷新</a-button>
       </template>
     </PageHeader>
 

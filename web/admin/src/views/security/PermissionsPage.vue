@@ -422,7 +422,7 @@ const columns: TableColumnData[] = [
         :columns="columns"
         :data="tableData"
         :loading="loading"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 900 }"
         :bordered="false"
         :stripe="true"
         row-key="id"
@@ -432,8 +432,10 @@ const columns: TableColumnData[] = [
         :card-fields="['is_builtin', 'user_count', 'perm_count']"
       />
       <div class="table-footer">
-        <TableStats :total="roles.length">
-          <span>{{ roles.filter(r => r.is_enabled).length }} 个已启用</span>
+        <TableStats :total="tableData.length">
+          <span>含 1 个系统内置</span>
+          <span class="table-stats__divider" />
+          <span>{{ roles.filter(r => r.is_enabled).length }} / {{ roles.length }} 个可配置角色已启用</span>
         </TableStats>
       </div>
     </ACard>

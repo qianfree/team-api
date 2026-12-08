@@ -4,11 +4,17 @@ import { useRoute } from 'vue-router'
 import {
   Tag, Button, Space, Popconfirm, Message,
 } from '@arco-design/web-vue'
+import { IconSync } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
 import { formatBilling } from '@/composables/useCurrency'
 
@@ -78,9 +84,18 @@ const platformLabel: Record<string, string> = {
   minimax: 'MiniMax',
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '任务ID', dataIndex: 'public_task_id', width: 160, ellipsis: true, tooltip: true },
+  {
+    title: '租户',
+    dataIndex: 'tenant_name',
+    width: 120,
+    ellipsis: true,
+    render({ record }) {
+      return record.tenant_name || record.tenant_id || '-'
+    },
+  },
   {
     title: '平台',
     dataIndex: 'platform',
@@ -157,6 +172,26 @@ const columns: TableColumnData[] = [
   },
 ]
 
+// 表格设置（列显隐/顺序/宽度/密度）：与用量日志页同一模式，操作列锁定
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_task_logs', baseColumns, {
+  lockedKeys: ['actions'],
+})
+
 async function fetchData() {
   loading.value = true
   try {
@@ -204,6 +239,78 @@ function resetFilter() {
   filterUserId.value = undefined
   pagination.current = 1
   fetchData()
+}
+
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (filterStatus.value) {
+    const opt = statusOptions.find(o => o.value === filterStatus.value)
+    chips.push({
+      key: 'status',
+      label: '状态',
+      value: opt?.label || filterStatus.value,
+      onRemove: () => { filterStatus.value = null; handleFilter() },
+    })
+  }
+  if (filterPlatform.value) {
+    const opt = platformOptions.find(o => o.value === filterPlatform.value)
+    chips.push({
+      key: 'platform',
+      label: '平台',
+      value: opt?.label || filterPlatform.value,
+      onRemove: () => { filterPlatform.value = null; handleFilter() },
+    })
+  }
+  if (filterTaskId.value) {
+    chips.push({
+      key: 'public_task_id',
+      label: '任务ID',
+      value: filterTaskId.value,
+      onRemove: () => { filterTaskId.value = ''; handleFilter() },
+    })
+  }
+  if (filterModel.value) {
+    chips.push({
+      key: 'model',
+      label: '模型',
+      value: filterModel.value,
+      onRemove: () => { filterModel.value = ''; handleFilter() },
+    })
+  }
+  if (filterTenantId.value) {
+    chips.push({
+      key: 'tenant_id',
+      label: '租户ID',
+      value: String(filterTenantId.value),
+      onRemove: () => { filterTenantId.value = undefined; handleFilter() },
+    })
+  }
+  if (filterUserId.value) {
+    chips.push({
+      key: 'user_id',
+      label: '用户ID',
+      value: String(filterUserId.value),
+      onRemove: () => { filterUserId.value = undefined; handleFilter() },
+    })
+  }
+  return chips
+})
+
+// 移动端抽屉草稿：打开时快照，取消或点击外部时回滚
+function snapshotFilters() {
+  return {
+    status: filterStatus.value, platform: filterPlatform.value, taskId: filterTaskId.value,
+    model: filterModel.value, tenantId: filterTenantId.value, userId: filterUserId.value,
+  }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  filterStatus.value = s.status
+  filterPlatform.value = s.platform
+  filterTaskId.value = s.taskId
+  filterModel.value = s.model
+  filterTenantId.value = s.tenantId
+  filterUserId.value = s.userId
 }
 
 // 刷新：清空所有筛选条件，仅按当天起始时间查询最新记录（截止留空 = 到现在）
@@ -406,6 +513,10 @@ onMounted(() => {
   if (route.query.public_task_id) {
     filterTaskId.value = String(route.query.public_task_id)
   }
+  if (route.query.user_id) {
+    const uid = Number(route.query.user_id)
+    if (!Number.isNaN(uid) && uid > 0) filterUserId.value = uid
+  }
   fetchData()
 })
 </script>
@@ -415,78 +526,165 @@ onMounted(() => {
     <PageHeader title="任务日志" description="大模型异步生成任务（视频/图片/音乐）的执行记录与管理" />
 
     <!-- Filters -->
-    <ACard :bordered="false" class="mb-4">
-      <ASpace wrap>
-        <ARangePicker
-          v-model="filterDateRange"
-          show-time
-          :shortcuts="quickDateRanges"
-          shortcuts-position="bottom"
-          style="width: 340px"
-          @change="handleFilter"
-        />
-        <AInput
-          v-model="filterTaskId"
-          placeholder="任务ID"
-          allow-clear
-          style="width: 200px"
-          @keydown.enter="handleFilter"
-        />
-        <ASelect
-          v-model="filterPlatform"
-          :options="platformOptions"
-          placeholder="平台"
-          allow-clear
-          style="width: 130px"
-          @change="handleFilter"
-        />
-        <ASelect
-          v-model="filterStatus"
-          :options="statusOptions"
-          placeholder="状态"
-          allow-clear
-          style="width: 130px"
-          @change="handleFilter"
-        />
-        <AInput
-          v-model="filterModel"
-          placeholder="模型"
-          allow-clear
-          style="width: 160px"
-          @keydown.enter="handleFilter"
-        />
-        <AInputNumber
-          v-model="filterTenantId"
-          placeholder="租户ID"
-          :min="1"
-          allow-clear
-          style="width: 120px"
-          @change="handleFilter"
-          @clear="handleFilter"
-        />
-        <AInputNumber
-          v-model="filterUserId"
-          placeholder="用户ID"
-          :min="1"
-          allow-clear
-          style="width: 120px"
-          @change="handleFilter"
-          @clear="handleFilter"
-        />
-        <AButton type="primary" @click="handleFilter">搜索</AButton>
-        <AButton @click="resetFilter">重置</AButton>
-        <AButton @click="handleRefresh">刷新</AButton>
-      </ASpace>
+    <ACard :bordered="false" class="mb-4" :body-style="{ padding: '12px 16px' }">
+      <FilterBar
+        layout="grid"
+        storage-key="admin-task-logs"
+        :chips="filterChips"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="handleFilter"
+        @reset="resetFilter"
+      >
+        <!-- 统一栅格：时间/平台/状态/模型为高频（primary），任务ID 与精确排查项跟随补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem :span="2" primary name="time">
+            <ResponsiveRangePicker
+              v-model="filterDateRange"
+              show-time
+              :shortcuts="quickDateRanges"
+              shortcuts-position="bottom"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix">时间</span>
+              </template>
+            </ResponsiveRangePicker>
+          </FilterItem>
+
+          <FilterItem primary name="platform">
+            <ASelect
+              v-model="filterPlatform"
+              :options="platformOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPlatform }">平台</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="status">
+            <ASelect
+              v-model="filterStatus"
+              :options="statusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="model" :mobile-span="2">
+            <AInput
+              v-model="filterModel"
+              placeholder="输入名称"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem name="public_task_id" :mobile-span="2">
+            <AInput
+              v-model="filterTaskId"
+              placeholder="输入 ID"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTaskId }">任务ID</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem name="tenant_id">
+            <AInputNumber
+              v-model="filterTenantId"
+              placeholder="输入 ID"
+              :min="1"
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTenantId }">租户</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+
+          <FilterItem name="user_id">
+            <AInputNumber
+              v-model="filterUserId"
+              placeholder="输入 ID"
+              :min="1"
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">用户</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+        </template>
+      </FilterBar>
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <span class="text-xs text-[var(--color-text-3)]">任务明细</span>
+        <div class="flex items-center gap-0.5">
+          <AButton
+            type="text"
+            size="small"
+            class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+            :loading="loading"
+            @click="handleRefresh"
+          >
+            <template #icon><IconSync /></template>
+            刷新
+          </AButton>
+          <TableColumnSetting
+            button-type="text"
+            button-size="small"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1400 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
+        @column-resize="setColumnWidth"
         row-key="id"
         card-title-key="public_task_id"
         card-subtitle-key="model_name"

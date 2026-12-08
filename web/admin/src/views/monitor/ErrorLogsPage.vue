@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
 import { Message, Modal, Tag, Button, Space } from '@arco-design/web-vue'
+import { IconSearch, IconRefresh, IconDelete, IconCheck, IconCheckCircle } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
 const loading = ref(false)
@@ -95,7 +98,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
-      return new Date(record.created_at).toLocaleString('zh-CN')
+      return formatDateTime(record.created_at)
     },
   },
   {
@@ -252,9 +255,11 @@ onMounted(() => {
           status="success"
           @click="batchResolve"
         >
+          <template #icon><IconCheck /></template>
           批量处理 ({{ selectedKeys.length }})
         </a-button>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearLogs">
+          <template #icon><IconDelete /></template>
           清空日志
         </a-button>
       </template>
@@ -290,7 +295,7 @@ onMounted(() => {
 
     <!-- Filters -->
     <a-card :bordered="false" class="mb-4">
-      <a-space wrap>
+      <div class="filter-bar">
         <a-select v-model="filterSource" placeholder="错误来源" allow-clear style="width: 130px">
           <a-option value="api">API</a-option>
           <a-option value="panic">Panic</a-option>
@@ -302,11 +307,13 @@ onMounted(() => {
           <a-option value="false">未处理</a-option>
           <a-option value="true">已处理</a-option>
         </a-select>
-        <a-range-picker v-model="filterDateRange" style="width: 260px" />
+        <ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
         <a-input v-model="filterKeyword" placeholder="搜索错误消息/路径" allow-clear style="width: 200px" />
-        <a-button type="primary" @click="handleFilter">搜索</a-button>
-        <a-button @click="resetFilter">重置</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
+          <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>
+        </div>
+      </div>
     </a-card>
 
     <!-- Table -->
@@ -382,12 +389,13 @@ onMounted(() => {
               <pre v-if="detailData.stack_trace" class="stack-trace">{{ detailData.stack_trace }}</pre>
               <span v-else>-</span>
             </a-descriptions-item>
-            <a-descriptions-item label="发生时间">{{ detailData.created_at ? new Date(detailData.created_at).toLocaleString('zh-CN') : '-' }}</a-descriptions-item>
-            <a-descriptions-item label="处理时间">{{ detailData.resolved_at ? new Date(detailData.resolved_at).toLocaleString('zh-CN') : '-' }}</a-descriptions-item>
+            <a-descriptions-item label="发生时间">{{ formatDateTime(detailData.created_at) }}</a-descriptions-item>
+            <a-descriptions-item label="处理时间">{{ formatDateTime(detailData.resolved_at) }}</a-descriptions-item>
           </a-descriptions>
 
           <div v-if="!detailData.resolved" style="margin-top: 16px; text-align: right">
             <a-button type="primary" status="success" @click="resolveSingle(detailData.id); detailVisible = false">
+              <template #icon><IconCheckCircle /></template>
               标记为已处理
             </a-button>
           </div>

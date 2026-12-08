@@ -105,7 +105,7 @@ watch(regenCodes, (v) => {
 		<div class="card-header">
 			<div class="flex items-center gap-2">
 				<Icon name="shield" size="md" class="text-primary-500" />
-				<h2 class="font-semibold text-gray-900">两步验证（TOTP）</h2>
+				<h2 class="font-semibold text-ink">两步验证（TOTP）</h2>
 			</div>
 		</div>
 		<div class="card-body">
@@ -125,9 +125,9 @@ watch(regenCodes, (v) => {
 			<template v-else>
 				<div class="flex items-center gap-2.5 mb-2">
 					<span class="badge badge-success">已开启</span>
-					<span class="text-sm text-gray-600">登录时需输入验证器 App 中的 6 位动态码</span>
+					<span class="text-sm text-ink-2">登录时需输入验证器 App 中的 6 位动态码</span>
 				</div>
-				<p class="text-xs leading-relaxed text-gray-500 mb-4">
+				<p class="text-xs leading-relaxed text-ink-3 mb-4">
 					恢复码用于验证器不可用时登录，忘记或用尽时可在此重新生成（旧恢复码全部作废）。
 				</p>
 				<div class="flex gap-2">

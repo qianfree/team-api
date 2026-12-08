@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue'
+import { useRouter } from 'vue-router'
 import {
-  Tag, Button, Space, Message, Modal,
+  Tag, Button, Space, Message, Modal, Link,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -11,6 +13,7 @@ import { useExport } from '@/composables/useExport'
 import { hasPermission } from '@/utils/permission'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 
+const router = useRouter()
 const loading = ref(false)
 const data = ref<any[]>([])
 const pagination = reactive({
@@ -143,9 +146,19 @@ const statusTagLabel: Record<string, string> = {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '用户名', dataIndex: 'username', width: 120, ellipsis: true },
-  { title: '显示名', dataIndex: 'display_name', width: 100, ellipsis: true },
-  { title: '邮箱', dataIndex: 'email', width: 180, ellipsis: true },
+  {
+    title: '用户名',
+    dataIndex: 'username',
+    width: 130,
+    ellipsis: true,
+    render({ record }) {
+      return h(Link, {
+        onClick: () => goDetail(record.id),
+      }, () => record.username)
+    },
+  },
+  { title: '显示名', dataIndex: 'display_name', width: 100, ellipsis: true, render({ record }) { return record.display_name || '-' } },
+  { title: '邮箱', dataIndex: 'email', width: 180, ellipsis: true, render({ record }) { return record.email || '-' } },
   {
     title: '角色',
     dataIndex: 'role',
@@ -172,36 +185,42 @@ const columns: TableColumnData[] = [
   {
     title: '操作',
     dataIndex: 'actions',
-    width: 180,
+    width: 230,
     fixed: 'right',
     render({ record }) {
-      // 禁用/启用/改密/解锁四个动作在后端要求 member:manage（只读的 member:view
-      // 只能看列表）。无权限时不渲染按钮，避免点了才拿到 403。
-      if (!hasPermission('member:manage')) {
-        return h('span', { style: 'color: var(--color-text-3)' }, '—')
-      }
-      const isDisabled = record.status === 'disabled'
-      const locked = !!record.locked_until && new Date(record.locked_until) > new Date()
-      const actions = [
+      const actions: any[] = [
         h(Button, {
           type: 'outline',
           size: 'mini',
-          status: isDisabled ? 'success' : 'warning',
-          onClick: () => handleToggleStatus(record),
-        }, () => isDisabled ? '启用' : '禁用'),
-        h(Button, {
-          type: 'outline',
-          size: 'mini',
-          onClick: () => handleResetPassword(record),
-        }, () => '重置密码'),
+          onClick: () => goDetail(record.id),
+        }, () => '详情'),
       ]
-      if (locked) {
-        actions.push(h(Button, {
-          type: 'outline',
-          size: 'mini',
-          status: 'success',
-          onClick: () => handleUnlock(record),
-        }, () => '解锁'))
+      // 禁用/启用/改密/解锁四个动作在后端要求 member:manage（只读的 member:view
+      // 只能看列表与详情）。无权限时不渲染写操作按钮，避免点了才拿到 403。
+      if (hasPermission('member:manage')) {
+        const isDisabled = record.status === 'disabled'
+        const locked = !!record.locked_until && new Date(record.locked_until) > new Date()
+        actions.push(
+          h(Button, {
+            type: 'outline',
+            size: 'mini',
+            status: isDisabled ? 'success' : 'warning',
+            onClick: () => handleToggleStatus(record),
+          }, () => isDisabled ? '启用' : '禁用'),
+          h(Button, {
+            type: 'outline',
+            size: 'mini',
+            onClick: () => handleResetPassword(record),
+          }, () => '重置密码'),
+        )
+        if (locked) {
+          actions.push(h(Button, {
+            type: 'outline',
+            size: 'mini',
+            status: 'success',
+            onClick: () => handleUnlock(record),
+          }, () => '解锁'))
+        }
       }
       return h(Space, { size: 4 }, () => actions)
     },
@@ -302,6 +321,10 @@ function handleResetPassword(record: any) {
   })
 }
 
+function goDetail(id: number) {
+  router.push({ name: 'AdminMemberDetail', params: { id } })
+}
+
 function handleFilter() {
   pagination.current = 1
   fetchData()
@@ -340,7 +363,7 @@ const { exporting, exportFile } = useExport({
 
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4">
-      <ASpace>
+      <div class="filter-bar">
         <ASelect
           v-model="filterTenantId"
           :options="filterTenantOptions"
@@ -377,8 +400,10 @@ const { exporting, exportFile } = useExport({
           @keydown.enter="handleFilter"
           @clear="handleFilter"
         />
-        <AButton @click="handleFilter">搜索</AButton>
-      </ASpace>
+        <div class="filter-actions">
+          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->
@@ -397,26 +422,31 @@ const { exporting, exportFile } = useExport({
       >
         <!-- 卡片操作栏：移动端用 small outline（比桌面列 render 的 mini 更易点）；桌面端表格走列 render 的 outline 按钮 -->
         <template #card-actions="{ row }">
-          <AButton
-            size="small"
-            type="outline"
-            :status="row.status === 'disabled' ? 'success' : 'warning'"
-            @click="handleToggleStatus(row)"
-          >
-            {{ row.status === 'disabled' ? '启用' : '禁用' }}
+          <AButton size="small" type="outline" @click="goDetail(row.id)">
+            详情
           </AButton>
-          <AButton size="small" type="outline" @click="handleResetPassword(row)">
-            重置密码
-          </AButton>
-          <AButton
-            v-if="row.locked_until && new Date(row.locked_until) > new Date()"
-            size="small"
-            type="outline"
-            status="success"
-            @click="handleUnlock(row)"
-          >
-            解锁
-          </AButton>
+          <template v-if="hasPermission('member:manage')">
+            <AButton
+              size="small"
+              type="outline"
+              :status="row.status === 'disabled' ? 'success' : 'warning'"
+              @click="handleToggleStatus(row)"
+            >
+              {{ row.status === 'disabled' ? '启用' : '禁用' }}
+            </AButton>
+            <AButton size="small" type="outline" @click="handleResetPassword(row)">
+              重置密码
+            </AButton>
+            <AButton
+              v-if="row.locked_until && new Date(row.locked_until) > new Date()"
+              size="small"
+              type="outline"
+              status="success"
+              @click="handleUnlock(row)"
+            >
+              解锁
+            </AButton>
+          </template>
         </template>
       </ResponsiveTable>
       <div class="table-footer">

@@ -10,9 +10,12 @@ import {
 	type ChartOptions,
 } from 'chart.js'
 import { formatBilling } from '@/composables/useCurrency'
+import { useThemeStore } from '@/stores/theme'
 import Icon from '@/components/common/Icon.vue'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
+
+const themeStore = useThemeStore()
 
 const props = withDefaults(defineProps<{
 	data?: Array<{
@@ -41,6 +44,27 @@ function formatCost(value: number): string {
 
 const totalCost = computed(() => props.data.reduce((sum, item) => sum + Number(item.total_cost || 0), 0))
 
+// canvas 内的颜色读不到 CSS 变量，这里按主题取当前语义色。
+// 之前切片间隔线与 tooltip 底都是硬编码靛蓝（rgba(15,23,42) / rgba(30,36,61)），
+// 与新暗色底不同族：环图切片之间会露出蓝缝，tooltip 泛蓝。
+function themeToken(name: string, fallback: string): string {
+	if (typeof window === 'undefined') return fallback
+	const value = getComputedStyle(document.body).getPropertyValue(name).trim()
+	return value || fallback
+}
+
+const chartColors = computed(() => {
+	// 依赖 isDark 触发重算：切主题时重新读一次 CSS 变量
+	void themeStore.isDark
+	return {
+		sliceGap: themeToken('--color-surface', '#171e25'),
+		tooltipBg: themeToken('--color-surface-3', '#2c3745'),
+		tooltipBorder: themeToken('--color-line-strong', '#44576b'),
+		tooltipText: themeToken('--color-ink', '#fcfdfd'),
+		tooltipBody: themeToken('--color-ink-2', '#ced2d9'),
+	}
+})
+
 // canvas 对读屏不可见，右侧列表可读，环图本体用一句话概要补充
 const chartSummary = computed(() => {
 	if (props.data.length === 0) return '模型费用占比：暂无数据'
@@ -56,8 +80,9 @@ const chartData = computed<ChartData<'doughnut'>>(() => ({
 		data: props.data.map((item) => item.total_cost),
 		backgroundColor: props.data.map((_, index) => colors[index % colors.length]),
 		borderWidth: 4,
-		borderColor: 'rgba(255, 255, 255, 0.92)',
-		hoverBorderColor: '#ffffff',
+		// 切片间隔线模拟卡片底色：直接读当前主题的 surface，切主题自动跟随
+		borderColor: chartColors.value.sliceGap,
+		hoverBorderColor: chartColors.value.sliceGap,
 		hoverOffset: 7,
 		borderRadius: 4,
 	}],
@@ -71,7 +96,11 @@ const chartOptions = computed<ChartOptions<'doughnut'>>(() => ({
 	plugins: {
 		legend: { display: false },
 		tooltip: {
-			backgroundColor: 'rgba(30, 36, 61, 0.92)',
+			backgroundColor: chartColors.value.tooltipBg,
+			borderColor: chartColors.value.tooltipBorder,
+			borderWidth: 1,
+			titleColor: chartColors.value.tooltipText,
+			bodyColor: chartColors.value.tooltipBody,
 			padding: 12,
 			cornerRadius: 12,
 			callbacks: {
@@ -99,21 +128,21 @@ const modelList = computed(() =>
 	<div class="card card-prominent p-5 sm:p-6">
 		<div class="mb-4 flex items-start justify-between">
 			<div>
-				<h2 class="text-base font-semibold text-slate-900">模型费用占比</h2>
-				<p class="mt-0.5 text-xs text-slate-400">按模型统计调用成本</p>
+				<h2 class="text-base font-semibold text-ink">模型费用占比</h2>
+				<p class="mt-0.5 text-xs text-ink-3">按模型统计调用成本</p>
 			</div>
-			<Icon name="more" size="md" class="text-slate-400" />
+			<Icon name="more" size="md" class="text-ink-3" />
 		</div>
 
 		<div v-if="loading" class="flex h-[300px] items-center justify-center" role="status" aria-live="polite">
 			<div class="spinner h-8 w-8 text-primary-500"></div>
 			<span class="sr-only">加载中</span>
 		</div>
-		<div v-else-if="data.length === 0" class="flex h-[300px] flex-col items-center justify-center text-slate-400" role="status">
-			<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-400">
+		<div v-else-if="data.length === 0" class="flex h-[300px] flex-col items-center justify-center text-ink-3" role="status">
+			<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-400">
 				<Icon name="chart" size="lg" />
 			</div>
-			<p class="mt-3 text-sm font-medium text-slate-500">暂无模型数据</p>
+			<p class="mt-3 text-sm font-medium text-ink-3">暂无模型数据</p>
 			<p class="mt-1 text-xs">模型产生费用后即可查看占比</p>
 		</div>
 		<!-- 左环右列：卡片高度由环图决定，列表超出部分在卡内滚动，不再撑长整张卡 -->
@@ -121,8 +150,8 @@ const modelList = computed(() =>
 			<div class="relative h-44 w-44 flex-shrink-0 sm:h-40 sm:w-40 xl:h-44 xl:w-44" role="img" :aria-label="chartSummary">
 				<Doughnut :data="chartData" :options="chartOptions" />
 				<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-					<span class="text-[11px] text-slate-400">总费用</span>
-					<strong class="mt-0.5 max-w-24 truncate text-lg font-bold tracking-tight text-slate-800">{{ formatCost(totalCost) }}</strong>
+					<span class="text-[11px] text-ink-3">总费用</span>
+					<strong class="mt-0.5 max-w-24 truncate text-lg font-bold tracking-tight text-ink">{{ formatCost(totalCost) }}</strong>
 				</div>
 			</div>
 
@@ -134,10 +163,10 @@ const modelList = computed(() =>
 							:style="{ backgroundColor: item.color, boxShadow: `0 0 0 4px ${item.color}18` }"
 						></span>
 						<div class="min-w-0 flex-1">
-							<p class="truncate text-xs font-medium text-slate-600" :title="item.model_name">{{ item.model_name }}</p>
-							<p class="mt-0.5 text-[10px] tabular-nums text-slate-400">{{ formatCost(item.total_cost) }}</p>
+							<p class="truncate text-xs font-medium text-ink-2" :title="item.model_name">{{ item.model_name }}</p>
+							<p class="mt-0.5 text-[10px] tabular-nums text-ink-3">{{ formatCost(item.total_cost) }}</p>
 						</div>
-						<span class="flex-shrink-0 text-xs font-semibold tabular-nums text-slate-700">{{ item.percent }}%</span>
+						<span class="flex-shrink-0 text-xs font-semibold tabular-nums text-ink-2">{{ item.percent }}%</span>
 					</div>
 				</div>
 			</div>

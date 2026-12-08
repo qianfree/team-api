@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch, h } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
 } from '@arco-design/web-vue'
-import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle } from '@arco-design/web-vue/es/icon'
+import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle, IconSync, IconExport, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
 import { useDateRange } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -140,6 +145,22 @@ const requestTypeColor: Record<string, string> = {
 	'2': 'blue',
 	'3': 'orange',
 	'4': 'purple',
+}
+
+// 思考强度 tag 着色：枚举按强度渐进（xhigh/max/ultra 为各家厂商的超高档），
+// budget:N 等其他值统一绿色
+const reasoningEffortColor: Record<string, string> = {
+	none: 'gray',
+	minimal: 'gray',
+	low: 'cyan',
+	medium: 'blue',
+	high: 'purple',
+	enabled: 'purple',
+	adaptive: 'arcoblue',
+	dynamic: 'arcoblue',
+	xhigh: 'magenta',
+	max: 'magenta',
+	ultra: 'magenta',
 }
 
 const billingModeLabel: Record<string, string> = {
@@ -514,7 +535,7 @@ function tooltipRow(label: string, value: string, valueClass = 'dark-tooltip-val
 	])
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
 	{
 		title: '时间', dataIndex: 'created_at', width: 160,
 		render({ record }) {
@@ -546,6 +567,13 @@ const columns: TableColumnData[] = [
 				])
 			}
 			return h('span', { style: 'font-weight: 500' }, record.model_name)
+		},
+	},
+	{
+		title: '思考强度', dataIndex: 'reasoning_effort', width: 110,
+		render({ record }) {
+			if (!record.reasoning_effort) return '-'
+			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
 		},
 	},
 	{ title: '渠道', dataIndex: 'channel_name', minWidth: 160, ellipsis: true },
@@ -680,6 +708,27 @@ const columns: TableColumnData[] = [
 	},
 ]
 
+// 表格设置（列显隐/顺序/宽度/密度）：与模型列表页同一模式，操作列锁定
+const {
+	columns,
+	scrollX,
+	tableSize,
+	columnResizable,
+	columnSettings,
+	isCustomized,
+	setTableSize,
+	setColumnResizable,
+	setColumnVisible,
+	setAllVisible,
+	reorderColumns,
+	setColumnWidth,
+	setColumnFixed,
+	resetColumns,
+} = useTableColumns('admin_usage_logs', baseColumns, {
+	lockedKeys: ['actions'],
+	defaultSize: 'small',
+})
+
 async function fetchData() {
 	loading.value = true
 	try {
@@ -778,12 +827,119 @@ function handleReset() {
 	fetchData().then(() => fetchSummary())
 }
 
-// 刷新：清空所有筛选条件，仅按当天起始时间查询最新记录（截止留空 = 到现在）
-function handleRefresh() {
-	handleReset()
+// 已生效的筛选条件胶囊（桌面端收起时只显示被折叠的条件，按 FilterItem name 关联；移动端显示全部非时间项）
+const filterChips = computed<FilterChip[]>(() => {
+	const chips: FilterChip[] = []
+	if (filterTenantId.value !== undefined && filterTenantId.value !== null) {
+		const opt = tenantOptions.value.find(o => o.value === filterTenantId.value)
+		chips.push({
+			key: 'tenant',
+			label: '租户',
+			value: opt?.label || `#${filterTenantId.value}`,
+			onRemove: () => { filterTenantId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterModel.value) {
+		const opt = modelOptions.value.find(o => o.value === filterModel.value)
+		chips.push({
+			key: 'model',
+			label: '模型',
+			value: opt?.label || filterModel.value,
+			onRemove: () => { filterModel.value = undefined; handleFilter() },
+		})
+	}
+	if (filterChannelId.value !== undefined && filterChannelId.value !== null) {
+		const opt = channelOptions.value.find(o => o.value === filterChannelId.value)
+		chips.push({
+			key: 'channel',
+			label: '渠道',
+			value: opt?.label || `#${filterChannelId.value}`,
+			onRemove: () => { filterChannelId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterStatus.value) {
+		const opt = statusOptions.find(o => o.value === filterStatus.value)
+		chips.push({
+			key: 'status',
+			label: '状态',
+			value: opt?.label || filterStatus.value,
+			onRemove: () => { filterStatus.value = undefined; handleFilter() },
+		})
+	}
+	if (filterRequestType.value) {
+		const opt = requestTypeOptions.find(o => o.value === filterRequestType.value)
+		chips.push({
+			key: 'request_type',
+			label: '请求类型',
+			value: opt?.label || filterRequestType.value,
+			onRemove: () => { filterRequestType.value = undefined; handleFilter() },
+		})
+	}
+	if (filterId.value) {
+		chips.push({
+			key: 'id',
+			label: '记录ID',
+			value: String(filterId.value),
+			onRemove: () => { filterId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterUserId.value) {
+		chips.push({
+			key: 'user_id',
+			label: '用户ID',
+			value: String(filterUserId.value),
+			onRemove: () => { filterUserId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterApiKeyId.value) {
+		chips.push({
+			key: 'api_key_id',
+			label: 'API Key ID',
+			value: String(filterApiKeyId.value),
+			onRemove: () => { filterApiKeyId.value = undefined; handleFilter() },
+		})
+	}
+	if (filterUpstreamRequestId.value) {
+		chips.push({
+			key: 'upstream_request_id',
+			label: '上游请求ID',
+			value: filterUpstreamRequestId.value,
+			onRemove: () => { filterUpstreamRequestId.value = undefined; handleFilter() },
+		})
+	}
+	return chips
+})
+
+// 浮层/移动端抽屉草稿：打开时快照，取消或点击外部时回滚
+function snapshotFilters() {
+	return {
+		id: filterId.value, tenantId: filterTenantId.value, userId: filterUserId.value,
+		model: filterModel.value, apiKeyId: filterApiKeyId.value, requestType: filterRequestType.value,
+		channelId: filterChannelId.value, status: filterStatus.value, upstreamRequestId: filterUpstreamRequestId.value,
+	}
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+	filterId.value = s.id
+	filterTenantId.value = s.tenantId
+	filterUserId.value = s.userId
+	filterModel.value = s.model
+	filterApiKeyId.value = s.apiKeyId
+	filterRequestType.value = s.requestType
+	filterChannelId.value = s.channelId
+	filterStatus.value = s.status
+	filterUpstreamRequestId.value = s.upstreamRequestId
 }
 
 onMounted(() => {
+	const route = useRoute()
+	if (route.query.user_id) {
+		const uid = Number(route.query.user_id)
+		if (!Number.isNaN(uid) && uid > 0) filterUserId.value = uid
+	}
+	if (route.query.api_key_id) {
+		const kid = Number(route.query.api_key_id)
+		if (!Number.isNaN(kid) && kid > 0) filterApiKeyId.value = kid
+	}
 	fetchTenantOptions()
 	fetchModelOptions()
 	fetchChannelOptions()
@@ -1071,120 +1227,241 @@ const { exporting, exportFile } = useExport({
 
 <template>
 	<div class="page-table">
-		<a-card :bordered="false" class="mb-4">
-			<div class="filter-bar">
-				<!-- 时间范围恒为首个筛选条件 -->
-				<a-range-picker
-					v-model="filterDateRange"
-					show-time
-					:shortcuts="quickDateRanges"
-					shortcuts-position="bottom"
-					style="width: 340px"
-					@change="handleFilter"
-				/>
-				<!-- 常用筛选：租户/渠道/模型/状态/类型 -->
-				<a-select
-					v-model="filterTenantId"
-					:options="tenantOptions"
-					placeholder="租户"
-					allow-search
-					allow-clear
-					:filter-option="false"
-					style="width: 200px"
-					@search="handleTenantSearch"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterChannelId"
-					:options="channelOptions"
-					placeholder="渠道"
-					allow-search
-					allow-clear
-					style="width: 200px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterModel"
-					:options="modelOptions"
-					placeholder="模型"
-					allow-search
-					allow-clear
-					:filter-option="filterModelOption"
-					style="width: 220px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-select
-					v-model="filterStatus"
-					:options="statusOptions"
-					placeholder="状态"
-					allow-clear
-					style="width: 140px"
-					@change="handleFilter"
-				/>
-				<a-select
-					v-model="filterRequestType"
-					:options="requestTypeOptions"
-					placeholder="请求类型"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-				/>
-				<!-- 精确 ID 排查条件 -->
-				<a-input-number
-					v-model="filterId"
-					placeholder="记录ID"
-					:min="1"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input-number
-					v-model="filterUserId"
-					placeholder="用户ID"
-					:min="1"
-					allow-clear
-					style="width: 150px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input-number
-					v-model="filterApiKeyId"
-					placeholder="API Key ID"
-					:min="1"
-					allow-clear
-					style="width: 160px"
-					@change="handleFilter"
-					@clear="handleFilter"
-				/>
-				<a-input
-					v-model="filterUpstreamRequestId"
-					placeholder="上游请求ID"
-					allow-clear
-					style="width: 180px"
-					@keydown.enter="handleFilter"
-					@clear="handleFilter"
-				/>
-				<div class="filter-actions">
-					<a-button type="primary" @click="handleFilter">搜索</a-button>
-					<a-button @click="handleReset">重置筛选</a-button>
-					<a-button @click="handleRefresh">刷新</a-button>
-					<a-button v-if="canExport" :loading="exporting" @click="openExportModal">导出对账单</a-button>
-				</div>
-			</div>
+		<a-card :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
+		<FilterBar
+			layout="grid"
+			storage-key="admin-usage-logs"
+			:chips="filterChips"
+			:loading="loading"
+			:snapshot="snapshotFilters"
+			:restore="restoreFilters"
+			@search="handleFilter"
+			@reset="handleReset"
+		>
+			<!-- 统一栅格：短条件占 1 格，时间范围占 2 格；primary 为收起态保证可见的高频条件；
+			     name 与 filterChips 的 key 对应（收起态可见的条件不出胶囊）；
+			     mobile-span 控制移动端抽屉 2 列栅格的跨列（长条件占满整行） -->
+			<template #default="{ apply }">
+				<FilterItem :span="2" primary name="time">
+					<ResponsiveRangePicker
+						v-model="filterDateRange"
+						show-time
+						:shortcuts="quickDateRanges"
+						shortcuts-position="bottom"
+						@change="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix">时间</span>
+						</template>
+					</ResponsiveRangePicker>
+				</FilterItem>
+
+				<FilterItem primary name="tenant" :mobile-span="2">
+					<a-select
+						v-model="filterTenantId"
+						:options="tenantOptions"
+						placeholder="全部"
+						allow-search
+						allow-clear
+						:filter-option="false"
+						@search="handleTenantSearch"
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span
+								class="fb-prefix"
+								:class="{ 'fb-prefix--active': filterTenantId !== undefined && filterTenantId !== null }"
+							>租户</span>
+						</template>
+					</a-select>
+				</FilterItem>
+
+				<FilterItem primary name="model" :mobile-span="2">
+					<a-select
+						v-model="filterModel"
+						:options="modelOptions"
+						placeholder="全部"
+						allow-search
+						allow-clear
+						:filter-option="filterModelOption"
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+						</template>
+					</a-select>
+				</FilterItem>
+
+				<FilterItem primary name="channel">
+					<a-select
+						v-model="filterChannelId"
+						:options="channelOptions"
+						placeholder="全部"
+						allow-search
+						allow-clear
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span
+								class="fb-prefix"
+								:class="{ 'fb-prefix--active': filterChannelId !== undefined && filterChannelId !== null }"
+							>渠道</span>
+						</template>
+					</a-select>
+				</FilterItem>
+
+				<FilterItem name="status">
+					<a-select
+						v-model="filterStatus"
+						:options="statusOptions"
+						placeholder="全部"
+						allow-clear
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+						</template>
+					</a-select>
+				</FilterItem>
+
+				<FilterItem name="request_type">
+					<a-select
+						v-model="filterRequestType"
+						:options="requestTypeOptions"
+						placeholder="全部"
+						allow-clear
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRequestType }">类型</span>
+						</template>
+					</a-select>
+				</FilterItem>
+
+				<FilterItem name="id">
+					<a-input-number
+						v-model="filterId"
+						placeholder="输入 ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterId }">记录</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="user_id">
+					<a-input-number
+						v-model="filterUserId"
+						placeholder="输入 ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">用户</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="api_key_id">
+					<a-input-number
+						v-model="filterApiKeyId"
+						placeholder="输入 ID"
+						:min="1"
+						hide-button
+						allow-clear
+						@keydown.enter="apply"
+						@change="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterApiKeyId }">API Key</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="upstream_request_id" :mobile-span="2">
+					<a-input
+						v-model="filterUpstreamRequestId"
+						placeholder="粘贴 ID"
+						allow-clear
+						@keydown.enter="apply"
+						@clear="apply"
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUpstreamRequestId }">上游请求</span>
+						</template>
+					</a-input>
+				</FilterItem>
+			</template>
+		</FilterBar>
 		</a-card>
 
-		<a-card :bordered="false">
+		<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+				<span class="text-xs text-[var(--color-text-3)]">用量明细</span>
+				<div class="flex items-center gap-0.5">
+					<a-button
+						type="text"
+						size="small"
+						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+						:loading="loading"
+						@click="handleFilter"
+					>
+						<template #icon><IconSync /></template>
+						刷新
+					</a-button>
+					<a-button
+						v-if="canExport"
+						type="text"
+						size="small"
+						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+						:loading="exporting"
+						@click="openExportModal"
+					>
+						<template #icon><IconExport /></template>
+						导出对账单
+					</a-button>
+					<TableColumnSetting
+						button-type="text"
+						button-size="small"
+						:items="columnSettings"
+						:size="tableSize"
+						:resizable="columnResizable"
+						:customized="isCustomized"
+						@update:size="setTableSize"
+						@update:resizable="setColumnResizable"
+						@toggle-visible="setColumnVisible"
+						@toggle-all="setAllVisible"
+						@toggle-fixed="setColumnFixed"
+						@reorder="reorderColumns"
+						@reset="resetColumns"
+					/>
+				</div>
+			</div>
 			<ResponsiveTable
 				:columns="columns"
 				:data="data"
 				:loading="loading"
-				:scroll="{ x: 1400 }"
+				:scroll="{ x: scrollX }"
 				:stripe="true"
-				size="small"
+				:size="tableSize"
+				:column-resizable="columnResizable"
+				@column-resize="setColumnWidth"
 				row-key="id"
 				card-title-key="model_name"
 				card-subtitle-key="tenant_name"
@@ -1345,7 +1622,7 @@ const { exporting, exportFile } = useExport({
 							<span class="detail-value">{{ detailLog.service_tier }}</span>
 						</div>
 						<div v-if="detailLog.reasoning_effort" class="detail-item">
-							<span class="detail-label">Reasoning Effort</span>
+							<span class="detail-label">思考强度</span>
 							<span class="detail-value">{{ detailLog.reasoning_effort }}</span>
 						</div>
 						<div v-if="detailLog.user_agent" class="detail-item detail-item-full">
@@ -1624,13 +1901,14 @@ const { exporting, exportFile } = useExport({
 						:loading="exporting || asyncSubmitting"
 						@click="handleUnifiedExport"
 					>
+						<template #icon><IconExport /></template>
 						{{ shouldUseAsyncExport ? '提交后台异步导出' : '立即导出' }}
 					</a-button>
 				</div>
 
 				<div class="export-task-header-bar">
 					<span class="export-section-title" style="margin: 0">异步导出任务记录</span>
-					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()">刷新</a-button>
+					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()"><template #icon><IconSync /></template>刷新</a-button>
 				</div>
 				<div class="export-task-list">
 					<a-spin :loading="asyncTasksLoading" style="width: 100%">
@@ -1669,7 +1947,7 @@ const { exporting, exportFile } = useExport({
 										type="primary"
 										:loading="asyncDownloadingId === t.id"
 										@click="downloadAsyncExportTask(t)"
-									>下载 ZIP</a-button>
+									><template #icon><IconDownload /></template>下载 ZIP</a-button>
 								</a-space>
 							</div>
 						</div>
@@ -1776,7 +2054,7 @@ const { exporting, exportFile } = useExport({
 }
 .dark-tooltip-title {
 	font-weight: 600;
-	color: #94a3b8;
+	color: var(--ta-text-tertiary);
 	margin-bottom: 4px;
 	font-size: 11px;
 	text-transform: uppercase;
@@ -1790,7 +2068,7 @@ const { exporting, exportFile } = useExport({
 	padding: 1px 0;
 }
 .dark-tooltip-label {
-	color: #94a3b8;
+	color: var(--ta-text-tertiary);
 }
 .dark-tooltip-value {
 	font-weight: 500;
@@ -1817,7 +2095,7 @@ const { exporting, exportFile } = useExport({
 /* 模型上游 */
 .upstream-model {
 	font-size: 11px;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 }
 
 /* 重试徽章 */
@@ -1836,7 +2114,7 @@ const { exporting, exportFile } = useExport({
 /* 时间 */
 .time-text {
 	font-size: 12px;
-	color: #4e5969;
+	color: var(--ta-text-secondary);
 	white-space: nowrap;
 }
 
@@ -1850,7 +2128,7 @@ const { exporting, exportFile } = useExport({
 .detail-section-title {
 	font-size: 13px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	margin-bottom: 8px;
 	padding-left: 8px;
 	border-left: 3px solid #165dff;
@@ -1888,7 +2166,7 @@ const { exporting, exportFile } = useExport({
 	grid-column: 1 / -1;
 }
 .detail-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
@@ -1896,7 +2174,7 @@ const { exporting, exportFile } = useExport({
 }
 .detail-value {
 	font-weight: 500;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 	word-break: break-all;
 }
@@ -1905,7 +2183,7 @@ const { exporting, exportFile } = useExport({
 	margin-top: 8px;
 	padding: 12px 14px;
 	background: #fafafa;
-	border: 1px dashed #d9dce0;
+	border: 1px dashed var(--ta-border);
 	border-radius: 8px;
 	font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 	font-size: 12.5px;
@@ -1915,16 +2193,16 @@ const { exporting, exportFile } = useExport({
 	justify-content: space-between;
 	align-items: center;
 	padding-bottom: 8px;
-	border-bottom: 1px dashed #d9dce0;
+	border-bottom: 1px dashed var(--ta-border);
 	margin-bottom: 4px;
 }
 .receipt-brand {
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	letter-spacing: 0.5px;
 }
 .receipt-meta {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-size: 11px;
 }
 .receipt-row {
@@ -1936,26 +2214,26 @@ const { exporting, exportFile } = useExport({
 	line-height: 1.5;
 }
 .receipt-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	flex-shrink: 0;
 }
 .receipt-value {
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 .receipt-divider {
 	margin: 6px 0;
-	border-top: 1px dashed #d9dce0;
+	border-top: 1px dashed var(--ta-border);
 }
 .receipt-total {
 	margin-top: 2px;
 	font-size: 14px;
 }
 .receipt-total .receipt-label {
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-weight: 600;
 }
 .receipt-total .receipt-value {
@@ -1963,13 +2241,13 @@ const { exporting, exportFile } = useExport({
 }
 /* 小票小计行（Token 合计） */
 .receipt-strong .receipt-label {
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-weight: 600;
 }
 /* 小票值的灰色补充说明（如图片尺寸） */
 .receipt-sub {
 	margin-left: 4px;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-weight: 400;
 	font-size: 11px;
 }
@@ -1979,7 +2257,7 @@ const { exporting, exportFile } = useExport({
 	flex-direction: column;
 	gap: 6px;
 	padding: 12px 14px;
-	background: #f7f8fa;
+	background: var(--color-fill-2);
 	border-radius: 8px;
 }
 .detail-summary-main {
@@ -1991,7 +2269,7 @@ const { exporting, exportFile } = useExport({
 .summary-model {
 	font-size: 14px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1999,14 +2277,14 @@ const { exporting, exportFile } = useExport({
 .summary-upstream {
 	font-size: 12px;
 	font-weight: 400;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 }
 .summary-cost {
 	margin-left: auto;
 	flex-shrink: 0;
 	font-size: 16px;
 	font-weight: 700;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	font-variant-numeric: tabular-nums;
 }
 .detail-summary-sub {
@@ -2015,7 +2293,7 @@ const { exporting, exportFile } = useExport({
 	flex-wrap: wrap;
 	gap: 4px 8px;
 	font-size: 12px;
-	color: #4e5969;
+	color: var(--ta-text-secondary);
 }
 .summary-dot {
 	color: #c9cdd4;
@@ -2035,7 +2313,7 @@ const { exporting, exportFile } = useExport({
 	font-size: 12px;
 }
 .sub-text {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	font-size: 12px;
 }
 .copy-btn {
@@ -2050,7 +2328,7 @@ const { exporting, exportFile } = useExport({
 	gap: 10px;
 }
 .snapshot-block {
-	background: #f7f8fa;
+	background: var(--color-fill-2);
 	border-radius: 6px;
 	padding: 10px 12px;
 }
@@ -2060,7 +2338,7 @@ const { exporting, exportFile } = useExport({
 .snapshot-block-title {
 	font-size: 12px;
 	font-weight: 600;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	margin-bottom: 6px;
 }
 .snapshot-block-body {
@@ -2074,12 +2352,12 @@ const { exporting, exportFile } = useExport({
 	gap: 12px;
 }
 .snapshot-label {
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	white-space: nowrap;
 }
 .snapshot-value {
 	font-weight: 500;
-	color: #1d2129;
+	color: var(--ta-text-primary);
 	text-align: right;
 }
 .snapshot-formula-rules {
@@ -2114,7 +2392,7 @@ const { exporting, exportFile } = useExport({
 .snapshot-text-title {
 	font-size: 12px;
 	font-weight: 600;
-	color: #86909c;
+	color: var(--ta-text-tertiary);
 	margin-bottom: 4px;
 }
 .billing-snapshot {
@@ -2225,28 +2503,8 @@ const { exporting, exportFile } = useExport({
 	margin-bottom: 0;
 }
 
-/* 筛选栏：条件与按钮同流排布——空间足够时同行显示；不足时条件自动换行，按钮组始终落在末行右侧（右下角） */
-.filter-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-/* 按钮组：margin-left:auto 在所在行内靠右；换行独占末行时仍靠右，形成右下角对齐 */
-.filter-actions {
-	margin-left: auto;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-/* 移动端：筛选条件各占整行，按钮组落到最后一行并靠右 */
-@media (max-width: 768px) {
-	.filter-bar > *:not(.filter-actions) {
-		flex: 1 1 100%;
-		width: 100% !important;
-	}
-}
+/* 筛选区已由 FilterBar layout="grid" 统一栅格接管（列宽随容器自适应），
+   不再需要旧的定宽日期 + 弹性下拉布局样式 */
 
 /* 导出对账单弹窗 */
 .export-modal-body {

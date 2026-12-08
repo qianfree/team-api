@@ -21,6 +21,9 @@ import (
 //   - style-src 'unsafe-inline'：Vue/组件库动态内联样式的现实需要（Naive/Arco 大量
 //     运行时注入 style 属性）
 //   - img-src 放行 http(s) 外链与 data:/blob:：公告与 Markdown 内容含外链图床
+//   - media-src 放行 http(s) 外链与 data:/blob:：视频/音频生成成品（OSS/S3/COS/R2 预签名
+//     直链、跨源 site_url 签名内容链接、blob: 兜底拉流与 TTS data: 音频）须允许内联播放；
+//     省略 media-src 时浏览器回退 default-src 'self' 会直接拦截 <video>/<audio>
 //   - connect-src 'self'：SSE/axios 全部同源
 //   - 后续接入新的第三方脚本时需同步调整此处，否则会被 CSP 静默拦截
 func SecurityHeaders(r *ghttp.Request) {
@@ -33,6 +36,7 @@ func SecurityHeaders(r *ghttp.Request) {
 			"script-src 'self' https://challenges.cloudflare.com; "+
 			"style-src 'self' 'unsafe-inline'; "+
 			"img-src 'self' data: blob: https: http:; "+
+			"media-src 'self' data: blob: https: http:; "+
 			"connect-src 'self' https://challenges.cloudflare.com; "+
 			"font-src 'self' data:; "+
 			"worker-src 'self' blob:; "+

@@ -238,11 +238,11 @@ async function handleRegister() {
 	<AuthLayout>
 		<!-- Registration disabled -->
 		<div v-if="settings.register_enabled === false" class="animate-slide-up text-center">
-			<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100">
-				<Icon name="lock" size="lg" class="text-gray-400" />
+			<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-3">
+				<Icon name="lock" size="lg" class="text-ink-3" />
 			</div>
-			<h2 class="text-xl font-bold text-gray-900">注册暂未开放</h2>
-			<p class="mt-2 text-sm text-gray-500">当前未开放新用户注册，请联系管理员获取账号</p>
+			<h2 class="text-xl font-bold text-ink">注册暂未开放</h2>
+			<p class="mt-2 text-sm text-ink-3">当前未开放新用户注册，请联系管理员获取账号</p>
 			<router-link to="/tenant/login" class="btn btn-secondary btn-md mt-6 inline-flex">
 				返回登录
 			</router-link>
@@ -252,8 +252,8 @@ async function handleRegister() {
 		<div v-else class="animate-slide-up">
 			<!-- Header -->
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-gray-900">创建账号</h2>
-				<p class="mt-1.5 text-sm text-gray-500">几分钟即可开始使用，团队功能可后续开启</p>
+				<h2 class="text-xl font-bold text-ink">创建账号</h2>
+				<p class="mt-1.5 text-sm text-ink-3">几分钟即可开始使用，团队功能可后续开启</p>
 			</div>
 
 			<!-- 注册限流提示（仅被限流时展示） -->
@@ -276,7 +276,7 @@ async function handleRegister() {
 						:status="userErrors.username ? 'error' : undefined"
 						@update:value="validateUsernameRealtime"
 					>
-						<template #prefix><Icon name="user" size="sm" class="text-gray-400" /></template>
+						<template #prefix><Icon name="user" size="sm" class="text-ink-3" /></template>
 					</n-input>
 					<!-- NInput 没有 feedback 插槽（只有 n-form-item 有），写进去不会渲染。
 					     提示改挂兄弟节点，与本页邮箱字段（原第 307 行）的既有写法一致。 -->
@@ -294,7 +294,7 @@ async function handleRegister() {
 								placeholder="you@example.com"
 								:status="userErrors.email ? 'error' : undefined"
 							>
-								<template #prefix><Icon name="mail" size="sm" class="text-gray-400" /></template>
+								<template #prefix><Icon name="mail" size="sm" class="text-ink-3" /></template>
 							</n-input>
 						</div>
 						<button
@@ -360,7 +360,7 @@ async function handleRegister() {
 				<!-- Agreement Checkbox -->
 				<div class="flex items-start gap-2.5">
 					<n-checkbox v-model:checked="userForm.agreed" class="mt-0.5" />
-					<span class="text-xs text-gray-500 leading-relaxed">
+					<span class="text-xs text-ink-3 leading-relaxed">
 						我已阅读并同意
 						<button type="button" class="text-primary-600 hover:text-primary-700 underline underline-offset-2" @click.prevent="openAgreement('terms')">服务条款</button>
 						和
@@ -377,7 +377,7 @@ async function handleRegister() {
 		</div>
 
 		<template #footer>
-			<p class="text-gray-500">
+			<p class="text-ink-3">
 				已有账号？
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
 					立即登录

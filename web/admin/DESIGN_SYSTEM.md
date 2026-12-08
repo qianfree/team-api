@@ -1,5 +1,21 @@
 # Team API Console 设计系统文档
 
+## 样式文件组织
+
+全局样式按「入口编排 + 基础 + 组件 + 多主题」拆分，位于 `src/styles/`：
+
+| 文件 | 职责 |
+|------|------|
+| `main.css` | 入口，只做 `@import` 编排（顺序约束见文件头注释），不放规则 |
+| `base.css` | 主题无关的基础样式：body/滚动条/选区/动画/无障碍，含 Tailwind `@custom-variant dark` |
+| `components.css` | Arco 组件增强、page-table 布局体系、Drawer 等结构性组件规则 |
+| `themes/light.css` | 亮色主题（默认）：`--ta-*` 设计变量、hljs 亮色 token，作用域 `:root` |
+| `themes/dark.css` | 暗色主题：变量翻转 + hljs 暗色 + 页面级补丁，作用域 `body[data-theme='dark']` |
+
+主题切换约定：`stores/theme.ts` 切换 `body[data-theme]`（自定义样式）并同步
+`body.arco-theme-dark` class + `body[arco-theme]` 属性（Arco 官方暗色 token），
+亮色 = 移除全部标记。新增主题的步骤见 `themes/light.css` 文件头注释。
+
 ## 一、技术栈
 
 | 类别 | 技术 | 版本 |

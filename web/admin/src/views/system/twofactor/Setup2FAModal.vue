@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { IconRefresh, IconCopy, IconRight, IconSafe, IconCheck } from '@arco-design/web-vue/es/icon'
 import qrcode from 'qrcode-generator'
 import request, { extractApiError } from '@/utils/request'
 import { announce } from '@/utils/announce'
@@ -205,7 +206,7 @@ function finish() {
 						<img v-else-if="qrDataUrl" :src="qrDataUrl" alt="TOTP 绑定二维码，无法扫码时请改用旁边的密钥手动添加" />
 						<div v-if="expired" role="status" class="qr-mask">
 							<div class="qr-mask__text">二维码已过期</div>
-							<a-button size="small" type="primary" :loading="setupLoading" @click="fetchSetup">重新生成密钥</a-button>
+							<a-button size="small" type="primary" :loading="setupLoading" @click="fetchSetup"><template #icon><IconRefresh /></template>重新生成密钥</a-button>
 						</div>
 					</div>
 					<div class="qr-countdown">密钥有效期剩余 {{ countdownText }}</div>
@@ -217,7 +218,7 @@ function finish() {
 					</p>
 					<div class="secret-box">
 						<code>{{ secret }}</code>
-						<a-button size="mini" @click="copyText(secret, '密钥已复制')">复制</a-button>
+						<a-button size="mini" @click="copyText(secret, '密钥已复制')"><template #icon><IconCopy /></template>复制</a-button>
 					</div>
 					<p class="hint dim">绑定后，登录时需输入验证器上显示的 6 位动态码。</p>
 				</div>
@@ -257,15 +258,16 @@ function finish() {
 				<template v-if="step === 1">
 					<a-button @click="closeModal">取消</a-button>
 					<a-button type="primary" :disabled="expired || setupLoading || !qrDataUrl" @click="goStep2">
+						<template #icon><IconRight /></template>
 						我已扫码，下一步
 					</a-button>
 				</template>
 				<template v-else-if="step === 2">
 					<a-button @click="goStep1">上一步</a-button>
-					<a-button type="primary" :loading="verifyLoading" @click="onEnable">确认开启</a-button>
+					<a-button type="primary" :loading="verifyLoading" @click="onEnable"><template #icon><IconSafe /></template>确认开启</a-button>
 				</template>
 				<template v-else>
-					<a-button type="primary" :disabled="!savedConfirmed" @click="finish">完成</a-button>
+					<a-button type="primary" :disabled="!savedConfirmed" @click="finish"><template #icon><IconCheck /></template>完成</a-button>
 				</template>
 			</div>
 		</div>
@@ -307,7 +309,7 @@ function finish() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #fff;
+	background: var(--ta-bg-card);
 	border: 1px solid var(--ta-border-light);
 	border-radius: 8px;
 	overflow: hidden;
@@ -328,7 +330,7 @@ function finish() {
 }
 .qr-mask__text {
 	font-size: 13px;
-	color: var(--ta-text-secondary, #86909c);
+	color: var(--ta-text-secondary, var(--ta-text-tertiary));
 }
 .qr-countdown {
 	font-size: 12px;
@@ -341,7 +343,7 @@ function finish() {
 .hint {
 	font-size: 13px;
 	line-height: 1.7;
-	color: var(--ta-text-secondary, #4e5969);
+	color: var(--ta-text-secondary, var(--ta-text-secondary));
 	margin: 0 0 12px;
 }
 .hint.dim {

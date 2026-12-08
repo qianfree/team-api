@@ -97,39 +97,39 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-3">
+					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="cube" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-gray-900">嵌入参数</h3>
+						<h3 class="text-sm font-semibold text-ink">嵌入参数</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">模型</label>
-								<span class="text-[11px] text-gray-400">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">模型</label>
+								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" />
 						</div>
 
 						<!-- 输入文本 -->
-						<div class="border-t border-gray-100 pt-4">
-							<label class="mb-2 block text-xs font-semibold text-gray-500">输入文本</label>
+						<div class="border-t border-line-soft pt-4">
+							<label class="mb-2 block text-xs font-semibold text-ink-3">输入文本</label>
 							<n-input v-model:value="inputText" type="textarea" :rows="5" placeholder="输入要嵌入的文本..." />
 						</div>
 
 						<!-- 输出参数 -->
-						<div class="border-t border-gray-100 pt-4">
+						<div class="border-t border-line-soft pt-4">
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">维度</label>
-								<span class="text-[11px] text-gray-400">留空使用模型默认</span>
+								<label class="text-xs font-semibold text-ink-3">维度</label>
+								<span class="text-[11px] text-ink-3">留空使用模型默认</span>
 							</div>
 							<n-input-number v-model:value="dimensions" class="w-full" placeholder="留空使用默认" />
 						</div>
 					</div>
 
 					<!-- 主操作常驻卡片底部 -->
-					<div class="shrink-0 border-t border-gray-100 px-4 py-3">
+					<div class="shrink-0 border-t border-line-soft px-4 py-3">
 						<button class="btn btn-primary w-full" :disabled="sending || !inputText.trim()" @click="embed">
 							<Icon name="cube" size="sm" />
 							{{ sending ? '计算中...' : '计算嵌入' }}
@@ -141,10 +141,10 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 			<!-- Right: 结果 -->
 			<div class="lg:min-h-0">
 				<div class="card flex min-h-[420px] flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-3">
+					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="cube" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-gray-900">嵌入结果</h3>
+							<h3 class="text-sm font-semibold text-ink">嵌入结果</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -167,10 +167,10 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="cube" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-gray-900">等待计算</h3>
-							<p class="mt-1.5 max-w-sm text-sm text-gray-500">
+							<h3 class="text-lg font-semibold text-ink">等待计算</h3>
+							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-gray-700">{{ selectedModelName }}</span>，输入文本后点击「计算嵌入」
+									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，输入文本后点击「计算嵌入」
 								</template>
 								<template v-else>请先在左侧选择一个嵌入模型</template>
 							</p>
@@ -183,15 +183,15 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 						<!-- 计算中 -->
 						<div v-if="sending" class="flex h-full min-h-[320px] flex-col items-center justify-center gap-3">
 							<div class="spinner h-8 w-8 text-primary-600"></div>
-							<span class="text-sm text-gray-500">计算嵌入向量中...</span>
+							<span class="text-sm text-ink-3">计算嵌入向量中...</span>
 						</div>
 
 						<!-- 结果 -->
 						<div v-if="embeddings.length > 0" class="space-y-3">
-							<div v-for="emb in embeddings" :key="emb.index" class="rounded-xl border border-gray-200 p-4">
+							<div v-for="emb in embeddings" :key="emb.index" class="rounded-xl border border-line p-4">
 								<div class="mb-2 flex items-center justify-between">
 									<span class="badge badge-purple">Index: {{ emb.index }}</span>
-									<span class="text-xs text-gray-500">{{ emb.embedding.length }} 维</span>
+									<span class="text-xs text-ink-3">{{ emb.embedding.length }} 维</span>
 								</div>
 								<code class="code-block block whitespace-pre-wrap break-all text-xs">
 									{{ formatEmbedding(emb.embedding, showFullEmbedding === emb.index) }}
@@ -202,10 +202,10 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 							</div>
 
 							<!-- 用量条：与其余 Tab 保持同一排版 -->
-							<div class="flex items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs text-gray-500">
+							<div class="flex items-center justify-between gap-3 border-t border-line-soft pt-3 text-xs text-ink-3">
 								<div class="flex items-center gap-4">
-									<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-gray-700">{{ tokenUsage.promptTokens }}</span></span>
-									<span class="flex items-center gap-1.5">Total <span class="font-medium text-gray-700">{{ tokenUsage.totalTokens }}</span></span>
+									<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-ink-2">{{ tokenUsage.promptTokens }}</span></span>
+									<span class="flex items-center gap-1.5">Total <span class="font-medium text-ink-2">{{ tokenUsage.totalTokens }}</span></span>
 								</div>
 							</div>
 						</div>

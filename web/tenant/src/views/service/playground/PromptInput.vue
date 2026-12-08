@@ -172,9 +172,9 @@ defineExpose({ insertMention, focus: () => textarea.value?.focus() })
 		<!-- @ 候选面板：锚在输入框上方（输入框贴底，向上展开不会被视口裁掉） -->
 		<div
 			v-if="panelOpen"
-			class="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg animate-scale-in"
+			class="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-lg animate-scale-in"
 		>
-			<div class="border-b border-gray-100 px-3 py-1.5 text-xs font-medium text-gray-400">
+			<div class="border-b border-line-soft px-3 py-1.5 text-xs font-medium text-ink-3">
 				引用附件
 			</div>
 			<template v-if="candidates.length">
@@ -182,7 +182,7 @@ defineExpose({ insertMention, focus: () => textarea.value?.focus() })
 					v-for="(att, i) in candidates"
 					:key="att.id"
 					class="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-150"
-					:class="i === activeIndex ? 'bg-primary-50' : 'hover:bg-gray-50'"
+					:class="i === activeIndex ? 'bg-primary-50' : 'hover:bg-surface-2'"
 					@mouseenter="activeIndex = i"
 					@mousedown.prevent
 					@click="insertMention(att.name)"
@@ -193,16 +193,16 @@ defineExpose({ insertMention, focus: () => textarea.value?.focus() })
 						class="h-7 w-7 shrink-0 rounded object-cover"
 						alt=""
 					/>
-					<span v-else class="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-gray-100 text-gray-500">
+					<span v-else class="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-surface-3 text-ink-3">
 						<Icon :name="att.kind === 'audio' ? 'musicalNote' : 'film'" size="xs" />
 					</span>
 					<span class="min-w-0 flex-1">
-						<span class="block text-sm text-gray-700">{{ att.name }}</span>
-						<span class="block truncate text-xs text-gray-400">{{ att.fileName }}</span>
+						<span class="block text-sm text-ink-2">{{ att.name }}</span>
+						<span class="block truncate text-xs text-ink-3">{{ att.fileName }}</span>
 					</span>
 				</button>
 			</template>
-			<div v-else class="px-3 py-3 text-xs text-gray-400">
+			<div v-else class="px-3 py-3 text-xs text-ink-3">
 				{{ attachments.length ? '没有匹配的附件' : '还没有附件，先在上方上传' }}
 			</div>
 		</div>
@@ -214,7 +214,7 @@ defineExpose({ insertMention, focus: () => textarea.value?.focus() })
 			:rows="minRows"
 			:disabled="disabled"
 			:class="bare
-				? 'w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-[22px] text-gray-900 placeholder:text-gray-400 focus:outline-none disabled:cursor-not-allowed disabled:text-gray-400'
+				? 'w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-[22px] text-ink placeholder:text-ink-3 focus:outline-none disabled:cursor-not-allowed disabled:text-ink-3'
 				: 'input resize-none leading-[22px]'"
 			@input="onInput"
 			@keydown="onKeydown"

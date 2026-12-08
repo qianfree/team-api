@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h, computed } from 'vue'
-import { Message, Modal, Tag, Button, Select, Input, DatePicker } from '@arco-design/web-vue'
+import { Message, Modal, Tag, Button, Select, Input } from '@arco-design/web-vue'
+import { IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
 const loading = ref(false)
@@ -54,7 +57,7 @@ const columns: TableColumnData[] = [
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
-      return new Date(record.created_at).toLocaleString('zh-CN')
+      return formatDateTime(record.created_at)
     },
   },
   {
@@ -250,6 +253,7 @@ onMounted(() => {
     <PageHeader title="渠道错误监控" description="上游渠道错误事件记录与趋势分析">
       <template #actions>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearErrors">
+          <template #icon><IconDelete /></template>
           清空日志
         </a-button>
       </template>
@@ -274,7 +278,7 @@ onMounted(() => {
 
     <!-- Filters -->
     <ACard :bordered="false" class="filter-card">
-      <ASpace wrap>
+      <div class="filter-bar">
         <Input
           v-model="filterKeyword"
           placeholder="搜索渠道/模型/错误信息"
@@ -299,16 +303,16 @@ onMounted(() => {
           allow-clear
           @input="(val: string) => filterStatusCode = val ? Number(val) : undefined"
         />
-        <DatePicker
-          :model-value="filterDateRange"
-          range
+        <ResponsiveRangePicker
+          v-model="filterDateRange"
           style="width: 240px"
           format="YYYY-MM-DD"
-          @change="(val: any) => filterDateRange = val"
         />
-        <Button type="primary" @click="handleSearch">搜索</Button>
-        <Button @click="handleReset">重置</Button>
-      </ASpace>
+        <div class="filter-actions">
+          <Button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</Button>
+          <Button @click="handleReset">重置</Button>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->

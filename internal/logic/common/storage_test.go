@@ -49,3 +49,46 @@ func TestProviderFullKeyNoPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeContentType(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		filename    string
+		want        string
+	}{
+		{"explicit image/png preserved", "image/png", "probe.bin", "image/png"},
+		{"octet-stream png inferred", "application/octet-stream", "probe.png", "image/png"},
+		{"empty png inferred", "", "头像.PNG", "image/png"},
+		{"octet-stream with charset jpeg inferred", "application/octet-stream; charset=binary", "photo.jpg", "image/jpeg"},
+		{"octet-stream webp inferred", "application/octet-stream", "banner.webp", "image/webp"},
+		{"unknown ext stays octet-stream", "application/octet-stream", "archive.unknownext", "application/octet-stream"},
+		{"no ext stays octet-stream", "", "README", "application/octet-stream"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := NormalizeContentType(tc.contentType, tc.filename); got != tc.want {
+				t.Fatalf("NormalizeContentType(%q, %q) = %q, want %q", tc.contentType, tc.filename, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNormalizeOSSEndpoint(t *testing.T) {
+	cases := []struct {
+		endpoint string
+		useSSL   bool
+		want     string
+	}{
+		{"oss-cn-hangzhou.aliyuncs.com", true, "https://oss-cn-hangzhou.aliyuncs.com"},
+		{"oss-cn-hangzhou.aliyuncs.com", false, "http://oss-cn-hangzhou.aliyuncs.com"},
+		{"https://oss-cn-hangzhou.aliyuncs.com", false, "https://oss-cn-hangzhou.aliyuncs.com"},
+		{"http://oss-cn-hangzhou.aliyuncs.com", true, "http://oss-cn-hangzhou.aliyuncs.com"},
+		{"  ", true, ""},
+	}
+	for _, tc := range cases {
+		if got := normalizeOSSEndpoint(tc.endpoint, tc.useSSL); got != tc.want {
+			t.Fatalf("normalizeOSSEndpoint(%q, %v) = %q, want %q", tc.endpoint, tc.useSSL, got, tc.want)
+		}
+	}
+}

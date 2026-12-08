@@ -572,45 +572,45 @@ function closeZoom() {
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
-					<div class="flex shrink-0 items-center gap-2 border-b border-gray-100 px-4 py-3">
+					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="photo" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-gray-900">图片生成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">图片生成参数</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 + 调用模式 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">模型</label>
-									<span class="text-[11px] text-gray-400">共 {{ syncModels.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">模型</label>
+									<span class="text-[11px] text-ink-3">共 {{ syncModels.length }} 个可用</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" />
 						</div>
 
 						<!-- 标准 OpenAI 字段：尺寸 / 质量 / 输出格式，留空不发送 -->
-						<div class="border-t border-gray-100 pt-4">
+						<div class="border-t border-line-soft pt-4">
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-gray-500">标准参数</label>
-								<span class="text-[11px] text-gray-400">留空不发送</span>
+								<label class="text-xs font-semibold text-ink-3">标准参数</label>
+								<span class="text-[11px] text-ink-3">留空不发送</span>
 							</div>
 							<div class="space-y-3">
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-gray-500">尺寸 size</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">尺寸 size</label>
 									<BaseSelect v-model="size" :options="sizeOptions" />
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-gray-500">质量 quality</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">质量 quality</label>
 									<BaseSelect v-model="quality" :options="qualityOptions" />
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-gray-500">输出格式 output_format</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">输出格式 output_format</label>
 									<BaseSelect v-model="outputFormat" :options="outputFormatOptions" />
-									<p class="mt-1 text-[11px] leading-relaxed text-gray-400">svg 矢量 / gif 动图为 gpt-image-2.6 起新增能力</p>
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">svg 矢量 / gif 动图为 gpt-image-2.6 起新增能力</p>
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-gray-500">规划深度 complexity</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">规划深度 complexity</label>
 									<BaseSelect v-model="complexity" :options="complexityOptions" />
-									<p class="mt-1 text-[11px] leading-relaxed text-gray-400">gpt-image-2.6 新增：渲染前规划量，low 更快，high 适合复杂排版</p>
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">gpt-image-2.6 新增：渲染前规划量，low 更快，high 适合复杂排版</p>
 								</div>
 							</div>
 
@@ -618,39 +618,39 @@ function closeZoom() {
 							<div v-if="outputFormat === 'gif'" class="mt-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
 								<div class="mb-2 flex items-center gap-1.5">
 									<Icon name="film" size="xs" class="text-primary-600" />
-									<span class="text-xs font-semibold text-gray-600">GIF 动图配置</span>
-									<span class="text-[11px] text-gray-400">仅 gif 输出生效</span>
+									<span class="text-xs font-semibold text-ink-2">GIF 动图配置</span>
+									<span class="text-[11px] text-ink-3">仅 gif 输出生效</span>
 								</div>
 								<div class="space-y-2">
 									<div>
-										<label class="mb-1 block text-[11px] text-gray-500">帧数 frame_count</label>
+										<label class="mb-1 block text-[11px] text-ink-3">帧数 frame_count</label>
 										<n-input-number v-model:value="gifFrameCount" :min="2" :max="16" :step="1" placeholder="默认 9" size="small" clearable class="w-full" />
 									</div>
 									<div>
-										<label class="mb-1 block text-[11px] text-gray-500">帧时长(ms) frame_duration_ms</label>
+										<label class="mb-1 block text-[11px] text-ink-3">帧时长(ms) frame_duration_ms</label>
 										<n-input-number v-model:value="gifFrameDurationMs" :min="20" :max="2000" :step="10" placeholder="默认 200" size="small" clearable class="w-full" />
 									</div>
 								</div>
-								<p class="mt-2 text-[11px] leading-relaxed text-gray-400">
+								<p class="mt-2 text-[11px] leading-relaxed text-ink-3">
 									2–16 帧，每帧 20–2000ms（10ms 步进）；循环总时长 = 帧数 × 帧时长。提示词写明「末帧平滑回到首帧」可生成无缝循环
 								</p>
 							</div>
 							<div v-else-if="outputFormat === 'svg'" class="mt-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
 								<div class="mb-1.5 flex items-center gap-1.5">
 									<Icon name="infoCircle" size="xs" class="text-primary-600" />
-									<span class="text-xs font-semibold text-gray-600">SVG 矢量输出</span>
+									<span class="text-xs font-semibold text-ink-2">SVG 矢量输出</span>
 								</div>
-								<p class="text-[11px] leading-relaxed text-gray-500">
+								<p class="text-[11px] leading-relaxed text-ink-3">
 									输出可二次编辑的矢量图形（路径 / 形状 / 颜色），适合图标、logo 与印刷；仅支持单图（n=1），不支持流式返回
 								</p>
 							</div>
 						</div>
 
 						<!-- 自定义参数 -->
-						<div class="border-t border-gray-100 pt-4">
+						<div class="border-t border-line-soft pt-4">
 							<div class="mb-3 flex items-center justify-between gap-2">
 								<div class="flex items-center gap-2">
-									<span class="text-xs font-semibold text-gray-500">自定义参数</span>
+									<span class="text-xs font-semibold text-ink-3">自定义参数</span>
 									<span v-if="validParamsCount > 0" class="badge badge-primary">{{ validParamsCount }}</span>
 								</div>
 								<div class="flex items-center gap-1">
@@ -662,7 +662,7 @@ function closeZoom() {
 										重置预设
 									</button>
 									<button
-										class="flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-[11px] text-gray-600 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
+										class="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-ink-2 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
 										@click="showParamRef = true"
 									>
 										<Icon name="bookOpen" size="xs" />
@@ -674,11 +674,11 @@ function closeZoom() {
 						<!-- 空状态：点击直接添加一行空参数（预设由切模型/重置预设按钮负责，不再在这里触发） -->
 							<div
 								v-if="customParams.length === 0"
-								class="cursor-pointer rounded-xl border-2 border-dashed border-gray-200 py-6 text-center transition-colors duration-200 hover:border-primary-300 hover:bg-primary-50/30"
+								class="cursor-pointer rounded-xl border-2 border-dashed border-line py-6 text-center transition-colors duration-200 hover:border-primary-300 hover:bg-primary-50/30"
 								@click="addParam()"
 							>
-								<Icon name="plus" size="sm" class="mx-auto mb-2 text-gray-300" />
-								<p class="text-xs text-gray-400">
+								<Icon name="plus" size="sm" class="mx-auto mb-2 text-ink-weak" />
+								<p class="text-xs text-ink-3">
 									点击添加自定义参数，透传给上游
 								</p>
 							</div>
@@ -701,7 +701,7 @@ function closeZoom() {
 										:placeholder="paramPlaceholder(param.key)"
 									/>
 									<button
-										class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-gray-300 transition-colors duration-150 hover:bg-red-50 hover:text-red-500"
+										class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-ink-weak transition-colors duration-150 hover:bg-red-50 hover:text-red-500"
 										title="删除该参数"
 										aria-label="删除该参数"
 										@click="removeParam(param.id)"
@@ -710,7 +710,7 @@ function closeZoom() {
 									</button>
 								</div>
 								<button
-									class="w-full rounded-lg border border-dashed border-gray-200 py-1.5 text-xs text-gray-400 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
+									class="w-full rounded-lg border border-dashed border-line py-1.5 text-xs text-ink-3 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
 									@click="addParam()"
 								>
 									+ 添加参数
@@ -724,10 +724,10 @@ function closeZoom() {
 			<!-- Right: 生成记录 + 输入区（对话式：提示词在下方输入，发送后入列并展示生成结果） -->
 			<div class="h-[62vh] lg:h-auto lg:min-h-0">
 				<div class="card flex h-full flex-col overflow-hidden">
-					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-3">
+					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="photo" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-gray-900">生成记录</h3>
+							<h3 class="text-sm font-semibold text-ink">生成记录</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -739,10 +739,10 @@ function closeZoom() {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="photo" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-gray-900">开始创作</h3>
-							<p class="mt-1.5 max-w-sm text-sm text-gray-500">
+							<h3 class="text-lg font-semibold text-ink">开始创作</h3>
+							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-gray-700">{{ selectedModelName }}</span>，在下方描述想生成的图片
+									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，在下方描述想生成的图片
 								</template>
 								<template v-else>请先在左侧选择一个图片模型</template>
 							</p>
@@ -752,7 +752,7 @@ function closeZoom() {
 								<button
 									v-for="p in quickPrompts"
 									:key="p"
-									class="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-600 hover:shadow-sm"
+									class="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-600 hover:shadow-sm"
 									@click="prompt = p; promptInput?.focus()"
 								>
 									{{ p }}
@@ -810,7 +810,7 @@ function closeZoom() {
 											</div>
 											<p v-if="msg.error" class="mt-2 break-all text-sm text-red-600">{{ msg.error }}</p>
 											<button
-												class="mt-3 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+												class="mt-3 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-surface px-2.5 py-1 text-xs font-medium text-red-600 transition-colors duration-150 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
 												:disabled="sending"
 												@click="regenerate(msg)"
 											>
@@ -822,11 +822,11 @@ function closeZoom() {
 										<!-- 成功：图片网格 -->
 										<template v-else-if="msg.status === 'success'">
 											<div v-if="msg.images?.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-												<div v-for="(img, idx) in msg.images" :key="idx" class="group relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+												<div v-for="(img, idx) in msg.images" :key="idx" class="group relative overflow-hidden rounded-xl border border-line bg-surface-2">
 													<img :src="imageSrc(img)" class="w-full cursor-zoom-in" alt="Generated image" @click="openZoom(img)" />
 													<div class="absolute right-2 top-2 flex items-center gap-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
 														<button
-															class="btn btn-sm border border-gray-200 bg-white/90 shadow-sm backdrop-blur-sm"
+															class="btn btn-sm border border-line bg-white/90 shadow-sm backdrop-blur-sm"
 															title="放大查看"
 															@click="openZoom(img)"
 														>
@@ -834,7 +834,7 @@ function closeZoom() {
 															放大
 														</button>
 														<button
-															class="btn btn-sm border border-gray-200 bg-white/90 shadow-sm backdrop-blur-sm"
+															class="btn btn-sm border border-line bg-white/90 shadow-sm backdrop-blur-sm"
 															title="下载图片"
 															@click="downloadImage(img, idx)"
 														>
@@ -842,15 +842,15 @@ function closeZoom() {
 															下载
 														</button>
 													</div>
-													<p v-if="img.revised_prompt" class="border-t border-gray-100 bg-white p-3 text-xs text-gray-500">{{ img.revised_prompt }}</p>
+													<p v-if="img.revised_prompt" class="border-t border-line-soft bg-surface p-3 text-xs text-ink-3">{{ img.revised_prompt }}</p>
 												</div>
 											</div>
-											<p v-else class="text-sm text-gray-400">(无图片返回)</p>
+											<p v-else class="text-sm text-ink-3">(无图片返回)</p>
 											<!-- 用量 + 重新生成 -->
 											<div class="flex items-center justify-between gap-3">
-												<div v-if="msg.totalTokens" class="flex items-center gap-4 text-xs text-gray-500">
-													<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-gray-700">{{ msg.promptTokens }}</span></span>
-													<span class="flex items-center gap-1.5">Total <span class="font-medium text-gray-700">{{ msg.totalTokens }}</span></span>
+												<div v-if="msg.totalTokens" class="flex items-center gap-4 text-xs text-ink-3">
+													<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-ink-2">{{ msg.promptTokens }}</span></span>
+													<span class="flex items-center gap-1.5">Total <span class="font-medium text-ink-2">{{ msg.totalTokens }}</span></span>
 												</div>
 												<button class="msg-action" :disabled="sending" @click="regenerate(msg)">
 													<Icon name="refresh" size="xs" />
@@ -868,10 +868,10 @@ function closeZoom() {
 					     工具条绝对定位贴在画布底部，输入区不再被拆成「输入框 + 按钮条」两层 -->
 					<div class="shrink-0 p-3 lg:p-4">
 						<div
-							class="composer relative rounded-[1.35rem] border bg-white transition-all duration-200"
+							class="composer relative rounded-[1.35rem] border bg-surface transition-all duration-200"
 							:class="dragging
 								? 'border-dashed border-primary-300 bg-primary-50/60'
-								: 'border-gray-200 shadow-sm focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10'"
+								: 'border-line shadow-sm focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-500/10'"
 							@dragover.prevent="dragging = true"
 							@dragleave="onDragLeave"
 							@drop.prevent="onDropFiles"
@@ -928,7 +928,7 @@ function closeZoom() {
 										<Icon name="x" size="xs" />
 										清空
 									</button>
-									<span v-if="attachmentList.length" class="ml-0.5 hidden truncate text-[11px] text-gray-400 sm:inline">
+									<span v-if="attachmentList.length" class="ml-0.5 hidden truncate text-[11px] text-ink-3 sm:inline">
 										{{ attachmentList.length }}/{{ attachmentMax }} · {{ formatBytes(attachmentBytes) }}
 									</span>
 								</div>
@@ -939,7 +939,7 @@ function closeZoom() {
 										? 'cursor-wait bg-gradient-to-r from-primary-500 to-primary-600 text-white opacity-80 shadow-md shadow-primary-500/25'
 										: canGenerate
 											? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-md shadow-primary-500/25 hover:from-primary-600 hover:to-primary-700 hover:shadow-lg hover:shadow-primary-500/30 active:scale-[0.98]'
-											: 'cursor-not-allowed bg-gray-100 text-gray-400'"
+											: 'cursor-not-allowed bg-surface-3 text-ink-3'"
 									:disabled="!canGenerate"
 									:title="sendTitle"
 									@mousedown.prevent
@@ -977,7 +977,7 @@ function closeZoom() {
 				<div class="relative max-h-[90vh] max-w-[90vw]" @click.stop>
 					<img :src="zoomedSrc" class="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" alt="放大预览" />
 					<button
-						class="absolute -top-3 -right-3 flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-lg transition-colors hover:text-gray-900"
+						class="absolute -top-3 -right-3 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-lg transition-colors hover:text-ink"
 						title="关闭"
 						aria-label="关闭预览"
 						@click="closeZoom"
@@ -1008,7 +1008,7 @@ function closeZoom() {
 	padding: 0.25rem 0.5rem;
 	border-radius: 0.5rem;
 	font-size: 11px;
-	color: #6b7280;
+	color: var(--color-ink-3);
 	transition: color 150ms ease, background-color 150ms ease;
 }
 .msg-action:hover {

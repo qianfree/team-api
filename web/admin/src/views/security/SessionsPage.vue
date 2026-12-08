@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, h } from 'vue'
 import {
   Tag, Button, Popconfirm, Message,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -154,9 +155,9 @@ onMounted(() => {
         <AFormItem label="IP 地址">
           <AInput v-model="searchForm.ip_address" placeholder="搜索 IP" allow-clear style="width: 160px" />
         </AFormItem>
-        <AFormItem>
+        <AFormItem class="filter-actions-item">
           <ASpace>
-            <AButton type="primary" html-type="submit">搜索</AButton>
+            <AButton type="primary" html-type="submit"><template #icon><IconSearch /></template>搜索</AButton>
             <AButton @click="onReset">重置</AButton>
           </ASpace>
         </AFormItem>
@@ -194,6 +195,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* 搜索按钮组：脱离输入流靠右（AForm inline 布局下 form-item 横向排布，末项 margin-left:auto） */
+:deep(.filter-actions-item.arco-form-item) {
+  margin-left: auto;
+  margin-right: 0;
+}
+
 :deep(.current-session-row td) {
   background-color: rgba(16, 185, 129, 0.04);
 }

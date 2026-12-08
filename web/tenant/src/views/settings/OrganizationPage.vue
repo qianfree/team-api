@@ -291,8 +291,8 @@ onMounted(() => {
 			<div class="card-header">
 				<div class="flex items-center justify-between">
 					<div>
-						<h2 class="font-semibold text-gray-900">团队功能</h2>
-						<p class="text-sm text-gray-500 mt-0.5">启用后可邀请成员、创建 RAM 账号、分配成员额度</p>
+						<h2 class="font-semibold text-ink">团队功能</h2>
+						<p class="text-sm text-ink-3 mt-0.5">启用后可邀请成员、创建 RAM 账号、分配成员额度</p>
 					</div>
 					<span class="badge" :class="orgInfo.team_enabled ? 'badge-success' : 'badge-gray'">
 						{{ orgInfo.team_enabled ? '已启用' : '未启用' }}
@@ -373,7 +373,7 @@ onMounted(() => {
 		<!-- Organization Info Card -->
 		<div v-if="orgInfo" class="card">
 			<div class="card-header">
-				<h2 class="font-semibold text-gray-900">组织详情</h2>
+				<h2 class="font-semibold text-ink">组织详情</h2>
 			</div>
 			<div class="card-body">
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-y-5 gap-x-8">
@@ -381,7 +381,7 @@ onMounted(() => {
 					<div>
 						<p class="input-label">组织名称</p>
 						<div v-if="!editingName" class="flex items-center gap-2">
-							<span class="text-gray-900 font-medium">{{ orgInfo.name }}</span>
+							<span class="text-ink font-medium">{{ orgInfo.name }}</span>
 							<button
 								@click="editingName = true"
 								class="text-primary-600 hover:text-primary-500 transition-colors"
@@ -447,14 +447,14 @@ onMounted(() => {
 					<!-- Member Count -->
 					<div>
 						<p class="input-label">成员数</p>
-						<span class="text-gray-900 font-medium">{{ orgInfo.member_count || 0 }}</span>
-						<span class="text-gray-400 text-sm">/ {{ orgInfo.max_members || '--' }}</span>
+						<span class="text-ink font-medium">{{ orgInfo.member_count || 0 }}</span>
+						<span class="text-ink-3 text-sm">/ {{ orgInfo.max_members || '--' }}</span>
 					</div>
 
 					<!-- Created At -->
 					<div>
 						<p class="input-label">创建时间</p>
-						<span class="text-gray-900 font-medium">{{ orgInfo.created_at || '--' }}</span>
+						<span class="text-ink font-medium">{{ orgInfo.created_at || '--' }}</span>
 					</div>
 				</div>
 			</div>
@@ -463,8 +463,8 @@ onMounted(() => {
 		<!-- Level Benefits -->
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-gray-900">等级权益</h2>
-				<p class="text-sm text-gray-500 mt-0.5">各等级权益对比与升级进度</p>
+				<h2 class="text-lg font-semibold text-ink">等级权益</h2>
+				<p class="text-sm text-ink-3 mt-0.5">各等级权益对比与升级进度</p>
 			</div>
 			<div class="card-body space-y-5">
 				<!-- Loading -->
@@ -484,12 +484,12 @@ onMounted(() => {
 								{{ levelBenefits.current_level_name || 'LV' + levelBenefits.current_level }}
 							</span>
 						</div>
-						<div class="flex items-center gap-2 text-sm text-gray-600">
-							<Icon name="currencyDollar" size="sm" class="text-gray-400" />
-							<span>累计充值 <strong class="text-gray-900">{{ formatBilling(levelBenefits.cumulative_recharge, 2) }}</strong></span>
+						<div class="flex items-center gap-2 text-sm text-ink-2">
+							<Icon name="currencyDollar" size="sm" class="text-ink-3" />
+							<span>累计充值 <strong class="text-ink">{{ formatBilling(levelBenefits.cumulative_recharge, 2) }}</strong></span>
 						</div>
 						<div v-if="getNextLevelThreshold() !== null" class="flex-1 w-full sm:w-auto">
-							<div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+							<div class="flex items-center justify-between text-xs text-ink-3 mb-1">
 								<span>升级进度</span>
 								<span>{{ getUpgradePercent() }}%</span>
 							</div>
@@ -499,7 +499,7 @@ onMounted(() => {
 									:style="{ width: getUpgradePercent() + '%' }"
 								></div>
 							</div>
-							<p class="text-xs text-gray-400 mt-1">
+							<p class="text-xs text-ink-3 mt-1">
 								再充值 {{ formatBilling(getNextLevelThreshold()! - levelBenefits.cumulative_recharge, 2) }} 即可升级
 							</p>
 						</div>
@@ -517,12 +517,12 @@ onMounted(() => {
 							:class="[
 								item.level === levelBenefits.current_level
 									? 'border-primary-500 bg-primary-50/50 shadow-glow'
-									: 'border-gray-200 hover:border-gray-300',
+									: 'border-line hover:border-line-strong',
 							]"
 						>
 							<!-- Level Header -->
 							<div class="flex items-center justify-between mb-3">
-								<span class="text-sm font-semibold" :class="item.level === levelBenefits.current_level ? 'text-primary-700' : 'text-gray-900'">
+								<span class="text-sm font-semibold" :class="item.level === levelBenefits.current_level ? 'text-primary-700' : 'text-ink'">
 									{{ item.name }}
 								</span>
 								<span
@@ -536,31 +536,31 @@ onMounted(() => {
 							<!-- Benefits -->
 							<div class="space-y-2.5">
 								<div class="flex items-center gap-2">
-									<Icon name="currencyDollar" size="xs" class="text-gray-400 flex-shrink-0" />
+									<Icon name="currencyDollar" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-gray-400">升级门槛</p>
-										<p class="text-xs font-medium text-gray-700">{{ formatThreshold(item.cumulative_recharge_threshold) }}</p>
+										<p class="text-[10px] text-ink-3">升级门槛</p>
+										<p class="text-xs font-medium text-ink-2">{{ formatThreshold(item.cumulative_recharge_threshold) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
-									<Icon name="users" size="xs" class="text-gray-400 flex-shrink-0" />
+									<Icon name="users" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-gray-400">成员上限</p>
-										<p class="text-xs font-medium text-gray-700">{{ formatMembers(item.max_members) }}</p>
+										<p class="text-[10px] text-ink-3">成员上限</p>
+										<p class="text-xs font-medium text-ink-2">{{ formatMembers(item.max_members) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
-									<Icon name="bolt" size="xs" class="text-gray-400 flex-shrink-0" />
+									<Icon name="bolt" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-gray-400">并发上限</p>
-										<p class="text-xs font-medium text-gray-700">{{ formatConcurrency(item.max_concurrency) }}</p>
+										<p class="text-[10px] text-ink-3">并发上限</p>
+										<p class="text-xs font-medium text-ink-2">{{ formatConcurrency(item.max_concurrency) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
-									<Icon name="shield" size="xs" class="text-gray-400 flex-shrink-0" />
+									<Icon name="shield" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-gray-400">价格折扣</p>
-										<p class="text-xs font-medium text-gray-700">{{ formatDiscount(item.price_multiplier) }}</p>
+										<p class="text-[10px] text-ink-3">价格折扣</p>
+										<p class="text-xs font-medium text-ink-2">{{ formatDiscount(item.price_multiplier) }}</p>
 									</div>
 								</div>
 							</div>
@@ -573,8 +573,8 @@ onMounted(() => {
 		<!-- Audit Config -->
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-gray-900">审计设置</h2>
-				<p class="text-sm text-gray-500 mt-0.5">配置组织的审计日志记录级别</p>
+				<h2 class="text-lg font-semibold text-ink">审计设置</h2>
+				<p class="text-sm text-ink-3 mt-0.5">配置组织的审计日志记录级别</p>
 			</div>
 			<div class="card-body space-y-4">
 				<div v-if="auditLoading" class="space-y-3">
@@ -592,22 +592,22 @@ onMounted(() => {
 							:class="[
 								auditLevel === opt.value
 									? 'border-primary-500 bg-primary-50'
-									: 'border-gray-200 hover:border-gray-300',
+									: 'border-line hover:border-line-strong',
 							]"
 							@click="auditLevel = opt.value"
 						>
 							<div class="flex items-center gap-2">
 								<div
 									class="h-4 w-4 rounded-full border-2 flex items-center justify-center"
-									:class="auditLevel === opt.value ? 'border-primary-500' : 'border-gray-300'"
+									:class="auditLevel === opt.value ? 'border-primary-500' : 'border-line-strong'"
 								>
 									<div v-if="auditLevel === opt.value" class="h-2 w-2 rounded-full bg-primary-500"></div>
 								</div>
-								<span class="text-sm font-medium" :class="auditLevel === opt.value ? 'text-primary-700' : 'text-gray-700'">
+								<span class="text-sm font-medium" :class="auditLevel === opt.value ? 'text-primary-700' : 'text-ink-2'">
 									{{ opt.label }}
 								</span>
 							</div>
-							<p class="text-xs text-gray-500 mt-1 ml-6">{{ opt.desc }}</p>
+							<p class="text-xs text-ink-3 mt-1 ml-6">{{ opt.desc }}</p>
 						</div>
 					</div>
 
@@ -634,8 +634,8 @@ onMounted(() => {
 				<!-- Transfer Ownership -->
 				<div class="flex items-center justify-between">
 					<div>
-						<p class="text-sm font-medium text-gray-900">转让所有权</p>
-						<p class="text-sm text-gray-500 mt-0.5">
+						<p class="text-sm font-medium text-ink">转让所有权</p>
+						<p class="text-sm text-ink-3 mt-0.5">
 							将组织转让给其他成员，您将被降级为管理员。
 						</p>
 					</div>
@@ -662,7 +662,7 @@ onMounted(() => {
 						<Icon name="exclamationTriangle" size="md" class="text-red-600" />
 					</div>
 					<div>
-						<p class="text-sm text-gray-500">此操作不可撤销</p>
+						<p class="text-sm text-ink-3">此操作不可撤销</p>
 					</div>
 				</div>
 

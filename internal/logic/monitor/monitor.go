@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	lcommon "github.com/qianfree/team-api/internal/logic/common"
@@ -191,6 +192,36 @@ func (s *sMonitor) Realtime(ctx context.Context, _ *v1.MonitorRealtimeReq) (*v1.
 	// 实时 RPM/TPM（Redis 60 秒滑动窗口，全平台维度；Redis 不可用时为 0）
 	data.Rpm, data.Tpm = lcommon.GetRealtimeMetrics(ctx, 0)
 	return &v1.MonitorRealtimeRes{Data: data}, nil
+}
+
+// StatusSummary 侧边栏服务器状态摘要：CPU/内存/网速取采集器最新快照（每分钟更新），
+// RPM 走 Redis 60 秒滑动窗口。快照尚未生成（服务刚启动）时 Available=false，前端展示占位。
+func (s *sMonitor) StatusSummary(ctx context.Context, _ *v1.MonitorStatusSummaryReq) (*v1.MonitorStatusSummaryRes, error) {
+	// 含全平台 RPM 聚合，与 Dashboard 等监控查询同样限定平台域访问（P2-13）
+	if err := requireAdminScope(ctx); err != nil {
+		return nil, err
+	}
+	res := buildStatusSummaryFromSnapshot(GetLatestMetrics())
+	res.Rpm, res.Tpm = lcommon.GetRealtimeMetrics(ctx, 0)
+	return res, nil
+}
+
+// buildStatusSummaryFromSnapshot 把采集器最新快照映射为侧边栏摘要（纯函数，便于单测）。
+// snapshot 为 nil（服务刚启动，尚未产出首个快照）时 Available=false 且各指标为零值。
+func buildStatusSummaryFromSnapshot(snapshot *SystemMetricsSnapshot) *v1.MonitorStatusSummaryRes {
+	res := &v1.MonitorStatusSummaryRes{}
+	if snapshot == nil {
+		return res
+	}
+	res.Available = true
+	res.CpuPercent = snapshot.CPU.Percent
+	res.MemPercent = snapshot.Memory.UsedPercent
+	res.MemUsedMB = snapshot.Memory.UsedMB
+	res.MemTotalMB = snapshot.Memory.TotalMB
+	res.NetSentPerSec = snapshot.Network.BytesSentPerSec
+	res.NetRecvPerSec = snapshot.Network.BytesRecvPerSec
+	res.CollectedAt = gtime.New(snapshot.Timestamp)
+	return res
 }
 
 // ===================== Alert Rules =====================

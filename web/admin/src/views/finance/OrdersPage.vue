@@ -3,11 +3,14 @@ import { ref, reactive, onMounted, h } from 'vue'
 import {
   Tag, Button, Space, Message, Modal,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
 import { useDayShortcuts } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -47,7 +50,7 @@ const orderTypeLabel: Record<string, string> = {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '订单号', dataIndex: 'order_no', width: 180, ellipsis: true, tooltip: true },
+  { title: '订单号', dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
   { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
   {
     title: '类型', dataIndex: 'order_type', width: 80,
@@ -63,8 +66,10 @@ const columns: TableColumnData[] = [
     render({ record }) { return h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusLabel[record.status] || record.status) },
   },
   {
-    title: '创建时间', dataIndex: 'created_at', width: 170,
-    render({ record }) { return record.created_at ? new Date(record.created_at).toLocaleString() : '-' },
+    title: '创建时间', dataIndex: 'created_at', width: 180,
+    render({ record }) {
+      return h('span', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums' }, formatDateTime(record.created_at))
+    },
   },
   {
     title: '操作', dataIndex: 'actions', width: 120, fixed: 'right',
@@ -191,7 +196,7 @@ const { exporting, exportFile } = useExport({
     <ACard :bordered="false" class="mb-4">
       <div class="filter-bar">
         <!-- 时间范围恒为首个筛选条件 -->
-        <ARangePicker
+        <ResponsiveRangePicker
           v-model="dateRange"
           format="YYYY-MM-DD"
           :shortcuts="dayShortcuts"
@@ -215,7 +220,7 @@ const { exporting, exportFile } = useExport({
         <AInput v-model="orderNoFilter" placeholder="订单号" allow-clear style="width: 200px" @clear="resetAndFetch" @keydown.enter="resetAndFetch" />
         <ASelect v-model="statusFilter" :options="statusOptions" placeholder="状态" style="width: 130px" allow-clear @change="resetAndFetch" />
         <div class="filter-actions">
-          <AButton type="primary" @click="resetAndFetch">搜索</AButton>
+          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>搜索</AButton>
           <AButton @click="handleReset">重置</AButton>
         </div>
       </div>
@@ -227,7 +232,7 @@ const { exporting, exportFile } = useExport({
         :data="orders"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 1020 }"
         card-title-key="order_no"
         card-badge-key="status"
         card-subtitle-key="created_at"
@@ -254,26 +259,5 @@ const { exporting, exportFile } = useExport({
 </template>
 
 <style scoped>
-/* 筛选栏：条件与按钮同流排布——空间足够时同行显示；不足时条件自动换行，按钮组始终落在末行右侧（右下角） */
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-/* 按钮组：margin-left:auto 在所在行内靠右；换行独占末行时仍靠右，形成右下角对齐 */
-.filter-actions {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-/* 移动端：筛选条件各占整行，按钮组落到最后一行并靠右 */
-@media (max-width: 768px) {
-  .filter-bar > *:not(.filter-actions) {
-    flex: 1 1 100%;
-    width: 100% !important;
-  }
-}
+/* 筛选栏样式统一由全局 .filter-bar / .filter-actions 提供（src/styles/components.css） */
 </style>

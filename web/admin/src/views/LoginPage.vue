@@ -13,10 +13,12 @@ import { getDeviceId } from '@/utils/deviceId'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import OtpInput from '@/components/OtpInput.vue'
 import { useSiteName } from '@/composables/useSiteName'
+import { useThemeStore } from '@/stores/theme'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const formRef = ref<FormInstance | null>(null)
 const loading = ref(false)
 const { siteName } = useSiteName()
@@ -193,52 +195,104 @@ function backToLogin() {
   <div class="login-page">
     <!-- Left: Branding Panel -->
     <div class="login-brand">
-      <!-- Floating orbs -->
-      <div class="login-orb login-orb--1" />
-      <div class="login-orb login-orb--2" />
-      <div class="login-orb login-orb--3" />
+      <!-- Subtle grid & ambient floating orbs -->
+      <div class="login-brand__grid" aria-hidden="true" />
+      <div class="login-orb login-orb--1" aria-hidden="true" />
+      <div class="login-orb login-orb--2" aria-hidden="true" />
+      <div class="login-orb login-orb--3" aria-hidden="true" />
 
       <div class="login-brand__content">
-        <img src="/favicon.png" :alt="siteName" class="login-brand__logo" />
+        <div class="login-brand__header">
+          <div class="login-brand__logo-wrap">
+            <img src="/favicon.png" :alt="siteName" class="login-brand__logo" />
+          </div>
+          <span class="login-brand__badge">Admin Console</span>
+        </div>
+
         <h1 class="login-brand__title">{{ siteName }}</h1>
-        <p class="login-brand__desc">多租户 大模型 API 网关管理平台</p>
+        <p class="login-brand__desc">多租户大模型 API 网关管理平台</p>
 
         <div class="login-brand__features">
           <div class="login-brand__feature">
-            <div class="login-brand__feature-dot" style="background: #0d9488" />
+            <div class="login-brand__feature-icon login-brand__feature-icon--teal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" />
+                <path d="M2 12l10 5 10-5" />
+              </svg>
+            </div>
             <div>
               <div class="login-brand__feature-title">统一接口</div>
-              <div class="login-brand__feature-desc">OpenAI / Claude / Gemini 一键接入</div>
+              <div class="login-brand__feature-desc">OpenAI / Claude / Gemini 一键接入与灵活路由</div>
             </div>
           </div>
           <div class="login-brand__feature">
-            <div class="login-brand__feature-dot" style="background: #10b981" />
+            <div class="login-brand__feature-icon login-brand__feature-icon--green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v18h18" />
+                <path d="M18 9l-5 5-4-4-3 3" />
+              </svg>
+            </div>
             <div>
               <div class="login-brand__feature-title">智能计费</div>
-              <div class="login-brand__feature-desc">实时用量统计，精准费用核算</div>
+              <div class="login-brand__feature-desc">实时用量统计、多维定价策略与精准费用核算</div>
             </div>
           </div>
           <div class="login-brand__feature">
-            <div class="login-brand__feature-dot" style="background: #f59e0b" />
+            <div class="login-brand__feature-icon login-brand__feature-icon--amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7 3v5.4c0 4.3-2.9 7.8-7 9.1-4.1-1.3-7-4.8-7-9.1V6l7-3z" />
+                <path d="M9.4 12.1l1.9 1.9 3.4-3.7" />
+              </svg>
+            </div>
             <div>
               <div class="login-brand__feature-title">安全可控</div>
-              <div class="login-brand__feature-desc">多租户隔离，细粒度权限管控</div>
+              <div class="login-brand__feature-desc">多租户数据隔离、审计日志与细粒度权限管控</div>
             </div>
           </div>
         </div>
       </div>
 
       <div class="login-brand__footer">
+        <a
+          href="https://github.com/qianfree/team-api"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="login-brand__footer-link"
+        >
+          Powered by Team-API
+        </a>
+        <span class="login-brand__footer-sep" aria-hidden="true">·</span>
         <span>&copy; {{ new Date().getFullYear() }} qianfree. Licensed under AGPL-3.0-or-later.</span>
       </div>
     </div>
 
     <!-- Right: Login Form -->
     <div class="login-form-wrapper">
+      <!-- Theme Switcher -->
+      <button
+        type="button"
+        class="login-theme-toggle"
+        :title="themeStore.isDark ? '切换为亮色模式' : '切换为暗色模式'"
+        :aria-label="themeStore.isDark ? '切换为亮色模式' : '切换为暗色模式'"
+        @click="themeStore.toggle()"
+      >
+        <svg v-if="themeStore.isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+
       <!-- Mobile Brand (hidden on desktop) -->
       <div class="login-mobile-brand">
         <img src="/favicon.png" :alt="siteName" class="login-brand__logo" />
-        <span class="login-mobile-brand__name">{{ siteName }}</span>
+        <div class="login-mobile-brand__text">
+          <span class="login-mobile-brand__name">{{ siteName }}</span>
+          <span class="login-mobile-brand__sub">管理后台</span>
+        </div>
       </div>
 
       <div class="login-form glass animate-slideUp">
@@ -310,6 +364,7 @@ function backToLogin() {
             :model="form"
             layout="vertical"
             size="large"
+            class="login-form__body"
           >
             <AFormItem
               field="username"
@@ -318,37 +373,54 @@ function backToLogin() {
             >
               <AInput
                 v-model="form.username"
-                placeholder="请输入用户名"
+                placeholder="请输入管理员用户名"
+                autocomplete="username"
+                allow-clear
                 @keydown.enter="handleLogin"
-              />
+              >
+                <template #prefix>
+                  <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </template>
+              </AInput>
             </AFormItem>
             <AFormItem
               field="password"
               label="密码"
               :rules="[{ required: true, message: '请输入密码' }]"
             >
-              <AInput
+              <AInputPassword
                 v-model="form.password"
-                type="password"
-                placeholder="请输入密码"
+                placeholder="请输入登录密码"
+                autocomplete="current-password"
                 @keydown.enter="handleLogin"
-              />
+              >
+                <template #prefix>
+                  <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </template>
+              </AInputPassword>
             </AFormItem>
             <!-- Captcha -->
-            <div style="margin-bottom: 20px;">
+            <div class="login-form__captcha">
               <SlideCaptcha ref="captchaRef" v-model="captcha" />
             </div>
             <!-- Remember Me -->
-            <AFormItem>
-              <ACheckbox v-model="form.remember">
+            <AFormItem class="login-form__remember-item">
+              <ACheckbox v-model="form.remember" class="login-remember-checkbox">
                 记住登录状态（7天免登录）
               </ACheckbox>
             </AFormItem>
-            <AFormItem>
+            <AFormItem class="login-form__submit-item">
               <AButton
                 type="primary"
                 long
                 size="large"
+                class="login-submit-btn"
                 :loading="loading"
                 @click="handleLogin"
               >
@@ -426,19 +498,31 @@ function backToLogin() {
 .login-page {
   display: flex;
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 /* ===== Branding Panel ===== */
 .login-brand {
-  flex: 1;
+  flex: 1 1 50%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 60px;
-  background: linear-gradient(135deg, #020617 0%, #0f172a 30%, #042f2e 60%, #0f172a 100%);
+  padding: 48px 56px;
+  background: linear-gradient(135deg, #020617 0%, #0f172a 32%, #042f2e 68%, #0f172a 100%);
   color: #fff;
   position: relative;
   overflow: hidden;
+}
+
+.login-brand__grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 80% 70% at 35% 45%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 35% 45%, #000 30%, transparent 100%);
+  pointer-events: none;
 }
 
 /* Floating orbs */
@@ -450,136 +534,323 @@ function backToLogin() {
 }
 
 .login-orb--1 {
-  width: 300px;
-  height: 300px;
-  background: rgba(13, 148, 136, 0.12);
-  top: 10%;
-  right: -5%;
+  width: 320px;
+  height: 320px;
+  background: rgba(13, 148, 136, 0.18);
+  top: 8%;
+  right: -6%;
   animation: float 8s ease-in-out infinite;
 }
 
 .login-orb--2 {
-  width: 250px;
-  height: 250px;
-  background: rgba(6, 182, 212, 0.08);
-  bottom: 20%;
-  left: -5%;
+  width: 260px;
+  height: 260px;
+  background: rgba(6, 182, 212, 0.12);
+  bottom: 18%;
+  left: -6%;
   animation: float 10s ease-in-out infinite reverse;
 }
 
 .login-orb--3 {
-  width: 200px;
-  height: 200px;
-  background: rgba(20, 184, 166, 0.06);
-  top: 50%;
-  right: 30%;
+  width: 220px;
+  height: 220px;
+  background: rgba(20, 184, 166, 0.09);
+  top: 52%;
+  right: 26%;
   animation: float 12s ease-in-out infinite;
 }
 
 .login-brand__content {
   position: relative;
   z-index: 1;
-  max-width: 400px;
+  max-width: 440px;
+  margin-top: auto;
+  margin-bottom: auto;
+  padding: 24px 0;
+}
+
+.login-brand__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.login-brand__logo-wrap {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.22);
+  backdrop-filter: blur(12px);
 }
 
 .login-brand__logo {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  margin-bottom: 24px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   object-fit: contain;
 }
 
+.login-brand__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+}
+
 .login-brand__title {
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin-bottom: 8px;
+  line-height: 1.2;
+  margin: 0 0 10px;
+  color: #f8fafc;
 }
 
 .login-brand__desc {
   font-size: 16px;
-  color: rgba(255, 255, 255, 0.6);
-  margin-bottom: 48px;
+  line-height: 1.6;
+  color: rgba(241, 245, 249, 0.76);
+  margin: 0 0 40px;
 }
 
 .login-brand__features {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .login-brand__feature {
   display: flex;
   align-items: flex-start;
   gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: background 0.2s var(--ta-ease), border-color 0.2s var(--ta-ease), transform 0.2s var(--ta-ease);
 }
 
-.login-brand__feature-dot {
+.login-brand__feature:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(94, 234, 212, 0.22);
+  transform: translateX(3px);
+}
+
+.login-brand__feature-icon {
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-top: 7px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.login-brand__feature-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.login-brand__feature-icon--teal {
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.16);
+}
+
+.login-brand__feature-icon--green {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.login-brand__feature-icon--amber {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
 }
 
 .login-brand__feature-title {
   font-size: 15px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
-  margin-bottom: 2px;
+  color: rgba(248, 250, 252, 0.96);
+  margin-bottom: 3px;
 }
 
 .login-brand__feature-desc {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.45);
+  line-height: 1.5;
+  color: rgba(226, 232, 240, 0.68);
 }
 
 .login-brand__footer {
   position: relative;
   z-index: 1;
-  margin-top: auto;
-  padding-top: 40px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 24px;
+  font-size: 12px;
+  color: rgba(226, 232, 240, 0.54);
+}
+
+.login-brand__footer-link {
+  color: rgba(94, 234, 212, 0.82);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.login-brand__footer-link:hover {
+  color: #5eead4;
+  text-decoration: underline;
+}
+
+.login-brand__footer-sep {
+  opacity: 0.45;
 }
 
 /* ===== Form Panel ===== */
 .login-form-wrapper {
-  flex: 1;
+  flex: 1 1 50%;
+  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40px;
-  background: #f8fafc;
+  padding: 40px 32px;
+  background:
+    radial-gradient(at 80% 10%, rgba(13, 148, 136, 0.06) 0px, transparent 52%),
+    radial-gradient(at 15% 85%, rgba(6, 182, 212, 0.05) 0px, transparent 48%),
+    var(--ta-bg-page);
+}
+
+.login-theme-toggle {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--ta-border);
+  background: var(--ta-bg-card);
+  color: var(--ta-text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--ta-shadow-card);
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.15s;
+}
+
+.login-theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.login-theme-toggle:hover {
+  color: var(--ta-primary);
+  border-color: rgba(13, 148, 136, 0.4);
+  transform: translateY(-1px);
 }
 
 .login-form {
   width: 100%;
-  max-width: 400px;
-  padding: 36px;
+  max-width: 416px;
+  padding: 36px 36px 32px;
   border-radius: var(--ta-radius-xl);
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--ta-bg-glass);
+  border: 1px solid var(--ta-border);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 40px -12px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 .login-form__header {
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 }
 
 .login-form__title {
   font-size: 26px;
   font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 6px;
+  letter-spacing: -0.015em;
+  color: var(--ta-text-primary);
+  margin: 0 0 6px;
 }
 
 .login-form__subtitle {
+  font-size: 14px;
+  color: var(--ta-text-secondary);
+  margin: 0;
+}
+
+.login-input-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ta-text-tertiary);
+}
+
+.login-form__body :deep(.arco-form-item-label-col) {
+  margin-bottom: 6px;
+}
+
+.login-form__body :deep(.arco-form-item-label) {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ta-text-secondary);
+}
+
+.login-form__body :deep(.arco-input-wrapper) {
+  border-radius: 10px;
+  transition: border-color 0.2s var(--ta-ease), box-shadow 0.2s var(--ta-ease), background 0.2s var(--ta-ease);
+}
+
+.login-form__captcha {
+  margin-bottom: 16px;
+}
+
+.login-form__remember-item {
+  margin-bottom: 20px;
+}
+
+.login-form__submit-item {
+  margin-bottom: 0;
+}
+
+/* 统一勾选框为品牌青绿色（覆盖 Arco 亮色默认蓝） */
+.login-form__remember-item :deep(.arco-checkbox-icon),
+.agreement-footer :deep(.arco-checkbox-icon) {
+  border-radius: 4px;
+}
+
+.login-form__remember-item :deep(.arco-checkbox-checked .arco-checkbox-icon),
+.agreement-footer :deep(.arco-checkbox-checked .arco-checkbox-icon) {
+  background-color: var(--ta-primary);
+  border-color: var(--ta-primary);
+}
+
+.login-form__remember-item :deep(.arco-checkbox:hover .arco-checkbox-icon),
+.agreement-footer :deep(.arco-checkbox:hover .arco-checkbox-icon) {
+  border-color: var(--ta-primary);
+}
+
+.login-form__remember-item :deep(.arco-checkbox-label) {
+  font-size: 13px;
+  color: var(--ta-text-secondary);
+}
+
+.login-submit-btn {
+  height: 44px;
+  border-radius: 10px;
   font-size: 15px;
-  color: #94a3b8;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
 /* Mobile brand & footer — hidden on desktop */
@@ -587,14 +858,26 @@ function backToLogin() {
   display: none;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 24px;
 }
 
+.login-mobile-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
 .login-mobile-brand__name {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ta-text-primary);
+}
+
+.login-mobile-brand__sub {
+  font-size: 12px;
+  color: var(--ta-text-tertiary);
+  margin-top: 2px;
 }
 
 .login-mobile-footer {
@@ -602,26 +885,36 @@ function backToLogin() {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  position: absolute;
-  bottom: 16px;
-  left: 0;
-  right: 0;
-  font-size: 11px;
-  color: #94a3b8;
+  margin-top: 28px;
+  font-size: 12px;
+  color: var(--ta-text-tertiary);
+  text-align: center;
 }
 
 .login-mobile-footer__link {
-  color: #64748b;
+  color: var(--ta-primary);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: opacity 0.15s;
 }
 
 .login-mobile-footer__link:hover {
-  color: #0f172a;
+  opacity: 0.85;
+  text-decoration: underline;
 }
 
-/* ===== Responsive: hide branding on mobile ===== */
-@media (max-width: 768px) {
+/* ===== Medium Desktop Adjustment ===== */
+@media (max-width: 1120px) {
+  .login-brand {
+    padding: 40px 36px;
+  }
+
+  .login-form-wrapper {
+    padding: 32px 24px;
+  }
+}
+
+/* ===== Responsive: stack on tablet & mobile (<= 960px) ===== */
+@media (max-width: 960px) {
   .login-page {
     flex-direction: column;
   }
@@ -631,9 +924,18 @@ function backToLogin() {
   }
 
   .login-form-wrapper {
-    position: relative;
     min-height: 100vh;
-    background: linear-gradient(to bottom, #f0fdfa, #f8fafc, #f0fdf4);
+    padding: 72px 20px 28px;
+    background: linear-gradient(160deg, #f0fdfa 0%, var(--ta-bg-page) 45%, #ecfdf5 100%);
+  }
+
+  .login-theme-toggle {
+    top: 16px;
+    right: 16px;
+  }
+
+  .login-form {
+    padding: 28px 24px 24px;
   }
 
   .login-mobile-brand {
@@ -641,14 +943,9 @@ function backToLogin() {
   }
 
   .login-mobile-brand .login-brand__logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    margin-bottom: 0;
-  }
-
-  .login-mobile-brand__name {
-    font-size: 32px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
   }
 
   .login-mobile-footer {
@@ -685,7 +982,7 @@ function backToLogin() {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #0f172a;
+  color: var(--ta-text-primary);
   margin: 0 0 8px;
 }
 
@@ -694,7 +991,7 @@ function backToLogin() {
   margin: 0 0 28px;
   font-size: 14px;
   line-height: 1.6;
-  color: #94a3b8;
+  color: var(--ta-text-tertiary);
 }
 
 .twofa__otp {
@@ -750,7 +1047,7 @@ function backToLogin() {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #64748b;
+  color: var(--ta-text-tertiary);
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -772,7 +1069,7 @@ function backToLogin() {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ta-border);
   padding-bottom: 8px;
 }
 
@@ -780,14 +1077,14 @@ function backToLogin() {
   padding: 6px 14px;
   border-radius: 6px;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ta-text-tertiary);
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .agreement-tab:hover {
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--ta-bg-secondary);
+  color: var(--ta-text-secondary);
 }
 
 .agreement-tab--active {
@@ -801,15 +1098,15 @@ function backToLogin() {
 }
 
 .agreement-modal-content {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ta-border);
   border-radius: 8px;
   padding: 20px;
   max-height: 400px;
   overflow-y: auto;
-  background: #f8fafc;
+  background: var(--ta-bg-page);
   line-height: 1.8;
   font-size: 14px;
-  color: #334155;
+  color: var(--ta-text-secondary);
 }
 
 .agreement-body :deep(h1),
@@ -817,7 +1114,7 @@ function backToLogin() {
 .agreement-body :deep(h3) {
   margin-top: 16px;
   margin-bottom: 8px;
-  color: #0f172a;
+  color: var(--ta-text-primary);
 }
 
 .agreement-body :deep(h1) { font-size: 20px; }
@@ -839,6 +1136,6 @@ function backToLogin() {
   justify-content: space-between;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--ta-border);
 }
 </style>

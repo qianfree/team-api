@@ -357,13 +357,13 @@ const columns = computed<DataTableColumns<TaskItem>>(() => [
 		title: '任务 ID',
 		key: 'public_task_id',
 		width: 200,
-		render: (row) => h('span', { class: 'font-mono text-xs text-gray-600' }, row.public_task_id),
+		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.public_task_id),
 	},
 	{
 		title: '平台',
 		key: 'platform',
 		width: 100,
-		render: (row) => h('span', { class: 'text-sm font-medium text-gray-700' }, platformLabel[row.platform] || row.platform),
+		render: (row) => h('span', { class: 'text-sm font-medium text-ink-2' }, platformLabel[row.platform] || row.platform),
 	},
 	{
 		title: '状态',
@@ -376,7 +376,7 @@ const columns = computed<DataTableColumns<TaskItem>>(() => [
 		title: '模型',
 		key: 'model_name',
 		width: 160,
-		render: (row) => h('span', { class: 'text-sm text-gray-700' }, row.model_name || '-'),
+		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.model_name || '-'),
 	},
 	{
 		title: '费用',
@@ -386,20 +386,20 @@ const columns = computed<DataTableColumns<TaskItem>>(() => [
 			row.billing_settled && row.actual_cost > 0
 				? h('span', { class: 'text-sm font-medium text-emerald-600' }, formatCost(row.actual_cost))
 				: row.pre_deduct_amount > 0
-				? h('span', { class: 'text-sm text-gray-500' }, formatCost(row.pre_deduct_amount) + ' (预扣)')
-				: h('span', { class: 'text-sm text-gray-400' }, '-'),
+				? h('span', { class: 'text-sm text-ink-3' }, formatCost(row.pre_deduct_amount) + ' (预扣)')
+				: h('span', { class: 'text-sm text-ink-3' }, '-'),
 	},
 	{
 		title: '提交时间',
 		key: 'submit_time',
 		width: 150,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatTime(row.submit_time)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTime(row.submit_time)),
 	},
 	{
 		title: '完成时间',
 		key: 'finish_time',
 		width: 150,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatTime(row.finish_time)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTime(row.finish_time)),
 	},
 	{
 		title: '操作',
@@ -438,15 +438,15 @@ onMounted(() => {
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">任务 ID</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">任务 ID</label>
 						<n-input v-model:value="filterTaskId" placeholder="搜索任务 ID" style="width:200px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">状态</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">状态</label>
 						<BaseSelect v-model="filterStatus" :options="[{value:'',label:'全部'},{value:'NOT_START',label:'未开始'},{value:'SUBMITTED',label:'已提交'},{value:'IN_PROGRESS',label:'进行中'},{value:'SUCCESS',label:'成功'},{value:'FAILURE',label:'失败'}]" container-class="w-[120px]" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-gray-500 whitespace-nowrap">平台</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">平台</label>
 						<BaseSelect v-model="filterPlatform" :options="[{value:'',label:'全部'},{value:'sora',label:'Sora'},{value:'kling',label:'Kling'},{value:'midjourney',label:'Midjourney'},{value:'suno',label:'Suno'},{value:'volcengine',label:'火山引擎'},{value:'ali',label:'阿里'},{value:'minimax',label:'MiniMax'}]" container-class="w-[120px]" />
 					</div>
 					<div class="ml-auto flex items-center gap-2">
@@ -455,7 +455,7 @@ onMounted(() => {
 							搜索
 						</button>
 						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
-						<span class="mx-1 h-6 w-px bg-gray-200" aria-hidden="true"></span>
+						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true"></span>
 						<n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
 							<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading">
 								<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
@@ -495,7 +495,7 @@ onMounted(() => {
 			>
 				<template #empty>
 					<div class="empty-state">
-						<Icon name="clipboard" size="xl" class="empty-state-icon text-gray-300" />
+						<Icon name="clipboard" size="xl" class="empty-state-icon text-ink-weak" />
 						<p class="empty-state-title">暂无任务记录</p>
 						<p class="empty-state-description">异步生成任务的执行记录将显示在这里</p>
 					</div>
@@ -507,34 +507,34 @@ onMounted(() => {
 		<BaseModal :show="showDetail" title="任务详情" width="extra-wide" @close="showDetail = false">
 			<div v-if="detailLoading" class="p-8 text-center">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-gray-500">加载中...</p>
+				<p class="text-sm text-ink-3">加载中...</p>
 			</div>
 
 			<div v-else-if="detailTask" class="space-y-5">
 				<!-- 状态抬头区：打开弹窗第一眼即可判断结果与耗时 -->
-				<div class="rounded-xl bg-gray-50 px-4 py-3">
+				<div class="rounded-xl bg-surface-2 px-4 py-3">
 					<div class="flex items-center justify-between gap-3">
 						<div class="flex min-w-0 items-center gap-2">
 							<span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: detailStatusColor }"></span>
-							<span class="shrink-0 text-base font-semibold text-gray-800">{{ statusLabel[detailTask.status] || detailTask.status }}</span>
-							<span class="truncate text-xs text-gray-500">{{ detailTask.model_name || '-' }} · {{ detailTask.action || '-' }}</span>
+							<span class="shrink-0 text-base font-semibold text-ink">{{ statusLabel[detailTask.status] || detailTask.status }}</span>
+							<span class="truncate text-xs text-ink-3">{{ detailTask.model_name || '-' }} · {{ detailTask.action || '-' }}</span>
 						</div>
 						<div class="flex shrink-0 items-center gap-1.5">
-							<span v-if="platformKind[detailTask.platform]" class="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-gray-600">
+							<span v-if="platformKind[detailTask.platform]" class="rounded-md bg-surface px-2 py-0.5 text-xs font-medium text-ink-2">
 								{{ platformKind[detailTask.platform] }}
 							</span>
-							<span class="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-primary-700">
+							<span class="rounded-md bg-surface px-2 py-0.5 text-xs font-medium text-primary-700">
 								{{ platformLabel[detailTask.platform] || detailTask.platform }}
 							</span>
 						</div>
 					</div>
-					<div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-gray-200">
+					<div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
 						<div
 							class="h-full rounded-full transition-all duration-500"
 							:style="{ width: progressPercent + '%', background: detailStatusColor }"
 						></div>
 					</div>
-					<div class="mt-1.5 flex items-center justify-between gap-3 text-xs text-gray-500">
+					<div class="mt-1.5 flex items-center justify-between gap-3 text-xs text-ink-3">
 						<span>进度 {{ detailTask.progress || '0%' }}</span>
 						<span v-if="detailTimingText">{{ detailTimingText }}</span>
 					</div>
@@ -551,19 +551,19 @@ onMounted(() => {
 
 				<!-- Basic Info -->
 				<div>
-					<h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
 						基本信息
 					</h4>
 
 					<!-- 任务 ID 独占一行：等宽 + 单行省略，长 ID 不再折行挤乱右侧字段的对齐 -->
 					<div class="flex items-center gap-2 text-sm">
-						<span class="w-[60px] shrink-0 text-gray-500">任务 ID</span>
-						<span class="min-w-0 flex-1 truncate font-mono text-xs text-gray-700" :title="detailTask.public_task_id">
+						<span class="w-[60px] shrink-0 text-ink-3">任务 ID</span>
+						<span class="min-w-0 flex-1 truncate font-mono text-xs text-ink-2" :title="detailTask.public_task_id">
 							{{ detailTask.public_task_id }}
 						</span>
 						<button
-							class="shrink-0 text-gray-400 transition-colors hover:text-primary-500"
+							class="shrink-0 text-ink-3 transition-colors hover:text-primary-500"
 							title="复制任务 ID"
 							aria-label="复制任务 ID"
 							@click="copyText(detailTask.public_task_id, 'task')"
@@ -575,60 +575,60 @@ onMounted(() => {
 					<!-- label 固定宽 + 值左对齐：两端对齐留下的中间空洞会让 label 与值难以对照 -->
 					<div class="mt-2.5 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">平台</span>
-							<span class="min-w-0 truncate text-gray-700">{{ platformLabel[detailTask.platform] || detailTask.platform || '-' }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">平台</span>
+							<span class="min-w-0 truncate text-ink-2">{{ platformLabel[detailTask.platform] || detailTask.platform || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">动作</span>
-							<span class="min-w-0 truncate text-gray-700">{{ detailTask.action || '-' }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">动作</span>
+							<span class="min-w-0 truncate text-ink-2">{{ detailTask.action || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">模型</span>
-							<span class="min-w-0 truncate font-mono text-xs text-gray-700">{{ detailTask.model_name || '-' }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">模型</span>
+							<span class="min-w-0 truncate font-mono text-xs text-ink-2">{{ detailTask.model_name || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">成员</span>
-							<span class="min-w-0 truncate text-gray-700">{{ detailTask.username || '-' }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">成员</span>
+							<span class="min-w-0 truncate text-ink-2">{{ detailTask.username || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">提交时间</span>
-							<span class="min-w-0 truncate text-xs text-gray-700">{{ formatTime(detailTask.submit_time) }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">提交时间</span>
+							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.submit_time) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">完成时间</span>
-							<span class="min-w-0 truncate text-xs text-gray-700">{{ formatTime(detailTask.finish_time) }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">完成时间</span>
+							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.finish_time) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">创建时间</span>
-							<span class="min-w-0 truncate text-xs text-gray-700">{{ formatTime(detailTask.created_at) }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">创建时间</span>
+							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.created_at) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-gray-500">执行耗时</span>
-							<span class="min-w-0 truncate text-xs text-gray-700">{{ detailDurationText }}</span>
+							<span class="w-[60px] shrink-0 text-ink-3">执行耗时</span>
+							<span class="min-w-0 truncate text-xs text-ink-2">{{ detailDurationText }}</span>
 						</div>
 					</div>
 				</div>
 
 				<!-- Cost -->
 				<div>
-					<h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="creditCard" size="sm" class="text-primary-500" />
 						费用信息
 					</h4>
 					<div class="grid grid-cols-2 gap-3">
-						<div class="rounded-xl bg-gray-50 px-4 py-3">
-							<p class="text-xs text-gray-500">预扣金额</p>
-							<p class="mt-1 text-base font-semibold text-gray-800">{{ formatCost(detailTask.pre_deduct_amount) }}</p>
+						<div class="rounded-xl bg-surface-2 px-4 py-3">
+							<p class="text-xs text-ink-3">预扣金额</p>
+							<p class="mt-1 text-base font-semibold text-ink">{{ formatCost(detailTask.pre_deduct_amount) }}</p>
 						</div>
-						<div class="rounded-xl bg-gray-50 px-4 py-3">
+						<div class="rounded-xl bg-surface-2 px-4 py-3">
 							<div class="flex items-center gap-1.5">
-								<p class="text-xs text-gray-500">实际费用</p>
+								<p class="text-xs text-ink-3">实际费用</p>
 								<span v-if="detailTask.billing_settled" class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-emerald-600">已结算</span>
 							</div>
 							<p v-if="detailTask.billing_settled" class="mt-1 text-base font-semibold text-emerald-600">
 								{{ formatCost(detailTask.actual_cost) }}
 							</p>
-							<p v-else class="mt-1 text-base font-semibold text-gray-400">未结算</p>
+							<p v-else class="mt-1 text-base font-semibold text-ink-3">未结算</p>
 						</div>
 					</div>
 				</div>
@@ -636,10 +636,10 @@ onMounted(() => {
 				<!-- Result -->
 				<div v-if="detailTask.result_url">
 					<div class="mb-3 flex items-center justify-between gap-3">
-						<h4 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+						<h4 class="text-sm font-semibold text-ink-2 flex items-center gap-2">
 							<Icon :name="resultIconName" size="sm" class="text-primary-500" />
 							生成结果
-							<span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-gray-500">{{ resultKindLabel }}</span>
+							<span class="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-ink-3">{{ resultKindLabel }}</span>
 						</h4>
 						<div class="flex shrink-0 items-center gap-3 text-xs">
 							<a :href="detailTask.result_url" target="_blank" rel="noopener" class="text-primary-600 hover:text-primary-700">打开原文件</a>
@@ -649,7 +649,7 @@ onMounted(() => {
 							</button>
 						</div>
 					</div>
-					<div class="bg-gray-50 rounded-xl p-3">
+					<div class="bg-surface-2 rounded-xl p-3">
 						<!-- 图片：内联展示缩略图（省流量），点击在新标签打开原图 -->
 						<a
 							v-if="resultKind === 'image'"

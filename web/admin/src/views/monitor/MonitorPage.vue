@@ -7,8 +7,12 @@ import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/comp
 import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
+import { useChartTheme } from '@/utils/chartTheme'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, MarkLineComponent])
+
+// 图表底板配色（坐标轴/图例/tooltip）按明暗主题切换，系列品牌色保持不变
+const chartTheme = useChartTheme()
 
 const loading = ref(false)
 const timeRange = ref(5) // minutes
@@ -294,7 +298,7 @@ onUnmounted(() => {
               </a-tag>
             </div>
           </template>
-          <v-chart ref="cpuChart" v-if="systemHistory.length > 1" :option="cpuChartOption" style="height: 220px" autoresize />
+          <v-chart ref="cpuChart" v-if="systemHistory.length > 1" :option="cpuChartOption" :theme="chartTheme" style="height: 220px" autoresize />
           <a-empty v-else description="暂无数据" style="padding: 60px 0" />
         </a-card>
         <a-card :bordered="false">
@@ -307,7 +311,7 @@ onUnmounted(() => {
               </a-tag>
             </div>
           </template>
-          <v-chart ref="memChart" v-if="systemHistory.length > 1" :option="memChartOption" style="height: 220px" autoresize />
+          <v-chart ref="memChart" v-if="systemHistory.length > 1" :option="memChartOption" :theme="chartTheme" style="height: 220px" autoresize />
           <a-empty v-else description="暂无数据" style="padding: 60px 0" />
         </a-card>
       </div>
@@ -321,7 +325,7 @@ onUnmounted(() => {
               <a-tag color="arcoblue" size="small">{{ num(dashboardData.api?.qps).toFixed(2) }}</a-tag>
             </div>
           </template>
-          <v-chart ref="qpsChart" v-if="trafficData.length > 1" :option="qpsChartOption" style="height: 220px" autoresize />
+          <v-chart ref="qpsChart" v-if="trafficData.length > 1" :option="qpsChartOption" :theme="chartTheme" style="height: 220px" autoresize />
           <a-empty v-else description="暂无数据" style="padding: 60px 0" />
         </a-card>
         <a-card :bordered="false">
@@ -331,7 +335,7 @@ onUnmounted(() => {
               <a-tag color="orangered" size="small">{{ num(dashboardData.api?.tpm).toFixed(0) }}</a-tag>
             </div>
           </template>
-          <v-chart ref="tpmChart" v-if="trafficData.length > 1" :option="tpmChartOption" style="height: 220px" autoresize />
+          <v-chart ref="tpmChart" v-if="trafficData.length > 1" :option="tpmChartOption" :theme="chartTheme" style="height: 220px" autoresize />
           <a-empty v-else description="暂无数据" style="padding: 60px 0" />
         </a-card>
       </div>

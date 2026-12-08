@@ -13,11 +13,13 @@ export function useIsMobile(breakpoint = 768) {
   let mql: MediaQueryList | null = null
 
   function update(e: MediaQueryListEvent | MediaQueryList) {
-    isMobile.value = e.matches
+    isMobile.value = !e.matches
   }
 
   onMounted(() => {
-    mql = window.matchMedia(`(max-width: ${breakpoint - 1}px)`)
+    // 监听 (min-width: breakpoint) 并取反，与 CSS @media (min-width: 768px) 严格互补，
+    // 避免 Windows 非整数 DPI 缩放下 (max-width: 767px) 与 (min-width: 768px) 之间出现亚像素死区
+    mql = window.matchMedia(`(min-width: ${breakpoint}px)`)
     update(mql)
     mql.addEventListener('change', update)
   })

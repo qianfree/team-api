@@ -385,7 +385,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 		title: '名称',
 		key: 'name',
 		width: 140,
-		render: (row) => h('span', { class: 'font-medium text-gray-900' }, row.name),
+		render: (row) => h('span', { class: 'font-medium text-ink' }, row.name),
 	},
 	{
 		title: 'Key 前缀',
@@ -399,7 +399,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 					{
 						type: 'button',
 						class:
-							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
+							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
 						disabled: copyingKeyId.value !== null,
 						title: copyingKeyId.value === row.id ? '正在复制' : '复制 API Key',
 						onClick: () => copyKey(row.id),
@@ -428,7 +428,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 		key: 'limit',
 		width: 200,
 		render: (row) =>
-			h('div', { class: 'space-y-1 text-xs text-gray-500' }, [
+			h('div', { class: 'space-y-1 text-xs text-ink-3' }, [
 				h('div', { class: 'flex items-center gap-3 whitespace-nowrap' }, [
 					h('span', {}, `QPS：${formatKeyLimit(row.rate_limit_qps)}`),
 					h('span', {}, `并发：${formatKeyLimit(row.rate_limit_concurrency)}`),
@@ -451,7 +451,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 		render: (row) =>
 			h(
 				'span',
-				{ class: 'text-xs text-gray-500' },
+				{ class: 'text-xs text-ink-3' },
 				row.expires_at ? String(row.expires_at).replace('T', ' ').substring(0, 16) : '永不过期'
 			),
 	},
@@ -459,7 +459,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 		title: '创建时间',
 		key: 'created_at',
 		width: 160,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatDate(row.created_at)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatDate(row.created_at)),
 	},
 	{
 		title: '操作',
@@ -481,7 +481,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 					),
 				])
 			}
-			return h('span', { class: 'text-xs text-gray-400' }, keyStatusLabel[row.status] || '已禁用')
+			return h('span', { class: 'text-xs text-ink-3' }, keyStatusLabel[row.status] || '已禁用')
 		},
 	},
 ])
@@ -498,19 +498,19 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 		title: '类型',
 		key: 'relay_mode',
 		width: 120,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, relayModeLabel[row.relay_mode] || row.relay_mode),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, relayModeLabel[row.relay_mode] || row.relay_mode),
 	},
 	{
 		title: '输入',
 		key: 'input_tokens',
 		width: 120,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatTokens(row.input_tokens || 0)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTokens(row.input_tokens || 0)),
 	},
 	{
 		title: '输出',
 		key: 'output_tokens',
 		width: 120,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatTokens(row.output_tokens || 0)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTokens(row.output_tokens || 0)),
 	},
 	{
 		title: '费用',
@@ -522,7 +522,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 		title: '延迟',
 		key: 'latency_ms',
 		width: 110,
-		render: (row) => h('span', { class: 'text-xs text-gray-500' }, formatMs(row.latency_ms)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatMs(row.latency_ms)),
 	},
 	{
 		title: '状态',
@@ -539,7 +539,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 		title: '时间',
 		key: 'created_at',
 		width: 170,
-		render: (row) => h('span', { class: 'text-xs text-gray-400' }, formatDate(row.created_at)),
+		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatDate(row.created_at)),
 	},
 ])
 </script>
@@ -547,12 +547,12 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 <template>
 	<div class="space-y-6">
 		<!-- Breadcrumb -->
-		<div class="flex items-center gap-2 text-sm text-gray-500">
+		<div class="flex items-center gap-2 text-sm text-ink-3">
 			<button class="hover:text-primary-600 transition-colors" @click="router.push('/tenant/projects')">
 				项目管理
 			</button>
 			<Icon name="chevronRight" size="xs" />
-			<span class="text-gray-900 font-medium">{{ project.name || '加载中...' }}</span>
+			<span class="text-ink font-medium">{{ project.name || '加载中...' }}</span>
 		</div>
 
 		<div v-if="loading" class="flex justify-center py-12">
@@ -566,12 +566,12 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
 						<div class="flex-1 min-w-0">
 							<div class="flex items-center gap-3 mb-1">
-								<h1 class="text-xl font-bold text-gray-900 truncate">{{ project.name }}</h1>
+								<h1 class="text-xl font-bold text-ink truncate">{{ project.name }}</h1>
 								<span class="badge flex-shrink-0" :class="statusBadgeClasses[project.status || ''] || 'badge-gray'">
 									{{ statusLabels[project.status || ''] || project.status }}
 								</span>
 							</div>
-							<p class="text-sm text-gray-500">{{ project.description || '暂无描述' }}</p>
+							<p class="text-sm text-ink-3">{{ project.description || '暂无描述' }}</p>
 						</div>
 						<div class="flex items-center gap-2 flex-shrink-0">
 							<button v-if="project.status === 'active'" class="btn btn-secondary btn-sm" @click="showCreateModal = true">
@@ -585,7 +585,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					<div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
 						<div class="stat-card-mini">
 							<span class="stat-card-mini-label">活跃密钥</span>
-							<span class="stat-card-mini-value">{{ project.active_keys || 0 }} <span class="text-gray-400 text-xs font-normal">/ {{ project.total_keys || 0 }}</span></span>
+							<span class="stat-card-mini-value">{{ project.active_keys || 0 }} <span class="text-ink-3 text-xs font-normal">/ {{ project.total_keys || 0 }}</span></span>
 						</div>
 						<div class="stat-card-mini">
 							<span class="stat-card-mini-label">本月请求</span>
@@ -601,7 +601,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 								<span class="stat-card-mini-value" :class="budgetColor">
 									{{ project.budget && Number(project.budget) > 0 ? budgetUsage + '%' : '不限' }}
 								</span>
-								<div v-if="project.budget && Number(project.budget) > 0" class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
+								<div v-if="project.budget && Number(project.budget) > 0" class="flex-1 h-1.5 bg-surface-3 rounded-full overflow-hidden max-w-[80px]">
 									<div class="h-full rounded-full transition-all duration-500"
 										:class="budgetUsage >= 90 ? 'bg-red-500' : budgetUsage >= 70 ? 'bg-amber-500' : 'bg-emerald-500'"
 										:style="{ width: budgetUsage + '%' }">
@@ -629,7 +629,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 			<!-- Overview Tab -->
 			<div v-if="activeTab === 'overview'" class="card">
 				<div class="card-header">
-					<h2 class="text-base font-semibold text-gray-900">项目设置</h2>
+					<h2 class="text-base font-semibold text-ink">项目设置</h2>
 				</div>
 				<div class="card-body space-y-4">
 					<div>
@@ -660,7 +660,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					<NDropdown trigger="click" :options="validityOptions" @select="handleValiditySelect">
 						<button type="button" class="btn btn-secondary btn-sm">
 							{{ currentValidityLabel }}
-							<Icon name="chevronDown" size="xs" class="text-gray-400" />
+							<Icon name="chevronDown" size="xs" class="text-ink-3" />
 						</button>
 					</NDropdown>
 				</div>
@@ -709,39 +709,39 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 				<template v-else-if="usageStats">
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
 						<div class="card p-4">
-							<p class="text-xs text-gray-500 mb-1">总消费</p>
-							<p class="text-lg font-bold text-gray-900">{{ formatCost(usageStats.total_cost || 0) }}</p>
+							<p class="text-xs text-ink-3 mb-1">总消费</p>
+							<p class="text-lg font-bold text-ink">{{ formatCost(usageStats.total_cost || 0) }}</p>
 						</div>
 						<div class="card p-4">
-							<p class="text-xs text-gray-500 mb-1">总请求数</p>
-							<p class="text-lg font-bold text-gray-900">{{ (usageStats.total_requests || 0).toLocaleString() }}</p>
+							<p class="text-xs text-ink-3 mb-1">总请求数</p>
+							<p class="text-lg font-bold text-ink">{{ (usageStats.total_requests || 0).toLocaleString() }}</p>
 						</div>
 						<div class="card p-4">
-							<p class="text-xs text-gray-500 mb-1">输入 Token</p>
-							<p class="text-lg font-bold text-gray-900">{{ formatTokens(usageStats.total_input_tokens || 0) }}</p>
+							<p class="text-xs text-ink-3 mb-1">输入 Token</p>
+							<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_input_tokens || 0) }}</p>
 						</div>
 						<div class="card p-4">
-							<p class="text-xs text-gray-500 mb-1">输出 Token</p>
-							<p class="text-lg font-bold text-gray-900">{{ formatTokens(usageStats.total_output_tokens || 0) }}</p>
+							<p class="text-xs text-ink-3 mb-1">输出 Token</p>
+							<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_output_tokens || 0) }}</p>
 						</div>
 					</div>
 
 					<!-- Model Distribution -->
 					<div v-if="usageStats.models && usageStats.models.length > 0" class="card">
 						<div class="card-header">
-							<h3 class="text-base font-semibold text-gray-900">模型用量分布</h3>
+							<h3 class="text-base font-semibold text-ink">模型用量分布</h3>
 						</div>
 						<div class="card-body">
 							<div class="space-y-3">
 								<div v-for="m in usageStats.models" :key="m.model_name" class="flex items-center gap-3">
 									<span class="code text-xs min-w-[140px] truncate" :title="m.model_name">{{ m.model_name }}</span>
-									<div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+									<div class="flex-1 h-2 bg-surface-3 rounded-full overflow-hidden">
 										<div class="h-full bg-primary-500 rounded-full transition-all duration-500"
 											:style="{ width: ((m.request_count / usageStats.total_requests) * 100) + '%' }">
 										</div>
 									</div>
-									<span class="text-xs text-gray-500 w-16 text-right">{{ m.request_count }} 次</span>
-									<span class="text-xs font-medium text-gray-700 w-20 text-right">{{ formatCost(m.total_cost || 0) }}</span>
+									<span class="text-xs text-ink-3 w-16 text-right">{{ m.request_count }} 次</span>
+									<span class="text-xs font-medium text-ink-2 w-20 text-right">{{ formatCost(m.total_cost || 0) }}</span>
 								</div>
 							</div>
 						</div>
@@ -750,7 +750,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					<!-- Usage Logs -->
 					<div class="space-y-3">
 						<div class="card-header">
-							<h3 class="text-base font-semibold text-gray-900">用量日志</h3>
+							<h3 class="text-base font-semibold text-ink">用量日志</h3>
 						</div>
 						<ResponsiveDataTable
 							remote
@@ -812,13 +812,13 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 				<div class="spinner h-6 w-6 text-primary-500"></div>
 			</div>
 			<div v-else class="max-h-80 overflow-y-auto">
-				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-gray-100 last:border-b-0">
-					<p class="text-sm font-mono text-gray-700">{{ name }}</p>
+				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-line-soft last:border-b-0">
+					<p class="text-sm font-mono text-ink-2">{{ name }}</p>
 				</div>
-				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-gray-400">无模型</div>
+				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">无模型</div>
 			</div>
 			<template #footer>
-				<div class="text-xs text-gray-500">
+				<div class="text-xs text-ink-3">
 					共 {{ scopeModalModels.length }} 个模型
 				</div>
 			</template>
@@ -835,11 +835,11 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 }
 .stat-card-mini-label {
 	font-size: 12px;
-	color: #9ca3af;
+	color: var(--color-ink-4);
 }
 .stat-card-mini-value {
 	font-size: 16px;
 	font-weight: 600;
-	color: #111827;
+	color: var(--color-ink);
 }
 </style>

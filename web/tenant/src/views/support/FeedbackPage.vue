@@ -191,12 +191,12 @@ onMounted(() => {
 		<!-- Loading -->
 		<div v-if="loading" class="card p-8 text-center">
 			<div class="spinner mx-auto mb-3"></div>
-			<p class="text-sm text-gray-500">加载中...</p>
+			<p class="text-sm text-ink-3">加载中...</p>
 		</div>
 
 		<!-- Empty -->
 		<div v-else-if="feedbacks.length === 0" class="empty-state card">
-			<Icon name="chat" size="xl" class="empty-state-icon text-gray-300" />
+			<Icon name="chat" size="xl" class="empty-state-icon text-ink-weak" />
 			<p class="empty-state-title">暂无反馈记录</p>
 			<p class="empty-state-description">有什么想法或建议？提交一条反馈告诉我们</p>
 			<button class="btn btn-primary mt-4" @click="showCreateModal = true">
@@ -228,19 +228,19 @@ onMounted(() => {
 						</div>
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-2 mb-1">
-								<h3 class="text-sm font-semibold text-gray-900 truncate">{{ fb.title }}</h3>
+								<h3 class="text-sm font-semibold text-ink truncate">{{ fb.title }}</h3>
 								<span class="badge" :class="statusBadgeClass[fb.status] || 'badge-gray'">
 									{{ statusLabel[fb.status] || fb.status }}
 								</span>
 							</div>
-							<p class="text-xs text-gray-500 truncate">{{ fb.description }}</p>
-							<div class="flex items-center gap-3 mt-2 text-xs text-gray-400">
+							<p class="text-xs text-ink-3 truncate">{{ fb.description }}</p>
+							<div class="flex items-center gap-3 mt-2 text-xs text-ink-3">
 								<span class="badge badge-gray text-xs">{{ categoryLabel[fb.category] || fb.category }}</span>
 								<span>{{ fb.created_at ? new Date(fb.created_at).toLocaleString() : '' }}</span>
 							</div>
 						</div>
 					</div>
-					<Icon name="chevronRight" size="sm" class="text-gray-300 flex-shrink-0 mt-1" />
+					<Icon name="chevronRight" size="sm" class="text-ink-weak flex-shrink-0 mt-1" />
 				</div>
 				<!-- Admin reply preview -->
 				<div v-if="fb.admin_reply" class="mt-3 ml-12 p-3 bg-primary-50/50 rounded-xl border border-primary-100">
@@ -248,7 +248,7 @@ onMounted(() => {
 						<Icon name="checkCircle" size="xs" class="text-primary-500" />
 						<span class="text-xs font-medium text-primary-600">管理员回复</span>
 					</div>
-					<p class="text-xs text-gray-600 truncate">{{ fb.admin_reply }}</p>
+					<p class="text-xs text-ink-2 truncate">{{ fb.admin_reply }}</p>
 				</div>
 			</div>
 
@@ -273,7 +273,7 @@ onMounted(() => {
 							class="flex flex-col items-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm transition-all"
 							:class="createForm.category === opt.value
 								? 'border-primary-500 bg-primary-50 text-primary-600'
-								: 'border-gray-200 text-gray-600 hover:border-gray-300'"
+								: 'border-line text-ink-2 hover:border-line-strong'"
 							@click="createForm.category = opt.value"
 						>
 							<Icon :name="categoryIcon[opt.value]" size="md" />
@@ -325,7 +325,7 @@ onMounted(() => {
 		>
 			<div v-if="detailLoading" class="text-center py-8">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-gray-500">加载中...</p>
+				<p class="text-sm text-ink-3">加载中...</p>
 			</div>
 			<div v-else-if="detailFeedback" class="space-y-5">
 				<!-- Header Info -->
@@ -343,7 +343,7 @@ onMounted(() => {
 							<Icon :name="categoryIcon[detailFeedback.category] || 'chat'" size="lg" />
 						</div>
 						<div class="min-w-0">
-							<h3 class="text-lg font-semibold text-gray-900">{{ detailFeedback.title }}</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ detailFeedback.title }}</h3>
 							<div class="flex items-center gap-2 mt-1">
 								<span class="badge" :class="statusBadgeClass[detailFeedback.status] || 'badge-gray'">
 									{{ statusLabel[detailFeedback.status] || detailFeedback.status }}
@@ -355,13 +355,13 @@ onMounted(() => {
 				</div>
 
 				<!-- Description -->
-				<div class="p-4 bg-gray-50 rounded-xl">
-					<h4 class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">描述</h4>
-					<p class="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.description }}</p>
+				<div class="p-4 bg-surface-2 rounded-xl">
+					<h4 class="text-xs font-medium text-ink-3 uppercase tracking-wider mb-2">描述</h4>
+					<p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.description }}</p>
 				</div>
 
 				<!-- Timestamps -->
-				<div class="flex items-center gap-4 text-xs text-gray-400">
+				<div class="flex items-center gap-4 text-xs text-ink-3">
 					<span>提交于 {{ detailFeedback.created_at ? new Date(detailFeedback.created_at).toLocaleString() : '-' }}</span>
 					<span v-if="detailFeedback.updated_at && detailFeedback.updated_at !== detailFeedback.created_at">
 						更新于 {{ new Date(detailFeedback.updated_at).toLocaleString() }}
@@ -378,7 +378,7 @@ onMounted(() => {
 							<span class="text-sm font-medium text-primary-600">管理员回复</span>
 						</div>
 					</div>
-					<p class="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.admin_reply }}</p>
+					<p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.admin_reply }}</p>
 				</div>
 
 				<!-- Resolution -->
@@ -387,7 +387,7 @@ onMounted(() => {
 						<Icon name="checkCircle" size="sm" class="text-emerald-500" />
 						<span class="text-sm font-medium text-emerald-600">处理结果</span>
 					</div>
-					<p class="text-sm text-gray-700 whitespace-pre-wrap">{{ detailFeedback.resolution }}</p>
+					<p class="text-sm text-ink-2 whitespace-pre-wrap">{{ detailFeedback.resolution }}</p>
 				</div>
 			</div>
 		</BaseModal>

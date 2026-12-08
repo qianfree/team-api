@@ -55,7 +55,7 @@ const emit = defineEmits<{ close: [] }>()
 				<!-- Header -->
 				<div class="modal-header">
 					<h3 class="modal-title">{{ title || '协议详情' }}</h3>
-					<button class="btn-icon rounded-lg p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors" aria-label="关闭" @click="emit('close')">
+					<button class="btn-icon rounded-lg p-1.5 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" aria-label="关闭" @click="emit('close')">
 						<Icon name="x" size="sm" />
 					</button>
 				</div>
@@ -69,15 +69,15 @@ const emit = defineEmits<{ close: [] }>()
 
 					<!-- Error -->
 					<div v-else-if="error" class="text-center py-10">
-						<div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-100">
-							<Icon name="document" size="lg" class="text-gray-400" />
+						<div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-3">
+							<Icon name="document" size="lg" class="text-ink-3" />
 						</div>
-						<p class="text-sm text-gray-500">{{ error }}</p>
+						<p class="text-sm text-ink-3">{{ error }}</p>
 					</div>
 
 					<!-- Content -->
 					<div v-else>
-						<p v-if="version" class="mb-3 text-xs text-gray-400">版本 {{ version }}</p>
+						<p v-if="version" class="mb-3 text-xs text-ink-3">版本 {{ version }}</p>
 						<div class="agreement-content" v-html="contentHtml" />
 					</div>
 				</div>
@@ -97,7 +97,7 @@ const emit = defineEmits<{ close: [] }>()
 	overflow-y: auto;
 	line-height: 1.8;
 	font-size: 14px;
-	color: #334155;
+	color: var(--color-ink-2);
 	padding-right: 4px;
 }
 .agreement-content :deep(h1),
@@ -105,7 +105,7 @@ const emit = defineEmits<{ close: [] }>()
 .agreement-content :deep(h3) {
 	margin-top: 16px;
 	margin-bottom: 8px;
-	color: #0f172a;
+	color: var(--color-ink);
 	font-weight: 600;
 }
 .agreement-content :deep(h1) { font-size: 20px; }

@@ -186,8 +186,8 @@ function goBack() {
 <template>
 	<AuthLayout>
 		<div class="mb-6 text-center">
-			<h2 class="text-xl font-bold text-gray-900">重置密码</h2>
-			<p class="mt-1 text-sm text-gray-500">
+			<h2 class="text-xl font-bold text-ink">重置密码</h2>
+			<p class="mt-1 text-sm text-ink-3">
 				{{ step === 1 ? '输入邮箱以接收重置验证码' : '输入验证码和新密码' }}
 			</p>
 		</div>
@@ -200,10 +200,10 @@ function goBack() {
 			>
 				1
 			</div>
-			<div class="h-0.5 w-8 rounded-full" :class="step === 2 ? 'bg-primary-500' : 'bg-gray-200'"></div>
+			<div class="h-0.5 w-8 rounded-full" :class="step === 2 ? 'bg-primary-500' : 'bg-surface-3'"></div>
 			<div
 				class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium transition-colors"
-				:class="step === 2 ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-400'"
+				:class="step === 2 ? 'bg-primary-500 text-white' : 'bg-surface-3 text-ink-3'"
 			>
 				2
 			</div>
@@ -219,7 +219,7 @@ function goBack() {
 					placeholder="you@example.com"
 					:status="errors.email ? 'error' : undefined"
 				>
-					<template #prefix><Icon name="mail" size="sm" class="text-gray-400" /></template>
+					<template #prefix><Icon name="mail" size="sm" class="text-ink-3" /></template>
 				</n-input>
 				<!-- NInput 无 feedback 插槽，提示改挂兄弟节点（同本页 captcha 提示的既有写法） -->
 				<p v-if="errors.email" class="input-error-text">{{ errors.email }}</p>
@@ -243,8 +243,8 @@ function goBack() {
 		<form v-else @submit.prevent="handleReset" class="space-y-5">
 			<!-- 防枚举文案：后端对未注册/非主账号邮箱静默按成功响应，此处用条件式表述
 			     提示真实用户核对地址与垃圾邮件箱，而不泄露邮箱是否注册 -->
-			<p class="rounded-xl bg-primary-50 px-4 py-3 text-sm text-gray-600">
-				如果 <span class="font-medium text-gray-800">{{ form.email }}</span> 已注册，验证码已发送至该邮箱，请查收（含垃圾邮件箱）；若长时间未收到，请返回核对邮箱地址
+			<p class="rounded-xl bg-primary-50 px-4 py-3 text-sm text-ink-2">
+				如果 <span class="font-medium text-ink">{{ form.email }}</span> 已注册，验证码已发送至该邮箱，请查收（含垃圾邮件箱）；若长时间未收到，请返回核对邮箱地址
 			</p>
 			<div>
 				<label class="input-label">验证码</label>
@@ -314,7 +314,7 @@ function goBack() {
 		</form>
 
 		<template #footer>
-			<p class="text-gray-500">
+			<p class="text-ink-3">
 				想起密码了？
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
 					返回登录

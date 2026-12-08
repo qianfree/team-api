@@ -19,7 +19,7 @@ async function fetchIconObjectURL(key: string, version: string): Promise<string 
 
   const p = (async () => {
     try {
-      const res: any = await request.get(`/api/admin/js-plugins/${key}/icon`, {
+      const res: any = await request.get(`/admin/js-plugins/${key}/icon`, {
         params: { v: version },
         responseType: 'blob',
         timeout: 15000,

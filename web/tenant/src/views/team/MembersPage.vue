@@ -262,7 +262,7 @@ function renderQuota(row: Member) {
 		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => '不限制' })
 	}
 	const children: ReturnType<typeof h>[] = [
-		h('span', { class: 'text-sm font-medium text-gray-900' }, formatMoney(row.quota_limit, { precision: 2 })),
+		h('span', { class: 'text-sm font-medium text-ink' }, formatMoney(row.quota_limit, { precision: 2 })),
 	]
 	if (row.quota_type === 'periodic' && row.quota_period) {
 		children.push(
@@ -277,7 +277,7 @@ function renderModelCount(row: Member) {
 	if (row.model_unlimited) {
 		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => '不限' })
 	}
-	return h('span', { class: 'text-sm font-medium text-gray-900' }, String(row.model_count))
+	return h('span', { class: 'text-sm font-medium text-ink' }, String(row.model_count))
 }
 
 // NDataTable 列定义
@@ -297,8 +297,8 @@ const columns = computed<DataTableColumns<Member>>(() => [
 					(row.username || '').charAt(0).toUpperCase()
 				),
 				h('div', {}, [
-					h('p', { class: 'text-sm font-medium text-gray-900' }, row.display_name || row.username),
-					h('p', { class: 'text-xs text-gray-500' }, row.email || '--'),
+					h('p', { class: 'text-sm font-medium text-ink' }, row.display_name || row.username),
+					h('p', { class: 'text-xs text-ink-3' }, row.email || '--'),
 				]),
 			]),
 	},
@@ -307,7 +307,7 @@ const columns = computed<DataTableColumns<Member>>(() => [
 		key: 'account',
 		width: 180,
 		render: (row) =>
-			h('span', { class: 'text-sm font-mono text-gray-700' }, `${row.username}@${tenantCode.value}`),
+			h('span', { class: 'text-sm font-mono text-ink-2' }, `${row.username}@${tenantCode.value}`),
 	},
 	{
 		title: '角色',
@@ -528,7 +528,7 @@ onMounted(() => {
 			@close="closeInviteModal"
 		>
 			<template #default>
-				<p class="text-sm text-gray-500 mb-5">生成邀请链接，分发给团队成员完成注册</p>
+				<p class="text-sm text-ink-3 mb-5">生成邀请链接，分发给团队成员完成注册</p>
 
 				<div class="space-y-4">
 					<div>
@@ -559,7 +559,7 @@ onMounted(() => {
 					<div v-if="inviteLink" class="p-4 bg-primary-50/50 rounded-xl border border-primary-200">
 						<p class="text-xs font-medium text-primary-700 mb-2">邀请链接已生成</p>
 						<div class="flex items-start gap-2">
-							<p class="flex-1 text-sm font-mono text-gray-700 break-all bg-white rounded-lg px-3 py-2 border border-gray-200">{{ inviteLink }}</p>
+							<p class="flex-1 text-sm font-mono text-ink-2 break-all bg-surface rounded-lg px-3 py-2 border border-line">{{ inviteLink }}</p>
 							<button
 								@click="copyInviteLink"
 								class="btn btn-primary btn-sm flex-shrink-0"
@@ -568,13 +568,13 @@ onMounted(() => {
 								复制
 							</button>
 						</div>
-						<p class="text-xs text-gray-500 mt-2">有效期 {{ inviteForm.expires_days }} 天，角色：{{ roleLabel[inviteForm.role] || inviteForm.role }}，使用次数：{{ inviteForm.max_uses === 0 ? '不限' : inviteForm.max_uses + ' 次' }}</p>
+						<p class="text-xs text-ink-3 mt-2">有效期 {{ inviteForm.expires_days }} 天，角色：{{ roleLabel[inviteForm.role] || inviteForm.role }}，使用次数：{{ inviteForm.max_uses === 0 ? '不限' : inviteForm.max_uses + ' 次' }}</p>
 					</div>
 
-					<div class="pt-2 border-t border-gray-100">
+					<div class="pt-2 border-t border-line-soft">
 						<button
 							@click="closeInviteModal(); router.push('/tenant/members/invitations')"
-							class="btn btn-ghost btn-sm text-gray-500 hover:text-primary-600 w-full"
+							class="btn btn-ghost btn-sm text-ink-3 hover:text-primary-600 w-full"
 						>
 							<Icon name="document" size="xs" />
 							查看邀请记录
@@ -593,7 +593,7 @@ onMounted(() => {
 			@close="closeCreateModal"
 		>
 			<div class="space-y-4">
-				<p class="text-sm text-gray-500">直接创建一个成员账号，成员可使用此账号登录租户控制台。</p>
+				<p class="text-sm text-ink-3">直接创建一个成员账号，成员可使用此账号登录租户控制台。</p>
 
 				<div>
 					<label class="input-label">用户名 <span class="text-red-500">*</span></label>
@@ -654,7 +654,7 @@ onMounted(() => {
 		<!-- Import Modal -->
 		<BaseModal :show="showImportModal" title="批量导入成员" width="normal" @close="showImportModal = false; importResult = null; importFile = null">
 			<div class="space-y-4">
-				<p class="text-sm text-gray-500">上传 CSV 文件批量导入成员。单次最多 500 条。</p>
+				<p class="text-sm text-ink-3">上传 CSV 文件批量导入成员。单次最多 500 条。</p>
 				<div v-if="!importResult">
 					<label class="input-label">CSV 文件 <span class="text-red-500">*</span></label>
 					<input type="file" accept=".csv" class="input" @change="handleImportFile" />
@@ -664,16 +664,16 @@ onMounted(() => {
 					<div class="flex items-center gap-4 text-sm">
 						<span class="text-emerald-600 font-medium">成功：{{ importResult.success_count }}</span>
 						<span class="text-red-600 font-medium">失败：{{ importResult.fail_count }}</span>
-						<span class="text-gray-500">跳过：{{ importResult.skip_count }}</span>
+						<span class="text-ink-3">跳过：{{ importResult.skip_count }}</span>
 					</div>
 					<div v-if="importResult.details" class="max-h-48 overflow-y-auto text-xs">
 						<div v-for="(d, i) in importResult.details" :key="i" class="flex items-center gap-2 py-1 border-b border-gray-50">
-							<span class="text-gray-400 w-6">#{{ d.row }}</span>
+							<span class="text-ink-3 w-6">#{{ d.row }}</span>
 							<span class="w-24 truncate">{{ d.username }}</span>
 							<span :class="d.status === 'success' ? 'text-emerald-600' : d.status === 'skip' ? 'text-amber-600' : 'text-red-600'" >
 								{{ d.status === 'success' ? '成功' : d.status === 'skip' ? '跳过' : '失败' }}
 							</span>
-							<span v-if="d.error" class="text-gray-400 truncate">{{ d.error }}</span>
+							<span v-if="d.error" class="text-ink-3 truncate">{{ d.error }}</span>
 						</div>
 					</div>
 				</div>

@@ -93,7 +93,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		render: (row) =>
 			h('div', {}, [
 				row.display_name || row.username || '-',
-				row.display_name && row.username ? h('div', { class: 'text-xs text-gray-400' }, row.username) : null,
+				row.display_name && row.username ? h('div', { class: 'text-xs text-ink-3' }, row.username) : null,
 			]),
 	},
 	{
@@ -113,7 +113,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		key: 'user_agent',
 		width: 240,
 		render: (row) =>
-			h('span', { class: 'max-w-[200px] truncate block text-gray-500', title: row.user_agent }, row.user_agent),
+			h('span', { class: 'max-w-[200px] truncate block text-ink-3', title: row.user_agent }, row.user_agent),
 	},
 	{
 		title: '状态',
@@ -128,7 +128,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		title: '失败原因',
 		key: 'fail_reason',
 		width: 180,
-		render: (row) => h('span', { class: 'text-gray-500' }, row.fail_reason || '-'),
+		render: (row) => h('span', { class: 'text-ink-3' }, row.fail_reason || '-'),
 	},
 ])
 

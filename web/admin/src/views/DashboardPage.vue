@@ -14,8 +14,13 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import * as echarts from 'echarts'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
+import { useChartTheme } from '@/utils/chartTheme'
+import { useThemeStore } from '@/stores/theme'
 
 const router = useRouter()
+const themeStore = useThemeStore()
+// ECharts 主题名（ta-light / ta-dark），明暗切换时需销毁实例按新主题重建
+const chartTheme = useChartTheme()
 
 // === Data State ===
 const loading = ref(false)
@@ -245,7 +250,7 @@ function renderAllCharts() {
 function renderTrendChart() {
   const el = document.getElementById('trend-chart')
   if (!el) return
-  if (!trendChart) trendChart = echarts.init(el)
+  if (!trendChart) trendChart = echarts.init(el, chartTheme.value)
   if (trends.value.length === 0) {
     trendChart.clear()
     return
@@ -289,7 +294,7 @@ function renderTrendChart() {
 function renderTenantTrendChart() {
   const el = document.getElementById('tenant-trend-chart')
   if (!el) return
-  if (!tenantTrendChart) tenantTrendChart = echarts.init(el)
+  if (!tenantTrendChart) tenantTrendChart = echarts.init(el, chartTheme.value)
   if (trends.value.length === 0) {
     tenantTrendChart.clear()
     return
@@ -321,7 +326,7 @@ function renderTenantTrendChart() {
 function renderModelChart() {
   const el = document.getElementById('model-chart')
   if (!el) return
-  if (!modelChart) modelChart = echarts.init(el)
+  if (!modelChart) modelChart = echarts.init(el, chartTheme.value)
   if (modelDist.value.length === 0) {
     modelChart.clear()
     return
@@ -352,7 +357,7 @@ function renderModelChart() {
 function renderModelHourlyChart() {
   const el = document.getElementById('model-hourly-chart')
   if (!el) return
-  if (!modelHourlyChart) modelHourlyChart = echarts.init(el)
+  if (!modelHourlyChart) modelHourlyChart = echarts.init(el, chartTheme.value)
   const data = modelHourly.value
   if (!data || !data.hours || data.hours.length === 0) {
     modelHourlyChart.clear()
@@ -391,6 +396,19 @@ function renderModelHourlyChart() {
 // 不在 Vue 渲染树内，需显式 watch 触发重绘；metricCards/表格 render 经 formatBilling 自动建立依赖
 watch(displayCurrency, () => {
   renderAllCharts()
+})
+
+// 明暗主题切换：ECharts 实例的主题只能在 init 时指定，销毁后按新主题重建再重绘
+watch(() => themeStore.isDark, () => {
+  trendChart?.dispose()
+  trendChart = null
+  tenantTrendChart?.dispose()
+  tenantTrendChart = null
+  modelChart?.dispose()
+  modelChart = null
+  modelHourlyChart?.dispose()
+  modelHourlyChart = null
+  nextTick(renderAllCharts)
 })
 
 // === Resize ===

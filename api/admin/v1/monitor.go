@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 )
 
 // === 监控仪表盘 ===
@@ -193,6 +194,25 @@ type MonitorRedisPoolRes struct {
 	KeyspaceHits      int64   `json:"keyspace_hits"`
 	KeyspaceMisses    int64   `json:"keyspace_misses"`
 	HitRate           float64 `json:"hit_rate"`
+}
+
+// MonitorStatusSummaryReq 侧边栏服务器状态摘要：单次轻量聚合，供管理后台侧边栏高频轮询
+type MonitorStatusSummaryReq struct {
+	g.Meta `path:"/monitor/status-summary" method:"get" mime:"json" tags:"管理后台-监控" summary:"服务器状态摘要（侧边栏）"`
+}
+
+// MonitorStatusSummaryRes CPU/内存/网速取自采集器最新快照（每分钟更新），RPM 为 Redis 60 秒滑动窗口
+type MonitorStatusSummaryRes struct {
+	Available     bool        `json:"available" dc:"采集器是否已有快照（服务启动后首个采集 tick 之前为 false）"`
+	CpuPercent    float64     `json:"cpu_percent"`
+	MemPercent    float64     `json:"mem_percent"`
+	MemUsedMB     float64     `json:"mem_used_mb"`
+	MemTotalMB    float64     `json:"mem_total_mb"`
+	Rpm           int64       `json:"rpm" dc:"全平台最近 60 秒请求数"`
+	Tpm           int64       `json:"tpm" dc:"全平台最近 60 秒 Token 数"`
+	NetSentPerSec float64     `json:"net_sent_per_sec" dc:"网卡上行速率（字节/秒，整机口径）"`
+	NetRecvPerSec float64     `json:"net_recv_per_sec" dc:"网卡下行速率（字节/秒，整机口径）"`
+	CollectedAt   *gtime.Time `json:"collected_at" dc:"快照采集时间"`
 }
 
 // === 实时监控 ===

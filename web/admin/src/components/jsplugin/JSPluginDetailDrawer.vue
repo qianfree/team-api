@@ -1109,44 +1109,6 @@ async function downloadSource(version: string) {
   color: var(--color-text-3);
 }
 
-/* ── 暗色适配 ─────────────────────────────────────────────
-   状态色 / 类型色都是按浅底挑的深色值，直接落到 #0f172a 上对比度只有 3 出头，
-   这里按主题换一套亮值（主色令牌在 :root 里不随主题切换，无法复用）。 */
-:global(body.arco-theme-dark) .jd-status.is-live,
-:global(body.arco-theme-dark) .jd-pill.is-live,
-:global(body.arco-theme-dark) .jd-hint.is-live {
-  color: #34d399;
-}
-
-:global(body.arco-theme-dark) .jd-status.is-pending,
-:global(body.arco-theme-dark) .jd-hint.is-pending {
-  color: #fbbf24;
-}
-
-:global(body.arco-theme-dark) .jd-pill.is-builtin,
-:global(body.arco-theme-dark) .jd-ver__meta .is-builtin {
-  color: #c4b5fd;
-}
-
-:global(body.arco-theme-dark) .jd-route__type {
-  color: #5eead4;
-  background: rgba(45, 212, 191, 0.14);
-}
-
-:global(body.arco-theme-dark) .jd-route__type.is-query {
-  color: #67e8f9;
-  background: rgba(6, 182, 212, 0.18);
-}
-
-:global(body.arco-theme-dark) .jd-route__type.is-dynamic {
-  color: #c4b5fd;
-  background: rgba(124, 58, 237, 0.24);
-}
-
-:global(body.arco-theme-dark) .jd-ver.is-current {
-  background: rgba(13, 148, 136, 0.1);
-}
-
 @media (max-width: 640px) {
   .jd-spec {
     grid-template-columns: repeat(2, minmax(0, 1fr));

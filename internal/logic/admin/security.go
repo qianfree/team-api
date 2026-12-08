@@ -321,6 +321,9 @@ func (s *sAdmin) TenantLoginHistory(ctx context.Context, req *v1.AdminTenantLogi
 	if req.TenantID > 0 {
 		q = q.Where("tenant_id", req.TenantID)
 	}
+	if req.UserID > 0 {
+		q = q.Where("user_id", req.UserID)
+	}
 	if req.Username != "" {
 		userIds, err := tenantUserIdsByKeyword(ctx, req.TenantID, req.Username)
 		if err != nil {

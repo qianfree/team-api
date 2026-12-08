@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted, h, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Button, Space, Switch, Dropdown, Doption, Modal, Message, Radio, InputNumber, Select, Tooltip } from '@arco-design/web-vue'
-import { IconInfoCircle, IconRefresh, IconDelete } from '@arco-design/web-vue/es/icon'
+import { IconInfoCircle, IconRefresh, IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import type { FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -141,7 +141,7 @@ const columns: TableColumnData[] = [
   {
     title: '健康度', dataIndex: 'health_score', width: 80,
     render({ record }) {
-      if (record.health_score === null || record.health_score === undefined) return h('span', { style: 'color:#94a3b8' }, 'N/A')
+      if (record.health_score === null || record.health_score === undefined) return h('span', { style: 'color:var(--ta-text-tertiary)' }, 'N/A')
       const score = h('span', { style: { color: healthColor(record.health_score), fontWeight: 600 } }, record.health_score.toFixed(0))
       // 渠道分是各模型均值，单个模型全挂会被其余健康模型摊薄（10 健康 + 1 全挂 ≈ 90 分绿灯）。
       // 最差模型低于健康档时补一行提示，让"是哪个模型拖后腿"在列表页直接可见。
@@ -164,7 +164,7 @@ const columns: TableColumnData[] = [
     render({ record }) {
       // disabled / testing 渠道不在目录快照中，熔断状态无意义，置灰展示
       if (record.status !== 'active') {
-        return h('span', { style: 'color:#94a3b8' }, '—')
+        return h('span', { style: 'color:var(--ta-text-tertiary)' }, '—')
       }
       const state = record.breaker_state ?? 0
       const models = record.breaker_models ?? 0
@@ -532,7 +532,7 @@ const { exporting, exportFile } = useExport({
   <div class="page-table">
     <PageHeader title="渠道管理" description="管理 AI 模型供应商渠道（每渠道一个 Key）">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建渠道</AButton>
+        <AButton type="primary" data-tour="channels-create" @click="openCreate">创建渠道</AButton>
         <AButton type="outline" status="success" @click="showOAuthDialog = true">官方渠道授权</AButton>
         <ADropdown trigger="hover">
           <AButton :loading="exporting">导出</AButton>
@@ -584,15 +584,17 @@ const { exporting, exportFile } = useExport({
 
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4">
-      <ASpace wrap>
+      <div class="filter-bar">
         <AInputNumber v-model="filterID" placeholder="渠道 ID" :min="1" allow-clear style="width: 120px" @change="handleFilter" @clear="handleFilter" />
         <ASelect v-model="filterType" :options="[{ label: '全部类型', value: '' }, ...providerTypeOptions]" placeholder="供应商类型" allow-clear allow-search style="width: 180px" @change="handleFilter" />
         <AInput v-model="filterModel" placeholder="搜索模型名..." allow-clear style="width: 160px" @keydown.enter="handleFilter" @clear="handleFilter" />
         <ASelect v-model="filterStatus" :options="statusOptions" placeholder="状态" allow-clear style="width: 120px" @change="handleFilter" />
         <AInput v-model="filterBaseURL" placeholder="搜索地址..." allow-clear style="width: 220px" @keydown.enter="handleFilter" @clear="handleFilter" />
         <AInput v-model="filterSearch" placeholder="搜索渠道名..." allow-clear style="width: 200px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <AButton @click="handleFilter">搜索</AButton>
-      </ASpace>
+        <div class="filter-actions">
+          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->

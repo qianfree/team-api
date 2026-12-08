@@ -11,9 +11,9 @@
 							<div class="auth-brand-mark">
 								<img src="/favicon.png" :alt="siteName" class="h-8 w-8 rounded-lg object-contain" />
 							</div>
-							<h1 class="text-2xl font-bold leading-tight text-slate-800">{{ siteName }}</h1>
+							<h1 class="text-2xl font-bold leading-tight text-ink">{{ siteName }}</h1>
 						</div>
-						<p class="mt-3 text-sm text-slate-500">{{ publicSettings.site_description || '开源自托管的多租户 大模型 API 网关平台' }}</p>
+						<p class="mt-3 text-sm text-ink-3">{{ publicSettings.site_description || '开源自托管的多租户 大模型 API 网关平台' }}</p>
 					</div>
 
 					<!-- Card Container -->
@@ -29,9 +29,9 @@
 			</main>
 
 			<!-- Copyright -->
-			<footer class="auth-footer flex flex-shrink-0 items-center justify-between gap-2 px-6 pb-5 text-xs text-slate-400 sm:px-8">
+			<footer class="auth-footer flex flex-shrink-0 items-center justify-between gap-2 px-6 pb-5 text-xs text-ink-3 sm:px-8">
 				<span>&copy; {{ new Date().getFullYear() }} qianfree. Licensed under AGPL-3.0-or-later.</span>
-				<a href="https://github.com/qianfree/team-api" target="_blank" rel="noopener noreferrer" class="text-slate-400 transition-colors hover:text-slate-600">Powered by Team-API</a>
+				<a href="https://github.com/qianfree/team-api" target="_blank" rel="noopener noreferrer" class="text-ink-3 transition-colors hover:text-ink-2">Powered by Team-API</a>
 			</footer>
 		</div>
 	</div>

@@ -8,7 +8,7 @@
 			]"
 			style="border-top-color: transparent"
 		></div>
-		<span v-if="text" class="ml-2 text-sm text-gray-500">{{ text }}</span>
+		<span v-if="text" class="ml-2 text-sm text-ink-3">{{ text }}</span>
 	</div>
 </template>
 

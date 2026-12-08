@@ -1,0 +1,582 @@
+/* ============================================================
+   暗色主题（body[data-theme='dark']，由 stores/theme.ts 切换）
+   分段：①变量翻转 ②全局背景/选区/滚动条 ③组件表面覆盖 ④工具类矫正
+        ⑤页面级补丁（从各组件 scoped 样式收口而来，按页面分节）
+   加载顺序：必须在 components.css 之后且不带 @layer（main.css 已保证）。
+   新增主题：见 light.css 头部说明。
+   ============================================================ */
+
+/* ============================================================
+   ① 变量翻转
+   策略：液态玻璃体系下重定义 :root 变量（glass / 阴影 / 语义色），
+   组件层里 @apply 的固定色阶已替换为语义工具类，可随变量翻转；
+   无法变量化的白色半透明表面（表格 / 侧栏高光等）在 ③ 段按选择器覆盖。
+   ============================================================ */
+body[data-theme='dark'] {
+	/* 页面底色 → 近黑冷蓝（#040507，hue 221° / 饱和度 43%）
+	   ---------------------------------------------------------------
+	   这一版是「精密仪器」路线，科技感靠四件事一起成立，缺一件就塌：
+	     1) 底色够黑（L≈0.0015）—— 荧光色才有地方发光
+	     2) 描边够脆（line/surface = 1.72）—— 旧版 1.34 几乎看不见
+	     3) 表面克制（surface/page 仅 1.22）—— 卡片抬太高整屏会发灰
+	     4) 荧光只此一色（品牌青），且只出现在激活态与关键数值上
+
+	   旧版深空靛蓝同样是科技感路线，输在底色饱和度 91%（蓝到发紫）、
+	   三个色相的光晕互相污染、以及上面第 2、3 条没做到。
+	   色值按对比度目标反解，推导脚本见 .workbuddy/preview/。 */
+	background: #040507;
+
+	/* 表面阶梯：每级 1.19~1.20，肉眼可辨但不"一格格跳" */
+	--color-surface: #171e2b;
+	--color-surface-2: #222c40;
+	--color-surface-3: #2c3751;
+
+	/* 描边：暗色分层主要靠这条线，不是靠卡片提亮。1.72 才"脆" */
+	--color-line: #364464;
+	--color-line-soft: #222c40;
+	--color-line-strong: #485c86;
+
+	/* 文字阶梯：四级拉开（ink2/ink3 = 1.62、ink3/ink4 = 1.54）。
+	   旧版 ink-3 与 ink-4 同为 #94a3b8，层级塌成两级。
+	   ink-3 对卡片 6.90（AA 正文 ≥4.5）、ink-4 对卡片 4.48（AA 大字 ≥3）。 */
+	--color-ink: #fbfbfb;
+	--color-ink-2: #d1d3d7;
+	--color-ink-3: #a1a7b0;
+	--color-ink-4: #7b8595;
+	--color-ink-weak: #575e6c;
+
+	/* 玻璃 → 近不透明确色。旧版是半透明玻璃：暗色下 backdrop-filter 看不出效果，
+	   却仍然吃掉一层合成开销，而且让描边发糊 —— 精密感的第一步是"实"。
+	   --glass-border 用实色而非 alpha：1px 实色描边才锐利。 */
+	--glass-bg: rgba(23, 30, 43, 0.84);
+	--glass-bg-strong: rgba(23, 30, 43, 0.96);
+	--glass-bg-subtle: rgba(10, 13, 20, 0.72);
+	--glass-border: #364464;
+	--glass-blur: 0px;
+	--glass-saturate: 1;
+	--glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+	/* 阴影 → 压到极轻：分层交给描边，阴影只负责"贴地"
+	   （暗色下重阴影会让卡片边缘发糊，与"脆"的目标相反） */
+	--shadow-glass: 0 12px 32px rgba(0, 0, 0, 0.45);
+	--shadow-glass-sm: 0 6px 18px rgba(0, 0, 0, 0.38);
+	--shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 6px 18px rgba(0, 0, 0, 0.3);
+	--shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.42);
+	--shadow-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+	/* 圆角收紧一档：大圆角偏"柔"，小圆角偏"利"。
+	   只在暗色下改，不影响亮色版几何；不想要可整块删掉。 */
+	--radius-panel: 0.625rem;
+	--radius-card: 0.75rem;
+	--radius-card-prominent: 0.875rem;
+	--radius-shell: 1.125rem;
+}
+
+/* ============================================================
+   ② 全局背景 / 选区 / 滚动条
+   背景：32px 细网格 + 顶部单点荧光。
+   网格压到几乎看不见（rgba 0.055），只提供"仪器面板"的暗示；
+   旧版是四团大色晕（青/电蓝/紫/青），在暗底上会互相污染，整屏发花。
+   网格用 1px 线而非点阵：线能和大面积卡片的边对齐，视觉上更"整"。 */
+body[data-theme='dark'] .bg-mesh-gradient {
+	background-image:
+		radial-gradient(ellipse 72% 44% at 50% -12%, rgba(45, 212, 191, 0.1) 0%, transparent 70%),
+		linear-gradient(to right, rgba(122, 148, 194, 0.055) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(122, 148, 194, 0.055) 1px, transparent 1px);
+	background-size: 100% 100%, 32px 32px, 32px 32px;
+	background-position: 0 0, -1px -1px, -1px -1px;
+}
+
+body[data-theme='dark'] ::selection {
+	color: #ccfbf1;
+}
+body[data-theme='dark'] *:hover,
+body[data-theme='dark'] *:focus-within {
+	scrollbar-color: rgba(71, 85, 105, 0.6) transparent;
+}
+body[data-theme='dark'] *:hover::-webkit-scrollbar-thumb {
+	background: rgba(71, 85, 105, 0.6);
+}
+body[data-theme='dark'] *:hover::-webkit-scrollbar-thumb:hover {
+	background: #64748b;
+}
+
+/* ============================================================
+   ③ 组件表面覆盖
+   白色半透明表面无法走变量翻转，这里按选择器给暗色等价物；
+   亮色规则一律不动，只在 data-theme='dark' 下生效。 */
+
+/* 玻璃降级（不支持 backdrop-filter 时的实底兜底）：跟随语义表面色，
+   换任何暗色色系都自动一致，不会再出现兜底色和主题色脱节 */
+body[data-theme='dark'] .glass { background: var(--color-surface-2); }
+body[data-theme='dark'] .glass-card { background: var(--color-surface); }
+body[data-theme='dark'] .card,
+body[data-theme='dark'] .card-glass,
+body[data-theme='dark'] .stat-card,
+body[data-theme='dark'] .dropdown { background: var(--color-surface); }
+
+/* 表格容器：实色 surface + 发丝描边。
+   刻意去掉两角青色光斑——它们在暗色下只是把面板染出一块不均匀的绿，
+   与"精密"的目标相反。 */
+body[data-theme='dark'] .table-container {
+	border: 1px solid var(--color-line);
+	background: var(--color-surface);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.055),
+		0 6px 20px rgba(0, 0, 0, 0.34);
+	scrollbar-color: rgba(45, 212, 191, 0.32) transparent;
+}
+body[data-theme='dark'] .table-container::-webkit-scrollbar-thumb {
+	background: linear-gradient(90deg, rgba(45, 212, 191, 0.36), rgba(20, 184, 166, 0.42));
+	background-clip: padding-box;
+}
+
+/* 表头 / 单元格：中性灰蓝半透明，色相与 surface 同族（212°），
+   不再用 148,163,184 这种偏蓝的 slate 灰去叠在石墨青底上 */
+body[data-theme='dark'] .table th {
+	color: var(--color-ink-3);
+	background: var(--color-surface-2);
+	border-bottom: 1px solid var(--color-line);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	text-shadow: none;
+}
+body[data-theme='dark'] .table thead th:not(:last-child)::after {
+	background: linear-gradient(transparent, var(--color-line-strong), transparent);
+}
+body[data-theme='dark'] .table td {
+	color: var(--color-ink-2);
+	background: transparent;
+	border-bottom: 1px solid var(--color-line-soft);
+}
+body[data-theme='dark'] .table tbody tr:nth-child(even) td {
+	background: rgba(255, 255, 255, 0.018);
+}
+body[data-theme='dark'] .table tbody tr:hover td,
+body[data-theme='dark'] .table tbody tr:focus-within td {
+	color: var(--color-ink);
+	background:
+		linear-gradient(90deg, rgba(45, 212, 191, 0.11), rgba(45, 212, 191, 0.06)),
+		var(--color-surface-2);
+}
+body[data-theme='dark'] .table tbody tr:hover td:first-child {
+	box-shadow:
+		inset 3px 0 0 rgba(45, 212, 191, 0.6),
+		inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+body[data-theme='dark'] .table tbody a:not(.btn) {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .table tbody a:not(.btn):hover {
+	color: #5eead4;
+}
+body[data-theme='dark'] .table tbody .btn-ghost {
+	border: 1px solid transparent;
+	background: var(--color-surface-2);
+}
+body[data-theme='dark'] .table tbody .btn-ghost:hover {
+	border-color: var(--color-line-strong);
+	background: var(--color-surface-3);
+	box-shadow: none;
+}
+
+/* 分页条 */
+body[data-theme='dark'] .table-pagination {
+	border-top: 1px solid var(--color-line-soft);
+	background: var(--color-surface-2);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+body[data-theme='dark'] .table-pagination > p,
+body[data-theme='dark'] .table-pagination > span {
+	color: var(--color-ink-3);
+}
+body[data-theme='dark'] .table-pagination .btn {
+	border: 1px solid var(--color-line);
+	background: var(--color-surface);
+	box-shadow: none;
+	color: var(--color-ink-2);
+}
+body[data-theme='dark'] .table-pagination .btn:hover:not(:disabled) {
+	border-color: rgba(45, 212, 191, 0.4);
+	background: var(--color-surface-3);
+	box-shadow: none;
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .table-pagination .btn:disabled {
+	border-color: var(--color-line-soft);
+	background: transparent;
+	color: var(--color-ink-weak);
+}
+
+/* 语义徽章：亮色的 -100/-700 实底 → 半透明色块（tag 惯例） */
+body[data-theme='dark'] .badge-primary { background: rgba(20, 184, 166, 0.15); color: #5eead4; }
+body[data-theme='dark'] .badge-success { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+body[data-theme='dark'] .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+body[data-theme='dark'] .badge-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+body[data-theme='dark'] .badge-gray { background: var(--color-surface-3); color: var(--color-ink-2); }
+body[data-theme='dark'] .badge-purple { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+
+/* 侧边栏：石墨青实底 + 顶部微高光。
+   旧版是半透明靛蓝（rgba(17,24,46,.55)）叠在页面底上，侧栏与主区几乎同色，
+   只靠 1px 描边区分，侧栏"看不见边界"。现在用 surface 实底，边界自然成立。 */
+body[data-theme='dark'] .sidebar {
+	background: var(--color-surface);
+	border: 1px solid var(--color-line);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.055),
+		0 6px 20px rgba(0, 0, 0, 0.4);
+}
+body[data-theme='dark'] .sidebar::after {
+	border: 1px solid rgba(255, 255, 255, 0.035);
+}
+body[data-theme='dark'] .sidebar-link {
+	color: var(--color-ink-3);
+}
+body[data-theme='dark'] .sidebar-link:hover {
+	background: var(--color-surface-2);
+	color: var(--color-ink);
+	box-shadow: inset 0 0 0 1px var(--color-line-soft);
+}
+/* 激活项：底色 + 一圈细描边 + 左侧 2px 荧光竖条。
+   荧光条是整屏唯一"发光"的常驻元素，只用在"你在哪"，不用来装饰。 */
+body[data-theme='dark'] .sidebar-link-active,
+body[data-theme='dark'] .sidebar-link-active:hover {
+	position: relative;
+	color: #5eead4;
+	background: rgba(45, 212, 191, 0.13);
+	box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.26);
+}
+body[data-theme='dark'] .sidebar-link-active::before {
+	position: absolute;
+	left: 0;
+	top: 50%;
+	height: 15px;
+	width: 2px;
+	transform: translateY(-50%);
+	border-radius: 0 2px 2px 0;
+	background: #2dd4bf;
+	box-shadow: 0 0 8px rgba(45, 212, 191, 0.85);
+	content: '';
+}
+body[data-theme='dark'] .sidebar-toggle {
+	color: var(--color-ink-3);
+}
+body[data-theme='dark'] .sidebar-toggle:hover {
+	border-color: var(--color-line);
+	background: var(--color-surface-2);
+	color: #5eead4;
+}
+@media (prefers-reduced-transparency: reduce) {
+	body[data-theme='dark'] .sidebar {
+		background: var(--color-surface);
+	}
+}
+
+/* ============================================================
+   ④ 语义色浅底/深字的全局暗色矫正
+   各页面大量使用 -50/-100 实底 + -600/-700 深字做彩色小标签
+   （能力标签/状态徽章/促销角标），亮色实底在暗色下刺眼。
+   这里在主题作用域统一改写：实底 → 半透明色块，深字 → 提亮一档。
+   特异性高于工具类本体，只在 data-theme=dark 生效；
+   新页面继续正常写 bg-xx-50 / text-xx-600 即可，无需关心主题。 */
+body[data-theme='dark'] .bg-primary-50 { background-color: rgba(20, 184, 166, 0.1); }
+body[data-theme='dark'] .bg-teal-50 { background-color: rgba(20, 184, 166, 0.1); }
+body[data-theme='dark'] .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.1); }
+body[data-theme='dark'] .bg-green-50 { background-color: rgba(34, 197, 94, 0.1); }
+body[data-theme='dark'] .bg-cyan-50 { background-color: rgba(6, 182, 212, 0.1); }
+body[data-theme='dark'] .bg-sky-50 { background-color: rgba(14, 165, 233, 0.1); }
+body[data-theme='dark'] .bg-blue-50 { background-color: rgba(59, 130, 246, 0.1); }
+body[data-theme='dark'] .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.1); }
+body[data-theme='dark'] .bg-violet-50 { background-color: rgba(139, 92, 246, 0.1); }
+body[data-theme='dark'] .bg-purple-50 { background-color: rgba(168, 85, 247, 0.1); }
+body[data-theme='dark'] .bg-fuchsia-50 { background-color: rgba(217, 70, 239, 0.1); }
+body[data-theme='dark'] .bg-pink-50 { background-color: rgba(236, 72, 153, 0.1); }
+body[data-theme='dark'] .bg-rose-50 { background-color: rgba(244, 63, 94, 0.1); }
+body[data-theme='dark'] .bg-red-50 { background-color: rgba(239, 68, 68, 0.1); }
+body[data-theme='dark'] .bg-orange-50 { background-color: rgba(249, 115, 22, 0.1); }
+body[data-theme='dark'] .bg-amber-50 { background-color: rgba(245, 158, 11, 0.1); }
+body[data-theme='dark'] .bg-yellow-50 { background-color: rgba(234, 179, 8, 0.1); }
+body[data-theme='dark'] .bg-lime-50 { background-color: rgba(132, 204, 22, 0.1); }
+body[data-theme='dark'] .bg-primary-100 { background-color: rgba(20, 184, 166, 0.16); }
+body[data-theme='dark'] .bg-teal-100 { background-color: rgba(20, 184, 166, 0.16); }
+body[data-theme='dark'] .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.16); }
+body[data-theme='dark'] .bg-green-100 { background-color: rgba(34, 197, 94, 0.16); }
+body[data-theme='dark'] .bg-cyan-100 { background-color: rgba(6, 182, 212, 0.16); }
+body[data-theme='dark'] .bg-sky-100 { background-color: rgba(14, 165, 233, 0.16); }
+body[data-theme='dark'] .bg-blue-100 { background-color: rgba(59, 130, 246, 0.16); }
+body[data-theme='dark'] .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.16); }
+body[data-theme='dark'] .bg-violet-100 { background-color: rgba(139, 92, 246, 0.16); }
+body[data-theme='dark'] .bg-purple-100 { background-color: rgba(168, 85, 247, 0.16); }
+body[data-theme='dark'] .bg-fuchsia-100 { background-color: rgba(217, 70, 239, 0.16); }
+body[data-theme='dark'] .bg-pink-100 { background-color: rgba(236, 72, 153, 0.16); }
+body[data-theme='dark'] .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16); }
+body[data-theme='dark'] .bg-red-100 { background-color: rgba(239, 68, 68, 0.16); }
+body[data-theme='dark'] .bg-orange-100 { background-color: rgba(249, 115, 22, 0.16); }
+body[data-theme='dark'] .bg-amber-100 { background-color: rgba(245, 158, 11, 0.16); }
+body[data-theme='dark'] .bg-yellow-100 { background-color: rgba(234, 179, 8, 0.16); }
+body[data-theme='dark'] .bg-lime-100 { background-color: rgba(132, 204, 22, 0.16); }
+body[data-theme='dark'] .bg-primary-200 { background-color: rgba(20, 184, 166, 0.22); }
+body[data-theme='dark'] .bg-teal-200 { background-color: rgba(20, 184, 166, 0.22); }
+body[data-theme='dark'] .bg-emerald-200 { background-color: rgba(16, 185, 129, 0.22); }
+body[data-theme='dark'] .bg-green-200 { background-color: rgba(34, 197, 94, 0.22); }
+body[data-theme='dark'] .bg-cyan-200 { background-color: rgba(6, 182, 212, 0.22); }
+body[data-theme='dark'] .bg-sky-200 { background-color: rgba(14, 165, 233, 0.22); }
+body[data-theme='dark'] .bg-blue-200 { background-color: rgba(59, 130, 246, 0.22); }
+body[data-theme='dark'] .bg-indigo-200 { background-color: rgba(99, 102, 241, 0.22); }
+body[data-theme='dark'] .bg-violet-200 { background-color: rgba(139, 92, 246, 0.22); }
+body[data-theme='dark'] .bg-purple-200 { background-color: rgba(168, 85, 247, 0.22); }
+body[data-theme='dark'] .bg-fuchsia-200 { background-color: rgba(217, 70, 239, 0.22); }
+body[data-theme='dark'] .bg-pink-200 { background-color: rgba(236, 72, 153, 0.22); }
+body[data-theme='dark'] .bg-rose-200 { background-color: rgba(244, 63, 94, 0.22); }
+body[data-theme='dark'] .bg-red-200 { background-color: rgba(239, 68, 68, 0.22); }
+body[data-theme='dark'] .bg-orange-200 { background-color: rgba(249, 115, 22, 0.22); }
+body[data-theme='dark'] .bg-amber-200 { background-color: rgba(245, 158, 11, 0.22); }
+body[data-theme='dark'] .bg-yellow-200 { background-color: rgba(234, 179, 8, 0.22); }
+body[data-theme='dark'] .bg-lime-200 { background-color: rgba(132, 204, 22, 0.22); }
+body[data-theme='dark'] .text-primary-600 { color: #2dd4bf; }
+body[data-theme='dark'] .text-primary-700 { color: #5eead4; }
+body[data-theme='dark'] .text-teal-600 { color: #2dd4bf; }
+body[data-theme='dark'] .text-teal-700 { color: #5eead4; }
+body[data-theme='dark'] .text-emerald-600 { color: #34d399; }
+body[data-theme='dark'] .text-emerald-700 { color: #6ee7b7; }
+body[data-theme='dark'] .text-green-600 { color: #4ade80; }
+body[data-theme='dark'] .text-green-700 { color: #86efac; }
+body[data-theme='dark'] .text-cyan-600 { color: #22d3ee; }
+body[data-theme='dark'] .text-cyan-700 { color: #67e8f9; }
+body[data-theme='dark'] .text-sky-600 { color: #38bdf8; }
+body[data-theme='dark'] .text-sky-700 { color: #7dd3fc; }
+body[data-theme='dark'] .text-blue-600 { color: #60a5fa; }
+body[data-theme='dark'] .text-blue-700 { color: #93c5fd; }
+body[data-theme='dark'] .text-indigo-600 { color: #818cf8; }
+body[data-theme='dark'] .text-indigo-700 { color: #a5b4fc; }
+body[data-theme='dark'] .text-violet-600 { color: #a78bfa; }
+body[data-theme='dark'] .text-violet-700 { color: #c4b5fd; }
+body[data-theme='dark'] .text-purple-600 { color: #c084fc; }
+body[data-theme='dark'] .text-purple-700 { color: #d8b4fe; }
+body[data-theme='dark'] .text-fuchsia-600 { color: #e879f9; }
+body[data-theme='dark'] .text-fuchsia-700 { color: #f0abfc; }
+body[data-theme='dark'] .text-pink-600 { color: #f472b6; }
+body[data-theme='dark'] .text-pink-700 { color: #f9a8d4; }
+body[data-theme='dark'] .text-rose-600 { color: #fb7185; }
+body[data-theme='dark'] .text-rose-700 { color: #fda4af; }
+body[data-theme='dark'] .text-red-600 { color: #f87171; }
+body[data-theme='dark'] .text-red-700 { color: #fca5a5; }
+body[data-theme='dark'] .text-orange-600 { color: #fb923c; }
+body[data-theme='dark'] .text-orange-700 { color: #fdba74; }
+body[data-theme='dark'] .text-amber-600 { color: #fbbf24; }
+body[data-theme='dark'] .text-amber-700 { color: #fcd34d; }
+body[data-theme='dark'] .text-yellow-600 { color: #facc15; }
+body[data-theme='dark'] .text-yellow-700 { color: #fde047; }
+body[data-theme='dark'] .text-lime-600 { color: #a3e635; }
+body[data-theme='dark'] .text-lime-700 { color: #bef264; }
+
+/* ============================================================
+   ⑤ 页面级补丁（原散落在各组件 scoped 样式里的暗色规则，收口至此；
+      类名带页面语义，亮色定义仍在各组件内就地维护）
+   迁移注意：全局暗色规则比组件 scoped 亮色规则恰好高一级特异性
+   （body[type] + 类 vs 类 + [data-v]），镜像原选择器即可保持覆盖关系。 */
+
+/* ── 布局（Layout.vue）── */
+/* 暗色：DOCS 徽章转半透明橙；文档胶囊转深玻璃 */
+body[data-theme='dark'] .docs-nav-badge {
+	border-color: rgba(234, 88, 12, 0.35);
+	background: rgba(234, 88, 12, 0.15);
+	color: #fb923c;
+}
+body[data-theme='dark'] .docs-nav-entry {
+	border-color: rgba(45, 212, 191, 0.3);
+	background: rgba(30, 41, 59, 0.6);
+	box-shadow: none;
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .docs-nav-entry:hover,
+body[data-theme='dark'] .docs-nav-entry-active {
+	border-color: rgba(45, 212, 191, 0.5);
+	background: rgba(30, 41, 59, 0.95);
+	box-shadow: none;
+}
+
+/* 暗色：顶栏与侧栏同为「框架层」——半透明 glass 在暗色下已关模糊，
+   只会透出页面底色形成脏边；换成 surface-2 实底 + line 描边，
+   与侧栏同色同级，恢复顶栏应有的框架感 */
+body[data-theme='dark'] .topbar-glass {
+	background: var(--color-surface-2);
+	border-color: var(--color-line);
+}
+
+/* 暗色：深玻璃胶囊（顶栏圆形图标按钮 / 钱包胶囊） */
+body[data-theme='dark'] .topbar-icon-button,
+body[data-theme='dark'] .topbar-wallet {
+	border-color: rgba(148, 163, 184, 0.16);
+	background: rgba(30, 41, 59, 0.6);
+	box-shadow: none;
+}
+body[data-theme='dark'] .topbar-icon-button {
+	/* 图标提亮一档：ink-4 在深底上轮廓发虚 */
+	color: var(--color-ink-3);
+}
+body[data-theme='dark'] .topbar-icon-button:hover {
+	background: rgba(30, 41, 59, 0.95);
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .topbar-wallet {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .topbar-wallet:hover {
+	background: rgba(30, 41, 59, 0.95);
+}
+
+/* ── 钱包页（WalletPage.vue）──
+   浅色实底（-50/-100 系）换半透明色块，文字提亮一档 */
+body[data-theme='dark'] .balance-value { color: var(--color-ink); }
+
+body[data-theme='dark'] .pay-banner-success {
+	background-color: rgba(16, 185, 129, 0.1);
+	border-color: rgba(16, 185, 129, 0.3);
+	color: #6ee7b7;
+}
+body[data-theme='dark'] .pay-banner-success .pay-banner-icon {
+	background-color: rgba(16, 185, 129, 0.2);
+	color: #34d399;
+}
+body[data-theme='dark'] .pay-banner-fail {
+	background-color: rgba(239, 68, 68, 0.1);
+	border-color: rgba(239, 68, 68, 0.3);
+	color: #fca5a5;
+}
+body[data-theme='dark'] .pay-banner-fail .pay-banner-icon {
+	background-color: rgba(239, 68, 68, 0.2);
+	color: #f87171;
+}
+body[data-theme='dark'] .pay-banner-processing {
+	background-color: rgba(245, 158, 11, 0.1);
+	border-color: rgba(245, 158, 11, 0.3);
+	color: #fcd34d;
+}
+body[data-theme='dark'] .pay-banner-processing .pay-banner-icon {
+	background-color: rgba(245, 158, 11, 0.2);
+	color: #fbbf24;
+}
+body[data-theme='dark'] .payment-notice {
+	background: rgba(245, 158, 11, 0.08);
+	border-color: rgba(252, 211, 77, 0.25);
+	color: #fcd34d;
+}
+
+body[data-theme='dark'] .wallet-card { background: var(--glass-bg); }
+body[data-theme='dark'] .balance-icon {
+	background: rgba(139, 92, 246, 0.15);
+	color: #a78bfa;
+}
+body[data-theme='dark'] .recharge-icon {
+	background: rgba(6, 182, 212, 0.15);
+	color: #22d3ee;
+}
+
+body[data-theme='dark'] .frozen-balance-row:hover {
+	border-color: rgba(245, 158, 11, 0.35);
+	background: rgba(245, 158, 11, 0.08);
+}
+body[data-theme='dark'] .threshold-row:hover {
+	border-color: rgba(45, 212, 191, 0.35);
+	background: rgba(20, 184, 166, 0.08);
+}
+body[data-theme='dark'] .threshold-note {
+	background: rgba(20, 184, 166, 0.08);
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .threshold-quick { background: var(--color-surface-2); }
+body[data-theme='dark'] .threshold-quick:hover {
+	border-color: rgba(45, 212, 191, 0.4);
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .threshold-quick-active {
+	border-color: rgba(94, 234, 212, 0.5);
+	background: rgba(20, 184, 166, 0.1);
+	color: #2dd4bf;
+}
+
+body[data-theme='dark'] .amount-pill { background: var(--color-surface-2); }
+body[data-theme='dark'] .amount-pill em { color: #34d399; }
+body[data-theme='dark'] .amount-pill:hover {
+	border-color: rgba(45, 212, 191, 0.4);
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .amount-pill-active {
+	border-color: rgba(94, 234, 212, 0.5);
+	background: rgba(20, 184, 166, 0.1);
+	color: #2dd4bf;
+}
+
+body[data-theme='dark'] .pay-method-card { background: var(--color-surface-2); }
+body[data-theme='dark'] .pay-method-card:hover { border-color: rgba(45, 212, 191, 0.4); }
+body[data-theme='dark'] .pay-method-card-active {
+	border-color: rgba(94, 234, 212, 0.5);
+	background: rgba(20, 184, 166, 0.1);
+}
+
+/* ── 仪表盘（DashboardPage.vue + PersonalDashboardPage.vue）──
+   语义状态的浅色实底（-50/-100 系）在暗色下换半透明色块，文字提亮一档。
+   两个页面的 .metric-value 暗色取值一致（var(--color-ink)），合并为一条；
+   .metric-crit .metric-value 仅 DashboardPage 存在，独立保留 */
+body[data-theme='dark'] .refresh-button:hover:not(:disabled),
+body[data-theme='dark'] .personal-refresh:hover:not(:disabled) {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .quota-icon {
+	color: #2dd4bf;
+}
+body[data-theme='dark'] .quota-figure,
+body[data-theme='dark'] .metric-value {
+	color: var(--color-ink);
+}
+body[data-theme='dark'] .metric-crit .metric-value {
+	color: #f87171;
+}
+body[data-theme='dark'] .delta-up,
+body[data-theme='dark'] .chip-up {
+	background: rgba(239, 68, 68, 0.14);
+	color: #f87171;
+}
+body[data-theme='dark'] .delta-down {
+	background: rgba(16, 185, 129, 0.14);
+	color: #6ee7b7;
+}
+body[data-theme='dark'] .chip-down {
+	background: rgba(16, 185, 129, 0.14);
+	color: #34d399;
+}
+body[data-theme='dark'] .quota-flag {
+	background: rgba(245, 158, 11, 0.14);
+	color: #fbbf24;
+}
+body[data-theme='dark'] .status-ok {
+	background: rgba(16, 185, 129, 0.14);
+	color: #34d399;
+}
+body[data-theme='dark'] .status-warning {
+	background: rgba(245, 158, 11, 0.14);
+	color: #fbbf24;
+}
+body[data-theme='dark'] .status-danger {
+	background: rgba(239, 68, 68, 0.14);
+	color: #f87171;
+}
+body[data-theme='dark'] .quota-ok {
+	background: rgba(16, 185, 129, 0.14);
+	color: #34d399;
+}
+body[data-theme='dark'] .quota-warn {
+	background: rgba(245, 158, 11, 0.14);
+	color: #fbbf24;
+}
+body[data-theme='dark'] .quota-crit {
+	background: rgba(239, 68, 68, 0.14);
+	color: #f87171;
+}
+body[data-theme='dark'] .quality-icon {
+	color: #34d399;
+}
+body[data-theme='dark'] .failure-badge {
+	background: rgba(239, 68, 68, 0.14);
+	color: #f87171;
+}

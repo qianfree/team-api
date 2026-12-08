@@ -6,6 +6,7 @@ import (
 	"github.com/qianfree/team-api/internal/dao"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"io"
+	"mime"
 	"path/filepath"
 	"strings"
 	"time"
@@ -130,7 +131,8 @@ func (s *FileService) UploadWithKey(ctx context.Context, upload *FileUpload, key
 // 若在此存储已带前缀的 key，读取时会被重复加前缀两次。元数据写入失败时回滚已上传对象，
 // 避免存储泄漏。
 func (s *FileService) persist(ctx context.Context, upload *FileUpload, key string) (*FileRecord, error) {
-	if _, err := s.provider.Upload(ctx, upload.Reader, key, upload.ContentType); err != nil {
+	contentType := NormalizeContentType(upload.ContentType, upload.Filename)
+	if _, err := s.provider.Upload(ctx, upload.Reader, key, contentType); err != nil {
 		return nil, gerror.Wrapf(err, "upload to storage")
 	}
 
@@ -142,7 +144,7 @@ func (s *FileService) persist(ctx context.Context, upload *FileUpload, key strin
 		UserId:          upload.UserID,
 		Filename:        fileName,
 		OriginalName:    upload.Filename,
-		MimeType:        upload.ContentType,
+		MimeType:        contentType,
 		Size:            upload.Size,
 		StorageProvider: s.providerName,
 		StoragePath:     key,
@@ -170,7 +172,7 @@ func (s *FileService) persist(ctx context.Context, upload *FileUpload, key strin
 		UserID:          upload.UserID,
 		Filename:        fileName,
 		OriginalName:    upload.Filename,
-		MimeType:        upload.ContentType,
+		MimeType:        contentType,
 		Size:            upload.Size,
 		StorageProvider: s.providerName,
 		StoragePath:     key,
@@ -250,7 +252,7 @@ func (s *FileService) GetThumbnailURL(ctx context.Context, fileID int64, width i
 		return s.serveURL(fileID, true, width), nil
 	}
 	// 非图片对象无法缩放；返回原图的预签名 URL。
-	if !strings.HasPrefix(record.MimeType, "image/") {
+	if !strings.HasPrefix(NormalizeContentType(record.MimeType, record.OriginalName), "image/") {
 		return s.provider.PresignedURL(ctx, record.StoragePath, 24*time.Hour)
 	}
 	return s.provider.PresignedThumbnailURL(ctx, record.StoragePath, width, 24*time.Hour)
@@ -298,4 +300,55 @@ func extFromFilename(name string) string {
 		return name[idx:]
 	}
 	return ""
+}
+
+// fallbackExtMIME 补充常见图片/媒体扩展名，避免精简容器缺少 /etc/mime.types 时
+// mime.TypeByExtension 返回空字符串导致回落到 application/octet-stream。
+var fallbackExtMIME = map[string]string{
+	".png":  "image/png",
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif":  "image/gif",
+	".webp": "image/webp",
+	".bmp":  "image/bmp",
+	".svg":  "image/svg+xml",
+	".ico":  "image/x-icon",
+	".avif": "image/avif",
+	".heic": "image/heic",
+	".heif": "image/heif",
+	".tif":  "image/tiff",
+	".tiff": "image/tiff",
+	".pdf":  "application/pdf",
+	".csv":  "text/csv",
+	".json": "application/json",
+	".txt":  "text/plain",
+}
+
+// NormalizeContentType 规范化上传或存量文件的 MIME 类型。
+// 客户端工具（如 curl/Postman）常省略或发送通用 application/octet-stream，
+// 此时按文件名扩展名兜底推断真实 MIME，避免图片等文件被误归类为「其它」。
+func NormalizeContentType(contentType, filename string) string {
+	ct := strings.TrimSpace(contentType)
+	base := ct
+	if idx := strings.IndexByte(base, ';'); idx >= 0 {
+		base = strings.TrimSpace(base[:idx])
+	}
+	if base != "" && !strings.EqualFold(base, "application/octet-stream") {
+		return ct
+	}
+	ext := strings.ToLower(extFromFilename(filename))
+	if ext != "" {
+		if detected := mime.TypeByExtension(ext); detected != "" {
+			if idx := strings.IndexByte(detected, ';'); idx >= 0 {
+				detected = strings.TrimSpace(detected[:idx])
+			}
+			if detected != "" {
+				return detected
+			}
+		}
+		if detected, ok := fallbackExtMIME[ext]; ok {
+			return detected
+		}
+	}
+	return "application/octet-stream"
 }
