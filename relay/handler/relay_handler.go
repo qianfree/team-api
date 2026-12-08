@@ -419,8 +419,12 @@ func extractSessionSignals(rawRequest map[string]json.RawMessage) dispatch.Sessi
 // 协议归一（各协议字段互斥共存于顶层，按常见度顺序命中）：
 //   - OpenAI chat 顶层 reasoning_effort（o 系 / gpt-5+，枚举 minimal/low/medium/high 等）
 //   - Responses reasoning.effort
-//   - Claude thinking.budget_tokens（无枚举语义，记 budget:N 保留真实预算）
-//   - Gemini generationConfig.thinkingConfig.thinkingLevel（枚举）/ thinkingBudget（数字）
+//   - Claude output_config.effort（Anthropic 官方强度枚举 low/medium/high/xhigh/max）
+//   - Claude thinking.budget_tokens（无枚举语义，记 budget:N 保留真实预算）；
+//     仅 type=enabled 无预算（开关形态）记 enabled
+//   - Gemini generationConfig(.thinkingConfig).thinkingLevel（枚举）/ thinkingBudget
+//     （数字，-1=动态记 dynamic）；camelCase 与 snake_case（generation_config）两种
+//     protobuf JSON 命名均解析
 //
 // 未携带返回空串；结果按字符截断到列宽（PostgreSQL VARCHAR 超长报错而非截断，
 // 防异常长值导致用量记录落库失败）
@@ -446,18 +450,56 @@ func extractReasoningEffort(rawRequest map[string]json.RawMessage) string {
 			return truncateChars(r.Effort, 20)
 		}
 	}
-	// Claude：thinking.budget_tokens
-	if raw, ok := rawRequest["thinking"]; ok {
-		var t struct {
-			BudgetTokens int `json:"budget_tokens"`
+	// Claude：output_config.effort（Anthropic 官方思考强度枚举 low/medium/high/xhigh/max，
+	// 与 thinking 手动预算互斥，是比 thinking 更直接的强度声明，优先提取）
+	if raw, ok := rawRequest["output_config"]; ok {
+		var oc struct {
+			Effort string `json:"effort"`
 		}
-		if json.Unmarshal(raw, &t) == nil && t.BudgetTokens > 0 {
-			// budget 为客户端可控的 64 位整数，超长值截断到列宽（防落库失败丢用量日志）
-			return truncateChars(fmt.Sprintf("budget:%d", t.BudgetTokens), 20)
+		if json.Unmarshal(raw, &oc) == nil && oc.Effort != "" {
+			return truncateChars(oc.Effort, 20)
 		}
 	}
-	// Gemini：generationConfig.thinkingConfig（枚举优先于数字预算）
-	if raw, ok := rawRequest["generationConfig"]; ok {
+	// Claude：thinking.budget_tokens（有预算记 budget:N）；仅 type 声明思考模式时
+	// 原样记录 —— enabled（playground 等客户端的开关形态）/ adaptive（Claude Code
+	// 自适应思考，模型自行决定强度）；disabled 与未携带等价不记
+	if raw, ok := rawRequest["thinking"]; ok {
+		var t struct {
+			Type         string `json:"type"`
+			BudgetTokens int    `json:"budget_tokens"`
+		}
+		if json.Unmarshal(raw, &t) == nil {
+			if t.BudgetTokens > 0 {
+				// budget 为客户端可控的 64 位整数，超长值截断到列宽（防落库失败丢用量日志）
+				return truncateChars(fmt.Sprintf("budget:%d", t.BudgetTokens), 20)
+			}
+			switch t.Type {
+			case "enabled", "adaptive":
+				return t.Type
+			}
+		}
+	}
+	// Gemini：generationConfig.thinkingConfig（枚举优先于数字预算）。protobuf JSON
+	// 两种命名均合法：SDK 常发 camelCase，原生 REST 文档为 snake_case，两种都解析。
+	// thinkingBudget=-1 是官方「动态思考」哨兵值，记 dynamic。
+	geminiEffort := func(level string, budget int) string {
+		if level != "" {
+			return truncateChars(level, 20)
+		}
+		switch {
+		case budget > 0:
+			return truncateChars(fmt.Sprintf("budget:%d", budget), 20)
+		case budget == -1:
+			return "dynamic"
+		}
+		return ""
+	}
+	for _, key := range []string{"generationConfig", "generation_config"} {
+		raw, ok := rawRequest[key]
+		if !ok {
+			continue
+		}
+		// camelCase：generationConfig.thinkingConfig.thinkingLevel / thinkingBudget
 		var g struct {
 			ThinkingConfig struct {
 				ThinkingLevel  string `json:"thinkingLevel"`
@@ -465,11 +507,20 @@ func extractReasoningEffort(rawRequest map[string]json.RawMessage) string {
 			} `json:"thinkingConfig"`
 		}
 		if json.Unmarshal(raw, &g) == nil {
-			if g.ThinkingConfig.ThinkingLevel != "" {
-				return truncateChars(g.ThinkingConfig.ThinkingLevel, 20)
+			if v := geminiEffort(g.ThinkingConfig.ThinkingLevel, g.ThinkingConfig.ThinkingBudget); v != "" {
+				return v
 			}
-			if g.ThinkingConfig.ThinkingBudget > 0 {
-				return truncateChars(fmt.Sprintf("budget:%d", g.ThinkingConfig.ThinkingBudget), 20)
+		}
+		// snake_case：generation_config.thinking_config.thinking_level / thinking_budget
+		var gs struct {
+			ThinkingConfig struct {
+				ThinkingLevel  string `json:"thinking_level"`
+				ThinkingBudget int    `json:"thinking_budget"`
+			} `json:"thinking_config"`
+		}
+		if json.Unmarshal(raw, &gs) == nil {
+			if v := geminiEffort(gs.ThinkingConfig.ThinkingLevel, gs.ThinkingConfig.ThinkingBudget); v != "" {
+				return v
 			}
 		}
 	}

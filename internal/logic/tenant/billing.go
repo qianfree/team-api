@@ -271,7 +271,7 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 	// billing_snapshot（含上游模型与模型倍率）给租户。billing_summary / error_message /
 	// user_agent 等大字段只进详情接口（UsageLogDetail）。新增展示需求时在此追加列。
 	dataSQL := fmt.Sprintf(
-		`SELECT u.id, u.api_key_id, u.model_name, u.request_type, u.billing_mode, u.rate_multiplier, u.status, u.retry_index,
+		`SELECT u.id, u.api_key_id, u.model_name, u.request_type, u.billing_mode, u.reasoning_effort, u.rate_multiplier, u.status, u.retry_index,
 		       u.input_tokens, u.output_tokens, u.cache_creation_tokens, u.cache_read_tokens,
 		       u.cache_creation_5m_tokens, u.cache_creation_1h_tokens, u.reasoning_tokens,
 		       u.audio_input_tokens, u.audio_output_tokens, u.image_output_tokens,

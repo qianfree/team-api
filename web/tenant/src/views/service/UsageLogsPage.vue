@@ -368,6 +368,22 @@ const billingModeBadge: Record<string, string> = {
 	special: 'bg-amber-100 text-amber-800',
 }
 
+// 思考强度 badge 着色：枚举按强度渐进（xhigh/max/ultra 为各家厂商的超高档），
+// budget:N 等其他值统一绿色
+const reasoningEffortBadge: Record<string, string> = {
+	none: 'bg-surface-3 text-ink',
+	minimal: 'bg-surface-3 text-ink',
+	low: 'bg-cyan-100 text-cyan-700',
+	medium: 'bg-blue-100 text-blue-700',
+	high: 'bg-violet-100 text-violet-700',
+	enabled: 'bg-violet-100 text-violet-700',
+	adaptive: 'bg-indigo-100 text-indigo-700',
+	dynamic: 'bg-indigo-100 text-indigo-700',
+	xhigh: 'bg-rose-100 text-rose-700',
+	max: 'bg-rose-100 text-rose-700',
+	ultra: 'bg-rose-100 text-rose-700',
+}
+
 const billingModeLabel: Record<string, string> = {
 	token: '按量',
 	per_request: '按次',
@@ -632,6 +648,24 @@ const columns = computed<DataTableColumns<any>>(() => [
 				)
 			}
 			return h('div', { class: 'flex items-center gap-1' }, children)
+		},
+	},
+	{
+		title: '思考强度',
+		key: 'reasoning_effort',
+		width: 110,
+		render: (row) => {
+			if (!row.reasoning_effort) return h('span', { class: 'text-sm text-ink-3' }, '-')
+			return h(
+				'span',
+				{
+					class: [
+						'inline-flex items-center rounded px-2 py-0.5 text-xs font-medium',
+						reasoningEffortBadge[row.reasoning_effort] || 'bg-emerald-100 text-emerald-700',
+					],
+				},
+				row.reasoning_effort
+			)
 		},
 	},
 	{
@@ -1174,6 +1208,12 @@ onMounted(() => {
 								{{ billingModeLabel[detailLog.billing_mode] || '-' }}
 							</span>
 						</div>
+						<div v-if="detailLog.reasoning_effort" class="flex justify-between">
+							<span class="text-ink-3">思考强度</span>
+							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="reasoningEffortBadge[detailLog.reasoning_effort] || 'bg-emerald-100 text-emerald-700'">
+								{{ detailLog.reasoning_effort }}
+							</span>
+						</div>
 						<div class="flex justify-between">
 							<span class="text-ink-3">状态</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass[detailLog.status] || 'bg-surface-3 text-ink'">
@@ -1239,10 +1279,6 @@ onMounted(() => {
 						<div v-if="detailLog.service_tier" class="flex justify-between">
 							<span class="text-ink-3">Service Tier</span>
 							<span class="font-medium text-cyan-600">{{ detailLog.service_tier }}</span>
-						</div>
-						<div v-if="detailLog.reasoning_effort" class="flex justify-between">
-							<span class="text-ink-3">Reasoning Effort</span>
-							<span>{{ detailLog.reasoning_effort }}</span>
 						</div>
 					</div>
 				</details>
