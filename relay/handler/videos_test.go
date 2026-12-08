@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -403,7 +404,7 @@ func TestServeTaskContent_UnknownKeyNotFound(t *testing.T) {
 	task := newVideosTestTask()
 	rec := httptest.NewRecorder()
 	provider := &stubArtifactProvider{stubVideosTaskProvider: stubVideosTaskProvider{task: task}}
-	ServeTaskContent(context.Background(), rec, task, "cover", provider)
+	ServeTaskContent(context.Background(), rec, nil, task, "cover", provider)
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "content_not_found") {
 		t.Fatalf("expected 404 content_not_found, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -418,9 +419,84 @@ func TestServeTaskContent_OpenErrorWithoutResultURL(t *testing.T) {
 		found:                  true,
 		err:                    errors.New("upstream gone"),
 	}
-	ServeTaskContent(context.Background(), rec, task, "", provider)
+	ServeTaskContent(context.Background(), rec, nil, task, "", provider)
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("登记产物读取失败且无 ResultURL 应 502，got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+type seekableReadCloser struct {
+	*bytes.Reader
+}
+
+func (seekableReadCloser) Close() error { return nil }
+
+func TestServeTaskContent_RangeOnSeekableArtifact(t *testing.T) {
+	task := newVideosTestTask()
+	payload := []byte("0123456789abcdef")
+	provider := &stubArtifactProvider{
+		stubVideosTaskProvider: stubVideosTaskProvider{task: task},
+		found:                  true,
+		artifact: &common.StoredArtifact{
+			Body:        seekableReadCloser{bytes.NewReader(payload)},
+			ContentType: "video/mp4",
+			Size:        int64(len(payload)),
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/tasks/video_abc/content", nil)
+	req.Header.Set("Range", "bytes=2-5")
+	rec := httptest.NewRecorder()
+
+	ServeTaskContent(context.Background(), rec, req, task, "", provider)
+
+	if rec.Code != http.StatusPartialContent {
+		t.Fatalf("seekable 产物 Range 请求应返回 206，got %d body=%q", rec.Code, rec.Body.String())
+	}
+	if rec.Body.String() != "2345" {
+		t.Fatalf("unexpected range body: got %q, want %q", rec.Body.String(), "2345")
+	}
+	if got := rec.Header().Get("Content-Range"); got != "bytes 2-5/16" {
+		t.Fatalf("unexpected Content-Range: %q", got)
+	}
+	if got := rec.Header().Get("Accept-Ranges"); got != "bytes" {
+		t.Fatalf("unexpected Accept-Ranges: %q", got)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "video/mp4" {
+		t.Fatalf("unexpected Content-Type: %q", got)
+	}
+}
+
+func TestServeTaskContent_RangeForwardedToResultURL(t *testing.T) {
+	payload := []byte("0123456789abcdef")
+	var gotUpstreamRange string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUpstreamRange = r.Header.Get("Range")
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "video.mp4", time.Time{}, bytes.NewReader(payload))
+	}))
+	defer upstream.Close()
+
+	task := newVideosTestTask()
+	task.ResultURL = upstream.URL + "/video.mp4"
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/tasks/video_abc/content", nil)
+	req.Header.Set("Range", "bytes=0-3")
+	rec := httptest.NewRecorder()
+
+	ServeTaskContent(context.Background(), rec, req, task, "", &stubVideosTaskProvider{task: task})
+
+	if gotUpstreamRange != "bytes=0-3" {
+		t.Fatalf("Range 头未透传给上游: got %q", gotUpstreamRange)
+	}
+	if rec.Code != http.StatusPartialContent {
+		t.Fatalf("回源 Range 请求应返回 206，got %d body=%q", rec.Code, rec.Body.String())
+	}
+	if rec.Body.String() != "0123" {
+		t.Fatalf("unexpected range body: got %q, want %q", rec.Body.String(), "0123")
+	}
+	if got := rec.Header().Get("Content-Range"); got != "bytes 0-3/16" {
+		t.Fatalf("unexpected Content-Range: %q", got)
 	}
 }
 

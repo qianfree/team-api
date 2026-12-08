@@ -445,9 +445,18 @@ func resolveSource(ctx context.Context, channelID int64, rawURL, auth string) (s
 
 // doSourceRequest 发起产物 GET（按需注入渠道鉴权），非 200 关闭响应体并报错。
 func doSourceRequest(ctx context.Context, client *http.Client, target sourceTarget, channelID int64) (*http.Response, error) {
+	return doSourceRequestWithRange(ctx, client, target, channelID, "")
+}
+
+// doSourceRequestWithRange 发起产物 GET（按需注入渠道鉴权与 Range 头）。
+// rangeHeader 为空时要求上游严格返回 200；携带 Range 时放行 200 / 206 / 416 供内容端点透传给播放器。
+func doSourceRequestWithRange(ctx context.Context, client *http.Client, target sourceTarget, channelID int64, rangeHeader string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 	if err != nil {
 		return nil, err
+	}
+	if rangeHeader != "" {
+		req.Header.Set("Range", rangeHeader)
 	}
 	if target.Auth == "channel-bearer" {
 		apiKey, kErr := loadChannelKey(ctx, channelID)
@@ -460,11 +469,14 @@ func doSourceRequest(ctx context.Context, client *http.Client, target sourceTarg
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
-		return nil, fmt.Errorf("上游返回 %d", resp.StatusCode)
+	if resp.StatusCode == http.StatusOK {
+		return resp, nil
 	}
-	return resp, nil
+	if rangeHeader != "" && (resp.StatusCode == http.StatusPartialContent || resp.StatusCode == http.StatusRequestedRangeNotSatisfiable) {
+		return resp, nil
+	}
+	resp.Body.Close()
+	return nil, fmt.Errorf("上游返回 %d", resp.StatusCode)
 }
 
 // sameChannelHost 判断产物 URL 与渠道 baseURL 是否同源（host 一致 + 端口归一：

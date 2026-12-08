@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/aliyun/aliyun-oss-go-sdk/oss"
@@ -16,13 +17,27 @@ type OSSStorageProvider struct {
 	prefix string
 }
 
+// normalizeOSSEndpoint 在 endpoint 未显式携带协议头时按 storage_use_ssl 补全 https:// 或 http://，
+// 避免阿里云 SDK 默认回落 http:// 导致 HTTPS 页面内联播放/加载资源触发 Mixed Content 拦截。
+func normalizeOSSEndpoint(endpoint string, useSSL bool) string {
+	trimmed := strings.TrimSpace(endpoint)
+	if trimmed == "" || strings.Contains(trimmed, "://") {
+		return trimmed
+	}
+	if useSSL {
+		return "https://" + trimmed
+	}
+	return "http://" + trimmed
+}
+
 // NewOSSProvider 创建一个阿里云 OSS 存储 provider。
 func NewOSSProvider(cfg *StorageConfig) (*OSSStorageProvider, error) {
-	if cfg.Endpoint == "" {
+	endpoint := normalizeOSSEndpoint(cfg.Endpoint, cfg.UseSSL)
+	if endpoint == "" {
 		return nil, fmt.Errorf("oss endpoint is required")
 	}
 
-	client, err := oss.New(cfg.Endpoint, cfg.AccessKeyID, cfg.SecretKey)
+	client, err := oss.New(endpoint, cfg.AccessKeyID, cfg.SecretKey)
 	if err != nil {
 		return nil, fmt.Errorf("create oss client: %w", err)
 	}

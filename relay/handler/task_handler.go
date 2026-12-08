@@ -43,6 +43,7 @@ type TaskRelayContext struct {
 	TaskID          string // 由 HandleTaskSubmit 在创建任务后设置
 	RequestID       string
 	Writer          http.ResponseWriter
+	Request         *http.Request // 可选：用于 Range 内容请求（/v1/videos/{id}/content）
 	Scope           string
 	ClientIP        string
 	KeyRateLimitQps int

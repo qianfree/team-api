@@ -305,7 +305,7 @@ func HandleVideosContent(
 		writeTaskError(rc.Writer, http.StatusBadRequest, "video content is not available until the video is completed", "video_not_ready")
 		return
 	}
-	ServeTaskContent(ctx, rc.Writer, task, "", dataProvider)
+	ServeTaskContent(ctx, rc.Writer, rc.Request, task, "", dataProvider)
 }
 
 // ServeTaskContent 输出任务产物字节（调用方已完成归属与终态校验）。供给顺序：
@@ -313,15 +313,25 @@ func HandleVideosContent(
 //     （url 直链 / 渠道鉴权端点 / inline base64）——dataProvider 实现 TaskContentOpener 时
 //  2. 任务 ResultURL 回源（非插件任务；或产物读取失败时的兜底）
 //
+// 支持 HTTP Range（206 Partial Content）：
+//   - Body 实现 io.ReadSeeker（如本地磁盘文件、inline 解码）且传入 req 时，直接交由 http.ServeContent 处理
+//   - 回源 URL 代理场景自动透传客户端 Range 头与上游 206/416、Content-Range、Accept-Ranges 响应头
+//
 // key 为空 = 主产物；指定 key 时只供给该产物，不回落 ResultURL。
-func ServeTaskContent(ctx context.Context, w http.ResponseWriter, task *common.AsyncTask, key string, dataProvider common.TaskDataProvider) {
+func ServeTaskContent(ctx context.Context, w http.ResponseWriter, req *http.Request, task *common.AsyncTask, key string, dataProvider common.TaskDataProvider) {
+	rangeHeader := ""
+	if req != nil {
+		rangeHeader = req.Header.Get("Range")
+	}
+
 	openFailed := false
 	if opener, ok := dataProvider.(common.TaskContentOpener); ok {
-		artifact, found, openErr := opener.OpenTaskContent(ctx, task, key)
+		openCtx := common.WithContentRange(ctx, rangeHeader)
+		artifact, found, openErr := opener.OpenTaskContent(openCtx, task, key)
 		switch {
 		case found && openErr == nil && artifact != nil && artifact.Body != nil:
 			defer artifact.Body.Close()
-			writeContentStream(ctx, w, task.PublicTaskID, artifact.Body, artifact.ContentType, artifact.Size)
+			writeArtifactContent(ctx, w, req, task.PublicTaskID, artifact)
 			return
 		case found && errors.Is(openErr, common.ErrArtifactExpired):
 			// 保留期已过（对象已清理）：410 Gone，不再回落 ResultURL——上游直链同样早已失效
@@ -358,7 +368,17 @@ func ServeTaskContent(ctx context.Context, w http.ResponseWriter, task *common.A
 		return
 	}
 
-	resp, err := videosContentHTTPClient.Get(task.ResultURL)
+	upReq, err := http.NewRequestWithContext(ctx, http.MethodGet, task.ResultURL, nil)
+	if err != nil {
+		g.Log().Errorf(ctx, "ServeTaskContent: build upstream request failed, taskID=%s, err=%v", task.PublicTaskID, err)
+		writeTaskError(w, http.StatusInternalServerError, "invalid video result url", "")
+		return
+	}
+	if rangeHeader != "" {
+		upReq.Header.Set("Range", rangeHeader)
+	}
+
+	resp, err := videosContentHTTPClient.Do(upReq)
 	if err != nil {
 		// 上游拉流失败属预期内运营事件，用 Warningf 避免自动打栈（对齐任务提交链路日志分级）
 		g.Log().Warningf(ctx, "ServeTaskContent: fetch upstream failed, taskID=%s, err=%v", task.PublicTaskID, err)
@@ -367,25 +387,71 @@ func ServeTaskContent(ctx context.Context, w http.ResponseWriter, task *common.A
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if rangeHeader != "" && resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		if cr := resp.Header.Get("Content-Range"); cr != "" {
+			w.Header().Set("Content-Range", cr)
+		}
+		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+		return
+	}
+	if resp.StatusCode != http.StatusOK && !(rangeHeader != "" && resp.StatusCode == http.StatusPartialContent) {
 		g.Log().Warningf(ctx, "ServeTaskContent: upstream status=%d, taskID=%s", resp.StatusCode, task.PublicTaskID)
 		writeTaskError(w, http.StatusBadGateway, "failed to fetch video content", "")
 		return
 	}
 	size, _ := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64)
-	writeContentStream(ctx, w, task.PublicTaskID, resp.Body, resp.Header.Get("Content-Type"), size)
+	writeContentStreamWithStatus(
+		ctx, w, task.PublicTaskID, resp.Body,
+		resp.Header.Get("Content-Type"), size,
+		resp.StatusCode, resp.Header.Get("Content-Range"), resp.Header.Get("Accept-Ranges"),
+	)
 }
 
-// writeContentStream 产物流式输出（size<=0 时不设 Content-Length，走 chunked）。
-func writeContentStream(ctx context.Context, w http.ResponseWriter, taskID string, body io.Reader, contentType string, size int64) {
+// writeArtifactContent 输出打开后的产物句柄：可寻址流优先走 http.ServeContent 原生处理 Range，
+// 非寻址流透传上游状态码与 Range 头。
+func writeArtifactContent(ctx context.Context, w http.ResponseWriter, req *http.Request, taskID string, artifact *common.StoredArtifact) {
+	if artifact.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		if artifact.ContentRange != "" {
+			w.Header().Set("Content-Range", artifact.ContentRange)
+		}
+		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+		return
+	}
+	contentType := artifact.ContentType
 	if contentType == "" {
 		contentType = "video/mp4"
 	}
+	if rs, ok := artifact.Body.(io.ReadSeeker); ok && req != nil {
+		w.Header().Set("Content-Type", contentType)
+		http.ServeContent(w, req, "", time.Time{}, rs)
+		return
+	}
+	writeContentStreamWithStatus(
+		ctx, w, taskID, artifact.Body, contentType, artifact.Size,
+		artifact.StatusCode, artifact.ContentRange, artifact.AcceptRanges,
+	)
+}
+
+// writeContentStreamWithStatus 产物流式输出（size<=0 时不设 Content-Length，走 chunked；
+// statusCode<=0 默认 200 OK，透传 206/Content-Range/Accept-Ranges 供播放器按段加载）。
+func writeContentStreamWithStatus(ctx context.Context, w http.ResponseWriter, taskID string, body io.Reader, contentType string, size int64, statusCode int, contentRange, acceptRanges string) {
+	if contentType == "" {
+		contentType = "video/mp4"
+	}
+	if statusCode <= 0 {
+		statusCode = http.StatusOK
+	}
 	w.Header().Set("Content-Type", contentType)
+	if acceptRanges != "" {
+		w.Header().Set("Accept-Ranges", acceptRanges)
+	}
+	if contentRange != "" {
+		w.Header().Set("Content-Range", contentRange)
+	}
 	if size > 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(statusCode)
 	if _, err := io.Copy(w, body); err != nil {
 		// 响应头已发出，只能记录日志，无法再改写为错误响应
 		g.Log().Warningf(ctx, "ServeTaskContent: stream copy failed, taskID=%s, err=%v", taskID, err)
