@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
-import { providerTypeOptions, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/utils/chartTheme'
@@ -108,6 +108,24 @@ watch(() => editForm.type, (t) => {
   else loadPluginOptions()
 })
 
+// === 编辑弹窗供应商分类胶囊（与创建渠道表单一致）：按分类过滤类型下拉 ===
+const editProviderCategory = ref('basic')
+// 当前分类下的类型选项；未知/已下线编号补一个显示项，避免回显成裸数字
+const editTypeOptions = computed(() => {
+  const opts = filterTypeOptionsByCategory(editProviderCategory.value)
+  if (!opts.some(o => o.value === editForm.type)) {
+    return [...opts, providerTypeOptions.find(o => o.value === editForm.type) ?? { label: `Unknown (${editForm.type})`, value: editForm.type }]
+  }
+  return opts
+})
+// 切换分类：已知类型不在分类内时回落到首个选项（插件单选项分类即自动选中）；
+// 未知类型保持不动，避免仅切胶囊就被动改写渠道类型
+watch(editProviderCategory, () => {
+  if (!categoryOfType(editForm.type)) return
+  const opts = filterTypeOptionsByCategory(editProviderCategory.value)
+  if (!opts.some(o => o.value === editForm.type)) editForm.type = opts[0].value
+})
+
 function openEditModal() {
   if (!detail.value) return
   Object.assign(editForm, {
@@ -127,6 +145,8 @@ function openEditModal() {
     web_search_to_google_search: detail.value.web_search_to_google_search || false,
     plugin_key: detail.value.plugin_key || '',
   })
+  // 按当前类型定位分类胶囊（未知类型落到「模型厂商」）
+  editProviderCategory.value = categoryOfType(editForm.type) ?? 'builtin'
   if (detail.value.type === 43) loadPluginOptions()
   showEditModal.value = true
 }
@@ -1810,6 +1830,13 @@ function formatHeaders(headers: Record<string, string>): string {
     <!-- Edit Channel Modal -->
     <AModal v-model:visible="showEditModal" title="编辑渠道" :width="920" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
       <AForm :model="editForm" :rules="editFormRules" :auto-label-width="true" layout="vertical">
+        <!-- 供应商分类胶囊：过滤下方类型下拉（与创建渠道表单一致） -->
+        <div class="provider-capsules">
+          <span class="provider-capsules__label">分类</span>
+          <ARadioGroup v-model="editProviderCategory" type="button" size="small">
+            <Radio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</Radio>
+          </ARadioGroup>
+        </div>
         <!-- 基础信息 -->
         <div class="form-group-title">基础信息</div>
         <ARow :gutter="16">
@@ -1817,7 +1844,7 @@ function formatHeaders(headers: Record<string, string>): string {
             <AFormItem label="供应商类型" required>
               <ASelect
                 v-model="editForm.type"
-                :options="providerTypeOptions"
+                :options="editTypeOptions"
                 placeholder="搜索或选择供应商"
                 allow-search
                 :filter-option="filterProviderOption"
@@ -2158,6 +2185,21 @@ function formatHeaders(headers: Record<string, string>): string {
   padding-left: 8px;
   border-left: 3px solid #165dff;
   line-height: 1.2;
+}
+/* 供应商分类胶囊条：置于表单顶部，视觉上与表单分组标题对齐（与创建渠道弹窗一致） */
+.provider-capsules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.provider-capsules__label {
+  font-size: 12px;
+  color: var(--color-text-3);
 }
 
 /* === 添加模型能力弹窗 === */

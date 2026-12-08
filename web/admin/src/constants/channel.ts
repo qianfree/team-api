@@ -51,6 +51,12 @@ export function filterTypeOptionsByCategory(category: string) {
   return providerTypeOptions.filter(o => allow.has(o.value))
 }
 
+// 反查类型所属分类 key（未知/已下线编号返回 null），编辑回显时用于定位初始分类
+export function categoryOfType(type: number) {
+  const entry = Object.entries(providerCategoryMap).find(([, cat]) => cat.types.includes(type))
+  return entry ? entry[0] : null
+}
+
 // base_url 填写形态：后端转发前会把地址归一化成「站点根」（adaptor 自拼 /v1/... 等版本段+端点）。
 // ''(自动)=按供应商已知版本段自动剥离（推荐，覆盖粘贴官方文档地址的场景）；
 // root=填的是域名/站点根；versioned=填的地址已含版本前缀（如 /v1、/v1beta、/api/paas/v4）
