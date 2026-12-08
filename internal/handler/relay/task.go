@@ -215,6 +215,8 @@ func taskChannelSelectionError(err error) (statusCode int, errType, message stri
 		return http.StatusForbidden, "permission_denied", "当前 API Key 无权使用该模型"
 	case errors.Is(err, relay_common.ErrChannelUnavailable):
 		return http.StatusServiceUnavailable, "server_error", "该模型暂无可用的渠道，请稍后重试或联系管理员"
+	case errors.Is(err, relay_common.ErrChannelSpecUnsupported):
+		return http.StatusBadRequest, "invalid_request_error", "当前无渠道支持该请求规格（分辨率/参考视频时长超出渠道能力配置），请调整参数或联系管理员"
 	default:
 		return http.StatusServiceUnavailable, "server_error", err.Error()
 	}
@@ -248,6 +250,24 @@ func standardTaskChannelAccept(meta *relay_common.ChannelMeta) bool {
 	return jsplugin.ChannelServesStandardEndpoint(meta.Settings.PluginKey)
 }
 
+// specUnsupportedError 构造规格不支持错误：哨兵（ErrChannelSpecUnsupported）供错误映射
+// 分类为 400，后缀携带具体规格便于日志定位。
+func specUnsupportedError(spec *dispatch.RequestSpec) error {
+	parts := make([]string, 0, 2)
+	if spec != nil {
+		if spec.Resolution != "" {
+			parts = append(parts, "resolution "+spec.Resolution)
+		}
+		if spec.MaxRefVideoSecs > 0 {
+			parts = append(parts, fmt.Sprintf("reference_video %.0fs", spec.MaxRefVideoSecs))
+		}
+	}
+	if len(parts) == 0 {
+		return relay_common.ErrChannelSpecUnsupported
+	}
+	return fmt.Errorf("%w: %s", relay_common.ErrChannelSpecUnsupported, strings.Join(parts, ", "))
+}
+
 // selectTaskChannelFor 带候选过滤的渠道选择：accept 返回 false 的候选视为不可用，
 // 上报后取下一候选（与物化失败同路径；过滤不命中不计为渠道健康问题——渠道本身
 // 没坏，只是不属于本次调度的目标集合）。/pjs 分发器用它把候选约束为本插件的渠道
@@ -278,7 +298,7 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 		return nil, relay_common.ErrTenantModelNotEnabled
 	}
 
-	sess := dispatchadapter.Coordinator(ctx).Route(ctx, dispatch.RequestProfile{
+	profile := dispatch.RequestProfile{
 		RequestID: r.GetCtxVar("RequestId").String(),
 		TenantID:  tenantID,
 		UserID:    userID,
@@ -287,13 +307,24 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 		Scope:     channelScope,
 		Replay:    dispatch.ReplayUnsafe,
 		Policy:    dispatchadapter.TenantRoutingPolicy(ctx, tenantID),
-	})
+	}
+	// 请求规格（显式分辨率 / 声明的参考视频时长）参与渠道能力硬过滤：
+	// 同模型多渠道能力矩阵不同（如仅部分渠道支持 1080P），避免随机路由到不支持的渠道
+	if vs := relay_common.ExtractVideoRequestSpec(body); !vs.Empty() {
+		profile.Spec = &dispatch.RequestSpec{Resolution: vs.Resolution, MaxRefVideoSecs: vs.MaxRefVideoSecs}
+	}
+	sess := dispatchadapter.Coordinator(ctx).Route(ctx, profile)
 	defer sess.Finish(context.WithoutCancel(ctx), false, 0) // 立即释放租约：提交动作瞬时完成，不长占并发额度
 
 	for {
 		d := sess.Next(ctx)
 		if d == nil {
 			monitor.TrackDispatchNoCandidate()
+			// 全部候选被能力过滤排除：请求规格确定性地超出所有渠道配置，
+			// 返回可定位的 400（ErrChannelSpecUnsupported）而非泛化的渠道不可用
+			if diag := sess.NoChannelDiagnosis(); diag.CapabilityMismatch > 0 && diag.CapabilityMismatch == diag.Snapshot {
+				return nil, specUnsupportedError(profile.Spec)
+			}
 			return nil, relay_common.ErrChannelUnavailable
 		}
 		monitor.TrackDispatchSelection(string(d.Reason), string(d.Channel.Tier), string(d.SessionKey.Source))

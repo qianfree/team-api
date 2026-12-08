@@ -209,6 +209,9 @@ type AbilityItem struct {
 	CostRatio         float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
 	SupportsResponses bool    `json:"supports_responses" d:"false" dc:"支持 OpenAI Responses 协议（/v1/responses 原生直连，responses 入站软偏好）"`
 	ChatViaResponses  bool    `json:"chat_via_responses" d:"false" dc:"上游仅有 Responses 协议（responses-only），chat 入站经桥接发送 /v1/responses"`
+	// 规格能力（chn_abilities.capabilities）：调度按请求规格硬过滤，空 = 不限制
+	Resolutions            []string `json:"resolutions" dc:"支持的分辨率档位（厂商原生词汇如 480P/768P/1080P/2K），空=不限"`
+	MaxReferenceVideoSecs  int      `json:"max_reference_video_seconds" d:"0" v:"between:0,3600" dc:"参考视频最大时长（秒），0=不限"`
 	// 模型级健康状态（从 Redis 实时读取）
 	HealthScore  *float64 `json:"health_score" dc:"健康分 0-100，null=无数据"`
 	SuccEWMA     *float64 `json:"succ_ewma" dc:"成功率 EWMA 0-1"`

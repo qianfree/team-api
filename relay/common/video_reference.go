@@ -45,6 +45,10 @@ type VideoReference struct {
 	Role   string `json:"role"`
 	URL    string `json:"url,omitempty"`
 	FileID string `json:"file_id,omitempty"`
+	// DurationSeconds 参考素材时长（秒，可选声明，仅 reference_video 角色有意义）。
+	// 网关不探测视频元数据，时长由客户端声明（租户控制台上传时自动读取）；
+	// 用于渠道能力路由（渠道可配置最大参考视频时长）。<=0 = 未声明，不参与路由过滤。
+	DurationSeconds float64 `json:"duration,omitempty"`
 }
 
 // ReferenceKind role 对应的媒体类别；未知 role 返回空串。

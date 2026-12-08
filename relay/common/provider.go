@@ -9,6 +9,11 @@ import (
 // ErrChannelUnavailable 没有可用渠道
 var ErrChannelUnavailable = errors.New("no available channel")
 
+// ErrChannelSpecUnsupported 所有候选渠道均不支持该请求规格（分辨率 / 参考视频时长
+// 超出各渠道的能力配置，被调度能力过滤全部排除）。确定性拒绝而非泛化不可用：
+// 客户端调整参数即可解决，区别于渠道故障类不可用。
+var ErrChannelSpecUnsupported = errors.New("no channel supports the requested spec")
+
 // ErrModelNotFound 模型不存在
 var ErrModelNotFound = errors.New("model not found")
 

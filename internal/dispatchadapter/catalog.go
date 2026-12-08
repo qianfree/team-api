@@ -70,6 +70,7 @@ type catalogRow struct {
 	CreatedAtMs       int64   `json:"created_at_ms"`
 	SupportsResponses bool    `json:"supports_responses"`
 	ChatViaResponses  bool    `json:"chat_via_responses"`
+	Capabilities      string  `json:"capabilities"`
 }
 
 // catalogData 一次完整加载的目录数据。
@@ -457,6 +458,7 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			rtCache[rk] = rt
 		}
 
+		caps := ParseAbilityCaps(row.Capabilities)
 		ch := dispatch.Channel{
 			ID:                row.ChannelID,
 			Name:              row.ChannelName,
@@ -474,6 +476,8 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			StrictCapacity:    row.StrictCapacity,
 			SupportsResponses: row.SupportsResponses,
 			ChatViaResponses:  row.ChatViaResponses,
+			ResolutionCaps:    caps.Resolutions,
+			MaxRefVideoSecs:   caps.MaxRefVideoSecs,
 		}
 		idx.byModel[row.ModelName] = append(idx.byModel[row.ModelName], ch)
 		idx.channelModels[row.ChannelID] = append(idx.channelModels[row.ChannelID], row.ModelName)
@@ -581,7 +585,7 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 			"COALESCE(NULLIF(c.settings::jsonb ->> 'plugin_key', ''), '') as plugin_key, " +
 			"c.weight, c.max_concurrency, c.settings, " +
 			"c.tier, c.strict_capacity, a.cost_ratio, " +
-			"a.supports_responses, a.chat_via_responses, " +
+			"a.supports_responses, a.chat_via_responses, a.capabilities, " +
 			"(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint as created_at_ms").
 		Scan(&rows)
 	if err != nil {

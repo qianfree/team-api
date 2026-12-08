@@ -355,6 +355,39 @@ func TestBuildVideosTaskBody_Watermark(t *testing.T) {
 	}
 }
 
+// TestBuildVideosTaskBody_ReferenceDuration 客户端声明的参考素材时长随任务体透传
+//（调度能力过滤读 references[].duration，适配器不消费）；未声明不写键。
+func TestBuildVideosTaskBody_ReferenceDuration(t *testing.T) {
+	body, _ := BuildVideosTaskBody(&videosCreateRequest{
+		Model:  "MiniMax-H3",
+		Prompt: "p",
+		References: []common.VideoReference{
+			{Role: common.RefRoleReferenceVideo, URL: "https://example.com/v.mp4", DurationSeconds: 20},
+			{Role: common.RefRoleReferenceImage, URL: "https://example.com/i.png"},
+		},
+	})
+	var parsed map[string]any
+	json.Unmarshal(body, &parsed)
+	refs, ok := parsed["references"].([]any)
+	if !ok || len(refs) != 2 {
+		t.Fatalf("expected 2 references: %s", body)
+	}
+	first, _ := refs[0].(map[string]any)
+	if first["duration"] != float64(20) {
+		t.Fatalf("expected references[0].duration 20, got %v", first["duration"])
+	}
+	second, _ := refs[1].(map[string]any)
+	if _, has := second["duration"]; has {
+		t.Fatalf("未声明时长的参考不应写 duration 键: %s", body)
+	}
+
+	// 声明 + 提取闭环：ExtractVideoRequestSpec 能从产物读回规格
+	spec := common.ExtractVideoRequestSpec(body)
+	if spec.MaxRefVideoSecs != 20 {
+		t.Fatalf("expected spec.MaxRefVideoSecs 20, got %v", spec.MaxRefVideoSecs)
+	}
+}
+
 // TestNewVideosRequestEcho_ExtendedFields 回显需带上扩展字段（submit/retrieve 回填与排障用）
 func TestNewVideosRequestEcho_ExtendedFields(t *testing.T) {
 	echo := NewVideosRequestEcho(&videosCreateRequest{

@@ -50,6 +50,44 @@ func TestCatalog_SnapshotBuildAndScopeFilter(t *testing.T) {
 	assert.Empty(t, c.Snapshot(context.Background(), 0, "unknown", nil))
 }
 
+func TestCatalog_AbilityCapsIntoSnapshot(t *testing.T) {
+	rows := []catalogRow{
+		{ChannelID: 1, ChannelName: "A", ModelName: "minimax-h3", Weight: 10, Tier: "primary",
+			Capabilities: `{"resolutions":["480P","768P"],"max_reference_video_seconds":15}`},
+		{ChannelID: 2, ChannelName: "B", ModelName: "minimax-h3", Weight: 10, Tier: "primary"},
+		{ChannelID: 3, ChannelName: "C", ModelName: "minimax-h3", Weight: 10, Tier: "primary",
+			Capabilities: `{bad json`},
+	}
+	c := testCatalog(rows, nil, nil)
+
+	got := c.Snapshot(context.Background(), 0, "minimax-h3", nil)
+	require.Len(t, got, 3)
+
+	// JSONB 能力配置解析进快照
+	assert.Equal(t, []string{"480P", "768P"}, got[0].ResolutionCaps)
+	assert.Equal(t, 15.0, got[0].MaxRefVideoSecs)
+	// 未配置 = 不限制
+	assert.Empty(t, got[1].ResolutionCaps)
+	assert.Equal(t, 0.0, got[1].MaxRefVideoSecs)
+	// 非法 JSON 容错为未配置
+	assert.Empty(t, got[2].ResolutionCaps)
+	assert.Equal(t, 0.0, got[2].MaxRefVideoSecs)
+}
+
+func TestParseAbilityCaps(t *testing.T) {
+	assert.True(t, ParseAbilityCaps("").Empty())
+	assert.True(t, ParseAbilityCaps("null").Empty())
+	assert.True(t, ParseAbilityCaps(`{}`).Empty())
+
+	caps := ParseAbilityCaps(`{"resolutions":["2K"],"max_reference_video_seconds":30}`)
+	assert.Equal(t, []string{"2K"}, caps.Resolutions)
+	assert.Equal(t, 30.0, caps.MaxRefVideoSecs)
+	assert.False(t, caps.Empty())
+
+	// 非法 JSON 容错
+	assert.True(t, ParseAbilityCaps(`{"resolutions":[`).Empty())
+}
+
 func TestCatalog_ForwardMeta(t *testing.T) {
 	rows := []catalogRow{
 		{ChannelID: 2, ChannelName: "B", ChannelType: 3, BaseURL: "https://up.example.com",

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
+import { Tag, Button, Popconfirm, Popover, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
+import AbilityCapsEditor from '@/components/AbilityCapsEditor.vue'
 import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
@@ -242,6 +243,29 @@ const abilityColumns: TableColumnData[] = [
       })
     },
   },
+  // 规格能力（分辨率档位 / 参考视频最大时长）：调度按请求规格硬过滤候选渠道，
+  // 同模型多渠道能力矩阵不同时配置（如仅部分渠道支持 1080P）。空 = 不限制
+  {
+    title: '规格能力', dataIndex: 'resolutions', width: 200,
+    render({ record }) {
+      const resolutions: string[] = Array.isArray(record.resolutions) ? record.resolutions : []
+      const maxSecs = record.max_reference_video_seconds || 0
+      const summary = resolutions.length === 0 && maxSecs <= 0
+        ? [h('span', { style: 'color: var(--color-text-4); font-size: 12px' }, '不限 · 点击配置')]
+        : [
+            ...resolutions.map(r => h(Tag, { size: 'small', color: 'arcoblue' }, () => r)),
+            maxSecs > 0 ? h(Tag, { size: 'small', color: 'green' }, () => `参考≤${maxSecs}s`) : null,
+          ]
+      return h(Popover, { trigger: 'click', position: 'top' }, {
+        content: () => h(AbilityCapsEditor, {
+          resolutions,
+          maxReferenceVideoSeconds: maxSecs,
+          onChange: (v: { resolutions: string[]; maxReferenceVideoSeconds: number }) => handleCapsChange(record, v),
+        }),
+        default: () => h('div', { style: 'cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px' }, summary),
+      })
+    },
+  },
   {
     title: 'Responses 协议', dataIndex: 'supports_responses', width: 110,
     render({ record }) {
@@ -389,7 +413,7 @@ async function submitAbilities(list: any[]): Promise<boolean> {
   }
 }
 
-// abilityPayload 组装能力批量提交体（cost_ratio / 协议开关必须随行提交，否则会被重置为默认值）
+// abilityPayload 组装能力批量提交体（cost_ratio / 协议开关 / 规格能力必须随行提交，否则会被重置为默认值）
 function abilityPayload(list: any[]) {
   return {
     channel_id: Number(channelId),
@@ -400,6 +424,8 @@ function abilityPayload(list: any[]) {
       cost_ratio: a.cost_ratio ?? 1,
       supports_responses: !!a.supports_responses,
       chat_via_responses: !!a.chat_via_responses,
+      resolutions: Array.isArray(a.resolutions) ? a.resolutions : [],
+      max_reference_video_seconds: a.max_reference_video_seconds ?? 0,
     })),
   }
 }
@@ -469,6 +495,14 @@ function handleCostRatioChange(record: any, value: number) {
 
 function handleUpstreamModelChange(record: any, value: string) {
   record.upstream_model = value
+}
+
+// 规格能力（分辨率档位 / 参考视频最大时长）内联编辑：编辑器回抛归一值，
+// 写回行数据后走统一的防抖整表提交
+function handleCapsChange(record: any, v: { resolutions: string[]; maxReferenceVideoSeconds: number }) {
+  record.resolutions = v.resolutions
+  record.max_reference_video_seconds = v.maxReferenceVideoSeconds || 0
+  scheduleAbilitySave('规格能力已更新')
 }
 
 // 协议能力开关（supports_responses / chat_via_responses）：即时整表提交
@@ -850,7 +884,7 @@ async function handleAddAbility(done: (closed: boolean) => void) {
   // 多条能力共用同一个上游模型是合法的：唯一键是「渠道 × 平台模型名」。
   const additions = rows
     .filter(r => r.status !== 'exists')
-    .map(r => ({ model_name: r.platform, upstream_model: r.upstream || r.platform, enabled: true, cost_ratio: 1 }))
+    .map(r => ({ model_name: r.platform, upstream_model: r.upstream || r.platform, enabled: true, cost_ratio: 1, resolutions: [], max_reference_video_seconds: 0 }))
   if (!additions.length) { Message.warning('这些模型都已在本渠道配置中'); return false }
 
   // 合并前提是本地基线是最新值：先落库防抖中的内联修改

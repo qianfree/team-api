@@ -32,6 +32,10 @@ export interface Attachment {
 	/** 经 /v1/files 上传成功后的 file_id（file-xxx）；未上传或失败时为空。
 	 *  缓存在附件上，同一附件多次提交不重复上传 */
 	fileId?: string
+	/** 视频时长（秒，addOne 后异步探测回填）。用于 references[].duration 声明：
+	 *  网关按渠道配置的「参考视频最大时长」做能力路由，声明了才能精准选渠道。
+	 *  探测失败/未完成时为空，请求不带 duration（网关该维度不过滤） */
+	durationSec?: number
 }
 
 /** 单个附件上限：图片 5MB（超限先压缩），音视频 4MB（不压缩，超限直接拒绝） */
@@ -69,6 +73,28 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 		reader.onload = () => resolve(String(reader.result || ''))
 		reader.onerror = () => reject(new Error('读取文件失败'))
 		reader.readAsDataURL(blob)
+	})
+}
+
+/** probeVideoDuration 用 <video> 元数据读视频时长（秒）。失败/超时返回 null——
+ * 时长只用于 references[].duration 声明（渠道能力路由），探测失败不影响发送 */
+function probeVideoDuration(url: string): Promise<number | null> {
+	return new Promise(resolve => {
+		const el = document.createElement('video')
+		el.preload = 'metadata'
+		const done = (v: number | null) => {
+			clearTimeout(timer)
+			el.removeAttribute('src')
+			el.load() // 中止加载，释放资源
+			resolve(v)
+		}
+		const timer = setTimeout(() => done(null), 4000)
+		el.onloadedmetadata = () => {
+			const d = el.duration
+			done(Number.isFinite(d) && d > 0 ? d : null)
+		}
+		el.onerror = () => done(null)
+		el.src = url
 	})
 }
 
@@ -180,7 +206,7 @@ export function useAttachments(options: UseAttachmentsOptions) {
 		}
 
 		counters[kind] += 1
-		list.value.push({
+		const att: Attachment = {
 			id: nextId++,
 			kind,
 			name: `${KIND_LABEL[kind]}${counters[kind]}`,
@@ -190,7 +216,15 @@ export function useAttachments(options: UseAttachmentsOptions) {
 			mimeType,
 			bytes,
 			blob: source,
-		})
+		}
+		list.value.push(att)
+
+		// 视频时长异步探测回填：不阻塞附件添加，探测失败静默（请求不带 duration）
+		if (kind === 'video') {
+			probeVideoDuration(att.previewUrl).then(d => {
+				if (d && list.value.some(a => a.id === att.id)) att.durationSec = d
+			})
+		}
 	}
 
 	function remove(id: number) {
