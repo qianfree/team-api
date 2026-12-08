@@ -25,30 +25,35 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 		return nil, err
 	}
 
-	m := dao.TskModelTasks.Ctx(ctx).OrderDesc("id")
+	// LEFT JOIN tnt_tenants 回填租户名称（列表「租户」列展示，同用量日志列表模式）；
+	// 条件字段带表前缀避免与 tnt_tenants 同名列歧义
+	m := dao.TskModelTasks.Ctx(ctx).
+		LeftJoin("tnt_tenants tn", "tn.id = tsk_model_tasks.tenant_id").
+		Fields("tsk_model_tasks.*, COALESCE(tn.name, '') AS tenant_name").
+		OrderDesc("tsk_model_tasks.id")
 	if req.Status != "" {
-		m = m.Where("status", req.Status)
+		m = m.Where("tsk_model_tasks.status", req.Status)
 	}
 	if req.Platform != "" {
-		m = m.Where("platform", req.Platform)
+		m = m.Where("tsk_model_tasks.platform", req.Platform)
 	}
 	if req.PublicTaskID != "" {
-		m = m.Where("public_task_id", req.PublicTaskID)
+		m = m.Where("tsk_model_tasks.public_task_id", req.PublicTaskID)
 	}
 	if req.ModelName != "" {
-		m = m.Where("model_name", req.ModelName)
+		m = m.Where("tsk_model_tasks.model_name", req.ModelName)
 	}
 	if req.TenantID > 0 {
-		m = m.Where("tenant_id", req.TenantID)
+		m = m.Where("tsk_model_tasks.tenant_id", req.TenantID)
 	}
 	if req.UserID > 0 {
-		m = m.Where("user_id", req.UserID)
+		m = m.Where("tsk_model_tasks.user_id", req.UserID)
 	}
 	if req.StartDate != "" {
-		m = m.Where("created_at >= ?", common.StartOfRange(req.StartDate))
+		m = m.Where("tsk_model_tasks.created_at >= ?", common.StartOfRange(req.StartDate))
 	}
 	if req.EndDate != "" {
-		m = m.Where("created_at <= ?", common.EndOfRange(req.EndDate))
+		m = m.Where("tsk_model_tasks.created_at <= ?", common.EndOfRange(req.EndDate))
 	}
 
 	var tasks []struct {
@@ -65,6 +70,7 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 		BillingSettled  bool        `json:"billing_settled"`
 		ResultUrl       string      `json:"result_url"`
 		TenantId        int64       `json:"tenant_id"`
+		TenantName      string      `json:"tenant_name"`
 		UserId          int64       `json:"user_id"`
 		SubmitTime      *gtime.Time `json:"submit_time"`
 		FinishTime      *gtime.Time `json:"finish_time"`
@@ -95,6 +101,7 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 			BillingSettled:  t.BillingSettled,
 			ResultURL:       t.ResultUrl,
 			TenantID:        t.TenantId,
+			TenantName:      t.TenantName,
 			UserID:          t.UserId,
 			CreatedAt:       t.CreatedAt.Format("Y-m-d H:i:s"),
 		}
