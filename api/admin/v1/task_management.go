@@ -35,6 +35,7 @@ type ModelTaskItem struct {
 	ResultURL       string  `json:"result_url,omitempty"`
 	ResultThumbURL  string  `json:"result_thumb_url,omitempty"` // 结果图预览缩略图 URL（仅任务详情、re-host 图片任务返回）
 	TenantID        int64   `json:"tenant_id"`
+	TenantName      string  `json:"tenant_name"` // 租户名称（列表 JOIN tnt_tenants 回填，名称为空时前端回退显示 ID）
 	UserID          int64   `json:"user_id"`
 	SubmitTime      string  `json:"submit_time,omitempty"`
 	// StartTime 上游开始执行任务的时间（仅任务详情返回；详情时间线用它区分「排队耗时」与「执行耗时」）

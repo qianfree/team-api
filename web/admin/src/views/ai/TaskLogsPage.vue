@@ -10,6 +10,8 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
 import { formatBilling } from '@/composables/useCurrency'
 
@@ -79,9 +81,18 @@ const platformLabel: Record<string, string> = {
   minimax: 'MiniMax',
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '任务ID', dataIndex: 'public_task_id', width: 160, ellipsis: true, tooltip: true },
+  {
+    title: '租户',
+    dataIndex: 'tenant_name',
+    width: 120,
+    ellipsis: true,
+    render({ record }) {
+      return record.tenant_name || record.tenant_id || '-'
+    },
+  },
   {
     title: '平台',
     dataIndex: 'platform',
@@ -157,6 +168,26 @@ const columns: TableColumnData[] = [
     },
   },
 ]
+
+// 表格设置（列显隐/顺序/宽度/密度）：与用量日志页同一模式，操作列锁定
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_task_logs', baseColumns, {
+  lockedKeys: ['actions'],
+})
 
 async function fetchData() {
   loading.value = true
@@ -485,13 +516,36 @@ onMounted(() => {
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <span class="text-xs text-[var(--color-text-3)]">任务明细</span>
+        <div class="flex items-center gap-0.5">
+          <TableColumnSetting
+            button-type="text"
+            button-size="small"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1400 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
+        @column-resize="setColumnWidth"
         row-key="id"
         card-title-key="public_task_id"
         card-subtitle-key="model_name"

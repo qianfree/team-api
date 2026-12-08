@@ -11,6 +11,8 @@ import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
 import { useDateRange } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
@@ -532,7 +534,7 @@ function tooltipRow(label: string, value: string, valueClass = 'dark-tooltip-val
 	])
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
 	{
 		title: '时间', dataIndex: 'created_at', width: 160,
 		render({ record }) {
@@ -704,6 +706,27 @@ const columns: TableColumnData[] = [
 		},
 	},
 ]
+
+// 表格设置（列显隐/顺序/宽度/密度）：与模型列表页同一模式，操作列锁定
+const {
+	columns,
+	scrollX,
+	tableSize,
+	columnResizable,
+	columnSettings,
+	isCustomized,
+	setTableSize,
+	setColumnResizable,
+	setColumnVisible,
+	setAllVisible,
+	reorderColumns,
+	setColumnWidth,
+	setColumnFixed,
+	resetColumns,
+} = useTableColumns('admin_usage_logs', baseColumns, {
+	lockedKeys: ['actions'],
+	defaultSize: 'small',
+})
 
 async function fetchData() {
 	loading.value = true
@@ -1369,15 +1392,32 @@ const { exporting, exportFile } = useExport({
 						<template #icon><IconExport /></template>
 						导出对账单
 					</a-button>
+					<TableColumnSetting
+						button-type="text"
+						button-size="small"
+						:items="columnSettings"
+						:size="tableSize"
+						:resizable="columnResizable"
+						:customized="isCustomized"
+						@update:size="setTableSize"
+						@update:resizable="setColumnResizable"
+						@toggle-visible="setColumnVisible"
+						@toggle-all="setAllVisible"
+						@toggle-fixed="setColumnFixed"
+						@reorder="reorderColumns"
+						@reset="resetColumns"
+					/>
 				</div>
 			</div>
 			<ResponsiveTable
 				:columns="columns"
 				:data="data"
 				:loading="loading"
-				:scroll="{ x: 1400 }"
+				:scroll="{ x: scrollX }"
 				:stripe="true"
-				size="small"
+				:size="tableSize"
+				:column-resizable="columnResizable"
+				@column-resize="setColumnWidth"
 				row-key="id"
 				card-title-key="model_name"
 				card-subtitle-key="tenant_name"
