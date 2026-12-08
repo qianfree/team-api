@@ -265,7 +265,7 @@ onMounted(() => {
 		</PageHeader>
 
 		<a-card :bordered="false" class="mb-4">
-			<a-space wrap>
+			<div class="filter-bar">
 				<a-select v-model="filterMode" placeholder="过滤模式" allow-clear style="width: 130px">
 					<a-option value="log">仅记录</a-option>
 					<a-option value="replace">替换</a-option>
@@ -290,9 +290,11 @@ onMounted(() => {
 				/>
 					<ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
 				<a-input v-model="filterKeyword" placeholder="搜索敏感词/路径" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
-				<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
-				<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
-			</a-space>
+				<div class="filter-actions">
+					<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
+					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
+				</div>
+			</div>
 		</a-card>
 
 		<a-card :bordered="false">

@@ -11,6 +11,7 @@ import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import ModelPricingModal from '@/components/ModelPricingModal.vue'
 import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
@@ -392,7 +393,7 @@ function resetFilters() {
   handleFilter()
 }
 
-// 已生效的筛选条件胶囊（桌面端收起时只显示隐藏在展开区的项，移动端显示全部非关键词项）
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
 const filterChips = computed<FilterChip[]>(() => {
   const chips: FilterChip[] = []
   if (filterCategory.value) {
@@ -401,7 +402,6 @@ const filterChips = computed<FilterChip[]>(() => {
       key: 'category',
       label: '分类',
       value: opt?.label || filterCategory.value,
-      inMainRow: true,
       onRemove: () => { filterCategory.value = null; handleFilter() },
     })
   }
@@ -411,7 +411,6 @@ const filterChips = computed<FilterChip[]>(() => {
       key: 'vendor',
       label: '厂商',
       value: opt?.label || filterVendor.value,
-      inMainRow: true,
       onRemove: () => { filterVendor.value = null; handleFilter() },
     })
   }
@@ -421,7 +420,6 @@ const filterChips = computed<FilterChip[]>(() => {
       key: 'status',
       label: '状态',
       value: opt?.label || filterStatus.value,
-      inMainRow: true,
       onRemove: () => { filterStatus.value = null; handleFilter() },
     })
   }
@@ -827,8 +825,8 @@ function resetImport() {
     <!-- Filters -->
     <ACard :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
       <FilterBar
+        layout="grid"
         storage-key="admin-models"
-        :more-min-width="200"
         :chips="filterChips"
         :has-active-filters="Boolean(filterSearch.trim())"
         :loading="loading"
@@ -837,99 +835,107 @@ function resetImport() {
         @search="handleFilter"
         @reset="resetFilters"
       >
-        <!-- 关键词（移动端留在顶部条） -->
-        <template #main="{ apply }">
-          <AInput
-            v-model="filterSearch"
-            placeholder="搜索模型标识 / 显示名"
-            allow-clear
-            class="models-search-input"
-            @keydown.enter="apply"
-            @clear="apply"
-          >
-            <template #prefix>
-              <IconSearch class="text-[var(--color-text-3)]" />
-            </template>
-          </AInput>
-        </template>
-
-        <!-- 桌面端主行高频筛选：分类 / 厂商 / 状态（等分铺满整行，无右侧空白） -->
+        <!-- 统一栅格：搜索/分类/厂商/状态为高频（primary），定价与广场展示位跟随其后补满收起行 -->
         <template #default="{ apply }">
-          <ASelect
-            v-model="filterCategory"
-            :options="categoryOptions"
-            placeholder="分类"
-            allow-clear
-            class="models-filter-select"
-            @change="apply"
-          >
-            <template v-if="filterCategory" #prefix>
-              <span class="fb-prefix">分类</span>
-            </template>
-          </ASelect>
-          <ASelect
-            v-model="filterVendor"
-            :options="vendorFilterOptions"
-            placeholder="厂商"
-            allow-clear
-            allow-search
-            :filter-option="filterVendorOption"
-            class="models-filter-select models-filter-select--vendor"
-            @change="apply"
-          >
-            <template v-if="filterVendor" #prefix>
-              <span class="fb-prefix">厂商</span>
-            </template>
-          </ASelect>
-          <ASelect
-            v-model="filterStatus"
-            :options="statusOptions"
-            placeholder="状态"
-            allow-clear
-            class="models-filter-select"
-            @change="apply"
-          >
-            <template v-if="filterStatus" #prefix>
-              <span class="fb-prefix">状态</span>
-            </template>
-          </ASelect>
-        </template>
+          <FilterItem primary name="search">
+            <AInput
+              v-model="filterSearch"
+              placeholder="搜索模型标识 / 显示名"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <IconSearch class="text-[var(--color-text-3)]" />
+              </template>
+            </AInput>
+          </FilterItem>
 
-        <!-- 展开区：定价 / 广场展示位 -->
-        <template #more="{ apply }">
-          <ASelect
-            v-model="filterPricingStatus"
-            :options="pricingStatusOptions"
-            placeholder="定价状态"
-            allow-clear
-            @change="apply"
-          >
-            <template v-if="filterPricingStatus" #prefix>
-              <span class="fb-prefix">定价</span>
-            </template>
-          </ASelect>
-          <ASelect
-            v-model="filterRecommended"
-            :options="recommendedOptions"
-            placeholder="广场推荐位"
-            allow-clear
-            @change="apply"
-          >
-            <template v-if="filterRecommended" #prefix>
-              <span class="fb-prefix">推荐位</span>
-            </template>
-          </ASelect>
-          <ASelect
-            v-model="filterIsNew"
-            :options="isNewOptions"
-            placeholder="广场上新位"
-            allow-clear
-            @change="apply"
-          >
-            <template v-if="filterIsNew" #prefix>
-              <span class="fb-prefix">上新位</span>
-            </template>
-          </ASelect>
+          <FilterItem primary name="category">
+            <ASelect
+              v-model="filterCategory"
+              :options="categoryOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterCategory }">分类</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="vendor">
+            <ASelect
+              v-model="filterVendor"
+              :options="vendorFilterOptions"
+              placeholder="全部"
+              allow-clear
+              allow-search
+              :filter-option="filterVendorOption"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterVendor }">厂商</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="status">
+            <ASelect
+              v-model="filterStatus"
+              :options="statusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="pricing">
+            <ASelect
+              v-model="filterPricingStatus"
+              :options="pricingStatusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPricingStatus }">定价</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="recommended">
+            <ASelect
+              v-model="filterRecommended"
+              :options="recommendedOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRecommended }">推荐位</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="is_new">
+            <ASelect
+              v-model="filterIsNew"
+              :options="isNewOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterIsNew }">上新位</span>
+              </template>
+            </ASelect>
+          </FilterItem>
         </template>
       </FilterBar>
     </ACard>
@@ -1250,23 +1256,8 @@ function resetImport() {
 </template>
 
 <style scoped>
-/* 顶部主行：按比例弹性撑满整行，无右侧空白且 1280px 下绝不截断 */
-@media (min-width: 768px) {
-  :deep(.models-search-input) {
-    width: auto !important;
-    flex: 1.6 1 0;
-    min-width: 190px;
-  }
-  :deep(.models-filter-select) {
-    width: auto !important;
-    flex: 1 1 0;
-    min-width: 110px;
-  }
-  :deep(.models-filter-select--vendor) {
-    flex: 1.15 1 0;
-    min-width: 124px;
-  }
-}
+/* 筛选区已由 FilterBar layout="grid" 统一栅格接管（列宽随容器自适应），
+   不再需要旧的弹性搜索框/下拉宽度样式 */
 .table-footer {
   display: flex;
   align-items: center;
