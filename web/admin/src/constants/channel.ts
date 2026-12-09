@@ -66,6 +66,32 @@ export const baseURLTypeOptions: { label: string; value: string }[] = [
   { label: '带版本前缀', value: 'versioned' },
 ]
 
+// 渠道级上游协议（chn_channels.settings.upstream_protocol，仅 OpenAI(1)/Codex(35) 类型可配置）：
+// dual=上游同时支持 chat 与 /v1/responses，两种入站均直连透传（OpenAI 类型默认）；
+// chat=上游无 /v1/responses，responses 入站由系统转成 chat 发送；
+// responses=responses-only 中转（如 Codex 类），chat 入站由系统桥接成 responses 发送。
+// Codex 类型结构性锁定 responses，表单中禁用选择。
+// 标签保持短词（内联在供应商类型后面的紧凑下拉），语义说明由 upstreamProtocolHelp 提供。
+export const upstreamProtocolOptions: { label: string; value: string }[] = [
+  { label: '双协议', value: 'dual' },
+  { label: '仅 Chat', value: 'chat' },
+  { label: '仅 Responses', value: 'responses' },
+]
+
+// 可配置上游协议的渠道类型（OpenAI 自定义渠道 + Codex；Codex 锁定 responses 由调用方处理）
+export const protocolConfigurableTypes: number[] = [1, 35]
+
+// 类型 → 协议下拉的默认值（OpenAI 默认双协议；Codex 锁定 responses）
+export function defaultUpstreamProtocol(type: number): string {
+  return type === 35 ? 'responses' : 'dual'
+}
+
+// 协议下拉的悬浮说明（表单内联展示不放长文案，Tooltip 承载语义）
+export function upstreamProtocolHelp(type: number): string {
+  if (type === 35) return 'Codex 渠道仅有 Responses 协议，已锁定'
+  return '上游协议：双协议=chat 与 /v1/responses 均直连透传；仅 Chat=上游无 /v1/responses（responses 入站自动转 chat）；仅 Responses=responses-only 中转（chat 入站自动桥接）。修改后对渠道全部模型生效'
+}
+
 // Arco Select 的 allow-search 自定义过滤：小写包含匹配
 export function filterProviderOption(inputValue: string, option: { label: string; value: number }) {
   const input = inputValue.toLowerCase()

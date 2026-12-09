@@ -2,6 +2,7 @@ package dispatchadapter
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"slices"
 	"sync/atomic"
@@ -11,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/helper"
 	"github.com/qianfree/team-api/relaykit/dispatch"
 )
@@ -48,29 +50,46 @@ type ChannelMeta struct {
 	MaxConcurrency    int
 	StrictCapacity    bool
 	Tier              string
-	SupportsResponses bool // 模型在该渠道支持 /v1/responses（responses 入站直连 + 调度软偏好）
-	ChatViaResponses  bool // responses-only 上游：chat 入站经桥接发送 /v1/responses
+	SupportsResponses bool // 渠道支持 /v1/responses（responses 入站直连 + 调度软偏好）——由渠道级 upstream_protocol 派生
+	ChatViaResponses  bool // responses-only 上游：chat 入站经桥接发送 /v1/responses——由渠道级 upstream_protocol 派生
 }
 
 // catalogRow 目录加载的原始行（渠道×模型）。
 type catalogRow struct {
-	ChannelID         int64   `json:"channel_id"`
-	ChannelName       string  `json:"channel_name"`
-	ChannelType       int     `json:"channel_type"`
-	BaseURL           string  `json:"base_url"`
-	ModelName         string  `json:"model_name"`
-	UpstreamModel     string  `json:"upstream_model"`
-	PluginKey         string  `json:"plugin_key"`
-	Weight            int     `json:"weight"`
-	MaxConcurrency    int     `json:"max_concurrency"`
-	Settings          string  `json:"settings"`
-	Tier              string  `json:"tier"`
-	StrictCapacity    bool    `json:"strict_capacity"`
-	CostRatio         float64 `json:"cost_ratio"`
-	CreatedAtMs       int64   `json:"created_at_ms"`
-	SupportsResponses bool    `json:"supports_responses"`
-	ChatViaResponses  bool    `json:"chat_via_responses"`
-	Capabilities      string  `json:"capabilities"`
+	ChannelID      int64   `json:"channel_id"`
+	ChannelName    string  `json:"channel_name"`
+	ChannelType    int     `json:"channel_type"`
+	BaseURL        string  `json:"base_url"`
+	ModelName      string  `json:"model_name"`
+	UpstreamModel  string  `json:"upstream_model"`
+	PluginKey      string  `json:"plugin_key"`
+	Weight         int     `json:"weight"`
+	MaxConcurrency int     `json:"max_concurrency"`
+	Settings       string  `json:"settings"`
+	Tier           string  `json:"tier"`
+	StrictCapacity bool    `json:"strict_capacity"`
+	CostRatio      float64 `json:"cost_ratio"`
+	CreatedAtMs    int64   `json:"created_at_ms"`
+	Capabilities   string  `json:"capabilities"`
+}
+
+// protocolFlagsOf 渠道级 upstream_protocol（settings JSONB）→ SupportsResponses /
+// ChatViaResponses 两布尔，取代迁移 000015 的 chn_abilities 渠道×模型级两列。
+// Codex 类型结构性 responses-only（adaptor 仅接受 Responses 模式），且 OAuth 建渠道
+// 路径不写 settings，故按类型锁定 (true,true)，不依赖 settings 值。
+// 用本地极小结构解析单键而非 relay.ParseChannelSettings：后者位于 internal/logic/relay，
+// 此处 import 会成环。
+func protocolFlagsOf(channelType int, settingsJSON string) (supportsResponses, chatViaResponses bool) {
+	if constant.ProviderType(channelType) == constant.ProviderCodex {
+		return true, true
+	}
+	var s struct {
+		UpstreamProtocol string `json:"upstream_protocol"`
+	}
+	if settingsJSON != "" {
+		_ = json.Unmarshal([]byte(settingsJSON), &s)
+	}
+	return constant.ProtocolFlags(s.UpstreamProtocol)
 }
 
 // catalogData 一次完整加载的目录数据。
@@ -459,6 +478,7 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 		}
 
 		caps := ParseAbilityCaps(row.Capabilities)
+		supportsResp, viaResp := protocolFlagsOf(row.ChannelType, row.Settings)
 		ch := dispatch.Channel{
 			ID:                row.ChannelID,
 			Name:              row.ChannelName,
@@ -474,8 +494,8 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			RampElapsedMs:     rampElapsed(now, rt.RecoveredMs, row.CreatedAtMs, rampWindowMs),
 			KeyIDs:            data.keysByChannel[row.ChannelID],
 			StrictCapacity:    row.StrictCapacity,
-			SupportsResponses: row.SupportsResponses,
-			ChatViaResponses:  row.ChatViaResponses,
+			SupportsResponses: supportsResp,
+			ChatViaResponses:  viaResp,
 			ResolutionCaps:    caps.Resolutions,
 			MaxRefVideoSecs:   caps.MaxRefVideoSecs,
 		}
@@ -507,8 +527,8 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			MaxConcurrency:    row.MaxConcurrency,
 			StrictCapacity:    row.StrictCapacity,
 			Tier:              row.Tier,
-			SupportsResponses: row.SupportsResponses,
-			ChatViaResponses:  row.ChatViaResponses,
+			SupportsResponses: supportsResp,
+			ChatViaResponses:  viaResp,
 		}
 		if row.StrictCapacity {
 			idx.strict[row.ChannelID] = row.MaxConcurrency
@@ -585,7 +605,9 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 			"COALESCE(NULLIF(c.settings::jsonb ->> 'plugin_key', ''), '') as plugin_key, " +
 			"c.weight, c.max_concurrency, c.settings, " +
 			"c.tier, c.strict_capacity, a.cost_ratio, " +
-			"a.supports_responses, a.chat_via_responses, a.capabilities, " +
+			// 协议能力两列（supports_responses / chat_via_responses，迁移 000015）已上收为
+			// 渠道级 settings.upstream_protocol（迁移 000034），由 protocolFlagsOf 派生
+			"a.capabilities, " +
 			"(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint as created_at_ms").
 		Scan(&rows)
 	if err != nil {

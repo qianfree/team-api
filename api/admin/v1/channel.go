@@ -30,7 +30,8 @@ type ChannelItem struct {
 	Type            int      `json:"type"`
 	TypeName        string   `json:"type_name"`
 	BaseURL         string   `json:"base_url"`
-	BaseURLType     string   `json:"base_url_type"` // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
+	BaseURLType     string   `json:"base_url_type"`     // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
+	UpstreamProtocol string  `json:"upstream_protocol"` // 渠道级上游协议：chat=仅Chat Completions responses=仅Responses dual=双协议（空=未配置，chat-only 行为）
 	Status          string   `json:"status"`
 	Priority        int      `json:"priority"`
 	Weight          int      `json:"weight"`
@@ -74,6 +75,7 @@ type ChannelCreateReq struct {
 	Type                    int    `json:"type" v:"required|min:1#请选择供应商类型" dc:"供应商类型"`
 	BaseURL                 string `json:"base_url" dc:"API 基础地址（留空使用供应商默认地址）"`
 	BaseURLType             string `json:"base_url_type" v:"in:,root,versioned" dc:"base_url 填写形态：留空=自动（以供应商已知版本段结尾时自动剥离）、root=域名站点根、versioned=已含版本前缀（如 /v1、/v1beta）"`
+	UpstreamProtocol        string `json:"upstream_protocol" v:"in:,chat,responses,dual" dc:"渠道级上游协议：dual=双协议（OpenAI 类型默认）、chat=仅 Chat Completions（上游无 /v1/responses）、responses=仅 Responses（responses-only 中转）；仅 OpenAI(1)/Codex(35) 类型可配置，Codex 锁定 responses"`
 	ApiKey                  string `json:"api_key" v:"required#请输入 API Key" dc:"API Key"`
 	Priority                int    `json:"priority" d:"0" dc:"优先级"`
 	Weight                  int    `json:"weight" d:"100" v:"between:0,100" dc:"权重"`
@@ -100,6 +102,7 @@ type ChannelUpdateReq struct {
 	Type                    *int    `json:"type" v:"min:1#请选择供应商类型" dc:"供应商类型（留空不修改）"`
 	BaseURL                 string  `json:"base_url" dc:"API 基础地址（留空不更新；切换类型且旧地址为该类型默认值时自动跟随新类型默认地址）"`
 	BaseURLType             *string `json:"base_url_type" v:"in:,root,versioned" dc:"base_url 填写形态：留空不更新，传空串=恢复自动；root=域名站点根、versioned=已含版本前缀（如 /v1、/v1beta）"`
+	UpstreamProtocol        *string `json:"upstream_protocol" v:"in:,chat,responses,dual" dc:"渠道级上游协议（留空不更新）：dual=双协议、chat=仅 Chat Completions、responses=仅 Responses；仅 OpenAI(1)/Codex(35) 类型可配置，类型切走时自动清除"`
 	ApiKey                  *string `json:"api_key" dc:"更新 API Key（留空不更新）"`
 	Priority                *int    `json:"priority" dc:"优先级（留空不更新）"`
 	Weight                  *int    `json:"weight" dc:"权重（留空不更新）"`
@@ -137,7 +140,8 @@ type ChannelDetailRes struct {
 	Type                    int      `json:"type"`
 	TypeName                string   `json:"type_name"`
 	BaseURL                 string   `json:"base_url"`
-	BaseURLType             string   `json:"base_url_type"` // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
+	BaseURLType             string   `json:"base_url_type"`     // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
+	UpstreamProtocol        string   `json:"upstream_protocol"` // 渠道级上游协议：chat=仅Chat Completions responses=仅Responses dual=双协议（空=按类型默认：OpenAI→dual 其余未配置）
 	Status                  string   `json:"status"`
 	Priority                int      `json:"priority"`
 	Weight                  int      `json:"weight"`
@@ -207,8 +211,8 @@ type AbilityItem struct {
 	UpstreamModel     string  `json:"upstream_model" dc:"上游实际模型名"`
 	Enabled           bool    `json:"enabled" d:"true" dc:"是否启用"`
 	CostRatio         float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
-	SupportsResponses bool    `json:"supports_responses" d:"false" dc:"支持 OpenAI Responses 协议（/v1/responses 原生直连，responses 入站软偏好）"`
-	ChatViaResponses  bool    `json:"chat_via_responses" d:"false" dc:"上游仅有 Responses 协议（responses-only），chat 入站经桥接发送 /v1/responses"`
+	// 协议能力（supports_responses / chat_via_responses）已上收为渠道级
+	// upstream_protocol（v0.3，迁移 000034），由调度目录按渠道派生，能力项不再携带。
 	// 规格能力（chn_abilities.capabilities）：调度按请求规格硬过滤，空 = 不限制
 	Resolutions            []string `json:"resolutions" dc:"支持的分辨率档位（厂商原生词汇如 480P/768P/1080P/2K），空=不限"`
 	MaxReferenceVideoSecs  int      `json:"max_reference_video_seconds" d:"0" v:"between:0,3600" dc:"参考视频最大时长（秒），0=不限"`

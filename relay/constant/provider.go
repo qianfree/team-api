@@ -1,5 +1,7 @@
 package constant
 
+import "github.com/gogf/gf/v2/errors/gerror"
+
 // ProviderType 定义 AI 供应商类型，与 chn_channels.type 字段对应
 type ProviderType int
 
@@ -154,4 +156,78 @@ func HasNativeClaudeEndpoint(providerType int) bool {
 		return true
 	}
 	return false
+}
+
+// 渠道级「上游协议」（chn_channels.settings.upstream_protocol），取代迁移 000015
+// 引入的 chn_abilities 渠道×模型级 supports_responses / chat_via_responses 两开关。
+// 两布尔实际编码的是同一个三态概念，收敛为渠道级枚举后由调度目录派生回两布尔
+// （ProtocolFlags），relay 管线继续读派生值、零改动。
+const (
+	// UpstreamProtocolChat 上游仅有 /v1/chat/completions：responses 入站经 Responses→chat 转换
+	UpstreamProtocolChat = "chat"
+	// UpstreamProtocolResponses 上游仅有 /v1/responses（responses-only，如 Codex 类中转）：
+	// chat 入站经 chat→Responses 桥接
+	UpstreamProtocolResponses = "responses"
+	// UpstreamProtocolDual 上游双协议（如官方 OpenAI）：chat / responses 入站均原生直连透传
+	UpstreamProtocolDual = "dual"
+)
+
+// SupportsUpstreamProtocolSetting 判断渠道类型是否允许配置 upstream_protocol。
+// 仅 OpenAI 自定义渠道（上游协议形态未知，需运营声明）与 Codex（锁定 responses）；
+// 其余类型协议由类型本身决定（各自原生格式或 chat-only），不接受该设置。
+func SupportsUpstreamProtocolSetting(providerType ProviderType) bool {
+	switch providerType {
+	case ProviderOpenAI, ProviderCodex:
+		return true
+	}
+	return false
+}
+
+// NormalizeUpstreamProtocol 校验并归一化渠道的 upstream_protocol 设置值：
+//   - Codex（35）：结构上 responses-only（adaptor 仅接受 Responses 模式），锁定 responses，
+//     显式传入其它值视为配置错误；
+//   - OpenAI（1）：空值默认 dual（官方类上游最常见形态），非空须为合法枚举；
+//   - 其余类型：仅接受空值（协议不是它们的可配置项）。
+//
+// 返回归一化后的值（可能为空串 = 不写入 settings，键缺省即「未配置」）。
+func NormalizeUpstreamProtocol(providerType ProviderType, requested string) (string, error) {
+	switch {
+	case providerType == ProviderCodex:
+		if requested != "" && requested != UpstreamProtocolResponses {
+			return "", gerror.Newf("Codex 渠道仅支持 Responses 协议，不能设置为 %q", requested)
+		}
+		return UpstreamProtocolResponses, nil
+	case providerType == ProviderOpenAI:
+		switch requested {
+		case "":
+			return UpstreamProtocolDual, nil
+		case UpstreamProtocolChat, UpstreamProtocolResponses, UpstreamProtocolDual:
+			return requested, nil
+		}
+		return "", gerror.Newf("无效的上游协议 %q（可选：chat / responses / dual）", requested)
+	default:
+		if requested != "" {
+			return "", gerror.Newf("渠道类型 %s 不支持配置上游协议", providerType.String())
+		}
+		return "", nil
+	}
+}
+
+// ProtocolFlags 渠道 upstream_protocol → 调度目录派生的两布尔
+// （dispatch.Channel / ChannelMeta.SupportsResponses 与 ChatViaResponses）：
+//   - dual → (true, false)：responses 入站直连 /v1/responses，chat 入站原生直连；
+//   - responses → (true, true)：responses 入站直连，chat 入站经桥接发 /v1/responses；
+//   - chat / 空 → (false, false)：responses 入站经 Responses→chat 转换兜底。
+//
+// 按值派生不做渠道类型门禁：迁移 000034 按旧渠道×模型标记逐渠道回填，存量
+// Azure 等类型渠道若有旧标记，回填后派生结果与改造前逐字一致。
+func ProtocolFlags(protocol string) (supportsResponses, chatViaResponses bool) {
+	switch protocol {
+	case UpstreamProtocolDual:
+		return true, false
+	case UpstreamProtocolResponses:
+		return true, true
+	default: // chat / 空 / 未知值：保守回落 chat-only 行为
+		return false, false
+	}
 }

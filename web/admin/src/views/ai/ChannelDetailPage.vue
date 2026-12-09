@@ -8,7 +8,7 @@ import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import AbilityCapsEditor from '@/components/AbilityCapsEditor.vue'
-import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/utils/chartTheme'
@@ -84,6 +84,7 @@ const editForm = reactive({
   name: '',
   base_url: '',
   base_url_type: '',
+  upstream_protocol: '',
   priority: 0,
   weight: 100,
   max_concurrency: 100,
@@ -103,10 +104,20 @@ const editFormRules = computed(() => ({
   ...(editForm.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
 }))
 
-// 类型切走 43 时清掉残留的插件绑定，避免提交时带上无效 plugin_key
+// 类型切走 43 时清掉残留的插件绑定，避免提交时带上无效 plugin_key；
+// 上游协议随类型联动——Codex 锁定 responses；其它可配置类型仅在当前值为空时落
+// 默认（保留详情回填值，避免 openEditModal 赋值 type 触发本 watch 冲掉回填）；
+// 切到不可配置类型时清空（后端拒绝非 1/35 类型携带该字段）
 watch(() => editForm.type, (t) => {
   if (t !== 43) editForm.plugin_key = ''
   else loadPluginOptions()
+  if (t === 35) {
+    editForm.upstream_protocol = 'responses'
+  } else if (protocolConfigurableTypes.includes(t)) {
+    if (!editForm.upstream_protocol) editForm.upstream_protocol = defaultUpstreamProtocol(t)
+  } else {
+    editForm.upstream_protocol = ''
+  }
 })
 
 // === 编辑弹窗供应商分类胶囊（与创建渠道表单一致）：按分类过滤类型下拉 ===
@@ -134,6 +145,7 @@ function openEditModal() {
     name: detail.value.name || '',
     base_url: detail.value.base_url || '',
     base_url_type: detail.value.base_url_type || '',
+    upstream_protocol: detail.value.upstream_protocol || '',
     priority: detail.value.priority || 0,
     weight: detail.value.weight,
     max_concurrency: detail.value.max_concurrency ?? 100,
@@ -267,32 +279,6 @@ const abilityColumns: TableColumnData[] = [
     },
   },
   {
-    title: 'Responses 协议', dataIndex: 'supports_responses', width: 110,
-    render({ record }) {
-      const key = `${record.id}:supports_responses`
-      return h(Switch, {
-        modelValue: !!record.supports_responses,
-        size: 'small',
-        loading: togglingAbilityKey.value === key,
-        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
-        onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'supports_responses', Boolean(v)),
-      })
-    },
-  },
-  {
-    title: 'Chat 经 Responses', dataIndex: 'chat_via_responses', width: 120,
-    render({ record }) {
-      const key = `${record.id}:chat_via_responses`
-      return h(Switch, {
-        modelValue: !!record.chat_via_responses,
-        size: 'small',
-        loading: togglingAbilityKey.value === key,
-        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
-        onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'chat_via_responses', Boolean(v)),
-      })
-    },
-  },
-  {
     title: '启用', dataIndex: 'enabled', width: 80,
     render({ record }) {
       // 用开关而非文字标签：一眼能看出这是可切换项，而不是只读状态
@@ -413,7 +399,8 @@ async function submitAbilities(list: any[]): Promise<boolean> {
   }
 }
 
-// abilityPayload 组装能力批量提交体（cost_ratio / 协议开关 / 规格能力必须随行提交，否则会被重置为默认值）
+// abilityPayload 组装能力批量提交体（cost_ratio / 规格能力必须随行提交，否则会被重置为默认值）。
+// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带。
 function abilityPayload(list: any[]) {
   return {
     channel_id: Number(channelId),
@@ -422,8 +409,6 @@ function abilityPayload(list: any[]) {
       upstream_model: a.upstream_model || '',
       enabled: a.enabled,
       cost_ratio: a.cost_ratio ?? 1,
-      supports_responses: !!a.supports_responses,
-      chat_via_responses: !!a.chat_via_responses,
       resolutions: Array.isArray(a.resolutions) ? a.resolutions : [],
       max_reference_video_seconds: a.max_reference_video_seconds ?? 0,
     })),
@@ -503,19 +488,6 @@ function handleCapsChange(record: any, v: { resolutions: string[]; maxReferenceV
   record.resolutions = v.resolutions
   record.max_reference_video_seconds = v.maxReferenceVideoSeconds || 0
   scheduleAbilitySave('规格能力已更新')
-}
-
-// 协议能力开关（supports_responses / chat_via_responses）：即时整表提交
-async function handleToggleProtoFlag(ab: any, flag: 'supports_responses' | 'chat_via_responses', value: boolean) {
-  if (abilitySaving.value || togglingAbilityKey.value !== null) return
-  const key = `${ab.id}:${flag}`
-  togglingAbilityKey.value = key
-  const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, [flag]: value } : a)
-  if (await submitAbilities(newList)) {
-    abilitiesData.value = newList
-    Message.success(flag === 'supports_responses' ? 'Responses 协议支持已更新' : 'Chat 经 Responses 已更新')
-  }
-  togglingAbilityKey.value = null
 }
 
 async function handleDeleteAbility(id: number) {
@@ -1691,12 +1663,6 @@ function formatHeaders(headers: Record<string, string>): string {
                     <span style="font-weight: 500;">成本比例：</span>该渠道相对基准价的成本系数，1.0 为标准。小于 1（如 0.8）表示更便宜，多渠道择优时更优先调度；大于 1（如 1.5）表示更贵，优先级降低。仅用于渠道调度，不影响对用户的计费。
                   </div>
                   <div>
-                    <span style="font-weight: 500;">Responses 协议：</span>该模型在上游支持 OpenAI Responses API（/v1/responses）。开启后 /v1/responses 端点请求直连上游原生协议转发（不经 chat 转换），且调度时优先选择此类渠道。
-                  </div>
-                  <div>
-                    <span style="font-weight: 500;">Chat 经 Responses：</span>上游仅有 Responses 协议（responses-only，如 Codex 类中转）。开启后 /v1/chat/completions 请求自动经桥接转换发送到 /v1/responses。
-                  </div>
-                  <div>
                     <span style="font-weight: 500;">启用：</span>关闭后该模型在本渠道不参与调度（请求会走其它已启用渠道），配置本身保留，可随时重新打开。
                   </div>
                 </div>
@@ -1876,13 +1842,25 @@ function formatHeaders(headers: Record<string, string>): string {
         <ARow :gutter="16">
           <ACol :span="12">
             <AFormItem label="供应商类型" required>
-              <ASelect
-                v-model="editForm.type"
-                :options="editTypeOptions"
-                placeholder="搜索或选择供应商"
-                allow-search
-                :filter-option="filterProviderOption"
-              />
+              <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
+              <div style="display:flex;gap:8px;width:100%">
+                <ASelect
+                  v-model="editForm.type"
+                  :options="editTypeOptions"
+                  placeholder="搜索或选择供应商"
+                  allow-search
+                  :filter-option="filterProviderOption"
+                  style="flex:1"
+                />
+                <ATooltip v-if="protocolConfigurableTypes.includes(editForm.type)" :content="upstreamProtocolHelp(editForm.type)" position="top">
+                  <ASelect
+                    v-model="editForm.upstream_protocol"
+                    :options="upstreamProtocolOptions"
+                    :disabled="editForm.type === 35"
+                    style="width: 128px; flex-shrink: 0"
+                  />
+                </ATooltip>
+              </div>
             </AFormItem>
           </ACol>
           <ACol :span="12">

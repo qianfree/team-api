@@ -13,7 +13,7 @@ import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import { useExport } from '@/composables/useExport'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import { hasPermission } from '@/utils/permission'
-import { providerTypeOptions, providerTypeName, filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerTypeName, filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol } from '@/constants/channel'
 
 const router = useRouter()
 const message = Message
@@ -310,10 +310,10 @@ const providerDefaultURLs: Record<number, string> = {
   35: 'https://chatgpt.com',
 }
 
-const form = reactive({ name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
+const form = reactive({ name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
 
 function openCreate() {
-  Object.assign(form, { name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
+  Object.assign(form, { name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
   providerCategory.value = 'basic'
   showModal.value = true
 }
@@ -335,6 +335,9 @@ const { pluginOptions, loadPluginOptions } = usePluginOptions()
 watch(() => form.type, (t) => {
   if (t !== 43) form.plugin_key = ''
   else loadPluginOptions()
+  // 上游协议随类型联动：可配置类型落默认值（OpenAI→dual / Codex→responses），
+  // 不可配置类型清空（后端会拒绝非 1/35 类型携带该字段）
+  form.upstream_protocol = protocolConfigurableTypes.includes(t) ? defaultUpstreamProtocol(t) : ''
 })
 
 async function handleSubmit(done: () => void) {
@@ -634,7 +637,18 @@ const { exporting, exportFile } = useExport({
           </ACol>
           <ACol :span="12">
             <AFormItem field="type" label="供应商类型" required>
-              <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" />
+              <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
+              <div style="display:flex;gap:8px;width:100%">
+                <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" style="flex:1" />
+                <ATooltip v-if="protocolConfigurableTypes.includes(form.type)" :content="upstreamProtocolHelp(form.type)" position="top">
+                  <ASelect
+                    v-model="form.upstream_protocol"
+                    :options="upstreamProtocolOptions"
+                    :disabled="form.type === 35"
+                    style="width: 128px; flex-shrink: 0"
+                  />
+                </ATooltip>
+              </div>
             </AFormItem>
           </ACol>
         </ARow>

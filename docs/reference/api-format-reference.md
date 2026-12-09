@@ -358,7 +358,7 @@ Claude Code / Codex 经 chat-only 渠道（GPT 系列）调用时，上游 chat 
 
 ### Responses 上游的流式收尾语义（反方向 + 直连透传）
 
-Responses 上游有两种落地：给 OpenAI chat 客户端（渠道 `ChatViaResponses` 桥接，或 relaykit Responses→chat 转换）与给 Responses 客户端的直连透传（codex 渠道 / 原生 Responses 上游）。
+Responses 上游有两种落地：给 OpenAI chat 客户端（渠道级 `upstream_protocol=responses` 的 ChatViaResponses 桥接，或 `chat` 渠道的 Responses→chat 转换）与给 Responses 客户端的直连透传（codex 渠道 / 原生 Responses 上游）。
 
 | 上游 Responses 流结束方式 | OpenAI chat 客户端 | Responses 客户端（直连透传） | 宿主记账 |
 |---|---|---|---|

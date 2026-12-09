@@ -138,6 +138,12 @@ type ChannelSettings struct {
 	// 归一化见 relay/helper.NormalizeBaseURL
 	BaseURLType string `json:"base_url_type,omitempty"`
 
+	// UpstreamProtocol 渠道级上游协议（chat / responses / dual，仅 OpenAI 与 Codex
+	// 类型渠道可配置，Codex 锁定 responses）。调度目录据此派生 SupportsResponses /
+	// ChatViaResponses 两布尔（见 relay/constant.ProtocolFlags），空 = 未配置 =
+	// chat-only 行为。取代 chn_abilities 渠道×模型级两开关（迁移 000034 回填）。
+	UpstreamProtocol string `json:"upstream_protocol,omitempty"`
+
 	// UseProxy 启用代理，使用系统配置的代理地址转发请求
 	UseProxy bool `json:"use_proxy,omitempty"`
 

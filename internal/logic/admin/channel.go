@@ -178,24 +178,25 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		settings := relay.ParseChannelSettings(ch.Settings)
 
 		item := v1.ChannelItem{
-			ID:             ch.ID,
-			Name:           ch.Name,
-			Type:           ch.Type,
-			TypeName:       typeName,
-			BaseURL:        ch.BaseURL,
-			BaseURLType:    settings.BaseURLType,
-			Status:         ch.Status,
-			Priority:       ch.Priority,
-			Weight:         ch.Weight,
-			MaxConcurrency: ch.MaxConcurrency,
-			Tier:           ch.Tier,
-			StrictCapacity: ch.StrictCapacity,
-			TestModel:      ch.TestModel,
-			Remark:         ch.Remark,
-			UseProxy:       settings.UseProxy,
-			PluginKey:      settings.PluginKey,
-			CreatedAt:      ch.CreatedAt.String(),
-			HealthScore:    ch.HealthScore,
+			ID:               ch.ID,
+			Name:             ch.Name,
+			Type:             ch.Type,
+			TypeName:         typeName,
+			BaseURL:          ch.BaseURL,
+			BaseURLType:      settings.BaseURLType,
+			UpstreamProtocol: settings.UpstreamProtocol,
+			Status:           ch.Status,
+			Priority:         ch.Priority,
+			Weight:           ch.Weight,
+			MaxConcurrency:   ch.MaxConcurrency,
+			Tier:             ch.Tier,
+			StrictCapacity:   ch.StrictCapacity,
+			TestModel:        ch.TestModel,
+			Remark:           ch.Remark,
+			UseProxy:         settings.UseProxy,
+			PluginKey:        settings.PluginKey,
+			CreatedAt:        ch.CreatedAt.String(),
+			HealthScore:      ch.HealthScore,
 		}
 		if rs, ok := runtimeStates[ch.ID]; ok {
 			item.BreakerState = int(rs.Breaker)
@@ -284,18 +285,17 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 		return nil, err
 	}
 
-	// 克隆 abilities
+	// 克隆 abilities（协议能力已上收为渠道级 upstream_protocol，随 settings 整体复制，
+	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝）
 	var abilities []struct {
-		ModelName         string  `json:"model_name"`
-		UpstreamModel     string  `json:"upstream_model"`
-		Enabled           bool    `json:"enabled"`
-		CostRatio         float64 `json:"cost_ratio"`
-		SupportsResponses bool    `json:"supports_responses"`
-		ChatViaResponses  bool    `json:"chat_via_responses"`
-		Capabilities      string  `json:"capabilities"`
+		ModelName     string  `json:"model_name"`
+		UpstreamModel string  `json:"upstream_model"`
+		Enabled       bool    `json:"enabled"`
+		CostRatio     float64 `json:"cost_ratio"`
+		Capabilities  string  `json:"capabilities"`
 	}
 	err = dao.ChnAbilities.Ctx(ctx).
-		Fields("model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses, capabilities").
+		Fields("model_name, upstream_model, enabled, cost_ratio, capabilities").
 		Where("channel_id", req.ID).
 		Scan(&abilities)
 	if err != nil {
@@ -303,14 +303,12 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 	}
 	for _, ab := range abilities {
 		_, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-			ChannelId:         newID,
-			ModelName:         ab.ModelName,
-			UpstreamModel:     ab.UpstreamModel,
-			Enabled:           ab.Enabled,
-			CostRatio:         ab.CostRatio,
-			SupportsResponses: ab.SupportsResponses,
-			ChatViaResponses:  ab.ChatViaResponses,
-			Capabilities:      ab.Capabilities,
+			ChannelId:     newID,
+			ModelName:     ab.ModelName,
+			UpstreamModel: ab.UpstreamModel,
+			Enabled:       ab.Enabled,
+			CostRatio:     ab.CostRatio,
+			Capabilities:  ab.Capabilities,
 		})
 		if err != nil {
 			g.Log().Warningf(ctx, "clone ability %s for channel %d failed: %v", ab.ModelName, newID, err)
@@ -359,6 +357,14 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 	}
 	if req.Type == int(relay_constant.ProviderJSTask) {
 		settings["plugin_key"] = req.PluginKey
+	}
+	// 渠道级上游协议：OpenAI 默认 dual、Codex 锁定 responses（归一化内置），其余类型不可设置
+	upstreamProtocol, err := relay_constant.NormalizeUpstreamProtocol(relay_constant.ProviderType(req.Type), req.UpstreamProtocol)
+	if err != nil {
+		return nil, common.NewBadRequestError(err.Error())
+	}
+	if upstreamProtocol != "" {
+		settings["upstream_protocol"] = upstreamProtocol
 	}
 	settingsJSON := "{}"
 	if len(settings) > 0 {
@@ -472,7 +478,7 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 	// 若写成多个同构块，各自从 DB 读旧值再各自 marshal，同请求多字段时会互相覆盖。
 	if req.UseProxy != nil || req.WebSearchToGoogleSearch != nil || req.DebugLogEnabled != nil ||
 		req.DebugLogTenantID != nil || req.DebugLogUserID != nil || req.DebugLogApiKeyID != nil ||
-		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil {
+		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil || req.UpstreamProtocol != nil {
 		// 注意：读单列字符串必须用 Value()——gdb 的 Model.Scan 只接受 struct 系列，
 		// 传入 *string 会直接报错；此前用 _ = Scan(&string) 吞错导致永远读到空串，
 		// 每次局部更新都会把未提交的 settings 字段静默重置为默认值
@@ -503,19 +509,24 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 		if req.DebugLogApiKeyID != nil {
 			settings.DebugLogApiKeyID = *req.DebugLogApiKeyID
 		}
-		// JS 插件绑定：type=43 渠道的 plugin_key 由 /pjs 分发器强校验，
-		// 换绑/清绑都走这里；类型切走时残留绑定一并清除
-		if req.PluginKey != nil || req.Type != nil {
+		// 类型感知字段的公共前置：计算生效类型（本次传入的类型优先，否则读当前值）。
+		// plugin_key 与 upstream_protocol 两块共用，避免各自重复读库
+		effectiveType := -1
+		if req.PluginKey != nil || req.Type != nil || req.UpstreamProtocol != nil {
 			var cur struct {
 				Type int `json:"type"`
 			}
 			if err := dao.ChnChannels.Ctx(ctx).Where("id", req.ID).Fields("type").Scan(&cur); err != nil {
 				return nil, gerror.Wrap(err, "读取渠道类型失败")
 			}
-			effectiveType := cur.Type
+			effectiveType = cur.Type
 			if req.Type != nil {
 				effectiveType = *req.Type
 			}
+		}
+		// JS 插件绑定：type=43 渠道的 plugin_key 由 /pjs 分发器强校验，
+		// 换绑/清绑都走这里；类型切走时残留绑定一并清除
+		if req.PluginKey != nil || req.Type != nil {
 			if req.PluginKey != nil && *req.PluginKey != "" {
 				if _, err := jsplugin.DefaultRegistry().ActiveManifest(ctx, *req.PluginKey); err != nil {
 					return nil, common.NewBadRequestError("绑定的插件不存在或没有激活版本：" + *req.PluginKey)
@@ -526,11 +537,31 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 				settings.PluginKey = *req.PluginKey
 			}
 			if effectiveType == int(relay_constant.ProviderJSTask) && settings.PluginKey == "" {
-				return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件（plugin_key）")
+				return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件")
 			}
 			if effectiveType != int(relay_constant.ProviderJSTask) {
 				settings.PluginKey = "" // 切走插件渠道类型：清除残留绑定
 			}
+		}
+		// 渠道级上游协议（仅 OpenAI/Codex 可配置，Codex 锁定 responses）：
+		//   - 显式传入：按生效类型严格校验后写入（OpenAI 传空串 = 恢复默认 dual）；
+		//   - 仅切类型：隐式跟随——OpenAI 沿用现有合法值（空=默认 dual）、Codex 归一
+		//     为 responses、其余类型清除（omitempty 序列化时键自然消失）。
+		//     隐式路径不把旧值带进 codex 严格校验，避免类型切换被残留配置误拦
+		if req.UpstreamProtocol != nil || req.Type != nil {
+			protoType := relay_constant.ProviderType(effectiveType)
+			requested := ""
+			switch {
+			case req.UpstreamProtocol != nil:
+				requested = *req.UpstreamProtocol
+			case relay_constant.SupportsUpstreamProtocolSetting(protoType) && protoType != relay_constant.ProviderCodex:
+				requested = settings.UpstreamProtocol
+			}
+			proto, err := relay_constant.NormalizeUpstreamProtocol(protoType, requested)
+			if err != nil {
+				return nil, common.NewBadRequestError(err.Error())
+			}
+			settings.UpstreamProtocol = proto
 		}
 		if settingsJSON, err := json.Marshal(settings); err == nil {
 			data.Settings = string(settingsJSON)
@@ -675,6 +706,7 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		TypeName:                typeName,
 		BaseURL:                 ch.BaseURL,
 		BaseURLType:             settings.BaseURLType,
+		UpstreamProtocol:        settings.UpstreamProtocol,
 		Status:                  ch.Status,
 		Priority:                ch.Priority,
 		Weight:                  ch.Weight,
@@ -767,14 +799,12 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 				capsJSON = string(b)
 			}
 			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-				ChannelId:         req.ChannelID,
-				ModelName:         ins.ab.ModelName,
-				UpstreamModel:     ins.ab.UpstreamModel,
-				Enabled:           ins.ab.Enabled,
-				CostRatio:         costRatio,
-				SupportsResponses: ins.ab.SupportsResponses,
-				ChatViaResponses:  ins.ab.ChatViaResponses,
-				Capabilities:      capsJSON,
+				ChannelId:     req.ChannelID,
+				ModelName:     ins.ab.ModelName,
+				UpstreamModel: ins.ab.UpstreamModel,
+				Enabled:       ins.ab.Enabled,
+				CostRatio:     costRatio,
+				Capabilities:  capsJSON,
 			}); err != nil {
 				return err
 			}
@@ -861,14 +891,12 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 // GetChannelAbilities 获取渠道模型能力列表
 func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbilitiesGetReq) (*v1.ChannelAbilitiesGetRes, error) {
 	var abilities []struct {
-		ID                int64   `json:"id" orm:"id"`
-		ModelName         string  `json:"model_name" orm:"model_name"`
-		UpstreamModel     string  `json:"upstream_model" orm:"upstream_model"`
-		Enabled           bool    `json:"enabled" orm:"enabled"`
-		CostRatio         float64 `json:"cost_ratio" orm:"cost_ratio"`
-		SupportsResponses bool    `json:"supports_responses" orm:"supports_responses"`
-		ChatViaResponses  bool    `json:"chat_via_responses" orm:"chat_via_responses"`
-		Capabilities      string  `json:"capabilities" orm:"capabilities"`
+		ID            int64   `json:"id" orm:"id"`
+		ModelName     string  `json:"model_name" orm:"model_name"`
+		UpstreamModel string  `json:"upstream_model" orm:"upstream_model"`
+		Enabled       bool    `json:"enabled" orm:"enabled"`
+		CostRatio     float64 `json:"cost_ratio" orm:"cost_ratio"`
+		Capabilities  string  `json:"capabilities" orm:"capabilities"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -883,13 +911,11 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 	abilityRecords := make([]abilityRecord, len(abilities))
 	for i, a := range abilities {
 		abilityRecords[i] = abilityRecord{
-			ID:                a.ID,
-			ModelName:         a.ModelName,
-			UpstreamModel:     a.UpstreamModel,
-			Enabled:           a.Enabled,
-			CostRatio:         a.CostRatio,
-			SupportsResponses: a.SupportsResponses,
-			ChatViaResponses:  a.ChatViaResponses,
+			ID:            a.ID,
+			ModelName:     a.ModelName,
+			UpstreamModel: a.UpstreamModel,
+			Enabled:       a.Enabled,
+			CostRatio:     a.CostRatio,
 		}
 	}
 
@@ -909,8 +935,6 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 			UpstreamModel:         a.UpstreamModel,
 			Enabled:               a.Enabled,
 			CostRatio:             a.CostRatio,
-			SupportsResponses:     a.SupportsResponses,
-			ChatViaResponses:      a.ChatViaResponses,
 			Resolutions:           resolutions,
 			MaxReferenceVideoSecs: int(caps.MaxRefVideoSecs),
 		}
@@ -939,13 +963,11 @@ type ModelHealthData struct {
 
 // abilityRecord 能力记录（用于类型匹配）
 type abilityRecord struct {
-	ID                int64
-	ModelName         string
-	UpstreamModel     string
-	Enabled           bool
-	CostRatio         float64
-	SupportsResponses bool
-	ChatViaResponses  bool
+	ID            int64
+	ModelName     string
+	UpstreamModel string
+	Enabled       bool
+	CostRatio     float64
 }
 
 // batchGetModelHealth 批量读取模型级健康状态（从 Redis）
