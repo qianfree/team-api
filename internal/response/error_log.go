@@ -192,6 +192,28 @@ func writeErrorLog(r *ErrorLogRecord) {
 	errorLogWriter.Submit(r)
 }
 
+// IsClientCanceledError 判断错误是否源于客户端断开/取消请求（切页、刷新、
+// 翻页中断、前端超时 abort 等）。两类表现：
+//   - Go 侧 context canceled（查询尚未发出或排队等待时 ctx 已取消）；
+//   - 查询已在 PG 执行中被 cancel，lib/pq 返回 SQLSTATE 57014
+//     （"canceling statement due to user request"），经 gdb 包装后
+//     errors.Is 追溯不到 context.Canceled，需按消息识别。
+//
+// 此类失败无人接收响应、无数据损害，属于日常现象而非系统故障，不应记
+// WARN 或写入 sys_error_logs；超时（DeadlineExceeded）不在此列——超时
+// 往往意味着慢查询等真实问题，保留记录。
+func IsClientCanceledError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "context canceled") ||
+		strings.Contains(msg, "canceling statement due to user request")
+}
+
 // WriteErrorLogFromCtx writes an error log from non-HTTP context (cron/background).
 func WriteErrorLogFromCtx(ctx context.Context, err error, source string) {
 	if errorLogWriter == nil {
