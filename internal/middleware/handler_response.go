@@ -78,8 +78,13 @@ func MiddlewareHandlerResponse(r *ghttp.Request) {
 // isSystemError 判断错误是否为需要记录日志的系统级错误（5xx / 未知）。
 // 业务错误（4xx、>= 10000）和客户端错误属于正常流程，不应污染日志。
 func isSystemError(err error) bool {
-	// 客户端主动断开连接属于正常现象，不作为系统错误记录
-	if errors.Is(err, context.Canceled) {
+	// 客户端主动断开连接属于正常现象，不作为系统错误记录。
+	// 除 Go 侧 context.Canceled 外，客户端断开导致的 DB 查询中断由 lib/pq 返回
+	// SQLSTATE 57014（"canceling statement due to user request"），经 gdb 包装后
+	// errors.Is 无法追溯到 context.Canceled，需按消息识别（与 support_pending.go
+	// 的 isCtxCanceled 同一口径）；超时（DeadlineExceeded）不在此列 —— 超时往往
+	// 意味着慢查询等真实问题，保留告警。
+	if errors.Is(err, context.Canceled) || isClientCanceledQueryError(err) {
 		return false
 	}
 
@@ -104,6 +109,14 @@ func isSystemError(err error) bool {
 		return false
 	}
 	return true
+}
+
+// isClientCanceledQueryError 判断错误是否为客户端断开导致的查询取消（非系统故障）。
+// 用户切页/刷新/翻页中断请求是日常现象，取消的查询无人接收响应、无数据损害。
+func isClientCanceledQueryError(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "context canceled") ||
+		strings.Contains(msg, "canceling statement due to user request")
 }
 
 // isNilInterface 检查接口值是否为 nil 或包含类型化 nil 指针。

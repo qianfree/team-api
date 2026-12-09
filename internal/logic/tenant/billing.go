@@ -250,9 +250,6 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 		EndDate:     req.EndDate,
 	})
 
-	// 列表查询不 JOIN mdl_models（model_display_name 仅导出使用）
-	fromClause := "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id"
-
 	// 计数不展示任何名称，且筛选条件只引用 u.*（Username 过滤是 EXISTS 子查询），
 	// 3 个展示用 LEFT JOIN 整体剥离 —— bil_usage_logs 是分区大表，列表每翻一页
 	// 都要重算一次计数，这里是本接口最重的一次查询。
@@ -271,6 +268,14 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 	// upstream_model（模型映射）、account_cost（上游成本/利润）、upstream_endpoint、
 	// billing_snapshot（含上游模型与模型倍率）给租户。billing_summary / error_message /
 	// user_agent 等大字段只进详情接口（UsageLogDetail）。新增展示需求时在此追加列。
+	// 延迟关联（deferred join）：先在无 JOIN 的子查询里完成排序 + 分页（ORDER BY
+	// created_at DESC LIMIT 直接反向走 created_at btree 索引，扫满一页即停），外层只对
+	// 取出的 ≤pageSize 行按 PK (id, created_at) 回表并补名称。LEFT JOIN 直接放在 LIMIT
+	// 前的话，PG 无法自动延迟关联，必须对筛选范围内全量行先 3 路 JOIN 再 top-N 排序，
+	// 大时间窗下为秒级~分钟级，会被客户端超时取消（pq: canceling statement due to
+	// user request，与管理后台列表同一问题）。三个 JOIN 均为 1:1 主键关联，
+	// 不改变行数与顺序，改写与原查询语义等价。列表不 JOIN mdl_models
+	// （model_display_name 仅导出使用）。
 	dataSQL := fmt.Sprintf(
 		`SELECT u.id, u.api_key_id, u.model_name, u.request_type, u.billing_mode, u.reasoning_effort, u.request_meta, u.rate_multiplier, u.status, u.retry_index,
 		       u.input_tokens, u.output_tokens, u.cache_creation_tokens, u.cache_read_tokens,
@@ -279,8 +284,13 @@ func (s *sTenant) UsageLogs(ctx context.Context, req *v1.TenantUsageLogsReq) (*v
 		       u.input_cost, u.output_cost, u.cache_creation_cost, u.cache_read_cost, u.total_cost, u.actual_cost,
 		       u.latency_ms, u.first_token_ms, u.created_at,
 		       COALESCE(t.username, '') AS username, COALESCE(p.name, '') AS project_name, COALESCE(ak.name, '') AS api_key_name
-		 FROM %s WHERE %s ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
-		fromClause, where,
+		 FROM (SELECT u.id, u.created_at FROM bil_usage_logs u WHERE %s ORDER BY u.created_at DESC LIMIT ? OFFSET ?) page
+		 JOIN bil_usage_logs u ON u.id = page.id AND u.created_at = page.created_at
+		 LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id
+		 LEFT JOIN tnt_projects p ON u.project_id = p.id
+		 LEFT JOIN api_keys ak ON u.api_key_id = ak.id
+		 ORDER BY u.created_at DESC`,
+		where,
 	)
 	args = append(args, pageSize, (page-1)*pageSize)
 	result, err := g.DB().Ctx(ctx).Query(ctx, dataSQL, args...)

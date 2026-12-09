@@ -482,9 +482,10 @@ func buildUsageLogFilter(f v1.AdminUsageLogFilter) (where string, args []any) {
 	return where, args
 }
 
-// usageLogJoinedFrom 用量日志展示用联表：租户 / 成员 / 项目 / Key 名称。
-// 四个联表目标都是主键列（1:1，不放大行数），但仍会被分区大表实打实执行 4 次 —— 只给需要名称的查询用。
-const usageLogJoinedFrom = "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN tnt_tenants tn ON u.tenant_id = tn.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id"
+// usageLogNameJoins 用量日志展示用联表（不含主表）：租户 / 成员 / 项目 / Key 名称。
+// 四个联表目标都是主键列（1:1，不放大行数），但仍会被分区大表实打实执行 4 次 —— 只给需要名称的查询用，
+// 且列表路径必须走延迟关联（见 GetAllUsageLogs），禁止把 JOIN 直接挂到分页排序查询里。
+const usageLogNameJoins = "LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN tnt_tenants tn ON u.tenant_id = tn.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id"
 
 // usageLogListFields 列表展示字段白名单：表格列 + 悬浮明细（Token / 费用分解）所需。
 // 纯关联 ID（user_id / project_id / channel_id）列表不展示（名称经 JOIN 回填，
@@ -526,8 +527,18 @@ func (s *sAdmin) GetAllUsageLogs(ctx context.Context, req *v1.AdminUsageLogListR
 		return nil, err
 	}
 
+	// 延迟关联（deferred join）：先在无 JOIN 的子查询里完成排序 + 分页（ORDER BY
+	// created_at DESC LIMIT 直接反向走 idx_bil_usage_logs_created_bt，扫到 20 行即停），
+	// 外层只对取出的 ≤pageSize 行按 PK (id, created_at) 回表并补名称。
+	// 若把 LEFT JOIN 直接放在 LIMIT 前，PG 无法自动延迟关联，必须对筛选范围内全量行
+	// 先 4 路 JOIN 再 top-N 排序，一周窗口的分区大表上为秒级~分钟级，线上已被客户端
+	// 超时取消（pq: canceling statement due to user request）。四个 JOIN 均为 1:1
+	// 主键关联，不改变行数与顺序，改写与原查询语义等价。
 	dataSQL := `SELECT ` + usageLogListFields + `
-		 FROM ` + usageLogJoinedFrom + where + ` ORDER BY u.created_at DESC LIMIT ? OFFSET ?`
+		 FROM (SELECT u.id, u.created_at FROM bil_usage_logs u` + where + ` ORDER BY u.created_at DESC LIMIT ? OFFSET ?) page
+		 JOIN bil_usage_logs u ON u.id = page.id AND u.created_at = page.created_at
+		 ` + usageLogNameJoins + `
+		 ORDER BY u.created_at DESC`
 	dataArgs := append(append([]any{}, args...), pageSize, (page-1)*pageSize)
 	result, err := g.DB().Ctx(ctx).Query(ctx, dataSQL, dataArgs...)
 	if err != nil {
@@ -560,7 +571,7 @@ func (s *sAdmin) GetAllUsageLogs(ctx context.Context, req *v1.AdminUsageLogListR
 // 同一模式；若日后分区数显著增大，可让调用方携带 created_at 提示做裁剪。
 func (s *sAdmin) GetUsageLogDetail(ctx context.Context, req *v1.AdminUsageLogDetailReq) (*v1.AdminUsageLogDetailRes, error) {
 	dataSQL := `SELECT ` + usageLogDetailFields + `
-		 FROM ` + usageLogJoinedFrom + ` WHERE u.id = ? LIMIT 1`
+		 FROM bil_usage_logs u ` + usageLogNameJoins + ` WHERE u.id = ? LIMIT 1`
 	result, err := g.DB().Ctx(ctx).Query(ctx, dataSQL, req.Id)
 	if err != nil {
 		return nil, err
@@ -1461,7 +1472,7 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 		// 时间戳做游标时亚秒精度在驱动往返中丢失导致的跳行/重行问题。
 		var cursorID int64
 		for {
-			sql := "SELECT " + selectFields + " FROM " + usageLogJoinedFrom + where
+			sql := "SELECT " + selectFields + " FROM bil_usage_logs u " + usageLogNameJoins + where
 			batchArgs := append([]any{}, filterArgs...)
 			if cursorID > 0 {
 				// 时间窗必填保证 where 非空，这里安全起见仍处理空 where 的情况
