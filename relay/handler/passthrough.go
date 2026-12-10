@@ -26,6 +26,15 @@ func canPassThrough(info *common.RelayInfo) bool {
 		return false
 	}
 
+	// Gemini 图片生成/编辑：入站 OpenAI Images 格式（JSON/multipart）与上游
+	// generateContent/predict 结构不一致，参考图/蒙版必须经 adaptor.ConvertRequest
+	// 组装为 contents.parts，即使显式开启直连也不得透传。
+	if mode := constant.RelayMode(info.RelayMode); (mode == constant.RelayModeImagesGenerations ||
+		mode == constant.RelayModeImagesEdits) &&
+		constant.ProviderType(info.ChannelMeta.ChannelType) == constant.ProviderGemini {
+		return false
+	}
+
 	// responses-only 桥接渠道的 chat 入站：chat 体与上游 /v1/responses 端点不兼容，
 	// 必须经 relaykit chat→Responses 桥接转换，即使显式开启直连也不得原样透传。
 	if info.ChannelMeta.ChatViaResponses &&
