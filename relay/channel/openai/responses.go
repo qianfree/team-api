@@ -378,7 +378,7 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 			"[ResponsesUpstreamStream] 写入客户端失败 request_id=%s writeErr=%v ctx.Err=%v",
 			info.RequestID, writeErr, ctx.Err())
 		info.MarkClientGone(writeErr)
-		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
+		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.String())
 		return &usage, common.ErrStreamInterrupted
 	}
 
@@ -388,8 +388,8 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 			// 未完成的半帧尚未出网，丢弃即可
 			frame.Discard()
 			info.MarkClientGone(ctx.Err())
-			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
-			helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
+			// 流中断计费兜底：输出缺失按已转发文本分词估算，输入用请求侧估算值补齐
+			helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.String())
 			return &usage, common.ErrStreamInterrupted
 		default:
 		}
@@ -487,7 +487,7 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 				},
 			},
 		})
-		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
+		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.String())
 		usage.CacheIncludedInPrompt = true
 		upErr := constant.NewUpstreamError(http.StatusGatewayTimeout, err.Error(), err)
 		upErr.ResponseWritten = true
@@ -524,18 +524,18 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 				},
 			},
 		})
-		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.Len())
+		helper.ApplyInterruptedUsageFallback(info, &usage, contentBuilder.String())
 		usage.CacheIncludedInPrompt = true
 		upErr := constant.NewUpstreamError(http.StatusBadGateway, truncErr.Error(), truncErr)
 		upErr.ResponseWritten = true
 		return &usage, upErr
 	}
 
-	// 估算 usage（正常结束 4 字符/token；异常部分传输 2 字符/token）
+	// 估算 usage（按累计文本分词计数，流中断时上浮 25%）
 	if usage.CompletionTokens == 0 {
 		text := contentBuilder.String()
 		if len(text) > 0 {
-			usage.CompletionTokens = helper.EstimateStreamOutputTokens(info, len(text))
+			usage.CompletionTokens = helper.EstimateStreamOutputTokens(info, text)
 		}
 	}
 	if usage.TotalTokens == 0 {

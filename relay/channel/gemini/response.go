@@ -147,7 +147,7 @@ func (a *Adaptor) handleGeminiNativeStream(ctx context.Context, resp *http.Respo
 			// 流中断：返回已累计的 usage（Gemini 每个 chunk 携带累计值），输入缺失用请求侧估算补齐
 			interruptedUsage := geminiUsageToCommon(&totalUsage)
 			interruptedUsage.SetToolCount(geminiSearchToolKey, searchCount)
-			helper.ApplyInterruptedUsageFallback(info, interruptedUsage, 0)
+			helper.ApplyInterruptedUsageFallback(info, interruptedUsage, "")
 			return interruptedUsage, common.ErrStreamInterrupted
 		default:
 		}
