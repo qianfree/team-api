@@ -225,7 +225,7 @@ onMounted(() => {
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
-      <a-space>
+      <div class="filter-bar">
         <a-select v-model="filterMetricType" :options="metricTypeOptions" placeholder="指标类型" allow-clear style="width: 180px" value-key="value" />
         <a-select v-model="filterLevel" placeholder="级别" allow-clear style="width: 120px">
           <a-option value="info">信息</a-option>
@@ -236,8 +236,10 @@ onMounted(() => {
           <a-option value="true">启用</a-option>
           <a-option value="false">禁用</a-option>
         </a-select>
-        <a-button @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+        </div>
+      </div>
     </a-card>
 
     <a-card :bordered="false">

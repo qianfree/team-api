@@ -23,6 +23,13 @@ const codeAssistBaseURL = "https://cloudcode-pa.googleapis.com"
 
 const geminiCLIUserAgent = "GeminiCLI/0.1.5 (Windows; AMD64)"
 
+// errImagenEditsUnsupported Imagen 模型不支持 /v1/images/edits（参考图/蒙版编辑需 Banana 模型）。
+// ConvertRequest/GetRequestURL/getRelayAction 三处防线共用，避免 edits 请求静默丢图。
+func errImagenEditsUnsupported() error {
+	return constant.NewRequestError(
+		"Gemini imagen models do not support /v1/images/edits; use a Banana model (e.g. gemini-nano-banana-3)", nil)
+}
+
 // Adaptor Gemini 供应商适配器
 type Adaptor struct {
 	info *common.RelayInfo
@@ -78,8 +85,11 @@ func (a *Adaptor) getRelayAction(info *common.RelayInfo) (string, error) {
 			return "streamGenerateContent", nil
 		}
 		return "generateContent", nil
-	case constant.RelayModeImagesGenerations:
+	case constant.RelayModeImagesGenerations, constant.RelayModeImagesEdits:
 		if strings.HasPrefix(info.ChannelMeta.UpstreamModelName, "imagen") {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesEdits {
+				return "", errImagenEditsUnsupported()
+			}
 			return "predict", nil
 		}
 		return "generateContent", nil
@@ -92,7 +102,8 @@ func (a *Adaptor) getRelayAction(info *common.RelayInfo) (string, error) {
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	// Code Assist 模式：路由到 cloudcode-pa.googleapis.com（图片生成不支持，需 API Key 渠道）
 	if _, isCA := a.isCodeAssistMode(); isCA {
-		if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesGenerations {
+		if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesGenerations ||
+			constant.RelayMode(info.RelayMode) == constant.RelayModeImagesEdits {
 			return "", fmt.Errorf("Code Assist OAuth 不支持图片生成，请使用 API Key 渠道")
 		}
 		action, err := a.getRelayAction(info)
@@ -122,8 +133,11 @@ func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 			return fmt.Sprintf("%s/v1beta/models/%s:streamGenerateContent?alt=sse", baseURL, model), nil
 		}
 		return fmt.Sprintf("%s/v1beta/models/%s:generateContent", baseURL, model), nil
-	case constant.RelayModeImagesGenerations:
+	case constant.RelayModeImagesGenerations, constant.RelayModeImagesEdits:
 		if strings.HasPrefix(model, "imagen") {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesEdits {
+				return "", errImagenEditsUnsupported()
+			}
 			return fmt.Sprintf("%s/v1beta/models/%s:predict", baseURL, model), nil
 		}
 		return fmt.Sprintf("%s/v1beta/models/%s:generateContent", baseURL, model), nil
@@ -165,12 +179,22 @@ func (a *Adaptor) SetupRequestHeader(header http.Header, info *common.RelayInfo)
 
 // ConvertRequest 根据入站格式转换请求体为 Gemini 格式
 func (a *Adaptor) ConvertRequest(ctx context.Context, info *common.RelayInfo, requestBody []byte) (io.Reader, error) {
-	// 图片生成模式：Imagen 走 predict 格式，其他走 generateContent + ResponseModalities
-	if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesGenerations {
+	// 图片生成/编辑模式：Imagen 走 predict 格式（不支持 edits），Banana 走
+	// generateContent + ResponseModalities（参考图/蒙版组装为 contents.parts）
+	if mode := constant.RelayMode(info.RelayMode); mode == constant.RelayModeImagesGenerations || mode == constant.RelayModeImagesEdits {
 		if strings.HasPrefix(info.ChannelMeta.UpstreamModelName, "imagen") {
+			if mode == constant.RelayModeImagesEdits {
+				// imagen 的 predict 格式装不下参考图/蒙版，静默转换等于丢图，显式拒绝
+				return nil, errImagenEditsUnsupported()
+			}
 			return convertImageRequest(requestBody, info)
 		}
-		return convertImageRequestToChat(requestBody, info)
+		// multipart 表单（官方 SDK images.edit()）先归一化为 JSON，再走 parts 组装
+		normalized, nerr := normalizeImagesRequestBody(requestBody, info)
+		if nerr != nil {
+			return nil, nerr
+		}
+		return convertImageRequestToChat(normalized, info)
 	}
 
 	// OpenAI/Claude/Responses 入站 → Gemini 上游已由 relaykit 转换矩阵接管
@@ -248,8 +272,8 @@ func (a *Adaptor) DoRequest(ctx context.Context, info *common.RelayInfo, request
 
 // DoResponse 处理上游响应，根据客户端格式分发
 func (a *Adaptor) DoResponse(ctx context.Context, resp *http.Response, info *common.RelayInfo, writer http.ResponseWriter) (*common.Usage, error) {
-	// 图片生成响应：Imagen 走 predict 响应格式，其他走 generateContent 响应格式
-	if constant.RelayMode(info.RelayMode) == constant.RelayModeImagesGenerations {
+	// 图片生成/编辑响应：Imagen 走 predict 响应格式，其他走 generateContent 响应格式
+	if mode := constant.RelayMode(info.RelayMode); mode == constant.RelayModeImagesGenerations || mode == constant.RelayModeImagesEdits {
 		if strings.HasPrefix(info.ChannelMeta.UpstreamModelName, "imagen") {
 			return handleImagenResponse(ctx, resp, info, writer)
 		}

@@ -21,6 +21,7 @@ import (
 	tenantlogic "github.com/qianfree/team-api/internal/logic/tenant"
 	"github.com/qianfree/team-api/relay/channel"
 	"github.com/qianfree/team-api/relay/common"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/helper"
 	"github.com/qianfree/team-api/relay/override"
@@ -314,7 +315,7 @@ func validateRelayRequest(
 	if headers != nil {
 		contentType = headers.Get("Content-Type")
 	}
-	estimatedInputTokens := estimateInputTokens(body, contentType)
+	estimatedInputTokens := estimateInputTokens(body, contentType, lookupModel)
 
 	var isStream bool
 	if streamVal, ok := rawRequest["stream"]; ok {
@@ -1660,23 +1661,25 @@ func applyMissingUsageFallback(usage *common.Usage, v *relayValidation) bool {
 	return true
 }
 
-// estimateInputTokens 粗略估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。
+// estimateInputTokens 估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。
 //
-// 文本部分按字符数 / 4；base64 内联媒体不能按字节折算——一张 2MB 的图按 len/4
-// 会被估成约 70 万 token，预扣直接冻穿余额，余额略少的租户根本发不出请求。
-// 故先扫出内联媒体载荷的字节数从长度中扣除，再按每个媒体的固定成本计入。
-// multipart 体（STT 音频、图片编辑的文件表单）同理走固定成本口径，见
-// estimateMultipartInputTokens。
-func estimateInputTokens(body []byte, contentType string) int {
+// 文本部分用内嵌 tiktoken 分词计数（按模型选编码：OpenAI 系精确，其余 cl100k
+// 近似；中文/代码/JSON 密集的请求比旧「字节数/4」口径准得多）；base64 内联媒体
+// 不能按字节折算——一张 2MB 的图会被估成约 70 万 token，预扣直接冻穿余额，
+// 余额略少的租户根本发不出请求。故剥离内联媒体载荷后只对剩余文本分词，
+// 媒体按每个固定成本计入。multipart 体（STT 音频、图片编辑的文件表单）同理
+// 走固定成本口径，见 estimateMultipartInputTokens。
+func estimateInputTokens(body []byte, contentType, model string) int {
 	if isMultipartContentType(contentType) {
-		return estimateMultipartInputTokens(body, contentType)
+		return estimateMultipartInputTokens(body, contentType, model)
 	}
-	mediaBytes, mediaCount := commonlogic.ScanInlineMediaBytes(body)
-	textBytes := len(body) - mediaBytes
-	if textBytes < 0 {
-		textBytes = 0
+	_, mediaCount := commonlogic.ScanInlineMediaBytes(body)
+	textTokens := tokenestimate.CountTextForModel(model, string(commonlogic.StripInlineMediaBytes(body)))
+	estimated := textTokens + mediaCount*inlineMediaTokenCost
+	if estimated == 0 && len(body) > 0 {
+		estimated = 1
 	}
-	return textBytes/4 + mediaCount*inlineMediaTokenCost
+	return estimated
 }
 
 // tokenDetailField 安全提取 TokenDetails 中的字段值

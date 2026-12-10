@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import {
   Tag, Button, Space, Message, Modal, Link,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -362,7 +363,7 @@ const { exporting, exportFile } = useExport({
 
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4">
-      <ASpace>
+      <div class="filter-bar">
         <ASelect
           v-model="filterTenantId"
           :options="filterTenantOptions"
@@ -399,8 +400,10 @@ const { exporting, exportFile } = useExport({
           @keydown.enter="handleFilter"
           @clear="handleFilter"
         />
-        <AButton @click="handleFilter">搜索</AButton>
-      </ASpace>
+        <div class="filter-actions">
+          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->

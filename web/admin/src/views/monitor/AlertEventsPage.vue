@@ -189,7 +189,7 @@ onUnmounted(() => {
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
-      <a-space>
+      <div class="filter-bar">
         <a-select v-model="filterStatus" placeholder="状态" allow-clear style="width: 120px">
           <a-option value="firing">触发中</a-option>
           <a-option value="acknowledged">已确认</a-option>
@@ -200,8 +200,10 @@ onUnmounted(() => {
           <a-option value="warning">警告</a-option>
           <a-option value="critical">严重</a-option>
         </a-select>
-        <a-button @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+        </div>
+      </div>
     </a-card>
 
     <a-card :bordered="false">

@@ -104,9 +104,9 @@ func TestHandleResponsesStreamToChat_Truncated(t *testing.T) {
 	if !strings.Contains(body, `"code":"upstream_truncated"`) || !strings.HasSuffix(strings.TrimSpace(body), "data: [DONE]") {
 		t.Errorf("client must receive an error chunk followed by [DONE], body:\n%s", body)
 	}
-	// "Hello wor" = 9 字节 → (9+1)/2 = 5；输入用请求侧估算值补齐
-	if usage == nil || usage.CompletionTokens != 5 || usage.PromptTokens != 42 {
-		t.Errorf("usage = %+v, want completion=5 prompt=42 (interrupted fallback)", usage)
+	// "Hello wor" 分词 2 token（"Hello"+" wor"），流中断上浮 25% → 2+1 = 3；输入用请求侧估算值补齐
+	if usage == nil || usage.CompletionTokens != 3 || usage.PromptTokens != 42 {
+		t.Errorf("usage = %+v, want completion=3 prompt=42 (interrupted fallback)", usage)
 	}
 }
 

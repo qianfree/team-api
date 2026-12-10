@@ -146,8 +146,9 @@ data: [DONE]
 	if strings.Contains(body, "response.failed") || strings.Contains(body, "response.completed") || strings.Contains(body, "[DONE]") {
 		t.Errorf("no extra terminal event expected, body:\n%s", body)
 	}
+	// "Hello wor" 分词 2 token，流中断上浮 25% → 3
 	if usage.CompletionTokens != 5 {
-		t.Errorf("usage = %+v, want completion=5", usage)
+		t.Errorf("usage = %+v, want completion=5 (upstream usage)", usage)
 	}
 	if reason := info.StreamStatus.GetEndReason(); reason != common.StreamEndReasonDone {
 		t.Errorf("end reason = %q, want done", reason)
@@ -204,9 +205,10 @@ func TestConvertStreamViaRelaykit_UpstreamIdleTimeout(t *testing.T) {
 	if !info.StreamStatus.IsPartialStreamEnd() {
 		t.Error("timeout must count as partial stream end (interrupted settlement)")
 	}
-	// "Hello wor" = 9 字节 → (9+1)/2 = 5；输入用请求侧估算值补齐
-	if usage.CompletionTokens != 5 || usage.PromptTokens != 42 {
-		t.Errorf("usage = %+v, want completion=5 prompt=42 (interrupted fallback)", usage)
+	// "Hello wor" 分词 2 token（"Hello"+" wor"），流中断上浮 25% → 2+1 = 3；
+	// 输入用请求侧估算值补齐
+	if usage.CompletionTokens != 3 || usage.PromptTokens != 42 {
+		t.Errorf("usage = %+v, want completion=3 prompt=42 (interrupted fallback)", usage)
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, "response.output_text.delta") {
@@ -244,8 +246,9 @@ func TestConvertStreamViaRelaykit_OpenAIClientTruncated(t *testing.T) {
 	if reason := info.StreamStatus.GetEndReason(); reason != common.StreamEndReasonUpstreamTruncated {
 		t.Errorf("end reason = %q, want upstream_truncated", reason)
 	}
-	// "Hello wor" = 9 字节 → (9+1)/2 = 5；输入用请求侧估算值补齐
-	if usage.CompletionTokens != 5 || usage.PromptTokens != 42 {
-		t.Errorf("usage = %+v, want completion=5 prompt=42 (interrupted fallback)", usage)
+	// "Hello wor" 分词 2 token（"Hello"+" wor"），流中断上浮 25% → 2+1 = 3；
+	// 输入用请求侧估算值补齐
+	if usage.CompletionTokens != 3 || usage.PromptTokens != 42 {
+		t.Errorf("usage = %+v, want completion=3 prompt=42 (interrupted fallback)", usage)
 	}
 }

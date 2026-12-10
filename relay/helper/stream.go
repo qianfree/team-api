@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/qianfree/team-api/relay/common"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 	"github.com/qianfree/team-api/relay/dto"
 )
 
@@ -223,39 +224,44 @@ func BuildOpenAIStreamChunk(id string, created int64, model string, content stri
 	}
 }
 
-// EstimateTokens 粗略估算 token 数（每 4 个字符约 1 个 token）
-func EstimateTokens(text string) int {
+// EstimateStreamOutputTokens 流式输出兜底估算（上游未返回 usage 时用内嵌分词器计数）。
+// 按模型选择编码（OpenAI 系精确，其余 cl100k 近似）；流中断（客户端断开/空闲超时等
+// 部分传输，IsPartialStreamEnd）在计数基础上上浮 25% —— 中断时拿不到上游最终 usage，
+// 按保守口径计费。
+func EstimateStreamOutputTokens(info *common.RelayInfo, text string) int {
 	if text == "" {
 		return 0
 	}
-	return (len(text) + 3) / 4
+	tokens := tokenestimate.CountTextForModel(modelNameOf(info), text)
+	if info != nil && info.StreamStatus != nil && info.StreamStatus.IsPartialStreamEnd() {
+		return tokens + (tokens+3)/4
+	}
+	return tokens
 }
 
-// EstimateStreamOutputTokens 流式输出兜底估算（上游未返回 usage 时按累计文本长度粗估）。
-// 正常结束按每 4 字符 1 token；流中断（客户端断开/空闲超时等部分传输，IsPartialStreamEnd）
-// 按每 2 字符 1 token —— 中断时拿不到上游最终 usage，按保守口径计费。
-func EstimateStreamOutputTokens(info *common.RelayInfo, textLen int) int {
-	if textLen <= 0 {
-		return 0
+// modelNameOf 取输出文本的实际生成模型（模型映射后以上游模型为准），供分词器选择编码。
+func modelNameOf(info *common.RelayInfo) string {
+	if info == nil {
+		return ""
 	}
-	if info != nil && info.StreamStatus != nil && info.StreamStatus.IsPartialStreamEnd() {
-		return (textLen + 1) / 2
+	if m := info.GetUpstreamModelName(); m != "" {
+		return m
 	}
-	return textLen / 4
+	return info.GetOriginModelName()
 }
 
 // ApplyInterruptedUsageFallback 流中断（IsPartialStreamEnd）时的计费兜底修正，正常结束为 no-op：
 //  1. 输出：上游未返回输出 token（多数供应商 usage 在最后一个 chunk，中断时拿不到）时，
-//     按已转发文本长度以每 2 字符 1 token 估算；
+//     对已转发文本分词计数并上浮 25% 估算；
 //  2. 输入：上游未返回输入 token 时，用请求侧估算值（与预扣同源）补齐，保证输入正常计费。
 //
 // 已有真实 usage（如 Claude message_delta 的累计值）时不覆盖，仅重算 TotalTokens。
-func ApplyInterruptedUsageFallback(info *common.RelayInfo, usage *common.Usage, transferredTextLen int) {
+func ApplyInterruptedUsageFallback(info *common.RelayInfo, usage *common.Usage, transferredText string) {
 	if info == nil || usage == nil || info.StreamStatus == nil || !info.StreamStatus.IsPartialStreamEnd() {
 		return
 	}
-	if usage.CompletionTokens == 0 && transferredTextLen > 0 {
-		usage.CompletionTokens = (transferredTextLen + 1) / 2
+	if usage.CompletionTokens == 0 && transferredText != "" {
+		usage.CompletionTokens = EstimateStreamOutputTokens(info, transferredText)
 	}
 	if usage.PromptTokens == 0 {
 		usage.PromptTokens = info.GetEstimatePromptTokens()

@@ -11,6 +11,7 @@ import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
@@ -569,6 +570,13 @@ const baseColumns: TableColumnData[] = [
 			return h('span', { style: 'font-weight: 500' }, record.model_name)
 		},
 	},
+	{
+		title: '思考强度', dataIndex: 'reasoning_effort', width: 110,
+		render({ record }) {
+			if (!record.reasoning_effort) return '-'
+			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
+		},
+	},
 	{ title: '渠道', dataIndex: 'channel_name', minWidth: 160, ellipsis: true },
 	{
 		title: '类型', dataIndex: 'request_type', width: 130,
@@ -833,7 +841,7 @@ function handleReset() {
 	fetchData().then(() => fetchSummary())
 }
 
-// 已生效的筛选条件胶囊（桌面端收起时只显示隐藏在展开区的项，移动端显示全部非时间项）
+// 已生效的筛选条件胶囊（桌面端收起时只显示被折叠的条件，按 FilterItem name 关联；移动端显示全部非时间项）
 const filterChips = computed<FilterChip[]>(() => {
 	const chips: FilterChip[] = []
 	if (filterTenantId.value !== undefined && filterTenantId.value !== null) {
@@ -842,7 +850,6 @@ const filterChips = computed<FilterChip[]>(() => {
 			key: 'tenant',
 			label: '租户',
 			value: opt?.label || `#${filterTenantId.value}`,
-			inMainRow: true,
 			onRemove: () => { filterTenantId.value = undefined; handleFilter() },
 		})
 	}
@@ -852,7 +859,6 @@ const filterChips = computed<FilterChip[]>(() => {
 			key: 'model',
 			label: '模型',
 			value: opt?.label || filterModel.value,
-			inMainRow: true,
 			onRemove: () => { filterModel.value = undefined; handleFilter() },
 		})
 	}
@@ -862,7 +868,6 @@ const filterChips = computed<FilterChip[]>(() => {
 			key: 'channel',
 			label: '渠道',
 			value: opt?.label || `#${filterChannelId.value}`,
-			inMainRow: true,
 			onRemove: () => { filterChannelId.value = undefined; handleFilter() },
 		})
 	}
@@ -1237,141 +1242,187 @@ const { exporting, exportFile } = useExport({
 <template>
 	<div class="page-table">
 		<a-card :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
-			<FilterBar
-				storage-key="admin-usage-logs"
-				:more-min-width="154"
-				more-fit
-				:chips="filterChips"
-				:loading="loading"
-				:snapshot="snapshotFilters"
-				:restore="restoreFilters"
-				@search="handleFilter"
-				@reset="handleReset"
-			>
-				<!-- 时间范围恒为首个筛选条件（移动端留在顶部条） -->
-				<template #main="{ apply }">
+		<FilterBar
+			layout="grid"
+			storage-key="admin-usage-logs"
+			:chips="filterChips"
+			:loading="loading"
+			:snapshot="snapshotFilters"
+			:restore="restoreFilters"
+			@search="handleFilter"
+			@reset="handleReset"
+		>
+			<!-- 统一栅格：短条件占 1 格，时间范围占 2 格；primary 为收起态保证可见的高频条件；
+			     name 与 filterChips 的 key 对应（收起态可见的条件不出胶囊）；
+			     mobile-span 控制移动端抽屉 2 列栅格的跨列（长条件占满整行） -->
+			<template #default="{ apply }">
+				<FilterItem :span="2" primary name="time">
 					<ResponsiveRangePicker
 						v-model="filterDateRange"
 						show-time
 						:shortcuts="quickDateRanges"
 						shortcuts-position="bottom"
-						class="usage-range-picker"
 						@change="apply"
-					/>
-				</template>
+					>
+						<template #prefix>
+							<span class="fb-prefix">时间</span>
+						</template>
+					</ResponsiveRangePicker>
+				</FilterItem>
 
-				<!-- 常驻高频筛选：租户 / 模型 / 渠道（按钮收窄为图标后可轻松同行展示 4 项） -->
-				<template #default="{ apply }">
+				<FilterItem primary name="tenant" :mobile-span="2">
 					<a-select
 						v-model="filterTenantId"
 						:options="tenantOptions"
-						placeholder="租户"
+						placeholder="全部"
 						allow-search
 						allow-clear
 						:filter-option="false"
-						class="usage-filter-select"
 						@search="handleTenantSearch"
 						@change="apply"
 						@clear="apply"
 					>
-						<template v-if="filterTenantId !== undefined && filterTenantId !== null" #prefix>
-							<span class="fb-prefix">租户</span>
+						<template #prefix>
+							<span
+								class="fb-prefix"
+								:class="{ 'fb-prefix--active': filterTenantId !== undefined && filterTenantId !== null }"
+							>租户</span>
 						</template>
 					</a-select>
+				</FilterItem>
+
+				<FilterItem primary name="model" :mobile-span="2">
 					<a-select
 						v-model="filterModel"
 						:options="modelOptions"
-						placeholder="模型"
+						placeholder="全部"
 						allow-search
 						allow-clear
 						:filter-option="filterModelOption"
-						class="usage-filter-select"
 						@change="apply"
 						@clear="apply"
 					>
-						<template v-if="filterModel" #prefix>
-							<span class="fb-prefix">模型</span>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
 						</template>
 					</a-select>
+				</FilterItem>
+
+				<FilterItem primary name="channel">
 					<a-select
 						v-model="filterChannelId"
 						:options="channelOptions"
-						placeholder="渠道"
+						placeholder="全部"
 						allow-search
 						allow-clear
-						class="usage-filter-select"
 						@change="apply"
 						@clear="apply"
 					>
-						<template v-if="filterChannelId !== undefined && filterChannelId !== null" #prefix>
-							<span class="fb-prefix">渠道</span>
+						<template #prefix>
+							<span
+								class="fb-prefix"
+								:class="{ 'fb-prefix--active': filterChannelId !== undefined && filterChannelId !== null }"
+							>渠道</span>
 						</template>
 					</a-select>
-				</template>
+				</FilterItem>
 
-				<!-- 展开区：状态 / 请求类型 + 4 项精确 ID 排查（全宽 6 格单行铺满，无空位） -->
-				<template #more="{ apply }">
+				<FilterItem name="status">
 					<a-select
 						v-model="filterStatus"
 						:options="statusOptions"
-						placeholder="状态"
+						placeholder="全部"
 						allow-clear
 						@change="apply"
+						@clear="apply"
 					>
-						<template v-if="filterStatus" #prefix>
-							<span class="fb-prefix">状态</span>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
 						</template>
 					</a-select>
+				</FilterItem>
+
+				<FilterItem name="request_type">
 					<a-select
 						v-model="filterRequestType"
 						:options="requestTypeOptions"
-						placeholder="请求类型"
+						placeholder="全部"
 						allow-clear
 						@change="apply"
+						@clear="apply"
 					>
-						<template v-if="filterRequestType" #prefix>
-							<span class="fb-prefix">类型</span>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRequestType }">类型</span>
 						</template>
 					</a-select>
+				</FilterItem>
+
+				<FilterItem name="id">
 					<a-input-number
 						v-model="filterId"
-						placeholder="记录 ID"
+						placeholder="输入 ID"
 						:min="1"
 						hide-button
 						allow-clear
 						@keydown.enter="apply"
 						@change="apply"
 						@clear="apply"
-					/>
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterId }">记录</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="user_id">
 					<a-input-number
 						v-model="filterUserId"
-						placeholder="用户 ID"
+						placeholder="输入 ID"
 						:min="1"
 						hide-button
 						allow-clear
 						@keydown.enter="apply"
 						@change="apply"
 						@clear="apply"
-					/>
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">用户</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="api_key_id">
 					<a-input-number
 						v-model="filterApiKeyId"
-						placeholder="API Key ID"
+						placeholder="输入 ID"
 						:min="1"
 						hide-button
 						allow-clear
 						@keydown.enter="apply"
 						@change="apply"
 						@clear="apply"
-					/>
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterApiKeyId }">API Key</span>
+						</template>
+					</a-input-number>
+				</FilterItem>
+
+				<FilterItem name="upstream_request_id" :mobile-span="2">
 					<a-input
 						v-model="filterUpstreamRequestId"
-						placeholder="上游请求 ID"
+						placeholder="粘贴 ID"
 						allow-clear
 						@keydown.enter="apply"
 						@clear="apply"
-					/>
-				</template>
-			</FilterBar>
+					>
+						<template #prefix>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUpstreamRequestId }">上游请求</span>
+						</template>
+					</a-input>
+				</FilterItem>
+			</template>
+		</FilterBar>
 		</a-card>
 
 		<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
@@ -2479,19 +2530,8 @@ const { exporting, exportFile } = useExport({
 	margin-bottom: 0;
 }
 
-/* 顶部主行：日期保持 374px 不截断秒数，租户/模型/渠道等分剩余空间撑满整行 */
-@media (min-width: 768px) {
-	:deep(.usage-range-picker) {
-		width: 374px !important;
-		flex: 0 0 374px;
-	}
-
-	:deep(.usage-filter-select) {
-		width: auto !important;
-		flex: 1 1 0;
-		min-width: 112px;
-	}
-}
+/* 筛选区已由 FilterBar layout="grid" 统一栅格接管（列宽随容器自适应），
+   不再需要旧的定宽日期 + 弹性下拉布局样式 */
 
 /* 导出对账单弹窗 */
 .export-modal-body {

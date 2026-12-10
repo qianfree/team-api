@@ -443,17 +443,7 @@ function onAnalyzeSubmitted() {
 </template>
 
 <style scoped>
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-.filter-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
+/* 筛选栏样式统一由全局 .filter-bar / .filter-actions 提供（src/styles/components.css） */
 .table-footer {
   display: flex;
   justify-content: space-between;

@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, h } from 'vue'
 import {
   Tag, Button, Space, Message, Modal,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -219,7 +220,7 @@ const { exporting, exportFile } = useExport({
         <AInput v-model="orderNoFilter" placeholder="订单号" allow-clear style="width: 200px" @clear="resetAndFetch" @keydown.enter="resetAndFetch" />
         <ASelect v-model="statusFilter" :options="statusOptions" placeholder="状态" style="width: 130px" allow-clear @change="resetAndFetch" />
         <div class="filter-actions">
-          <AButton type="primary" @click="resetAndFetch">搜索</AButton>
+          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>搜索</AButton>
           <AButton @click="handleReset">重置</AButton>
         </div>
       </div>
@@ -258,26 +259,5 @@ const { exporting, exportFile } = useExport({
 </template>
 
 <style scoped>
-/* 筛选栏：条件与按钮同流排布——空间足够时同行显示；不足时条件自动换行，按钮组始终落在末行右侧（右下角） */
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-/* 按钮组：margin-left:auto 在所在行内靠右；换行独占末行时仍靠右，形成右下角对齐 */
-.filter-actions {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-/* 移动端：筛选条件各占整行，按钮组落到最后一行并靠右 */
-@media (max-width: 768px) {
-  .filter-bar > *:not(.filter-actions) {
-    flex: 1 1 100%;
-    width: 100% !important;
-  }
-}
+/* 筛选栏样式统一由全局 .filter-bar / .filter-actions 提供（src/styles/components.css） */
 </style>

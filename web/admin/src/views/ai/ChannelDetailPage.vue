@@ -2,6 +2,7 @@
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { Tag, Button, Popconfirm, Popover, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
@@ -1790,7 +1791,7 @@ function formatHeaders(headers: Record<string, string>): string {
               </template>
 
               <!-- 查询过滤 -->
-              <div class="flex items-center flex-wrap mb-3" style="gap: 8px;">
+              <div class="filter-bar mb-3">
                 <Input v-model="debugFilter.request_id" placeholder="Request ID" size="small" style="width: 200px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <Input v-model="debugFilter.model_name" placeholder="模型名" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <ResponsiveRangePicker
@@ -1800,8 +1801,10 @@ function formatHeaders(headers: Record<string, string>): string {
                   format="YYYY-MM-DD"
                 />
                 <ASelect v-model="debugFilter.only_error" :options="[{ label: '全部记录', value: false }, { label: '仅错误', value: true }]" size="small" style="width: 110px" @change="handleDebugFilter" />
-                <AButton type="primary" size="small" @click="handleDebugFilter">搜索</AButton>
-                <AButton size="small" @click="resetDebugFilter">重置</AButton>
+                <div class="filter-actions">
+                  <AButton type="primary" size="small" @click="handleDebugFilter"><template #icon><IconSearch /></template>搜索</AButton>
+                  <AButton size="small" @click="resetDebugFilter">重置</AButton>
+                </div>
               </div>
 
               <!-- 日志表格 -->

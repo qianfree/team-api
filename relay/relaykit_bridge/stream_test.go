@@ -322,8 +322,8 @@ func (w *failOnSubstringWriter) Write(p []byte) (int, error) {
 
 // TestConvertStreamViaRelaykit_ClientWriteFailure 复现中断误判竞态：客户端断开由「写失败」
 // 首先暴露而 ctx 尚未取消（断开信号经代理传导延迟/first-writer-wins 场景）。
-// 此时必须按流中断处理：end reason=client_gone、usage 走中断兜底（已转发文本 2 字符/token
-// 估算），且不向死连接补写 [DONE]——而非误判为转换失败导致 0 token / 0 费用结算。
+// 此时必须按流中断处理：end reason=client_gone、usage 走中断兜底（已转发文本分词
+// 计数并上浮 25%），且不向死连接补写 [DONE]——而非误判为转换失败导致 0 token / 0 费用结算。
 func TestConvertStreamViaRelaykit_ClientWriteFailure(t *testing.T) {
 	claudeStream := `data: {"type":"message_start","message":{"id":"msg_123","type":"message","role":"assistant","model":"claude-3-opus-20240229","usage":{"input_tokens":10,"output_tokens":0,"cache_read_input_tokens":4,"cache_creation_input_tokens":3}}}
 
@@ -365,13 +365,13 @@ data: {"type":"message_stop"}
 		t.Fatal("IsPartialStreamEnd = false, want true")
 	}
 	// 转换器的 usage chunk 只在流末尾产出，中断时尚未捕获——prompt 按请求侧估算值(42)补齐；
-	// 两个 delta 文本（"Hello"+", how can I help you?" = 5+21 = 26 字节）均在写失败前计入
-	// transferredTextLen（累计发生在写之前），中断估算 completion = (26+1)/2 = 13
+	// 两个 delta 文本（"Hello"+", how can I help you?"）均在写失败前计入 transferredText
+	//（累计发生在写之前），分词 8 token，中断上浮 25% → 8+2 = 10
 	if usage.PromptTokens != 42 {
 		t.Errorf("PromptTokens = %d, want 42 (request-side estimate fallback)", usage.PromptTokens)
 	}
-	if usage.CompletionTokens != 13 {
-		t.Errorf("CompletionTokens = %d, want 13 (interrupted estimate, got 0 => fallback skipped)", usage.CompletionTokens)
+	if usage.CompletionTokens != 10 {
+		t.Errorf("CompletionTokens = %d, want 10 (interrupted estimate, got 0 => fallback skipped)", usage.CompletionTokens)
 	}
 	// 中断后不得向死连接补写 [DONE]
 	if strings.Contains(w.rec.Body.String(), "[DONE]") {
