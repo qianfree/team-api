@@ -1,0 +1,338 @@
+<script setup lang="ts">
+import { ref, reactive, computed, watch } from 'vue'
+import { Message } from '@arco-design/web-vue'
+import { IconLeft, IconRight, IconCheck } from '@arco-design/web-vue/es/icon'
+import type { FormInstance } from '@arco-design/web-vue'
+import request from '@/utils/request'
+import { usePluginOptions } from '@/composables/usePluginOptions'
+import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol } from '@/constants/channel'
+
+const props = defineProps<{ visible: boolean }>()
+const emit = defineEmits<{
+	(e: 'update:visible', v: boolean): void
+	(e: 'created'): void
+}>()
+
+const message = Message
+
+// ── 步骤状态：1 基本信息（必填）/ 2 高级配置（全可选，可直接创建） ──
+const step = ref(1)
+const submitting = ref(false)
+const formRef = ref<FormInstance>()
+
+const formRules = computed(() => ({
+  name: [{ required: true, message: '请输入渠道名称' }],
+  type: [{ required: true, message: '请选择供应商类型' }],
+  api_key: [{ required: true, message: '请输入 API Key' }],
+  // JS 任务插件渠道必须绑定具体插件（type=43），其余类型无此项
+  ...(form.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
+}))
+
+const providerDefaultURLs: Record<number, string> = {
+  1: 'https://api.openai.com',
+  2: 'https://api.anthropic.com',
+  3: 'https://generativelanguage.googleapis.com',
+  4: 'https://dashscope.aliyuncs.com',
+  6: 'https://hunyuan.tencentcloudapi.com',
+  7: 'https://open.bigmodel.cn',
+  8: 'https://api.deepseek.com',
+  9: 'https://api.moonshot.cn',
+  10: 'https://ark.cn-beijing.volces.com/api',
+  11: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+  12: 'https://{resource}.openai.azure.com',
+  13: 'https://us-central1-aiplatform.googleapis.com',
+  15: 'https://api.mistral.ai',
+  16: 'https://api.x.ai',
+  18: 'https://api.lingyiwanwu.com',
+  19: 'https://qianfan.baidubce.com',
+  20: 'https://api.cloudflare.com',
+  22: 'http://localhost:11434',
+  25: 'https://api.siliconflow.cn',
+  26: 'https://spark-api-open.xf-yun.com',
+  27: 'https://openrouter.ai/api',
+  28: 'http://localhost:9997',
+  29: 'https://api.minimax.chat',
+  30: '',
+  34: '',
+  35: 'https://chatgpt.com',
+}
+
+const formDefaults = { name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' }
+const form = reactive({ ...formDefaults })
+
+const tierOptions = [
+  { label: '首选（承接主要流量）', value: 'primary' },
+  { label: '备用（零星保温流量，主力饱和时溢出承接）', value: 'secondary' },
+  { label: '保底（仅前两层不可用时使用）', value: 'reserve' },
+]
+
+// 每次打开弹窗整体复位：表单默认值 + 回到第一步
+watch(() => props.visible, (v) => {
+  if (!v) return
+  Object.assign(form, formDefaults)
+  providerCategory.value = 'basic'
+  step.value = 1
+})
+
+// === 供应商分类胶囊（分类过滤 + 联动类型下拉） ===
+const providerCategory = ref('basic')
+const typeOptions = computed(() => filterTypeOptionsByCategory(providerCategory.value))
+// 切换分类：当前类型不在分类内时回落到首个选项（单选项分类即自动选中）；
+// form.type 变化会触发下面的 watch，插件加载/清理由它接管
+watch(providerCategory, () => {
+  if (!typeOptions.value.some(o => o.value === form.type)) {
+    form.type = typeOptions.value[0].value
+  }
+})
+
+// JS 插件下拉选项：类型切到 43 时懒加载；切走时清掉残留绑定
+// （须在 form 声明之后注册：watch 注册即求值 getter，放前面会触发 TDZ）
+const { pluginOptions, loadPluginOptions } = usePluginOptions()
+watch(() => form.type, (t) => {
+  if (t !== 43) form.plugin_key = ''
+  else loadPluginOptions()
+  // 上游协议随类型联动：可配置类型落默认值（OpenAI→dual / Codex→responses），
+  // 不可配置类型清空（后端会拒绝非 1/35 类型携带该字段）
+  form.upstream_protocol = protocolConfigurableTypes.includes(t) ? defaultUpstreamProtocol(t) : ''
+})
+
+// ── 向导流转 ──
+async function goNext() {
+  // 全量校验：第二步字段均无必填规则，实际拦的只有第一步必填项
+  const errors = await formRef.value?.validate()
+  if (errors) return
+  step.value = 2
+}
+
+function goPrev() {
+  step.value = 1
+}
+
+async function handleSubmit() {
+  // 两个步骤的「创建」入口共用：提交前全量校验必填项；
+  // 若在第二步发现第一步的错误（如经步骤条跳转绕过校验），跳回第一步让错误可见
+  // （步骤体用 v-show：字段始终挂载，这里的 validate 才能覆盖第一步必填项）
+  const errors = await formRef.value?.validate()
+  if (errors) { step.value = 1; return }
+  submitting.value = true
+  try {
+    await request.post('/admin/channels', form)
+    message.success('创建成功')
+    emit('update:visible', false)
+    emit('created')
+  } catch { /* interceptor handles error toast */ } finally { submitting.value = false }
+}
+</script>
+
+<template>
+  <AModal
+    :visible="props.visible"
+    title="创建渠道"
+    :width="920"
+    :mask-closable="false"
+    :footer="false"
+    @update:visible="(v: boolean) => emit('update:visible', v)"
+  >
+    <AForm ref="formRef" :model="form" :rules="formRules" :auto-label-width="true" layout="vertical">
+      <ASteps :current="step" size="small" class="wizard-steps" change-on-click>
+        <AStep>基本信息</AStep>
+        <AStep>高级配置</AStep>
+      </ASteps>
+
+      <!-- 步骤 1：基本信息（必填 + 核心连接）。用 v-show 而非 v-if：字段常驻挂载，
+           提交时的兜底校验才能覆盖第一步必填项 -->
+      <div v-show="step === 1" class="step-body">
+        <!-- 供应商分类胶囊：过滤下方类型下拉（模式切换） -->
+        <div class="provider-capsules">
+          <span class="provider-capsules__label">分类</span>
+          <ARadioGroup v-model="providerCategory" type="button" size="small">
+            <ARadio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</ARadio>
+          </ARadioGroup>
+        </div>
+        <ARow :gutter="16">
+          <ACol :span="12">
+            <AFormItem field="name" label="渠道名称" required><AInput v-model="form.name" placeholder="例如：OpenAI 主力" /></AFormItem>
+          </ACol>
+          <ACol :span="12">
+            <AFormItem field="type" label="供应商类型" required>
+              <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
+              <div style="display:flex;gap:8px;width:100%">
+                <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" style="flex:1" />
+                <ATooltip v-if="protocolConfigurableTypes.includes(form.type)" :content="upstreamProtocolHelp(form.type)" position="top">
+                  <ASelect
+                    v-model="form.upstream_protocol"
+                    :options="upstreamProtocolOptions"
+                    :disabled="form.type === 35"
+                    style="width: 128px; flex-shrink: 0"
+                  />
+                </ATooltip>
+              </div>
+            </AFormItem>
+          </ACol>
+        </ARow>
+        <AFormItem v-if="form.type === 43" field="plugin_key" label="绑定插件" required>
+          <ASelect
+            v-model="form.plugin_key"
+            :options="pluginOptions"
+            placeholder="选择该渠道服务的 JS 插件"
+            allow-search
+          />
+          <template #extra>
+            <span style="color:var(--color-text-3);font-size:12px">
+              ⓘ /pjs/{{ form.plugin_key || '{plugin_key}' }}/ 路由的请求只会调度到绑定了该插件的渠道
+            </span>
+          </template>
+        </AFormItem>
+        <AFormItem label="Base URL">
+          <div class="base-url-row">
+            <ASelect
+              v-if="form.type !== 43"
+              v-model="form.base_url_type"
+              :options="baseURLTypeOptions"
+              style="width: 130px; flex-shrink: 0"
+            />
+            <AInput
+              v-model="form.base_url"
+              :placeholder="form.type === 43
+                ? '插件上游 API 地址（插件返回相对路径时以此为前缀，可留空）'
+                : (providerDefaultURLs[form.type] || 'https://api.openai.com')"
+              style="flex: 1"
+            />
+          </div>
+          <template #extra>
+            <span v-if="providerDefaultURLs[form.type]" style="color:var(--color-text-3);font-size:12px">
+              {{ form.base_url ? '留空则自动使用默认地址' : '将使用默认地址: ' + providerDefaultURLs[form.type] }}
+            </span>
+            <span v-if="form.type !== 43" style="color:var(--color-text-3);font-size:12px;display:block">
+              ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
+            </span>
+          </template>
+        </AFormItem>
+        <AFormItem field="api_key" label="API Key" required>
+          <AInput v-model="form.api_key" type="textarea" :auto-size="{ minRows: 1, maxRows: 4 }" placeholder="sk-xxxx..." />
+        </AFormItem>
+      </div>
+
+      <!-- 步骤 2：高级配置（全部可选，保持默认可直接创建） -->
+      <div v-show="step === 2" class="step-body">
+        <div class="step-hint">以下配置均为可选项，保持默认即可直接创建，创建后也可在详情页修改。</div>
+        <div class="form-group-title">调度与容量</div>
+        <ARow :gutter="16">
+          <ACol :span="6">
+            <AFormItem label="调度层级">
+              <ASelect v-model="form.tier" :options="tierOptions" />
+              <template #extra><span class="field-help">三档固定层级</span></template>
+            </AFormItem>
+          </ACol>
+          <ACol :span="6">
+            <AFormItem label="权重">
+              <AInputNumber v-model="form.weight" :min="0" :max="100" class="w-full" />
+              <template #extra><span class="field-help">同层级内按比例分配</span></template>
+            </AFormItem>
+          </ACol>
+          <ACol :span="6">
+            <AFormItem label="最大并发">
+              <AInputNumber v-model="form.max_concurrency" :min="0" class="w-full" />
+              <template #extra><span class="field-help">0 = 自动估算</span></template>
+            </AFormItem>
+          </ACol>
+          <ACol :span="6">
+            <AFormItem label="严格容量">
+              <ASwitch v-model="form.strict_capacity" />
+              <template #extra><span class="field-help">Redis 故障保守限流</span></template>
+            </AFormItem>
+          </ACol>
+        </ARow>
+        <div class="form-group-title">其他设置</div>
+        <ARow :gutter="16">
+          <ACol :span="8">
+            <AFormItem label="状态">
+              <ASelect v-model="form.status" :options="[{ label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' }]" />
+            </AFormItem>
+          </ACol>
+          <ACol :span="8">
+            <AFormItem label="测试模型"><AInput v-model="form.test_model" placeholder="gpt-4o-mini" /></AFormItem>
+          </ACol>
+          <ACol :span="8">
+            <AFormItem label="使用代理">
+              <ASwitch v-model="form.use_proxy" />
+              <template #extra><span class="field-help">需先在系统设置配置代理</span></template>
+            </AFormItem>
+          </ACol>
+        </ARow>
+        <AFormItem label="备注"><AInput v-model="form.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="备注（选填）" /></AFormItem>
+      </div>
+
+      <!-- 向导底部：第一步 [取消/高级配置/创建]，第二步 [上一步/创建] -->
+      <div class="wizard-footer">
+        <template v-if="step === 1">
+          <AButton @click="emit('update:visible', false)">取消</AButton>
+          <AButton @click="goNext"><template #icon><IconRight /></template>高级配置</AButton>
+          <AButton type="primary" :loading="submitting" @click="handleSubmit">创建</AButton>
+        </template>
+        <template v-else>
+          <AButton @click="goPrev"><template #icon><IconLeft /></template>上一步</AButton>
+          <AButton type="primary" :loading="submitting" @click="handleSubmit"><template #icon><IconCheck /></template>创建渠道</AButton>
+        </template>
+      </div>
+    </AForm>
+  </AModal>
+</template>
+
+<style scoped>
+.wizard-steps {
+  margin-bottom: 20px;
+}
+.step-body {
+  display: flex;
+  flex-direction: column;
+}
+/* 第二步顶部轻提示：弱化强调，避免与表单字段抢注意力 */
+.step-hint {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.field-help {
+  color: var(--color-text-3);
+  font-size: 12px;
+}
+.form-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-2);
+  margin: 12px 0 12px;
+  padding-left: 8px;
+  border-left: 3px solid #165dff;
+  line-height: 1.2;
+}
+/* Base URL 输入框 + 地址形态选择并排 */
+.base-url-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+/* 供应商分类胶囊条：置于表单顶部，视觉上与表单分组标题对齐 */
+.provider-capsules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.provider-capsules__label {
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.wizard-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ta-border-lighter, var(--color-border-2));
+}
+</style>
