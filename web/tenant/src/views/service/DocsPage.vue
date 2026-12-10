@@ -504,26 +504,57 @@ const categories: Category[] = [
 				method: 'POST',
 				path: '/v1/images/generations',
 				title: '生成图像',
-				desc: 'AI 图像生成。根据文本描述生成图像，支持多种尺寸、风格和输出格式。兼容 OpenAI Images API 格式。',
+				desc: 'AI 图像生成。根据文本描述生成图像，支持多种尺寸、风格和输出格式。兼容 OpenAI Images API 格式。Gemini 系模型（Nano Banana）另支持原生分辨率档位（quality: 1K~8K）、透明背景与任务式生成（放大 / 分层 SVG）。',
 				params: [
-					{ field: 'model', type: 'string', desc: '模型 ID（如 dall-e-3）', required: true },
+					{ field: 'model', type: 'string', desc: '模型 ID（如 dall-e-3、gemini-nano-banana-3）', required: true },
 					{ field: 'prompt', type: 'string', desc: '图像描述提示词', required: true },
-					{ field: 'n', type: 'integer', desc: '生成数量（默认 1）' },
-					{ field: 'size', type: 'string', desc: '图像尺寸（如 1024x1024、1792x1024）' },
-					{ field: 'quality', type: 'string', desc: '图像质量（standard / hd）' },
+					{ field: 'n', type: 'integer', desc: '生成数量（默认 1；Gemini 原生生图模型仅支持 1）' },
+					{ field: 'size', type: 'string', desc: '图像尺寸（如 1024x1024、1792x1024）；Gemini 模型可直接传宽高比（如 16:9、1:1）' },
+					{ field: 'quality', type: 'string', desc: '图像质量：standard / hd；Gemini 模型支持原生档位 256 / 512 / 1K / 2K / 4K / 8K（8K 仅 Nano Banana 3）' },
+					{ field: 'background', type: 'string', desc: '背景控制（Gemini Nano Banana 3）：transparent 透明抠图（输出 4 通道 RGBA PNG）/ opaque 不透明 / auto' },
+					{ field: 'task', type: 'string', desc: '任务类型（Gemini Nano Banana 3）：upscale 直接放大 / svg_layering 生成可编辑分层 SVG' },
 					{ field: 'response_format', type: 'string', desc: '返回格式（url / b64_json）' },
-					{ field: 'style', type: 'string', desc: '风格（vivid / natural）' },
+					{ field: 'style', type: 'string', desc: '风格（vivid / natural，dall-e 系）' },
 					{ field: 'output_format', type: 'string', desc: '输出格式（png / jpg / webp）' },
 					{ field: 'user', type: 'string', desc: '用户标识' },
 				],
 				example: {
-					req: `{
+					reqs: [
+						{
+							key: 't2i',
+							label: '文生图',
+							desc: '标准 OpenAI 协议请求。',
+							req: `{
   "model": "dall-e-3",
   "prompt": "A white siamese cat wearing sunglasses",
   "n": 1,
   "size": "1024x1024",
   "quality": "hd"
 }`,
+						},
+						{
+							key: 'transparent',
+							label: '透明素材',
+							desc: 'Nano Banana 3：quality 直传原生档位，background=transparent 输出 4 通道 RGBA PNG（透明抠图 / 图层分解用素材）。',
+							req: `{
+  "model": "gemini-nano-banana-3",
+  "prompt": "一只戴墨镜的暹罗猫，纯主体素材，无背景",
+  "quality": "2K",
+  "background": "transparent"
+}`,
+						},
+						{
+							key: 'svg-layering',
+							label: '分层 SVG',
+							desc: 'task=svg_layering 文生分层 SVG：返回两条数据（content_type 分别为 image/svg+xml 与 image/png），SVG 内嵌光栅图层并保留可编辑文本元素，适合海报/封面类设计稿。',
+							req: `{
+  "model": "gemini-nano-banana-3",
+  "prompt": "电商促销海报：标题「年终大促」用大字号，副标题「全场 5 折起」，背景与前景文字分离为可编辑图层",
+  "task": "svg_layering",
+  "quality": "2K"
+}`,
+						},
+					],
 					resp: `{
   "created": 1717100000,
   "data": [{
@@ -538,26 +569,79 @@ const categories: Category[] = [
 				method: 'POST',
 				path: '/v1/images/edits',
 				title: '编辑图像',
-				desc: '图像编辑接口。基于源图像和文本描述进行编辑或局部修改（inpainting），支持蒙版遮罩。',
+				desc: '图像编辑接口。基于源图像和文本描述进行编辑或局部修改，支持蒙版遮罩与多参考图。Gemini 系模型（Nano Banana）经本接口支持软编辑、二元蒙版编辑（边界受控的局部重绘）与直接放大（task=upscale）。image/images/mask 支持 multipart 文件、data URI 或裸 Base64（Gemini 模型不支持 http(s) 图片 URL，需自行转 Base64）。',
 				params: [
-					{ field: 'model', type: 'string', desc: '模型 ID', required: true },
-					{ field: 'image', type: 'file | string', desc: '源图像（文件上传或 Base64）', required: true },
-					{ field: 'prompt', type: 'string', desc: '编辑描述', required: true },
-					{ field: 'mask', type: 'file | string', desc: '蒙版图像（透明区域为编辑区域）' },
-					{ field: 'n', type: 'integer', desc: '生成数量（默认 1）' },
-					{ field: 'size', type: 'string', desc: '输出尺寸' },
+					{ field: 'model', type: 'string', desc: '模型 ID（如 gemini-nano-banana-3）', required: true },
+					{ field: 'image', type: 'file | string | string[]', desc: '源图像（multipart 文件、data URI 或 Base64）；二元蒙版编辑时为底图（不透明 PNG）', required: true },
+					{ field: 'prompt', type: 'string', desc: '编辑描述（task=upscale 时不可携带，其余场景必填）', required: true },
+					{ field: 'mask', type: 'file | string', desc: '蒙版图像：Gemini 二元蒙版为无损 PNG（白色=编辑区、黑色=保留区，须与底图尺寸完全一致，上限 2K）；dall-e 系语义为透明区域=编辑区' },
+					{ field: 'images', type: 'string[]', desc: '多张参考图（软编辑 / 风格参考 / 多图合成，与 image 按传入顺序合并）' },
+					{ field: 'task', type: 'string', desc: '任务类型（Gemini Nano Banana 3）：upscale 直接放大（不带 prompt）/ svg_layering 图生分层 SVG' },
+					{ field: 'quality', type: 'string', desc: '输出分辨率档位（Gemini：1K / 2K / 4K / 8K；upscale 仅接受 2K / 4K / 8K，8K 需输入约 2K 以上）' },
+					{ field: 'background', type: 'string', desc: '背景控制（transparent / opaque / auto）' },
+					{ field: 'n', type: 'integer', desc: '生成数量（默认 1；Gemini 原生生图模型仅支持 1）' },
+					{ field: 'size', type: 'string', desc: '输出尺寸或宽高比（如 1024x1024、16:9）' },
 					{ field: 'response_format', type: 'string', desc: '返回格式（url / b64_json）' },
 					{ field: 'user', type: 'string', desc: '用户标识' },
 				],
 				example: {
-					req: `// multipart/form-data 上传
-// image: <file binary>
-// mask: <file binary>
-{
-  "model": "dall-e-2",
-  "prompt": "A sunlit indoor lounge area with a pool",
-  "n": 1,
-  "size": "1024x1024"
+					reqs: [
+						{
+							key: 'soft-edit',
+							label: '软编辑',
+							desc: '传参考图 + 编辑描述（不带 mask）：适合日常局部编辑与多图合成，周围光影由模型自由协调。',
+							req: `{
+  "model": "gemini-nano-banana-3",
+  "prompt": "把沙发换成皮质沙发，保持房间布局不变",
+  "image": "data:image/png;base64,<参考图 Base64>",
+  "quality": "2K"
+}`,
+						},
+						{
+							key: 'mask-json',
+							label: '蒙版编辑',
+							desc: '二元蒙版编辑：image 为底图、mask 为同尺寸无损 PNG（白=编辑、黑=保留），修改严格限制在蒙版范围内、边界柔和混合，适合产品修图 / 虚拟试穿等需要精确空间边界的场景。上限 2K，输出尺寸跟随底图。',
+							req: `{
+  "model": "gemini-nano-banana-3",
+  "prompt": "仅将蒙版区域内的衬衫替换为深蓝色西装",
+  "image": "data:image/png;base64,<底图 Base64>",
+  "mask": "data:image/png;base64,<二元蒙版 Base64>"
+}`,
+						},
+						{
+							key: 'mask-multipart',
+							label: 'SDK 调用',
+							desc: '官方 OpenAI SDK 的 images.edit() 走 multipart 表单，image / mask 直接传文件句柄，网关自动归一化。蒙版可用任意画笔工具制作：涂抹区域导出为白底 PNG，其余涂黑。',
+							req: `from openai import OpenAI
+
+client = OpenAI(base_url="https://<网关地址>/v1", api_key="<API Key>")
+
+result = client.images.edit(
+    model="gemini-nano-banana-3",
+    image=open("base.png", "rb"),   # 底图（不透明 PNG）
+    mask=open("mask.png", "rb"),    # 二元蒙版：白=编辑、黑=保留（与底图同尺寸）
+    prompt="把蒙版区域内的旧沙发换成米色布艺沙发",
+    n=1,
+)`,
+						},
+						{
+							key: 'upscale',
+							label: '放大',
+							desc: 'task=upscale 直接放大：不携带 prompt，quality 指定目标档位（2K/4K/8K；放大到 8K 需输入约 2K 以上，更小输入需先放大到 2K 再二次放大）。输出跟随输入的透明性：透明输入出 PNG、不透明输入出 JPEG。',
+							req: `{
+  "model": "gemini-nano-banana-3",
+  "task": "upscale",
+  "quality": "4K",
+  "image": "data:image/png;base64,<待放大图片 Base64>"
+}`,
+						},
+					],
+					resp: `{
+  "created": 0,
+  "data": [{
+    "b64_json": "<图片 Base64>",
+    "content_type": "image/png"
+  }]
 }`,
 				},
 			},
