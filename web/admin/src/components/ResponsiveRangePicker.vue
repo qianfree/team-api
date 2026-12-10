@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useAttrs, watch } from 'vue'
+import { computed, ref, useAttrs, useSlots, watch } from 'vue'
 import type { ShortcutType } from '@arco-design/web-vue'
 import { IconCalendar, IconCloseCircleFill, IconDown, IconSwap } from '@arco-design/web-vue/es/icon'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -49,6 +49,7 @@ const emit = defineEmits<{
 }>()
 
 const attrs = useAttrs()
+const slots = useSlots()
 const isMobile = useIsMobile(props.breakpoint)
 
 // ---------- 日期解析与格式化（纯本地时区，无第三方依赖） ----------
@@ -384,7 +385,7 @@ const mobileClass = computed(() => attrs.class)
 </script>
 
 <template>
-  <!-- 桌面端：完整透传 Arco RangePicker，行为与原组件完全一致 -->
+  <!-- 桌面端：完整透传 Arco RangePicker，行为与原组件完全一致（prefix 插槽透传给框内前缀标签） -->
   <ARangePicker
     v-if="!isMobile"
     v-bind="attrs"
@@ -403,7 +404,11 @@ const mobileClass = computed(() => attrs.class)
     @ok="onDesktopOk"
     @clear="onDesktopClear"
     @select-shortcut="onDesktopShortcut"
-  />
+  >
+    <template v-if="slots.prefix" #prefix>
+      <slot name="prefix" />
+    </template>
+  </ARangePicker>
 
   <!-- 移动端：紧凑单行触发条 + 底部抽屉（快捷胶囊 + 系统原生选择器） -->
   <div v-else class="rrp-mobile-root" :class="mobileClass">

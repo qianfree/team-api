@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, h } from 'vue'
 import {
   Tag, Button,
 } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -257,7 +258,7 @@ const { exporting, exportFile } = useExport({
       <ATabPane key="logs" title="操作日志">
         <ACard :bordered="false" class="mt-4">
           <div class="mb-4">
-            <ASpace wrap>
+            <div class="filter-bar">
               <AInput
                 v-model="opFilter.user_id"
                 placeholder="用户ID"
@@ -275,9 +276,11 @@ const { exporting, exportFile } = useExport({
                 style="width: 260px"
                 format="YYYY-MM-DD"
               />
-              <AButton type="primary" @click="() => { opPagination.current = 1; fetchOperationLogs() }">搜索</AButton>
-              <AButton @click="resetOpFilter">重置</AButton>
-            </ASpace>
+              <div class="filter-actions">
+                <AButton type="primary" @click="() => { opPagination.current = 1; fetchOperationLogs() }"><template #icon><IconSearch /></template>搜索</AButton>
+                <AButton @click="resetOpFilter">重置</AButton>
+              </div>
+            </div>
           </div>
 
           <ResponsiveTable
@@ -313,7 +316,7 @@ const { exporting, exportFile } = useExport({
       <ATabPane key="sensitive" title="敏感访问日志">
         <ACard :bordered="false" class="mt-4">
           <div class="mb-4">
-            <ASpace wrap>
+            <div class="filter-bar">
               <AInput
                 v-model="sensFilter.user_id"
                 placeholder="用户ID"
@@ -331,9 +334,11 @@ const { exporting, exportFile } = useExport({
                 style="width: 260px"
                 format="YYYY-MM-DD"
               />
-              <AButton type="primary" @click="() => { sensPagination.current = 1; fetchSensitiveLogs() }">搜索</AButton>
-              <AButton @click="resetSensFilter">重置</AButton>
-            </ASpace>
+              <div class="filter-actions">
+                <AButton type="primary" @click="() => { sensPagination.current = 1; fetchSensitiveLogs() }"><template #icon><IconSearch /></template>搜索</AButton>
+                <AButton @click="resetSensFilter">重置</AButton>
+              </div>
+            </div>
           </div>
 
           <ResponsiveTable

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, h } from 'vue'
 import { Tag, Button, Space, Popconfirm, Message } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -257,14 +258,16 @@ onMounted(() => {
     </AAlert>
 
     <ACard :bordered="false" class="mb-4">
-      <ASpace wrap>
+      <div class="filter-bar">
         <AInput v-model="filterSearch" placeholder="搜索分组名称或标识" allow-clear style="width: 220px" @clear="resetFilter" @press-enter="() => { pagination.current = 1; fetchData() }" />
         <ASelect v-model="filterStatus" placeholder="全部状态" allow-clear style="width: 140px" @change="() => { pagination.current = 1; fetchData() }">
           <AOption value="active">启用</AOption>
           <AOption value="disabled">禁用</AOption>
         </ASelect>
-        <AButton @click="() => { pagination.current = 1; fetchData() }">查询</AButton>
-      </ASpace>
+        <div class="filter-actions">
+          <AButton type="primary" @click="() => { pagination.current = 1; fetchData() }"><template #icon><IconSearch /></template>查询</AButton>
+        </div>
+      </div>
     </ACard>
 
     <ACard :bordered="false">

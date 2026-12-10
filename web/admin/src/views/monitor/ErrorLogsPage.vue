@@ -295,7 +295,7 @@ onMounted(() => {
 
     <!-- Filters -->
     <a-card :bordered="false" class="mb-4">
-      <a-space wrap>
+      <div class="filter-bar">
         <a-select v-model="filterSource" placeholder="错误来源" allow-clear style="width: 130px">
           <a-option value="api">API</a-option>
           <a-option value="panic">Panic</a-option>
@@ -309,9 +309,11 @@ onMounted(() => {
         </a-select>
         <ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
         <a-input v-model="filterKeyword" placeholder="搜索错误消息/路径" allow-clear style="width: 200px" />
-        <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
-        <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>
-      </a-space>
+        <div class="filter-actions">
+          <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
+          <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>
+        </div>
+      </div>
     </a-card>
 
     <!-- Table -->

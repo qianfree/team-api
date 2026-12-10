@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h, computed } from 'vue'
 import { Message, Modal, Tag, Button, Select, Input } from '@arco-design/web-vue'
-import { IconDelete } from '@arco-design/web-vue/es/icon'
+import { IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -278,7 +278,7 @@ onMounted(() => {
 
     <!-- Filters -->
     <ACard :bordered="false" class="filter-card">
-      <ASpace wrap>
+      <div class="filter-bar">
         <Input
           v-model="filterKeyword"
           placeholder="搜索渠道/模型/错误信息"
@@ -308,9 +308,11 @@ onMounted(() => {
           style="width: 240px"
           format="YYYY-MM-DD"
         />
-        <Button type="primary" @click="handleSearch">搜索</Button>
-        <Button @click="handleReset">重置</Button>
-      </ASpace>
+        <div class="filter-actions">
+          <Button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</Button>
+          <Button @click="handleReset">重置</Button>
+        </div>
+      </div>
     </ACard>
 
     <!-- Table -->

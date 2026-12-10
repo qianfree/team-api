@@ -478,7 +478,7 @@ function renderChannelMatrix(record: any) {
               </a-space>
               <!-- 自定义时间范围 -->
               <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
-              <a-button type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
+              <a-button class="time-range-query" type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
             </div>
           </div>
         </div>
@@ -810,6 +810,11 @@ function renderChannelMatrix(record: any) {
   flex-wrap: wrap;
   flex: 1;
   min-width: 0;
+}
+
+/* 查询按钮：脱离快捷时间组靠右，与其余列表页搜索按钮位置统一 */
+.time-range-query {
+  margin-left: auto;
 }
 
 @media (max-width: 768px) {
