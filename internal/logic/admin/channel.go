@@ -290,10 +290,9 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 		UpstreamModel string  `json:"upstream_model"`
 		Enabled       bool    `json:"enabled"`
 		CostRatio     float64 `json:"cost_ratio"`
-		Capabilities  string  `json:"capabilities"`
 	}
 	err = dao.ChnAbilities.Ctx(ctx).
-		Fields("model_name, upstream_model, enabled, cost_ratio, capabilities").
+		Fields("model_name, upstream_model, enabled, cost_ratio").
 		Where("channel_id", req.ID).
 		Scan(&abilities)
 	if err != nil {
@@ -306,7 +305,6 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 			UpstreamModel: ab.UpstreamModel,
 			Enabled:       ab.Enabled,
 			CostRatio:     ab.CostRatio,
-			Capabilities:  ab.Capabilities,
 		})
 		if err != nil {
 			g.Log().Warningf(ctx, "clone ability %s for channel %d failed: %v", ab.ModelName, newID, err)

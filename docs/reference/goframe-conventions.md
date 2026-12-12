@@ -1052,3 +1052,15 @@ pgsql 驱动的 `TableFields` 要实时查 `pg_attribute` 系统表（`'表名':
 
 排查信号：接口收到合法 JSON 数字却报类型错误；单测传 `float64` 通过、前端/curl 真实调用必败。
 
+### 2026-12-12：gf CLI v2.10.5 生成 do 文件丢失 fieldMapping 类型的 decimal import
+
+**问题**：执行 `gf gen dao` 后编译必败，`internal/model/do/` 下 4 个文件（api_keys.go / bil_wallets.go / mdl_tenant_models.go / tnt_projects.go）仍在使用 fieldMapping 生成的 `*decimal.Decimal` 字段，但 `import "github.com/shopspring/decimal"` 被生成器删除。
+
+**原因**：gf CLI v2.10.5 的 do 文件生成路径不再为 `hack/config.yaml` 里 `gfcli.gen.dao.fieldMapping` 配置的自定义类型收集 import（同一配置下 entity 文件路径的 import 正常）；2026-07「金额 float64 → decimal 全链路迁移」提交时旧版 CLI 生成的文件 import 是完好的，属 CLI 升级引入的回归。
+
+**修复方式**：4 个文件 `git checkout HEAD --` 回退（当时这 4 张表结构无变化，diff 纯属生成器回归，无信息损失）；受影响的表若真有结构变更，需重生成后手动补回 import。
+
+**正确做法（重申）**：每次 `gf gen dao` 后必须 `go build ./...` 验证再提交；do 文件再出现 decimal import 丢失时，先确认该表是否真有结构变更——无变更直接回退文件，有变更则手动补 import（`*decimal.Decimal` 字段需要 `github.com/shopspring/decimal`）。
+
+排查信号：`go build` 报 `undefined: decimal`；`for f in internal/model/do/*.go; do grep -q "decimal\.Decimal" $f && ! grep -q shopspring $f && echo $f; done` 非空。
+

@@ -31,7 +31,7 @@ type MdlTenantModelsColumns struct {
 	DiscountRatio   string // 折扣比例（如0.8表示八折，NULL表示不打折，优先于 multiplier 使用）
 	MaxConcurrency  string // 单模型并发上限（NULL表示不限制）
 	ChannelScope    string // 渠道范围覆盖（NULL跟随租户默认，[]表示全部，数组表示指定渠道ID）
-	CustomPricing   string // 定价覆盖 JSONB（PricingBlob 形状，唯一入口）：键存在=覆盖/缺失=继承；价格键+discount_ratio 互斥（一口价）。含旧 TenantPricingPatch 三键（prices/time_segments/param_multipliers）同形兼容
+	CustomPricing   string // 定价覆盖 JSONB（PricingBlob 形状，唯一入口）：键存在=覆盖/缺失=继承；含旧补丁三键（prices/time_segments/param_multipliers）同形兼容；价格键与 discount_ratio 互斥（专属价一口价，写侧校验拒绝并存）
 	PriceNote       string // 价格说明覆盖（仅管理后台可见），NULL 表示继承平台
 	DiscountLabel   string // 折扣标签覆盖（对外展示），NULL 表示继承平台
 	PriceChangeNote string // 价格调整说明覆盖（对外展示），NULL 表示继承平台

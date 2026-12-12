@@ -48,7 +48,7 @@ type TskModelTasksColumns struct {
 	RequestId       string // 任务提交时的原始请求 ID（req_xxxxx），关联 aud_request_logs.request_id
 	Deleted         string // 软删除标记：true 表示已被客户端删除，查询/下载按不存在处理（计费与审计记录保留）
 	DeletedAt       string // 软删除时间
-	RequestMeta     string // 任务请求规格元数据 JSONB
+	RequestMeta     string // 任务请求规格元数据 JSONB（resolution/size/aspect_ratio/quality/count/duration/has_ref_image/has_ref_video），终态有上游实际计量时覆盖更新；无规格时为 NULL
 }
 
 // tskModelTasksColumns holds the columns for the table tsk_model_tasks.
