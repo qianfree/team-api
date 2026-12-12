@@ -88,13 +88,12 @@ type RouteSession struct {
 // NoChannelDiag 无可用渠道诊断：候选快照规模与各排除原因的精确计数。
 // 各计数相互独立（一个渠道只计入首个命中的排除原因）。
 type NoChannelDiag struct {
-	Snapshot          int // 目录快照中的候选渠道数（0 = 目录/权限层就没有该模型的渠道）
-	BreakerOpen       int // 熔断 OPEN 硬排除
-	CapabilityMismatch int // 能力不匹配排除（请求分辨率/参考视频时长超出渠道能力配置）
-	ProbeDenied       int // HALF_OPEN 半开探测令牌拒绝（恢复期每窗口全局仅放行 1 个探测请求）
-	LeaseFull         int // 容量租约满（渠道并发已达 softLimit / max_concurrency）
-	RequestExcluded   int // 本请求内先前已失败而被排除的渠道
-	CredUnavailable   int // 渠道全部 Key 处于冷却/已排除
+	Snapshot        int // 目录快照中的候选渠道数（0 = 目录/权限层就没有该模型的渠道）
+	BreakerOpen     int // 熔断 OPEN 硬排除
+	ProbeDenied     int // HALF_OPEN 半开探测令牌拒绝（恢复期每窗口全局仅放行 1 个探测请求）
+	LeaseFull       int // 容量租约满（渠道并发已达 softLimit / max_concurrency）
+	RequestExcluded int // 本请求内先前已失败而被排除的渠道
+	CredUnavailable int // 渠道全部 Key 处于冷却/已排除
 	// CredCooledKeys 上述渠道中不可用的 Key ID（去重、升序）。凭证冷却只存在于 Redis
 	// 且只靠 TTL 自愈，没有 keyID 就无从判断该等 TTL 还是该去解除，故直接打进日志。
 	CredCooledKeys []int64
@@ -108,9 +107,6 @@ func (d NoChannelDiag) Summary() string {
 	var parts []string
 	if d.BreakerOpen > 0 {
 		parts = append(parts, fmt.Sprintf("熔断OPEN×%d", d.BreakerOpen))
-	}
-	if d.CapabilityMismatch > 0 {
-		parts = append(parts, fmt.Sprintf("能力不匹配×%d", d.CapabilityMismatch))
 	}
 	if d.ProbeDenied > 0 {
 		parts = append(parts, fmt.Sprintf("半开探测限流×%d", d.ProbeDenied))
@@ -281,21 +277,19 @@ func (s *RouteSession) selectChannel(ctx context.Context) *Decision {
 	for range len(snapshot) + 3 { // 每轮至少排除一个渠道，防御性上限
 		scored, halfOpen, exclRound := s.buildCandidates(snapshot, roundExcluded, pol)
 		excl := ExclusionStats{
-			Breaker:    exclRound.Breaker + probeDenied,
-			Capability: exclRound.Capability,
-			Lease:      leaseDenied,
-			Request:    exclRound.Request + credDenied,
+			Breaker: exclRound.Breaker + probeDenied,
+			Lease:   leaseDenied,
+			Request: exclRound.Request + credDenied,
 		}
 		// 每轮刷新诊断明细（各原因独立计数）：返回 nil 时调用方通过 NoChannelDiagnosis 定位原因
 		s.lastNoChannelDiag = NoChannelDiag{
-			Snapshot:          len(snapshot),
-			BreakerOpen:       exclRound.Breaker,
-			CapabilityMismatch: exclRound.Capability,
-			ProbeDenied:       probeDenied,
-			LeaseFull:         leaseDenied,
-			RequestExcluded:   exclRound.Request,
-			CredUnavailable:   credDenied,
-			CredCooledKeys:    credCooledKeys,
+			Snapshot:        len(snapshot),
+			BreakerOpen:     exclRound.Breaker,
+			ProbeDenied:     probeDenied,
+			LeaseFull:       leaseDenied,
+			RequestExcluded: exclRound.Request,
+			CredUnavailable: credDenied,
+			CredCooledKeys:  credCooledKeys,
 		}
 
 		if len(scored) == 0 {
@@ -377,13 +371,6 @@ func (s *RouteSession) buildCandidates(snapshot []Channel, roundExcluded map[int
 		}
 		if ch.Breaker == BreakerOpen || ch.ModelBreaker == BreakerOpen {
 			excl.Breaker++
-			continue
-		}
-		// 能力硬过滤：规格不匹配的渠道不可服务（选了必失败），排除且不进扩组兜底——
-		// 这是与 tier 无关的确定性排除，zeroTier 复活只会把必败请求送出去。
-		// 排除不计渠道健康、不喂熔断（渠道没坏，只是不支持该规格）
-		if !capsMatch(s.profile.Spec, ch) {
-			excl.Capability++
 			continue
 		}
 		if ch.Breaker == BreakerHalfOpen || ch.ModelBreaker == BreakerHalfOpen {

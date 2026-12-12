@@ -140,7 +140,7 @@
 
 错误响应为 OpenAI 风格 OaiError（`{"error": {"type": "...", "message": "..."}}`），与官方 v2 一致。
 
-**OpenAI 协议互通**：同一渠道下 `POST /v1/videos`（OpenAI Videos 协议）与 `POST /v1/video/generations`（通用任务体）可直接调用 MiniMax 视频模型（H3 与 Hailuo 系列按模型自动分派 v2/v1 上游协议）。`size` 只借 OpenAI 协议的字段形态、**值原样透传不换算**——请直接传目标供应商的原生分辨率词汇（H3：`768P`/`2K`/`480P`；Hailuo 2.x：`768P`/`1080P`）；非官方档位值会原样送达上游（上游 400 则任务提交失败、预扣全额退款）。时长取 `seconds`/`duration`/`metadata.duration`（缺省 6 秒），首帧图取 `references[].first_frame`（任务体兼容字段 `images[0]`，v1 转为 `first_frame_image`），纯文生视频时 v2 ratio 默认 `16:9`。`references[]`（`[{role, url|file_id}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio）按原序映射为 v2 `content[]` 带 role 的项（H3 家族：参考合计 ≤12、图 ≤9 / 视频 ≤3 / 音频 ≤3，H3-Lite 参考模式须显式 aspect_ratio）；v1 仅承接首/尾帧（S2V-01 的单张 reference_image 映射为 subject_reference）。`resolution` 与 `references[].duration` 参与渠道能力路由：配置了 `chn_abilities.capabilities`（支持的分辨率档位 / 参考视频最大时长）的渠道按请求规格硬过滤候选，全部候选不匹配时提交直接返回明确的 400（而非随机路由到不支持的渠道失败）。字段契约见 `docs/design/OpenAI-Videos协议扩展-参考素材设计方案-v1.md`。
+**OpenAI 协议互通**：同一渠道下 `POST /v1/videos`（OpenAI Videos 协议）与 `POST /v1/video/generations`（通用任务体）可直接调用 MiniMax 视频模型（H3 与 Hailuo 系列按模型自动分派 v2/v1 上游协议）。`size` 只借 OpenAI 协议的字段形态、**值原样透传不换算**——请直接传目标供应商的原生分辨率词汇（H3：`768P`/`2K`/`480P`；Hailuo 2.x：`768P`/`1080P`）；非官方档位值会原样送达上游（上游 400 则任务提交失败、预扣全额退款）。时长取 `seconds`/`duration`/`metadata.duration`（缺省 6 秒），首帧图取 `references[].first_frame`（任务体兼容字段 `images[0]`，v1 转为 `first_frame_image`），纯文生视频时 v2 ratio 默认 `16:9`。`references[]`（`[{role, url|file_id}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio）按原序映射为 v2 `content[]` 带 role 的项（H3 家族：参考合计 ≤12、图 ≤9 / 视频 ≤3 / 音频 ≤3，H3-Lite 参考模式须显式 aspect_ratio）；v1 仅承接首/尾帧（S2V-01 的单张 reference_image 映射为 subject_reference）。字段契约见 `docs/design/OpenAI-Videos协议扩展-参考素材设计方案-v1.md`。
 
 ### MiniMax 官方视频协议 v1（`/v1/video_generation`，Hailuo 系列）
 
@@ -181,7 +181,7 @@ Hailuo 2.x 及旧型号（T2V/I2V/S2V-01，传入即转发不拦截）走 v1 扁
 | `aspect_ratio` | string | | 画面比例（`16:9`/`9:16`） |
 | `sound` | string | | `"on"`/`"off"`（宽松兼容 bool） |
 | `watermark` | bool | | 水印开关（宽松兼容 `"on"`/`"off"`/`"true"`/`"false"`）；归一进 `metadata.watermark`，各适配器映射到上游原生词汇（火山 `watermark`、阿里 `parameters.watermark`、MiniMax `aigc_watermark`、可灵 `watermark_info.enabled`；Sora/Veo 上游无此参数、忽略）。与 `extra.watermark` 同传时归一后须一致，否则 400 |
-| `references[]` | array | | 参考素材唯一通道 `[{role, url|file_id, duration?}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio / **file** / **link**（file=文档文件参考、link=网页链接参考，万相 wan3.0 原生词汇：各 ≤1 且互斥、可与 reference_* 组合、与首尾帧互斥，仅 wan3 类模型支持）；file_id 网关解析为签名 URL（link 不接受 file_id；file 不限内容类型）；`duration`（number，秒）为 reference_video 可选声明——网关不探测视频元数据，客户端声明后参与**渠道能力路由**（渠道可按 `chn_abilities.capabilities` 配置支持的分辨率档位与参考视频最大时长，规格不匹配的渠道不进候选，全部不匹配返回 400），未声明该维度不过滤 |
+| `references[]` | array | | 参考素材唯一通道 `[{role, url|file_id, duration?}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio / **file** / **link**（file=文档文件参考、link=网页链接参考，万相 wan3.0 原生词汇：各 ≤1 且互斥、可与 reference_* 组合、与首尾帧互斥，仅 wan3 类模型支持）；file_id 网关解析为签名 URL（link 不接受 file_id；file 不限内容类型）；`duration`（number，秒）为 reference_video 可选声明——网关不探测视频元数据，客户端声明后随任务体透传给适配器按需消费 |
 | `extra` | object | | **厂商参数唯一通道**（metadata 已并入）：已知键直接写键名（可灵 `mode`(std/pro，计费联动)/`negative_prompt`/`cfg_scale`/`camera_control`/`image_tail`、火山 `seed`/`watermark`/`return_last_frame`、阿里 `negative_prompt`/`audio_url`/`prompt_extend`/`watermark`/`seed`），网关映射到上游正确位置；其余键按上游原生路径平铺深合并（见上节） |
 
 **废弃字段直接 400**（错误码 `field_deprecated`，message 给出替代指引），不静默忽略——丢弃参考素材/时长会「按请求计费、按默认档生成」：

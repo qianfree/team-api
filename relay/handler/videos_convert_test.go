@@ -356,7 +356,7 @@ func TestBuildVideosTaskBody_Watermark(t *testing.T) {
 }
 
 // TestBuildVideosTaskBody_ReferenceDuration 客户端声明的参考素材时长随任务体透传
-//（调度能力过滤读 references[].duration，适配器不消费）；未声明不写键。
+// （适配器按需消费）；未声明不写键。
 func TestBuildVideosTaskBody_ReferenceDuration(t *testing.T) {
 	body, _ := BuildVideosTaskBody(&videosCreateRequest{
 		Model:  "MiniMax-H3",
@@ -379,12 +379,6 @@ func TestBuildVideosTaskBody_ReferenceDuration(t *testing.T) {
 	second, _ := refs[1].(map[string]any)
 	if _, has := second["duration"]; has {
 		t.Fatalf("未声明时长的参考不应写 duration 键: %s", body)
-	}
-
-	// 声明 + 提取闭环：ExtractVideoRequestSpec 能从产物读回规格
-	spec := common.ExtractVideoRequestSpec(body)
-	if spec.MaxRefVideoSecs != 20 {
-		t.Fatalf("expected spec.MaxRefVideoSecs 20, got %v", spec.MaxRefVideoSecs)
 	}
 }
 

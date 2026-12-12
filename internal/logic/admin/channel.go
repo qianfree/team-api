@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"slices"
-	"strings"
 	"time"
 
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -766,45 +764,21 @@ func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteR
 
 // SetChannelAbilities 设置渠道模型能力
 func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error) {
-	// 能力配置先整体校验归一（坏配置不进事务、不进调度目录）
-	type abilityInsert struct {
-		ab   v1.AbilityItem
-		caps dispatchadapter.AbilityCaps
-	}
-	inserts := make([]abilityInsert, 0, len(req.Abilities))
-	for _, ab := range req.Abilities {
-		caps, err := normalizeAbilityCaps(ab.Resolutions, ab.MaxReferenceVideoSecs)
-		if err != nil {
-			return nil, err
-		}
-		inserts = append(inserts, abilityInsert{ab: ab, caps: caps})
-	}
-
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 			return err
 		}
-		for _, ins := range inserts {
-			costRatio := ins.ab.CostRatio
+		for _, ab := range req.Abilities {
+			costRatio := ab.CostRatio
 			if costRatio <= 0 {
 				costRatio = 1.0
 			}
-			// 能力为空写 NULL（= 不限制），非空 marshal 为 JSONB 字符串
-			var capsJSON any
-			if !ins.caps.Empty() {
-				b, err := json.Marshal(ins.caps)
-				if err != nil {
-					return err
-				}
-				capsJSON = string(b)
-			}
 			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
 				ChannelId:     req.ChannelID,
-				ModelName:     ins.ab.ModelName,
-				UpstreamModel: ins.ab.UpstreamModel,
-				Enabled:       ins.ab.Enabled,
+				ModelName:     ab.ModelName,
+				UpstreamModel: ab.UpstreamModel,
+				Enabled:       ab.Enabled,
 				CostRatio:     costRatio,
-				Capabilities:  capsJSON,
 			}); err != nil {
 				return err
 			}
@@ -817,31 +791,6 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
 
 	return nil, nil
-}
-
-// normalizeAbilityCaps 校验并归一渠道能力配置：分辨率档位去空白 + 大写 + 去重
-// （"768p" 与 "768P" 等价），时长 0 = 不限。非法输入直接 400，避免坏配置进调度目录。
-func normalizeAbilityCaps(resolutions []string, maxRefVideoSecs int) (dispatchadapter.AbilityCaps, error) {
-	caps := dispatchadapter.AbilityCaps{MaxRefVideoSecs: float64(maxRefVideoSecs)}
-	if maxRefVideoSecs < 0 {
-		return caps, common.NewBadRequestError("max_reference_video_seconds 不能为负数")
-	}
-	for _, r := range resolutions {
-		v := strings.ToUpper(strings.TrimSpace(r))
-		if v == "" {
-			continue
-		}
-		if len(v) > 16 {
-			return caps, common.NewBadRequestError(fmt.Sprintf("分辨率档位 %q 超长（最多 16 字符）", r))
-		}
-		if !slices.Contains(caps.Resolutions, v) {
-			caps.Resolutions = append(caps.Resolutions, v)
-		}
-	}
-	if len(caps.Resolutions) > 16 {
-		return caps, common.NewBadRequestError("分辨率档位数量最多 16 个")
-	}
-	return caps, nil
 }
 
 // GetChannelKeys 获取渠道 Key 列表
@@ -896,7 +845,6 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 		UpstreamModel string  `json:"upstream_model" orm:"upstream_model"`
 		Enabled       bool    `json:"enabled" orm:"enabled"`
 		CostRatio     float64 `json:"cost_ratio" orm:"cost_ratio"`
-		Capabilities  string  `json:"capabilities" orm:"capabilities"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -924,19 +872,12 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 
 	list := make([]v1.AbilityItem, len(abilities))
 	for i, a := range abilities {
-		caps := dispatchadapter.ParseAbilityCaps(a.Capabilities)
-		resolutions := caps.Resolutions
-		if resolutions == nil {
-			resolutions = []string{} // JSON 数组契约：空=不限，不回 null
-		}
 		item := v1.AbilityItem{
-			ID:                    a.ID,
-			ModelName:             a.ModelName,
-			UpstreamModel:         a.UpstreamModel,
-			Enabled:               a.Enabled,
-			CostRatio:             a.CostRatio,
-			Resolutions:           resolutions,
-			MaxReferenceVideoSecs: int(caps.MaxRefVideoSecs),
+			ID:            a.ID,
+			ModelName:     a.ModelName,
+			UpstreamModel: a.UpstreamModel,
+			Enabled:       a.Enabled,
+			CostRatio:     a.CostRatio,
 		}
 
 		// 填充健康数据

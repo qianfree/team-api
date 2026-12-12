@@ -25,29 +25,29 @@ type ChannelListRes struct {
 
 // ChannelItem 渠道信息
 type ChannelItem struct {
-	ID              int64    `json:"id"`
-	Name            string   `json:"name"`
-	Type            int      `json:"type"`
-	TypeName        string   `json:"type_name"`
-	BaseURL         string   `json:"base_url"`
-	BaseURLType     string   `json:"base_url_type"`     // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
-	UpstreamProtocol string  `json:"upstream_protocol"` // 渠道级上游协议：chat=仅Chat Completions responses=仅Responses dual=双协议（空=未配置，chat-only 行为）
-	Status          string   `json:"status"`
-	Priority        int      `json:"priority"`
-	Weight          int      `json:"weight"`
-	MaxConcurrency  int      `json:"max_concurrency"`
-	Tier            string   `json:"tier"`
-	StrictCapacity  bool     `json:"strict_capacity"`
-	TestModel       string   `json:"test_model"`
-	Remark          string   `json:"remark"`
-	UseProxy        bool     `json:"use_proxy"`
-	PluginKey       string   `json:"plugin_key,omitempty"` // 绑定的 JS 插件标识（仅 type=43 渠道）
-	CreatedAt       string   `json:"created_at"`
-	HealthScore     *float64 `json:"health_score"`
-	BreakerState    int      `json:"breaker_state"`  // 调度熔断状态：0=正常 1=熔断中 2=半开探活
-	BreakerModels   int      `json:"breaker_models"` // 处于熔断/半开的模型数量（渠道×模型级汇总）
-	WorstModel      string   `json:"worst_model"`    // 健康度最低的模型名（空=渠道不在调度目录）
-	WorstModelScore float64  `json:"worst_model_score"`
+	ID               int64    `json:"id"`
+	Name             string   `json:"name"`
+	Type             int      `json:"type"`
+	TypeName         string   `json:"type_name"`
+	BaseURL          string   `json:"base_url"`
+	BaseURLType      string   `json:"base_url_type"`     // base_url 填写形态：空=自动 root=站点根 versioned=已含版本前缀
+	UpstreamProtocol string   `json:"upstream_protocol"` // 渠道级上游协议：chat=仅Chat Completions responses=仅Responses dual=双协议（空=未配置，chat-only 行为）
+	Status           string   `json:"status"`
+	Priority         int      `json:"priority"`
+	Weight           int      `json:"weight"`
+	MaxConcurrency   int      `json:"max_concurrency"`
+	Tier             string   `json:"tier"`
+	StrictCapacity   bool     `json:"strict_capacity"`
+	TestModel        string   `json:"test_model"`
+	Remark           string   `json:"remark"`
+	UseProxy         bool     `json:"use_proxy"`
+	PluginKey        string   `json:"plugin_key,omitempty"` // 绑定的 JS 插件标识（仅 type=43 渠道）
+	CreatedAt        string   `json:"created_at"`
+	HealthScore      *float64 `json:"health_score"`
+	BreakerState     int      `json:"breaker_state"`  // 调度熔断状态：0=正常 1=熔断中 2=半开探活
+	BreakerModels    int      `json:"breaker_models"` // 处于熔断/半开的模型数量（渠道×模型级汇总）
+	WorstModel       string   `json:"worst_model"`    // 健康度最低的模型名（空=渠道不在调度目录）
+	WorstModelScore  float64  `json:"worst_model_score"`
 }
 
 // ChannelOptionsReq 渠道选项列表请求（下拉选择专用，不分页）
@@ -206,16 +206,13 @@ type ChannelAbilityBatchReq struct {
 
 // AbilityItem 模型能力项
 type AbilityItem struct {
-	ID                int64   `json:"id"`
-	ModelName         string  `json:"model_name" v:"required" dc:"平台标准模型名"`
-	UpstreamModel     string  `json:"upstream_model" dc:"上游实际模型名"`
-	Enabled           bool    `json:"enabled" d:"true" dc:"是否启用"`
-	CostRatio         float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
+	ID            int64   `json:"id"`
+	ModelName     string  `json:"model_name" v:"required" dc:"平台标准模型名"`
+	UpstreamModel string  `json:"upstream_model" dc:"上游实际模型名"`
+	Enabled       bool    `json:"enabled" d:"true" dc:"是否启用"`
+	CostRatio     float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
 	// 协议能力（supports_responses / chat_via_responses）已上收为渠道级
 	// upstream_protocol（v0.3，迁移 000034），由调度目录按渠道派生，能力项不再携带。
-	// 规格能力（chn_abilities.capabilities）：调度按请求规格硬过滤，空 = 不限制
-	Resolutions            []string `json:"resolutions" dc:"支持的分辨率档位（厂商原生词汇如 480P/768P/1080P/2K），空=不限"`
-	MaxReferenceVideoSecs  int      `json:"max_reference_video_seconds" d:"0" v:"between:0,3600" dc:"参考视频最大时长（秒），0=不限"`
 	// 模型级健康状态（从 Redis 实时读取）
 	HealthScore  *float64 `json:"health_score" dc:"健康分 0-100，null=无数据"`
 	SuccEWMA     *float64 `json:"succ_ewma" dc:"成功率 EWMA 0-1"`

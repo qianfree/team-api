@@ -73,12 +73,6 @@ type Channel struct {
 	// chat 入站偏好原生 chat 渠道（ChatViaResponses 桥接渠道降权但仍可用）。
 	SupportsResponses bool // 模型在该渠道支持 /v1/responses 原生协议
 	ChatViaResponses  bool // 上游仅有 Responses 协议，chat 需经桥接发送
-
-	// 规格能力（chn_abilities.capabilities 渠道×模型级）：请求携带规格（RequestProfile.Spec）
-	// 时参与硬过滤——能力不匹配的渠道不进候选集（区别于 Proto 软偏好：规格不匹配是不可服务，
-	// 选了必失败）。两者均未配置（空 / <=0）= 不限制，行为与未引入能力过滤前一致。
-	ResolutionCaps  []string // 支持的分辨率档位（厂商原生词汇，如 "480P"/"2K"）；空 = 不限
-	MaxRefVideoSecs float64  // 参考视频最大时长（秒）；<=0 = 不限
 }
 
 // ProtoPreference 入站端点协议偏好（软偏好，只降权不排除）。
@@ -122,19 +116,9 @@ type RequestProfile struct {
 	// Proto 入站端点协议偏好（ProtoAny=无偏好）。responses 入站软偏好
 	// SupportsResponses 渠道、chat 入站软偏好原生 chat 渠道，只降权不排除。
 	Proto ProtoPreference
-	// Spec 请求实际规格（视频等任务类请求由入口从归一任务体提取）。nil = 无规格约束，
-	// 不做能力过滤（chat 等非任务路径行为不变）。
-	Spec *RequestSpec
 	// Policy 请求级策略覆盖（租户级差异化）。
 	// nil = 使用协调器全局策略。由适配层解析（全局 + 租户浅合并）后传入。
 	Policy *RoutingPolicy
-}
-
-// RequestSpec 请求实际规格（由任务入口从归一任务体提取）。只承载显式指定的维度：
-// 未指定的维度不下判断（适配器默认档不进路由），渠道未配置对应能力时该维度不收紧。
-type RequestSpec struct {
-	Resolution      string  // 请求显式指定的分辨率档位（厂商原生词汇）；空 = 未指定
-	MaxRefVideoSecs float64 // references[] 中 reference_video 角色声明的最大时长（秒）；<=0 = 未声明
 }
 
 // DecisionReason 选择原因（对应 SelectionReason，前端渠道日志展示）。
@@ -150,10 +134,9 @@ const (
 
 // ExclusionStats 本次选择的排除统计。
 type ExclusionStats struct {
-	Breaker    int `json:"breaker"`    // 熔断 OPEN 排除
-	Capability int `json:"capability"` // 能力不匹配排除（分辨率 / 参考视频时长超出渠道配置）
-	Lease      int `json:"lease"`      // 容量租约获取失败排除
-	Request    int `json:"request"`    // 本请求已失败排除
+	Breaker int `json:"breaker"` // 熔断 OPEN 排除
+	Lease   int `json:"lease"`   // 容量租约获取失败排除
+	Request int `json:"request"` // 本请求已失败排除
 }
 
 // Decision 一次应尝试的调度决定。

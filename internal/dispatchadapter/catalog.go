@@ -70,7 +70,6 @@ type catalogRow struct {
 	StrictCapacity bool    `json:"strict_capacity"`
 	CostRatio      float64 `json:"cost_ratio"`
 	CreatedAtMs    int64   `json:"created_at_ms"`
-	Capabilities   string  `json:"capabilities"`
 }
 
 // protocolFlagsOf 渠道级 upstream_protocol（settings JSONB）→ SupportsResponses /
@@ -477,7 +476,6 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			rtCache[rk] = rt
 		}
 
-		caps := ParseAbilityCaps(row.Capabilities)
 		supportsResp, viaResp := protocolFlagsOf(row.ChannelType, row.Settings)
 		ch := dispatch.Channel{
 			ID:                row.ChannelID,
@@ -496,8 +494,6 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			StrictCapacity:    row.StrictCapacity,
 			SupportsResponses: supportsResp,
 			ChatViaResponses:  viaResp,
-			ResolutionCaps:    caps.Resolutions,
-			MaxRefVideoSecs:   caps.MaxRefVideoSecs,
 		}
 		idx.byModel[row.ModelName] = append(idx.byModel[row.ModelName], ch)
 		idx.channelModels[row.ChannelID] = append(idx.channelModels[row.ChannelID], row.ModelName)
@@ -607,7 +603,6 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 			"c.tier, c.strict_capacity, a.cost_ratio, " +
 			// 协议能力两列（supports_responses / chat_via_responses，迁移 000015）已上收为
 			// 渠道级 settings.upstream_protocol（迁移 000034），由 protocolFlagsOf 派生
-			"a.capabilities, " +
 			"(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint as created_at_ms").
 		Scan(&rows)
 	if err != nil {
