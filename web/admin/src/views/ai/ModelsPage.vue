@@ -5,7 +5,7 @@ import {
   Tag, Button, Space, Popconfirm, Message, Tooltip,
 } from '@arco-design/web-vue'
 import {
-  IconPlus, IconUpload, IconDownload, IconSearch,
+  IconPlus, IconUpload, IconDownload, IconSearch, IconCopy,
 } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -20,8 +20,9 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { formatBilling } from '@/composables/useCurrency'
-import { vendorOptions, vendorLabelMap, vendorTagColor, filterVendorOption } from '@/constants/vendor'
-import { modelCategoryOptions, modelCategoryLabelMap as categoryTagLabel, modelCategoryTagColor as categoryTagColor } from '@/constants/modelCategory'
+import { vendorOptions, filterVendorOption } from '@/constants/vendor'
+import VendorLabel from '@/components/VendorLabel.vue'
+import { modelCategoryOptions, modelCategoryLabelMap as categoryTagLabel } from '@/constants/modelCategory'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -229,25 +230,54 @@ function channelSummary(row: any): string {
   return names.join('、') || '—'
 }
 
+// 点击复制模型标识（表格「模型名称」列与移动端卡片头部共用）
+async function copyModelId(text?: string) {
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    Message.success('已复制模型标识')
+  } catch {
+    Message.error('复制失败，请手动选择复制')
+  }
+}
+
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '模型标识', dataIndex: 'model_id', width: 180, ellipsis: true },
-  { title: '显示名', dataIndex: 'model_name', width: 160, ellipsis: true, render({ record }) { return record.model_name || '-' } },
   {
     title: '分类',
     dataIndex: 'category',
     width: 100,
     render({ record }) {
-      return h(Tag, { color: categoryTagColor[record.category], size: 'small' }, () => categoryTagLabel[record.category] || record.category)
+      return categoryTagLabel[record.category] || record.category
+    },
+  },
+  {
+    // 合并列：上行模型标识（点击复制），下行显示名（无则不展示）
+    title: '模型名称',
+    dataIndex: 'model_id',
+    width: 240,
+    render({ record }) {
+      return h('div', { class: 'models-name-cell' }, [
+        h('span', {
+          class: 'models-name-id',
+          title: '点击复制模型标识',
+          onClick: () => copyModelId(record.model_id),
+        }, [
+          h('span', { class: 'models-name-id-text' }, record.model_id),
+          h(IconCopy, { class: 'models-name-id-icon', size: 12 }),
+        ]),
+        record.model_name
+          ? h('div', { class: 'models-name-sub' }, record.model_name)
+          : null,
+      ])
     },
   },
   {
     title: '厂商',
     dataIndex: 'vendor',
-    width: 100,
+    width: 110,
     render({ record }) {
-      if (!record.vendor) return h('span', { style: 'color: var(--color-text-4);' }, '—')
-      return h(Tag, { color: vendorTagColor[record.vendor] || 'gray', size: 'small' }, () => vendorLabelMap[record.vendor] || record.vendor)
+      return h(VendorLabel, { vendor: record.vendor })
     },
   },
   {
@@ -278,6 +308,28 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
+    // 渠道名逐个用普通 Tag 展示，默认 2 个，超出部分 +N，悬停显示全部
+    title: '可用渠道',
+    dataIndex: 'channels',
+    width: 200,
+    render({ record }) {
+      const channels = record.channels
+      if (!channels || channels.length === 0) {
+        return h('span', { style: 'color:var(--color-text-4);font-size:12px' }, '—')
+      }
+      const tags = channels.slice(0, 2).map((c: any) =>
+        h(Tag, { size: 'small' }, () => c.channel_name))
+      if (channels.length > 2) {
+        tags.push(h(Tag, { size: 'small' }, () => `+${channels.length - 2}`))
+      }
+      const trigger = h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:4px' }, tags)
+      if (channels.length <= 2) return trigger
+      const tooltip = h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;max-width:360px' },
+        channels.map((c: any) => h(Tag, { size: 'small' }, () => c.channel_name)))
+      return h(Tooltip, null, { default: () => trigger, content: () => tooltip })
+    },
+  },
+  {
     title: '状态',
     dataIndex: 'status',
     width: 100,
@@ -289,27 +341,6 @@ const baseColumns: TableColumnData[] = [
         tags.push(h(Tag, { color: 'red', size: 'small' }, () => `下线: ${record.sunset_date}`))
       }
       return h('span', { style: 'display: inline-flex; gap: 4px; align-items: center;' }, tags)
-    },
-  },
-  {
-    title: '可用渠道',
-    dataIndex: 'channels',
-    width: 180,
-    render({ record }) {
-      const channels = record.channels
-      if (!channels || channels.length === 0) {
-        return h('span', { style: 'color:var(--color-text-4);font-size:12px' }, '—')
-      }
-      const display = channels.slice(0, 2).map((c: any) => c.channel_name)
-      if (channels.length > 2) {
-        display.push(`+${channels.length - 2}`)
-      }
-      const trigger = h('span', { style: 'cursor:default;font-size:13px' }, display.join(', '))
-      if (channels.length <= 2) return trigger
-      const tooltip = h('div', { style: 'line-height:2;padding:4px 0' },
-        channels.map((c: any) => h('div', null, c.channel_name)),
-      )
-      return h(Tooltip, null, { default: () => trigger, content: () => tooltip })
     },
   },
   { title: '更新时间', dataIndex: 'updated_at', width: 180 },
@@ -657,16 +688,15 @@ const importColumns: TableColumnData[] = [
     dataIndex: 'category',
     width: 80,
     render({ record }) {
-      return h(Tag, { color: categoryTagColor[record.category], size: 'small' }, () => categoryTagLabel[record.category] || record.category)
+      return categoryTagLabel[record.category] || record.category
     },
   },
   {
     title: '厂商',
     dataIndex: 'vendor',
-    width: 90,
+    width: 100,
     render({ record }) {
-      if (!record.vendor) return h('span', { style: 'color: var(--color-text-4);' }, '—')
-      return h(Tag, { color: vendorTagColor[record.vendor] || 'gray', size: 'small' }, () => vendorLabelMap[record.vendor] || record.vendor)
+      return h(VendorLabel, { vendor: record.vendor })
     },
   },
   {
@@ -1005,12 +1035,19 @@ function resetImport() {
         @selection-change="handleSelectionChange"
         @column-resize="setColumnWidth"
       >
-        <!-- 卡片头部：模型标识 + 状态（精简，不含显示名/分类） -->
+        <!-- 卡片头部：模型名称（上行标识点击复制、下行显示名）+ 状态 -->
         <template #card-header="{ row }">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <div class="truncate font-mono text-base font-semibold text-[var(--color-text-1)]">
+              <div
+                class="cursor-pointer truncate font-mono text-base font-semibold text-[var(--color-text-1)] hover:text-[rgb(var(--primary-6))]"
+                title="点击复制模型标识"
+                @click="copyModelId(row.model_id)"
+              >
                 {{ row.model_id }}
+              </div>
+              <div v-if="row.model_name" class="mt-0.5 truncate text-xs text-[var(--color-text-3)]">
+                {{ row.model_name }}
               </div>
             </div>
             <div class="flex flex-shrink-0 items-center">
@@ -1289,6 +1326,40 @@ function resetImport() {
 /* 弹窗 teleport 到 body，scoped 属性选择器不生效，用 :global 兜底移动端宽度 */
 :global(.model-edit-modal) {
   max-width: calc(100vw - 24px);
+}
+/* 「模型名称」合并列（标识+显示名）：render 函数生成的元素无 scoped 属性，样式需 :global */
+:global(.models-name-id) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--color-text-1);
+}
+:global(.models-name-id-text) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global(.models-name-id-icon) {
+  flex-shrink: 0;
+  color: var(--color-text-4);
+  visibility: hidden;
+}
+:global(.models-name-id:hover) {
+  color: rgb(var(--primary-6));
+}
+:global(.models-name-id:hover .models-name-id-icon) {
+  visibility: visible;
+}
+:global(.models-name-sub) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-text-3);
 }
 .import-upload-area {
   border: 1px dashed var(--color-border-2);
