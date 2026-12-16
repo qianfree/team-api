@@ -57,6 +57,7 @@ type GeminiFunctionResponse = relaykitdto.GeminiFunctionResponse
 type GeminiExecutableCode = relaykitdto.GeminiExecutableCode
 type GeminiCodeExecutionResult = relaykitdto.GeminiCodeExecutionResult
 type GeminiVideoMetadata = relaykitdto.GeminiVideoMetadata
+type GeminiImageMetadata = relaykitdto.GeminiImageMetadata
 type GeminiGenerationConfig = relaykitdto.GeminiGenerationConfig
 type GeminiImageConfig = relaykitdto.GeminiImageConfig
 type GeminiThinkingConfig = relaykitdto.GeminiThinkingConfig

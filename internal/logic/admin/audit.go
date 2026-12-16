@@ -16,6 +16,7 @@ import (
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/model/entity"
 	"github.com/qianfree/team-api/internal/utility/export"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // audit levels — 委托给 common 包的常量
@@ -369,7 +370,7 @@ func (s *sAdmin) ListRequestAuditLogs(ctx context.Context, req *v1.RequestAuditL
 	// user_id / project_id 仅作关联查询键（username / project_name 据此回填），表格不展示，出参剔除；
 	// request_id / query_params / user_agent 等列表不展示的字段经详情接口获取。
 	// session 三列供前端「会话」列展示关联来源（conv_fingerprint 非空表示可内容链关联）。
-	auditFields := "id, tenant_id, user_id, api_key_id, project_id, method, path, model_name, status_code, client_ip, latency_ms, first_token_ms, audit_level, session_key, session_source, conv_fingerprint, created_at"
+	auditFields := "id, tenant_id, user_id, api_key_id, project_id, method, path, model_name, status_code, client_ip, latency_ms, first_token_ms, audit_level, session_key, session_source, conv_fingerprint, request_meta, created_at"
 
 	items, total, err := queryAuditPage(ctx, common.GetAuditDB(), "aud_request_logs", auditFields, where, args, page, pageSize)
 	if err != nil {
@@ -378,6 +379,11 @@ func (s *sAdmin) ListRequestAuditLogs(ctx context.Context, req *v1.RequestAuditL
 	for _, item := range items {
 		delete(item, "user_id")
 		delete(item, "project_id")
+		if rm := relaycommon.ParseRequestMeta(item["request_meta"]); rm != nil {
+			item["request_meta"] = rm
+		} else {
+			delete(item, "request_meta")
+		}
 	}
 
 	return &v1.RequestAuditLogListRes{
@@ -406,6 +412,11 @@ func (s *sAdmin) GetRequestAuditLogDetail(ctx context.Context, req *v1.RequestAu
 	b, _ := json.Marshal(record)
 	var detail map[string]any
 	_ = json.Unmarshal(b, &detail)
+	if rm := relaycommon.ParseRequestMeta(record.RequestMeta); rm != nil {
+		detail["request_meta"] = rm
+	} else {
+		delete(detail, "request_meta")
+	}
 	return &v1.RequestAuditLogDetailRes{Data: detail}, nil
 }
 

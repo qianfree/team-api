@@ -271,14 +271,14 @@ func (a *Adaptor) handleGenerateStreamResponse(ctx context.Context, resp *http.R
 	scanner.Buffer(buf, 10*1024*1024)
 
 	var usage common.Usage
-	var transferredTextLen int // 已转发的文本长度，供流中断输出估算
+	var transferredText strings.Builder // 已转发的文本，供流中断输出分词估算
 
 	for scanner.Scan() {
 		select {
 		case <-ctx.Done():
 			info.MarkClientGone(ctx.Err())
-			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
-			helper.ApplyInterruptedUsageFallback(info, &usage, transferredTextLen)
+			// 流中断计费兜底：输出缺失按已转发文本分词估算，输入用请求侧估算值补齐
+			helper.ApplyInterruptedUsageFallback(info, &usage, transferredText.String())
 			return &usage, common.ErrStreamInterrupted
 		default:
 		}
@@ -333,7 +333,7 @@ func (a *Adaptor) handleGenerateStreamResponse(ctx context.Context, resp *http.R
 				},
 			},
 		}
-		transferredTextLen += len(ollamaResp.Response)
+		transferredText.WriteString(ollamaResp.Response)
 		writeStreamChunk(writer, &chunk)
 	}
 

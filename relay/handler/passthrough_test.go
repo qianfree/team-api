@@ -309,6 +309,44 @@ func TestCanPassThrough_XAIImagesEditsBlocked(t *testing.T) {
 	}
 }
 
+// TestCanPassThrough_GeminiImagesBlocked Gemini 渠道的图片生成/编辑：入站 OpenAI Images
+// 格式（JSON/multipart）与上游 generateContent/predict 结构不一致，参考图/蒙版必须经
+// adaptor.ConvertRequest 组装为 contents.parts，即使显式开启直连也不得透传；
+// 同渠道 Gemini 原生 chat 入站不受影响。
+func TestCanPassThrough_GeminiImagesBlocked(t *testing.T) {
+	for _, mode := range []constant.RelayMode{
+		constant.RelayModeImagesGenerations,
+		constant.RelayModeImagesEdits,
+	} {
+		blocked := &common.RelayInfo{
+			InboundFormat: constant.RelayFormatOpenAI,
+			RelayMode:     int(mode),
+			ChannelMeta: &common.ChannelMeta{
+				ChannelType: int(constant.ProviderGemini),
+				Settings: common.ChannelSettings{
+					PassThroughBodyEnabled: true,
+				},
+			},
+		}
+		if canPassThrough(blocked) {
+			t.Errorf("Gemini channel mode %d must NOT pass through, even with explicit passthrough", mode)
+		}
+	}
+
+	// 同渠道的 Gemini 原生 chat 入站仍可直连（体与端点天然匹配）
+	nativeChat := &common.RelayInfo{
+		InboundFormat: constant.RelayFormatGemini,
+		RelayMode:     int(constant.RelayModeGeminiChat),
+		ChannelMeta: &common.ChannelMeta{
+			ChannelType: int(constant.ProviderGemini),
+			Settings:    common.ChannelSettings{},
+		},
+	}
+	if !canPassThrough(nativeChat) {
+		t.Error("Gemini channel native chat inbound should pass through")
+	}
+}
+
 // TestRequestConverterIDForRoute 验证请求侧 converter ID 解析（矩阵已统一收敛到
 // relaykit_bridge.RequestConverterIDForRoute），含反向、跨原生方向与 Ollama 的 RelayMode 守卫。
 func TestRequestConverterIDForRoute(t *testing.T) {

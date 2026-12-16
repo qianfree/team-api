@@ -13,6 +13,7 @@ import { tableScrollX } from '@/utils/renderUtils'
 import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
 import { toast } from '@/utils/toast'
+import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
 
 // timestamp(ms) ↔ 后端字符串 YYYY-MM-DD HH:mm:ss
 function tsToStr(ts: number): string {
@@ -669,6 +670,12 @@ const columns = computed<DataTableColumns<any>>(() => [
 		},
 	},
 	{
+		title: '规格',
+		key: 'request_meta',
+		width: 170,
+		render: (row) => renderRequestMetaCell(row.request_meta),
+	},
+	{
 		title: 'Token',
 		key: 'token',
 		width: 200,
@@ -1249,6 +1256,20 @@ onMounted(() => {
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-surface-3 text-ink-2'">
 								{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}
 							</span>
+						</div>
+					</div>
+				</div>
+
+				<!-- 请求规格 -->
+				<div v-if="requestMetaEntries(detailLog.request_meta).length">
+					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
+						<Icon name="document" size="sm" class="text-primary-500" />
+						请求规格
+					</h4>
+					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
+						<div v-for="entry in requestMetaEntries(detailLog.request_meta)" :key="entry.label" class="flex justify-between">
+							<span class="text-ink-3">{{ entry.label }}</span>
+							<span class="font-mono text-xs text-ink-2">{{ entry.value }}</span>
 						</div>
 					</div>
 				</div>

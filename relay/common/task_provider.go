@@ -130,6 +130,7 @@ type AsyncTask struct {
 	ResultURL   string          `json:"result_url,omitempty"`
 	Data        json.RawMessage `json:"data,omitempty"`         // 上游原始响应
 	PrivateData json.RawMessage `json:"private_data,omitempty"` // 上游任务 ID、API Key 等敏感数据
+	RequestMeta *RequestMeta    `json:"request_meta,omitempty"` // 请求规格元数据（管理端与租户端可见）
 
 	SubmitTime *time.Time `json:"submit_time,omitempty"`
 	StartTime  *time.Time `json:"start_time,omitempty"`

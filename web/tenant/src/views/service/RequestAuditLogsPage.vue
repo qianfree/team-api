@@ -8,6 +8,7 @@ import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
 import request from '@/utils/request'
 import { tableScrollX } from '@/utils/renderUtils'
 import DateTimeRangePicker from '@/components/common/DateTimeRangePicker.vue'
+import { renderRequestMetaCell, requestMetaEntries, type RequestMeta } from '@/utils/requestMeta'
 
 // 日期辅助（native，避免引入 dayjs 依赖）
 function pad2(n: number): string {
@@ -62,6 +63,7 @@ interface RequestLog {
 	username?: string
 	project_name?: string
 	created_at: string
+	request_meta?: RequestMeta
 }
 
 const logs = ref<RequestLog[]>([])
@@ -256,6 +258,12 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 			row.model_name
 				? h('span', { class: 'font-mono text-xs text-ink-2' }, row.model_name)
 				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
+	},
+	{
+		title: '规格',
+		key: 'request_meta',
+		width: 170,
+		render: (row) => renderRequestMetaCell(row.request_meta),
 	},
 	{
 		title: '状态码',
@@ -500,6 +508,17 @@ onMounted(() => {
 										<div>
 											<span class="text-ink-3">User-Agent</span>
 											<p class="text-xs text-ink-2 mt-0.5 break-all">{{ detailRecord.user_agent || '-' }}</p>
+										</div>
+									</div>
+								</div>
+
+								<!-- Request Meta -->
+								<div v-if="requestMetaEntries(detailRecord.request_meta).length" class="mb-6">
+									<h4 class="text-sm font-medium text-ink-2 mb-3">请求规格</h4>
+									<div class="bg-surface-2 rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
+										<div v-for="entry in requestMetaEntries(detailRecord.request_meta)" :key="entry.label">
+											<span class="text-ink-3">{{ entry.label }}</span>
+											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ entry.value }}</p>
 										</div>
 									</div>
 								</div>

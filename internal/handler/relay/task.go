@@ -278,7 +278,7 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 		return nil, relay_common.ErrTenantModelNotEnabled
 	}
 
-	sess := dispatchadapter.Coordinator(ctx).Route(ctx, dispatch.RequestProfile{
+	profile := dispatch.RequestProfile{
 		RequestID: r.GetCtxVar("RequestId").String(),
 		TenantID:  tenantID,
 		UserID:    userID,
@@ -287,7 +287,8 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 		Scope:     channelScope,
 		Replay:    dispatch.ReplayUnsafe,
 		Policy:    dispatchadapter.TenantRoutingPolicy(ctx, tenantID),
-	})
+	}
+	sess := dispatchadapter.Coordinator(ctx).Route(ctx, profile)
 	defer sess.Finish(context.WithoutCancel(ctx), false, 0) // 立即释放租约：提交动作瞬时完成，不长占并发额度
 
 	for {
@@ -559,6 +560,14 @@ func extractMjTaskID(r *ghttp.Request) string {
 // 此时审计 goroutine 再读/遍历这些 map 即并发读写，直接 fatal 整个进程
 // （concurrent map iteration and map write，/v1/videos 崩溃的根因）。
 func buildTaskSubmitAudit(r *ghttp.Request, rc *relay_handler.TaskRelayContext, capture *ResponseCaptureWriter, body []byte) *relay_common.AuditRecord {
+	requestMeta := rc.RequestMeta
+	if requestMeta == nil {
+		mode := relay_constant.RelayMode(rc.RelayMode)
+		if mode == relay_constant.RelayModeUnknown {
+			mode = relay_constant.Path2RelayMode(r.URL.Path)
+		}
+		requestMeta = relay_common.ExtractTaskRequestMeta(mode, body, nil)
+	}
 	return &relay_common.AuditRecord{
 		TenantID:        rc.TenantID,
 		UserID:          rc.UserID,
@@ -581,6 +590,7 @@ func buildTaskSubmitAudit(r *ghttp.Request, rc *relay_handler.TaskRelayContext, 
 		TaskID:          rc.TaskID,
 		TaskStatus:      "SUBMITTED",
 		ForwardingTrace: rc.ForwardingTrace,
+		RequestMeta:     requestMeta,
 	}
 }
 

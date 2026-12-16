@@ -448,6 +448,7 @@ func buildUsageLogDO(record *common.UsageRecord) do.BilUsageLogs {
 		BillingSnapshot: jsonNullIfEmpty(sanitizeUTF8(record.BillingSnapshot)),
 		BillingSummary:  sanitizeUTF8(record.BillingSummary),
 		TaskId:          sanitizeUTF8(record.TaskID),
+		RequestMeta:     jsonNullIfEmpty(sanitizeUTF8(record.RequestMeta.MarshalJSONString())),
 	}
 }
 
@@ -570,6 +571,7 @@ func (p *DataProviderImpl) RecordAudit(ctx context.Context, record *common.Audit
 			RequestHeaders:     requestHeadersJSON,
 			ResponseHeaders:    responseHeadersJSON,
 			ForwardingTrace:    forwardingTraceJSON,
+			RequestMeta:        jsonNullIfEmpty(sanitizeUTF8(record.RequestMeta.MarshalJSONString())),
 		}
 
 		// 会话关联列：空值不设字段（do 留 nil → 落 NULL，配合部分索引与查询过滤，
@@ -674,6 +676,9 @@ func (p *DataProviderImpl) UpdateTaskAudit(ctx context.Context, record *common.A
 		}
 		if record.LatencyMs > 0 {
 			updateData.LatencyMs = record.LatencyMs
+		}
+		if metaJSON := sanitizeUTF8(record.RequestMeta.MarshalJSONString()); metaJSON != "" {
+			updateData.RequestMeta = metaJSON
 		}
 
 		// 提交阶段的审计 INSERT 是异步的（RecordAudit 内 go func 落库）。对 sync_image 这类

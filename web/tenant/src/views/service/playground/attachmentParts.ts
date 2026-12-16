@@ -37,6 +37,8 @@ export interface VideoReferenceItem {
 	role: 'first_frame' | 'reference_image' | 'reference_video' | 'reference_audio'
 	url?: string
 	file_id?: string
+	/** 参考视频时长（秒，可选声明）：网关按渠道「参考视频最大时长」能力做路由，声明了才能精准选渠道 */
+	duration?: number
 }
 
 export interface CompiledVideo {
@@ -150,7 +152,12 @@ export function compileVideoPrompt(
 	const references: VideoReferenceItem[] = []
 	for (const img of images) references.push({ role: 'reference_image', ...refOf(img) })
 	for (const au of audios) references.push({ role: 'reference_audio', ...refOf(au) })
-	for (const vd of sentVideos) references.push({ role: 'reference_video', ...refOf(vd) })
+	for (const vd of sentVideos) {
+		const ref: VideoReferenceItem = { role: 'reference_video', ...refOf(vd) }
+		// 声明参考视频时长（附件添加时 <video> 元数据探测回填）：保留 0.1s 精度
+		if (vd.durationSec && vd.durationSec > 0) ref.duration = Math.round(vd.durationSec * 10) / 10
+		references.push(ref)
+	}
 	return { prompt: stripMentions(text), references, deferred }
 }
 

@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	commonlogic "github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/relay/common"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 )
 
 type modelMappingStub struct {
@@ -63,20 +65,22 @@ func TestResolveRelayModel(t *testing.T) {
 }
 
 // TestEstimateInputTokens 多模态请求体的预扣估算：base64 内联媒体必须按固定成本计入，
-// 不能按字节折算——一张 2MB 的图按 len/4 会被估成约 70 万 token，预扣直接冻穿余额。
+// 不能按字节折算——一张 2MB 的图按字节折算会被估成约 70 万 token，预扣直接冻穿余额。
+// 文本部分经 tokenestimate 分词计数（计数的正确性见该包自身测试），此处验证
+// 「剥离媒体载荷 → 文本分词 + 每媒体固定成本」的组装与边界。
 func TestEstimateInputTokens(t *testing.T) {
 	// 模拟 2MB 的 base64 图片载荷
 	payload := strings.Repeat("A", 2<<20)
 
 	cases := []struct {
-		name string
-		body string
-		want int
+		name       string
+		body       string
+		mediaCount int
 	}{
 		{
-			"纯文本按字节折算",
+			"纯文本走分词计数",
 			strings.Repeat("x", 400),
-			100,
+			0,
 		},
 		{
 			"空体",
@@ -84,42 +88,44 @@ func TestEstimateInputTokens(t *testing.T) {
 			0,
 		},
 		{
-			// 文本骨架 40 字节 + 1 个媒体
 			"单图不按字节折算",
 			`{"url":"data:image/png;base64,` + payload + `"}`,
-			(len(`{"url":"data:image/png;base64,`+`"}`))/4 + inlineMediaTokenCost,
+			1,
 		},
 		{
 			"双图按个数累加",
 			`{"a":"data:image/png;base64,` + payload + `","b":"data:image/png;base64,` + payload + `"}`,
-			(len(`{"a":"data:image/png;base64,`+`","b":"data:image/png;base64,`+`"}`))/4 + 2*inlineMediaTokenCost,
+			2,
 		},
 		{
 			// 聊天音频附件（input_audio.data 裸 base64，无 data: 前缀）同样按固定成本计入，
-			// 否则 2MB 音频按 len/4 会被估成 ~52 万 token
+			// 否则 2MB 音频按字节折算会被估成 ~52 万 token
 			"input_audio 裸 base64 不按字节折算",
 			`{"content":[{"type":"input_audio","input_audio":{"data":"` + payload + `","format":"mp3"}}]}`,
-			(len(`{"content":[{"type":"input_audio","input_audio":{"data":"`+`","format":"mp3"}}]}`))/4 + inlineMediaTokenCost,
+			1,
 		},
 		{
 			// 畸形 data URL（无 base64 标记）退化为纯文本路径
 			"畸形 data URL",
 			`{"url":"data:image/png,` + strings.Repeat("A", 400) + `"}`,
-			len(`{"url":"data:image/png,`+`"}`)/4 + 100,
+			0,
 		},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := estimateInputTokens([]byte(c.body), ""); got != c.want {
-				t.Errorf("estimateInputTokens() = %d, want %d", got, c.want)
+			got := estimateInputTokens([]byte(c.body), "", "claude-3-5-sonnet")
+			want := tokenestimate.CountText(string(commonlogic.StripInlineMediaBytes([]byte(c.body)))) +
+				c.mediaCount*inlineMediaTokenCost
+			if got != want {
+				t.Errorf("estimateInputTokens() = %d, want %d", got, want)
 			}
 		})
 	}
 
 	// 回归保护：2MB 图片的估算必须远低于按字节折算的量级
 	naive := len(`{"url":"data:image/png;base64,`+payload+`"}`) / 4
-	got := estimateInputTokens([]byte(`{"url":"data:image/png;base64,`+payload+`"}`), "")
+	got := estimateInputTokens([]byte(`{"url":"data:image/png;base64,`+payload+`"}`), "", "claude-3-5-sonnet")
 	if got >= naive/10 {
 		t.Errorf("2MB 图片估算 %d tokens，与按字节折算的 %d 处于同一量级，预扣仍会冻穿余额", got, naive)
 	}

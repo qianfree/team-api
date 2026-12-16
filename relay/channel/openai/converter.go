@@ -1351,7 +1351,7 @@ func HandleResponsesStreamToChat(ctx context.Context, resp *http.Response, info 
 		truncErr := fmt.Errorf("responses stream closed before response.completed (text=%d bytes, tool_calls=%d)",
 			outputText.Len(), len(toolCallIndexByID))
 		info.StreamStatus.RefineEOF(common.StreamEndReasonUpstreamTruncated, truncErr)
-		helper.ApplyInterruptedUsageFallback(info, &totalUsage, usageText.Len())
+		helper.ApplyInterruptedUsageFallback(info, &totalUsage, usageText.String())
 		totalUsage.CacheIncludedInPrompt = true
 		_ = helper.WriteSSEDataJSON(writer, map[string]any{
 			"error": map[string]any{
@@ -1366,14 +1366,14 @@ func HandleResponsesStreamToChat(ctx context.Context, resp *http.Response, info 
 		return &totalUsage, upErr
 	}
 
-	// 上游未返回 usage 时按累计文本估算（正常结束 4 字符/token，中断 2 字符/token）
+	// 上游未返回 usage 时按累计文本分词计数估算（流中断时上浮 25%）
 	if totalUsage.TotalTokens == 0 && usageText.Len() > 0 {
-		estimated := helper.EstimateStreamOutputTokens(info, usageText.Len())
+		estimated := helper.EstimateStreamOutputTokens(info, usageText.String())
 		totalUsage.CompletionTokens = estimated
 		totalUsage.TotalTokens = totalUsage.PromptTokens + estimated
 	}
 	// 流中断：输入 token 用请求侧估算值补齐，保证输入正常计费
-	helper.ApplyInterruptedUsageFallback(info, &totalUsage, usageText.Len())
+	helper.ApplyInterruptedUsageFallback(info, &totalUsage, usageText.String())
 	if !sentStart {
 		sendStartIfNeeded()
 	}

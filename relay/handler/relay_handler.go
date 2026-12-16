@@ -21,6 +21,7 @@ import (
 	tenantlogic "github.com/qianfree/team-api/internal/logic/tenant"
 	"github.com/qianfree/team-api/relay/channel"
 	"github.com/qianfree/team-api/relay/common"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relay/helper"
 	"github.com/qianfree/team-api/relay/override"
@@ -44,6 +45,7 @@ type RelayContext struct {
 	KeyUsedQuota    float64                 // API Key 已用额度（仅展示/审计，额度检查会鲜读 DB）
 	ForwardingTrace *common.ForwardingTrace // 转发路径追踪（仅管理员可见）
 	Debug           *common.DebugSession    // 渠道调试日志会话（仅调试开关开启的请求非 nil）
+	RequestMeta     *common.RequestMeta     // 请求规格元数据（用量日志与审计日志共用，避免重复解析）
 }
 
 // BillingResult 计费结果（返回给调用方用于设置响应头）
@@ -67,6 +69,7 @@ type relayValidation struct {
 	imageCount      int    // 图片协议顶层 n（生成张数），n>1 时按次计费按张数放大
 	reasoningEffort string // 请求体推理强度/思考预算（OpenAI effort 枚举 / Claude budget:N / Gemini level），用量日志展示
 	serviceTier     string // 请求体服务等级（OpenAI/Claude 顶层 service_tier），用量日志展示
+	requestMeta     *common.RequestMeta
 	depInfo         *common.DeprecationInfo
 	billingResult   *BillingResult
 	sessionSignals  dispatch.SessionSignals // 请求体中的会话信号（影子模式/新调度用）
@@ -241,6 +244,8 @@ func validateRelayRequest(
 	if err != nil {
 		return nil, constant.NewRequestError("invalid request body", err)
 	}
+	requestMeta := common.ExtractRelayRequestMeta(relayMode, rawRequest)
+	rc.RequestMeta = requestMeta
 
 	modelName := ""
 	if v, ok := rawRequest["model"]; ok {
@@ -310,7 +315,7 @@ func validateRelayRequest(
 	if headers != nil {
 		contentType = headers.Get("Content-Type")
 	}
-	estimatedInputTokens := estimateInputTokens(body, contentType)
+	estimatedInputTokens := estimateInputTokens(body, contentType, lookupModel)
 
 	var isStream bool
 	if streamVal, ok := rawRequest["stream"]; ok {
@@ -364,6 +369,7 @@ func validateRelayRequest(
 		imageCount:      imageCount,
 		reasoningEffort: extractReasoningEffort(rawRequest),
 		serviceTier:     extractServiceTier(rawRequest),
+		requestMeta:     requestMeta,
 		depInfo:         depInfo,
 		billingResult:   billingResult,
 		sessionSignals:  extractSessionSignals(rawRequest),
@@ -687,6 +693,19 @@ func settleSuccessfulRequest(
 
 		// 重试
 		RetryIndex: info.RetryIndex,
+
+		// 请求规格元数据
+		RequestMeta: v.requestMeta,
+	}
+	if v.requestMeta != nil {
+		if v.requestMeta.Count > 0 {
+			usageRecord.ImageCount = v.requestMeta.Count
+		}
+		if v.requestMeta.Size != "" {
+			usageRecord.ImageSize = v.requestMeta.Size
+		} else if v.requestMeta.Resolution != "" {
+			usageRecord.ImageSize = v.requestMeta.Resolution
+		}
 	}
 
 	// 流式追踪：正常结束也落库（done / eof）。eof（上游未发 [DONE] 即结束）按正常结束
@@ -1507,6 +1526,7 @@ func recordFailedUsage(provider common.DataProvider, rc *RelayContext, selection
 		// 完整原始错误保留在应用日志与审计 ForwardingTrace（仅管理员可见）
 		ErrorMessage:    helper.SafeUpstreamErrorMessage(err),
 		ReasoningEffort: reasoningEffort,
+		RequestMeta:     rc.RequestMeta,
 	}
 	applyStreamEndDiag(record, streamStatus, err)
 	record.UpstreamRequestID = upstreamRequestID
@@ -1540,6 +1560,7 @@ func recordFailedUsageWithTokens(provider common.DataProvider, rc *RelayContext,
 		// 完整原始错误保留在应用日志与审计 ForwardingTrace（仅管理员可见）
 		ErrorMessage:    helper.SafeUpstreamErrorMessage(err),
 		ReasoningEffort: reasoningEffort,
+		RequestMeta:     rc.RequestMeta,
 	}
 	applyStreamEndDiag(record, streamStatus, err)
 	record.UpstreamRequestID = upstreamRequestID
@@ -1640,23 +1661,25 @@ func applyMissingUsageFallback(usage *common.Usage, v *relayValidation) bool {
 	return true
 }
 
-// estimateInputTokens 粗略估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。
+// estimateInputTokens 估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。
 //
-// 文本部分按字符数 / 4；base64 内联媒体不能按字节折算——一张 2MB 的图按 len/4
-// 会被估成约 70 万 token，预扣直接冻穿余额，余额略少的租户根本发不出请求。
-// 故先扫出内联媒体载荷的字节数从长度中扣除，再按每个媒体的固定成本计入。
-// multipart 体（STT 音频、图片编辑的文件表单）同理走固定成本口径，见
-// estimateMultipartInputTokens。
-func estimateInputTokens(body []byte, contentType string) int {
+// 文本部分用内嵌 tiktoken 分词计数（按模型选编码：OpenAI 系精确，其余 cl100k
+// 近似；中文/代码/JSON 密集的请求比旧「字节数/4」口径准得多）；base64 内联媒体
+// 不能按字节折算——一张 2MB 的图会被估成约 70 万 token，预扣直接冻穿余额，
+// 余额略少的租户根本发不出请求。故剥离内联媒体载荷后只对剩余文本分词，
+// 媒体按每个固定成本计入。multipart 体（STT 音频、图片编辑的文件表单）同理
+// 走固定成本口径，见 estimateMultipartInputTokens。
+func estimateInputTokens(body []byte, contentType, model string) int {
 	if isMultipartContentType(contentType) {
-		return estimateMultipartInputTokens(body, contentType)
+		return estimateMultipartInputTokens(body, contentType, model)
 	}
-	mediaBytes, mediaCount := commonlogic.ScanInlineMediaBytes(body)
-	textBytes := len(body) - mediaBytes
-	if textBytes < 0 {
-		textBytes = 0
+	_, mediaCount := commonlogic.ScanInlineMediaBytes(body)
+	textTokens := tokenestimate.CountTextForModel(model, string(commonlogic.StripInlineMediaBytes(body)))
+	estimated := textTokens + mediaCount*inlineMediaTokenCost
+	if estimated == 0 && len(body) > 0 {
+		estimated = 1
 	}
-	return textBytes/4 + mediaCount*inlineMediaTokenCost
+	return estimated
 }
 
 // tokenDetailField 安全提取 TokenDetails 中的字段值
