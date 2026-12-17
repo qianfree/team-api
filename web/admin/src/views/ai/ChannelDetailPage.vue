@@ -140,12 +140,16 @@ watch(editProviderCategory, () => {
 
 function openEditModal() {
   if (!detail.value) return
+  const detailType = detail.value.type ?? 0
   Object.assign(editForm, {
-    type: detail.value.type ?? 0,
+    type: detailType,
     name: detail.value.name || '',
     base_url: detail.value.base_url || '',
     base_url_type: detail.value.base_url_type || '',
-    upstream_protocol: detail.value.upstream_protocol || '',
+    // 数据库迁移时操作不当，这里保存需要手动清除上游协议字段
+    upstream_protocol: protocolConfigurableTypes.includes(detailType)
+      ? (detail.value.upstream_protocol || defaultUpstreamProtocol(detailType))
+      : '',
     priority: detail.value.priority || 0,
     weight: detail.value.weight,
     max_concurrency: detail.value.max_concurrency ?? 100,
