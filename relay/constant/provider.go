@@ -174,7 +174,11 @@ func HasNativeClaudeEndpoint(providerType int) bool {
 // 与 chat 端点**不同**的地址（matrix_guard_test 的登记守卫会持续校验）。
 func HasNativeResponsesEndpoint(providerType int) bool {
 	switch ProviderType(providerType) {
-	case ProviderZhipu: // https://open.bigmodel.cn/api/v1/responses
+	case ProviderZhipu, // https://open.bigmodel.cn/api/v1/responses
+		ProviderAli,        // https://dashscope.aliyuncs.com/compatible-mode/v1/responses
+		ProviderMoonshot,   // https://api.moonshot.cn/v1/responses（全球站 api.moonshot.ai 同构）
+		ProviderVolcengine, // https://ark.cn-beijing.volces.com/api/v3/responses
+		ProviderMiniMax:    // https://api.minimax.io/v1/responses（国内 api.minimax.chat 同构）
 		return true
 	}
 	return false

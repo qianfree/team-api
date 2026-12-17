@@ -449,6 +449,16 @@ func e2eNonStreamCases() []e2eCase {
 			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
 		},
 
+		// 其余登记厂商的同构直连（含模型映射变体，覆盖各家 ConvertRequest 最小改写分支）
+		mkResponsesNative("responses→ali 直连", constant.ProviderAli, "/compatible-mode/v1/responses", false),
+		mkResponsesNative("responses→ali 直连(模型映射)", constant.ProviderAli, "/compatible-mode/v1/responses", true),
+		mkResponsesNative("responses→moonshot 直连", constant.ProviderMoonshot, "/v1/responses", false),
+		mkResponsesNative("responses→moonshot 直连(模型映射)", constant.ProviderMoonshot, "/v1/responses", true),
+		mkResponsesNative("responses→volcengine 直连", constant.ProviderVolcengine, "/api/v3/responses", false),
+		mkResponsesNative("responses→volcengine 直连(模型映射)", constant.ProviderVolcengine, "/api/v3/responses", true),
+		mkResponsesNative("responses→minimax 直连", constant.ProviderMiniMax, "/v1/responses", false),
+		mkResponsesNative("responses→minimax 直连(模型映射)", constant.ProviderMiniMax, "/v1/responses", true),
+
 		// Vertex AI：模型名驱动的双协议上游。协议判定必须跟着模型走，
 		// 否则矩阵按渠道类型判成 openai、把 chat 体发到 Gemini/Anthropic 原生端点。
 		vertexCase("openai→vertex(gemini)", constant.RelayFormatOpenAI, constant.RelayModeChatCompletions, "gemini-2.5-pro"),
@@ -458,6 +468,24 @@ func e2eNonStreamCases() []e2eCase {
 		vertexCase("openai→vertex(claude)", constant.RelayFormatOpenAI, constant.RelayModeChatCompletions, "claude-sonnet-4-5"),
 		vertexCase("claude→vertex(claude) 同格式", constant.RelayFormatClaude, constant.RelayModeClaudeMessages, "claude-sonnet-4-5"),
 		vertexCase("gemini→vertex(claude)", constant.RelayFormatGemini, constant.RelayModeGeminiChat, "claude-sonnet-4-5"),
+	}
+}
+
+// mkResponsesNative 构造「Responses 入站 → 登记厂商原生 Responses 端点直连」用例：
+// SupportsResponses 置位模拟目录派生（HasNativeResponsesEndpoint），modelMapped
+// 触发非直通的最小改写路径（仅替换模型名，仍发 Responses 格式）。
+func mkResponsesNative(name string, provider constant.ProviderType, pathContains string, modelMapped bool) e2eCase {
+	return e2eCase{
+		name:               name,
+		provider:           provider,
+		inbound:            constant.RelayFormatResponses,
+		mode:               constant.RelayModeResponses,
+		supportsResponses:  true,
+		modelMapped:        modelMapped,
+		clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+		wantUpstreamFormat: constant.RelayFormatResponses,
+		wantPathContains:   pathContains,
+		upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
 	}
 }
 
