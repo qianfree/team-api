@@ -158,6 +158,28 @@ func HasNativeClaudeEndpoint(providerType int) bool {
 	return false
 }
 
+// HasNativeResponsesEndpoint 判断供应商是否另挂原生 Responses 端点。
+//
+// 这类供应商主协议是 OpenAI，但对 RelayModeResponses 另有独立端点（与 chat 端点
+// 不同根，如智谱 chat 走 /api/paas/v4、Responses 走 /api/v1），Responses 入站时
+// 上游**实际说 Responses 协议**：请求体按 Responses 原样发出（保留 previous_response_id、
+// reasoning 等专有语义），响应体也是 Responses 格式。
+//
+// 与 openai/deepseek 等适配器里「settings 驱动的 UpstreamSpeaksResponses 分支」的区别：
+// 本集合是**类型固有事实**，由 dispatchadapter.protocolFlagsOf 直接叠加为
+// SupportsResponses=true（不依赖、也不开放渠道级 upstream_protocol 配置）；
+// chat 入站仍走主协议 chat 端点（不触发 chat→Responses 桥接）。
+//
+// 新增此类供应商时同步登记：判据是 GetRequestURL 对 RelayModeResponses 返回了
+// 与 chat 端点**不同**的地址（matrix_guard_test 的登记守卫会持续校验）。
+func HasNativeResponsesEndpoint(providerType int) bool {
+	switch ProviderType(providerType) {
+	case ProviderZhipu: // https://open.bigmodel.cn/api/v1/responses
+		return true
+	}
+	return false
+}
+
 // 渠道级「上游协议」（chn_channels.settings.upstream_protocol），取代迁移 000015
 // 引入的 chn_abilities 渠道×模型级 supports_responses / chat_via_responses 两开关。
 // 两布尔实际编码的是同一个三态概念，收敛为渠道级枚举后由调度目录派生回两布尔

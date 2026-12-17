@@ -28,13 +28,25 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 // GetRequestURL 构建上游请求 URL。
 // 智谱 V4 API 路径为 /api/paas/v4/xxx，与标准 OpenAI 路径不同。
 // Claude 协议请求走 Anthropic 兼容端点 /api/anthropic/v1/messages。
+// Responses 协议走智谱独立端点 /api/v1/responses（与 chat 端点不同根，
+// 由 HasNativeResponsesEndpoint 登记类型派生 SupportsResponses 置位）。
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 
 	switch constant.RelayMode(info.RelayMode) {
 	case constant.RelayModeClaudeMessages:
 		return baseURL + "/api/anthropic/v1/messages", nil
-	case constant.RelayModeChatCompletions, constant.RelayModeResponses:
+	case constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+		// 上游原生支持 Responses 协议：直连智谱 Responses 端点
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
+				return baseURL + "/api/v1/responses/compact", nil
+			}
+			return baseURL + "/api/v1/responses", nil
+		}
+		// 兜底（chat-only 上游）：请求体已由 relaykit 转成 chat 格式再发送
+		return baseURL + "/api/paas/v4/chat/completions", nil
+	case constant.RelayModeChatCompletions:
 		return baseURL + "/api/paas/v4/chat/completions", nil
 	case constant.RelayModeEmbeddings:
 		return baseURL + "/api/paas/v4/embeddings", nil
@@ -68,11 +80,23 @@ func (a *Adaptor) SetupRequestHeader(header http.Header, info *common.RelayInfo)
 }
 
 // ConvertRequest 转换请求体。
-// Claude 入站格式直接透传到智谱 Anthropic 端点，其他格式先转为 OpenAI 再做 GLM 特有适配。
+// Claude 入站格式直接透传到智谱 Anthropic 端点，Responses 入站保持 Responses 格式
+// 仅做模型映射，其他格式先转为 OpenAI 再做 GLM 特有适配。
 func (a *Adaptor) ConvertRequest(ctx context.Context, info *common.RelayInfo, requestBody []byte) (io.Reader, error) {
 	// Claude 入站：透传请求体，仅做模型映射
 	if info.InboundFormat == constant.RelayFormatClaude {
 		return convertClaudeRequestForZhipu(requestBody, info)
+	}
+
+	// Responses 入站 + 上游原生支持：保持 Responses 格式，仅做模型映射。
+	// chat-only 上游的 Responses→chat 转换已由 relaykit 接管（矩阵 Responses→OpenAI +
+	// PostProcessConvertedRequest 接回 GLM 适配），该分支不可达，注册缺失时显式报错。
+	if mode := constant.RelayMode(info.RelayMode); mode == constant.RelayModeResponses ||
+		mode == constant.RelayModeResponsesCompact {
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			return convertResponsesRequestForZhipu(requestBody, info)
+		}
+		return nil, constant.NewChannelError("zhipu adaptor: relaykit converter unavailable for responses inbound on chat-only channel", nil)
 	}
 
 	processed, err := postProcessRequest(requestBody, info)
@@ -206,6 +230,27 @@ var _ common.Adaptor = (*Adaptor)(nil)
 // convertClaudeRequestForZhipu 处理 Claude 入站请求的 GLM 兼容适配（模型映射）。
 // Claude 协议请求体直接透传到智谱 Anthropic 兼容端点，无需格式转换。
 func convertClaudeRequestForZhipu(requestBody []byte, info *common.RelayInfo) (io.Reader, error) {
+	if !info.ChannelMeta.IsModelMapped {
+		return bytes.NewReader(requestBody), nil
+	}
+
+	var rawMap map[string]json.RawMessage
+	if err := json.Unmarshal(requestBody, &rawMap); err != nil {
+		return bytes.NewReader(requestBody), nil
+	}
+	rawMap["model"] = json.RawMessage(`"` + info.ChannelMeta.UpstreamModelName + `"`)
+
+	result, err := json.Marshal(rawMap)
+	if err != nil {
+		return bytes.NewReader(requestBody), nil
+	}
+	return bytes.NewReader(result), nil
+}
+
+// convertResponsesRequestForZhipu 处理 Responses 入站请求的最小改写（仅模型名映射）。
+// 不注入 stream_options（Responses 流式的 usage 由 response.completed 事件携带）、
+// 不做 GLM top_p/图片前缀裁剪——保持 Responses 体原样语义直发原生端点。
+func convertResponsesRequestForZhipu(requestBody []byte, info *common.RelayInfo) (io.Reader, error) {
 	if !info.ChannelMeta.IsModelMapped {
 		return bytes.NewReader(requestBody), nil
 	}

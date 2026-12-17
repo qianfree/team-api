@@ -15,7 +15,7 @@ import (
 var providerStrippableSuffixes = map[constant.ProviderType][]string{
 	constant.ProviderGemini:     {"/v1beta", "/v1"},
 	constant.ProviderAli:        {"/compatible-mode/v1", "/apps/anthropic/v1", "/apps/anthropic", "/api/v1"},
-	constant.ProviderZhipu:      {"/api/paas/v4", "/api/anthropic/v1", "/api/anthropic"},
+	constant.ProviderZhipu:      {"/api/paas/v4", "/api/anthropic/v1", "/api/anthropic", "/api/v1"},
 	constant.ProviderDeepSeek:   {"/anthropic/v1", "/anthropic", "/v1"},
 	constant.ProviderMoonshot:   {"/anthropic/v1", "/anthropic", "/v1"},
 	constant.ProviderMiniMax:    {"/anthropic/v1", "/anthropic", "/v1"},

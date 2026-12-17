@@ -458,6 +458,49 @@ func TestCanPassThrough_NativeClaudeEndpoint_ClaudeInbound(t *testing.T) {
 	}
 }
 
+// nativeResponsesInfo 构造 Responses 入站 + 指定供应商的 RelayInfo。
+// SupportsResponses 置位模拟目录派生（HasNativeResponsesEndpoint 登记的供应商，
+// dispatchadapter.protocolFlagsOf 据登记叠加置位）。
+func nativeResponsesInfo(provider constant.ProviderType) *common.RelayInfo {
+	return &common.RelayInfo{
+		InboundFormat: constant.RelayFormatResponses,
+		RelayMode:     int(constant.RelayModeResponses),
+		ChannelMeta: &common.ChannelMeta{
+			ChannelType:       int(provider),
+			SupportsResponses: true,
+			Settings:          common.ChannelSettings{},
+		},
+	}
+}
+
+// TestCanPassThrough_NativeResponsesEndpoint 类型自带原生 Responses 端点的供应商
+// （HasNativeResponsesEndpoint 登记，智谱首个），Responses 入站在无映射/改写时应可
+// 原样直连；有模型映射时走转换路径但方向仍是 Responses→Responses（同格式最小改写），
+// 不会被矩阵转成 chat 发到 chat 端点。
+func TestCanPassThrough_NativeResponsesEndpoint(t *testing.T) {
+	info := nativeResponsesInfo(constant.ProviderZhipu)
+	if !canPassThrough(info) {
+		t.Error("原生 Responses 端点渠道的 Responses 入站应可直连")
+	}
+
+	info.ChannelMeta.IsModelMapped = true
+	if canPassThrough(info) {
+		t.Error("有模型映射时不应直连")
+	}
+	if got := relaykit_bridge.EffectiveUpstreamFormat(info); got != constant.RelayFormatResponses {
+		t.Errorf("EffectiveUpstreamFormat = %q, want %q（有映射也应保持 Responses 方向，不得转 chat）",
+			got, constant.RelayFormatResponses)
+	}
+
+	// 覆盖只对 Responses 入站生效：同一渠道的 chat 入站仍是 OpenAI 主协议（不桥接）
+	chatInfo := nativeResponsesInfo(constant.ProviderZhipu)
+	chatInfo.InboundFormat = constant.RelayFormatOpenAI
+	chatInfo.RelayMode = int(constant.RelayModeChatCompletions)
+	if got := relaykit_bridge.EffectiveUpstreamFormat(chatInfo); got != constant.RelayFormatOpenAI {
+		t.Errorf("chat 入站不应被覆盖: got %q, want %q", got, constant.RelayFormatOpenAI)
+	}
+}
+
 // vertexInfo 构造 Vertex 渠道的 RelayInfo（模型名驱动协议分流）。
 func vertexInfo(model string, inbound constant.RelayFormat, mode constant.RelayMode) *common.RelayInfo {
 	return &common.RelayInfo{

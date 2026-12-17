@@ -16,6 +16,7 @@ func TestNormalizeBaseURL(t *testing.T) {
 		{name: "auto_gemini带v1beta", channelType: 3, baseURL: "https://generativelanguage.googleapis.com/v1beta", settingsJSON: `{}`, want: "https://generativelanguage.googleapis.com"},
 		{name: "auto_智谱官方完整前缀", channelType: 7, baseURL: "https://open.bigmodel.cn/api/paas/v4", settingsJSON: `{}`, want: "https://open.bigmodel.cn"},
 		{name: "auto_智谱anthropic前缀", channelType: 7, baseURL: "https://open.bigmodel.cn/api/anthropic", settingsJSON: `{}`, want: "https://open.bigmodel.cn"},
+		{name: "auto_智谱responses基址v1前缀", channelType: 7, baseURL: "https://open.bigmodel.cn/api/v1", settingsJSON: `{}`, want: "https://open.bigmodel.cn"},
 		{name: "auto_火山官方apiV3", channelType: 10, baseURL: "https://ark.cn-beijing.volces.com/api/v3", settingsJSON: `{}`, want: "https://ark.cn-beijing.volces.com"},
 		{name: "auto_火山旧默认值带api尾", channelType: 10, baseURL: "https://ark.cn-beijing.volces.com/api", settingsJSON: `{}`, want: "https://ark.cn-beijing.volces.com"},
 		{name: "auto_阿里兼容模式", channelType: 4, baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", settingsJSON: `{}`, want: "https://dashscope.aliyuncs.com"},

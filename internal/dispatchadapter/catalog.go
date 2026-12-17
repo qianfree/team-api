@@ -76,6 +76,9 @@ type catalogRow struct {
 // ChatViaResponses 两布尔，取代迁移 000015 的 chn_abilities 渠道×模型级两列。
 // Codex 类型结构性 responses-only（adaptor 仅接受 Responses 模式），且 OAuth 建渠道
 // 路径不写 settings，故按类型锁定 (true,true)，不依赖 settings 值。
+// 另有厂商类型自带原生 Responses 端点（HasNativeResponsesEndpoint，如智谱 /api/v1/responses）：
+// 协议由类型决定（不开放渠道级配置），登记即叠加为 SupportsResponses=true；
+// 只升不降，且不触碰 ChatViaResponses 桥接语义（存量迁移回填值保持原行为）。
 // 用本地极小结构解析单键而非 relay.ParseChannelSettings：后者位于 internal/logic/relay，
 // 此处 import 会成环。
 func protocolFlagsOf(channelType int, settingsJSON string) (supportsResponses, chatViaResponses bool) {
@@ -88,7 +91,11 @@ func protocolFlagsOf(channelType int, settingsJSON string) (supportsResponses, c
 	if settingsJSON != "" {
 		_ = json.Unmarshal([]byte(settingsJSON), &s)
 	}
-	return constant.ProtocolFlags(s.UpstreamProtocol)
+	supportsResponses, chatViaResponses = constant.ProtocolFlags(s.UpstreamProtocol)
+	if !supportsResponses && constant.HasNativeResponsesEndpoint(channelType) {
+		supportsResponses = true
+	}
+	return supportsResponses, chatViaResponses
 }
 
 // catalogData 一次完整加载的目录数据。

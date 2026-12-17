@@ -96,6 +96,10 @@ type e2eCase struct {
 	chatViaResponses  bool
 	supportsResponses bool
 
+	// modelMapped 模拟渠道配置了模型映射（IsModelMapped），
+	// 触发非直通路径的同格式最小改写（如智谱 Responses 直连的模型名替换）
+	modelMapped bool
+
 	// upstreamModel 覆盖上游模型名（默认 "upstream-model"）。
 	// 模型名驱动协议的上游（Vertex：含 "claude" 走 Anthropic 端点、否则走 Gemini 端点）
 	// 必须显式指定，否则测不出该渠道的协议分流。
@@ -161,6 +165,7 @@ func runE2E(t *testing.T, c e2eCase) e2eResult {
 			BaseURL:           up.srv.URL,
 			ApiKey:            "sk-e2e-test",
 			UpstreamModelName: upstreamModel,
+			IsModelMapped:     c.modelMapped,
 			ChatViaResponses:  c.chatViaResponses,
 			SupportsResponses: c.supportsResponses,
 		},
@@ -415,6 +420,34 @@ func e2eNonStreamCases() []e2eCase {
 			constant.RelayModeChatCompletions, constant.RelayFormatOpenAI, "/v1/chat/completions"),
 		mk("claude→claude 直连", constant.ProviderClaude, constant.RelayFormatClaude,
 			constant.RelayModeClaudeMessages, constant.RelayFormatClaude, "/v1/messages"),
+
+		// 智谱：类型自带原生 Responses 端点（HasNativeResponsesEndpoint 登记派生置位），
+		// responses 入站直连 /api/v1/responses（与 chat 端点 /api/paas/v4 不同根）
+		{
+			name:               "responses→zhipu 直连",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/api/v1/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
+		// 同渠道配置模型映射：走非直通的最小改写路径（仅替换模型名），
+		// 仍发 Responses 格式到原生端点——不转 chat、不注入 stream_options
+		{
+			name:               "responses→zhipu 直连(模型映射)",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			modelMapped:        true,
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/api/v1/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
 
 		// Vertex AI：模型名驱动的双协议上游。协议判定必须跟着模型走，
 		// 否则矩阵按渠道类型判成 openai、把 chat 体发到 Gemini/Anthropic 原生端点。
