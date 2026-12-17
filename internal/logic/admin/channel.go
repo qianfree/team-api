@@ -46,6 +46,7 @@ var providerTypeNames = map[int]string{
 	41: "New API",
 	42: "Sub2API",
 	43: "JS Task Plugin",
+	44: "Team API",
 }
 
 // channelRuntimeStates 返回目录快照的渠道熔断聚合（管理后台列表/详情展示用）。
@@ -1061,6 +1062,7 @@ var defaultProviderURLs = map[int]string{
 	35: "https://chatgpt.com",
 	41: "", // New API 自引用渠道，需自行填写实例地址
 	42: "", // Sub2API 渠道，需自行填写实例地址
+	44: "", // Team API 聚合渠道（本项目实例作为上游），需自行填写实例地址
 }
 
 // defaultProviderURL 返回供应商类型的默认 API 地址

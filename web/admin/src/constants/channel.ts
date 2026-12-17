@@ -23,23 +23,30 @@ export const providerTypeOptions: { label: string; value: number }[] = [
   { label: 'Codex', value: 35 },
   { label: 'New API', value: 41 }, { label: 'Sub2API', value: 42 },
   { label: 'JS 任务插件', value: 43 },
+  { label: 'Team API', value: 44 },
 ]
 
 // value -> label 映射，便于表格/详情按数值取展示名
 export const providerTypeName: Record<number, string> = {}
 providerTypeOptions.forEach(o => { providerTypeName[o.value] = o.label })
 
-// 供应商分类（创建渠道表单顶部的模式切换胶囊），三类划分：
-// 三大协议 = OpenAI / Claude / Gemini 三家基础协议；插件 = JS 任务插件；
-// 模型厂商 = 其余全部内置厂商，由「全量 - 三大协议 - 插件」自动推导，新增供应商无需登记归类。
+// 供应商分类（创建渠道表单顶部的模式切换胶囊），四类划分：
+// 三大协议 = OpenAI / Claude / Gemini 三家基础协议；聚合平台 = 聚合网关类上游
+//（New API / Sub2API / Team API，多协议原生透传、需填实例地址）；插件 = JS 任务插件；
+// 模型厂商 = 其余全部内置厂商，由「全量 - 三大协议 - 聚合平台 - 插件」自动推导，
+// 新增供应商无需登记归类。
 const basicProviderTypes = [1, 2, 3]
+// 聚合平台类型：多协议原生透传的聚合网关上游，需自行填写实例地址
+//（亦供表单按聚合语义做地址占位提示）
+export const aggregateProviderTypes = [41, 42, 44]
 const pluginProviderTypes = [43]
 export const providerCategoryMap: Record<string, { label: string; types: number[] }> = {
   basic: { label: '三大协议', types: basicProviderTypes },
   builtin: {
     label: '模型厂商',
-    types: providerTypeOptions.map(o => o.value).filter(v => !basicProviderTypes.includes(v) && !pluginProviderTypes.includes(v)),
+    types: providerTypeOptions.map(o => o.value).filter(v => !basicProviderTypes.includes(v) && !aggregateProviderTypes.includes(v) && !pluginProviderTypes.includes(v)),
   },
+  aggregate: { label: '聚合平台', types: aggregateProviderTypes },
   plugin: { label: '插件', types: pluginProviderTypes },
 }
 
@@ -99,10 +106,10 @@ export function filterProviderOption(inputValue: string, option: { label: string
 }
 
 // ---- 协议端点路径覆盖（chn_channels.settings.endpoint_overrides）----
-// 仅上游形态未知的类型可配置（OpenAI 自定义渠道 / New API / Sub2API 聚合网关）：
-// 用于接入路径完全非标的上游（如 chat 端点在 /api/v2/chat）。键名与后端
-// relay/constant.EndpointKey* 一一对应；值 = 拼接在 base_url 之后的绝对路径。
-export const endpointOverrideTypes: number[] = [1, 41, 42]
+// 仅上游形态未知的类型可配置（OpenAI 自定义渠道 / New API / Sub2API / Team API
+// 聚合网关）：用于接入路径完全非标的上游（如 chat 端点在 /api/v2/chat）。
+// 键名与后端 relay/constant.EndpointKey* 一一对应；值 = 拼接在 base_url 之后的绝对路径。
+export const endpointOverrideTypes: number[] = [1, 41, 42, 44]
 
 export interface EndpointOverrideField {
   key: 'chat_completions' | 'claude_messages' | 'responses'

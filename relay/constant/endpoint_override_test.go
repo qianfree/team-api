@@ -96,9 +96,9 @@ func TestNormalizeEndpointOverrides(t *testing.T) {
 	}
 }
 
-// TestSupportsEndpointOverride 类型白名单：仅 OpenAI / New API / Sub2API。
+// TestSupportsEndpointOverride 类型白名单：仅 OpenAI / New API / Sub2API / Team API。
 func TestSupportsEndpointOverride(t *testing.T) {
-	for _, p := range []ProviderType{ProviderOpenAI, ProviderNewAPI, ProviderSub2API} {
+	for _, p := range []ProviderType{ProviderOpenAI, ProviderNewAPI, ProviderSub2API, ProviderTeamAPI} {
 		if !SupportsEndpointOverride(p) {
 			t.Errorf("%s 应支持端点覆盖", p.String())
 		}

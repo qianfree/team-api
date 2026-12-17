@@ -5,7 +5,7 @@ import { IconLeft, IconRight, IconCheck } from '@arco-design/web-vue/es/icon'
 import type { FormInstance } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { usePluginOptions } from '@/composables/usePluginOptions'
-import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
+import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp, aggregateProviderTypes } from '@/constants/channel'
 
 const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{
@@ -55,6 +55,9 @@ const providerDefaultURLs: Record<number, string> = {
   30: '',
   34: '',
   35: 'https://chatgpt.com',
+  41: '', // New API：自引用聚合渠道，无默认地址
+  42: '', // Sub2API：需自行填写实例地址
+  44: '', // Team API：需自行填写实例地址
 }
 
 const formDefaults = { name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', endpoint_overrides: { chat_completions: '', claude_messages: '', responses: '' } as Record<string, string>, api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' }
@@ -213,7 +216,9 @@ async function handleSubmit() {
               v-model="form.base_url"
               :placeholder="form.type === 43
                 ? '插件上游 API 地址（插件返回相对路径时以此为前缀，可留空）'
-                : (providerDefaultURLs[form.type] || 'https://api.openai.com')"
+                : (providerDefaultURLs[form.type] || (aggregateProviderTypes.includes(form.type)
+                  ? '填写实例地址，如 https://your-instance.example.com'
+                  : 'https://api.openai.com'))"
               style="flex: 1"
             />
           </div>

@@ -428,6 +428,12 @@ func e2eNonStreamCases() []e2eCase {
 		mk("claude→claude 直连", constant.ProviderClaude, constant.RelayFormatClaude,
 			constant.RelayModeClaudeMessages, constant.RelayFormatClaude, "/v1/messages"),
 
+		// Team API 聚合渠道：多协议原生透传（multinative 按入站格式委托原生适配器）
+		mk("claude→teamapi 直连", constant.ProviderTeamAPI, constant.RelayFormatClaude,
+			constant.RelayModeClaudeMessages, constant.RelayFormatClaude, "/v1/messages"),
+		mk("openai→teamapi 直连", constant.ProviderTeamAPI, constant.RelayFormatOpenAI,
+			constant.RelayModeChatCompletions, constant.RelayFormatOpenAI, "/v1/chat/completions"),
+
 		// 智谱：类型自带原生 Responses 端点（HasNativeResponsesEndpoint 登记派生置位），
 		// responses 入站直连 /api/v1/responses（与 chat 端点 /api/paas/v4 不同根）
 		{

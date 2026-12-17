@@ -48,6 +48,9 @@ const (
 	// ProviderJSTask JS 任务插件渠道：adaptor 由 relay/taskchannel/jsbridge 提供，
 	// 具体插件由 settings.plugin_key 绑定（见 docs/JS插件体系架构与调用链分析.md）。
 	ProviderJSTask ProviderType = 43
+	// ProviderTeamAPI 本项目（team-api）实例作为上游：聚合平台类型，多协议原生透传
+	//（multinative adaptor），需自行填写实例地址。
+	ProviderTeamAPI ProviderType = 44
 )
 
 // String 返回供应商类型名称
@@ -121,17 +124,20 @@ func (p ProviderType) String() string {
 		return "Sub2API"
 	case ProviderJSTask:
 		return "JS Task Plugin"
+	case ProviderTeamAPI:
+		return "Team API"
 	default:
 		return "Unknown"
 	}
 }
 
 // IsMultiNativeProvider 判断是否为多协议原生透传供应商。
-// 这类供应商（New API / Sub2API）的上游同时原生支持 OpenAI / Claude / Gemini 协议，
-// 入站为这三种格式之一时可原样直连转发，无需格式归一化。
+// 这类供应商（New API / Sub2API / Team API 聚合网关）的上游同时原生支持
+// OpenAI / Claude / Gemini 协议，入站为这三种格式之一时可原样直连转发，
+// 无需格式归一化。
 func IsMultiNativeProvider(providerType int) bool {
 	switch ProviderType(providerType) {
-	case ProviderNewAPI, ProviderSub2API:
+	case ProviderNewAPI, ProviderSub2API, ProviderTeamAPI:
 		return true
 	}
 	return false
@@ -271,13 +277,13 @@ const (
 )
 
 // SupportsEndpointOverride 判断渠道类型是否开放「协议端点路径覆盖」。
-// 仅上游形态未知的类型开放：OpenAI 自定义渠道、New API / Sub2API 聚合网关。
-// 厂商类型的路径是类型固有事实（覆盖是脚枪，且与版本段剥离表/端点登记守卫
-// 语义冲突）；Azure/Cloudflare/Vertex/AWS 的 URL 含部署名/账号 ID/查询串，
-// 整体替换路径不安全，一律排除。
+// 仅上游形态未知的类型开放：OpenAI 自定义渠道与 New API / Sub2API / Team API
+// 聚合网关。厂商类型的路径是类型固有事实（覆盖是脚枪，且与版本段剥离表/端点
+// 登记守卫语义冲突）；Azure/Cloudflare/Vertex/AWS 的 URL 含部署名/账号 ID/
+// 查询串，整体替换路径不安全，一律排除。
 func SupportsEndpointOverride(providerType ProviderType) bool {
 	switch providerType {
-	case ProviderOpenAI, ProviderNewAPI, ProviderSub2API:
+	case ProviderOpenAI, ProviderNewAPI, ProviderSub2API, ProviderTeamAPI:
 		return true
 	}
 	return false
