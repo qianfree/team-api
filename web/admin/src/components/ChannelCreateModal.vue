@@ -5,7 +5,7 @@ import { IconLeft, IconRight, IconCheck } from '@arco-design/web-vue/es/icon'
 import type { FormInstance } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { usePluginOptions } from '@/composables/usePluginOptions'
-import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol } from '@/constants/channel'
+import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 
 const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{
@@ -57,8 +57,8 @@ const providerDefaultURLs: Record<number, string> = {
   35: 'https://chatgpt.com',
 }
 
-const formDefaults = { name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' }
-const form = reactive({ ...formDefaults })
+const formDefaults = { name: '', type: 1, base_url: '', base_url_type: '', upstream_protocol: 'dual', endpoint_overrides: { chat_completions: '', claude_messages: '', responses: '' } as Record<string, string>, api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' }
+const form = reactive({ ...formDefaults, endpoint_overrides: { ...formDefaults.endpoint_overrides } })
 
 const tierOptions = [
   { label: '首选（承接主要流量）', value: 'primary' },
@@ -67,9 +67,11 @@ const tierOptions = [
 ]
 
 // 每次打开弹窗整体复位：表单默认值 + 回到第一步
+//（嵌套对象浅拷贝会共享引用，端点覆盖需显式重置）
 watch(() => props.visible, (v) => {
   if (!v) return
   Object.assign(form, formDefaults)
+  form.endpoint_overrides = { ...formDefaults.endpoint_overrides }
   providerCategory.value = 'basic'
   step.value = 1
 })
@@ -94,6 +96,10 @@ watch(() => form.type, (t) => {
   // 上游协议随类型联动：可配置类型落默认值（OpenAI→dual / Codex→responses），
   // 不可配置类型清空（后端会拒绝非 1/35 类型携带该字段）
   form.upstream_protocol = protocolConfigurableTypes.includes(t) ? defaultUpstreamProtocol(t) : ''
+  // 端点覆盖仅白名单类型可配置，切走时清空残留（后端会拒绝非白名单类型携带该字段）
+  if (!endpointOverrideTypes.includes(t)) {
+    endpointOverrideFields.forEach(f => { form.endpoint_overrides[f.key] = '' })
+  }
 })
 
 // ── 向导流转 ──
@@ -116,7 +122,19 @@ async function handleSubmit() {
   if (errors) { step.value = 1; return }
   submitting.value = true
   try {
-    await request.post('/admin/channels', form)
+    // 端点覆盖仅白名单类型提交（后端拒绝非白名单类型携带该字段）；白名单内剥掉空值
+    const payload: Record<string, unknown> = { ...form }
+    if (endpointOverrideTypes.includes(form.type)) {
+      const cleaned: Record<string, string> = {}
+      endpointOverrideFields.forEach(f => {
+        const v = (form.endpoint_overrides[f.key] || '').trim()
+        if (v) cleaned[f.key] = v
+      })
+      payload.endpoint_overrides = cleaned
+    } else {
+      delete payload.endpoint_overrides
+    }
+    await request.post('/admin/channels', payload)
     message.success('创建成功')
     emit('update:visible', false)
     emit('created')
@@ -210,6 +228,17 @@ async function handleSubmit() {
         </AFormItem>
         <AFormItem field="api_key" label="API Key" required>
           <AInput v-model="form.api_key" type="textarea" :auto-size="{ minRows: 1, maxRows: 4 }" placeholder="sk-xxxx..." />
+        </AFormItem>
+        <AFormItem v-if="endpointOverrideTypes.includes(form.type)" label="端点覆盖">
+          <div style="display:flex;flex-direction:column;gap:8px;width:100%">
+            <div v-for="f in endpointOverrideFields" :key="f.key" style="display:flex;align-items:center;gap:8px">
+              <span style="width:72px;flex-shrink:0;color:var(--color-text-3);font-size:12px">{{ f.label }}</span>
+              <AInput v-model="form.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex:1" />
+            </div>
+          </div>
+          <template #extra>
+            <span style="color:var(--color-text-3);font-size:12px">ⓘ {{ endpointOverrideHelp }}</span>
+          </template>
         </AFormItem>
       </div>
 

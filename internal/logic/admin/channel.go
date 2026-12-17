@@ -362,6 +362,14 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 	if upstreamProtocol != "" {
 		settings["upstream_protocol"] = upstreamProtocol
 	}
+	// 协议端点覆盖：非标路径上游（如 /api/v2/chat）的逃生口，仅白名单类型可配置
+	endpointOverrides, err := relay_constant.NormalizeEndpointOverrides(relay_constant.ProviderType(req.Type), req.EndpointOverrides)
+	if err != nil {
+		return nil, common.NewBadRequestError(err.Error())
+	}
+	if endpointOverrides != nil {
+		settings["endpoint_overrides"] = endpointOverrides
+	}
 	settingsJSON := "{}"
 	if len(settings) > 0 {
 		if b, err := json.Marshal(settings); err == nil {
@@ -474,7 +482,8 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 	// 若写成多个同构块，各自从 DB 读旧值再各自 marshal，同请求多字段时会互相覆盖。
 	if req.UseProxy != nil || req.WebSearchToGoogleSearch != nil || req.DebugLogEnabled != nil ||
 		req.DebugLogTenantID != nil || req.DebugLogUserID != nil || req.DebugLogApiKeyID != nil ||
-		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil || req.UpstreamProtocol != nil {
+		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil || req.UpstreamProtocol != nil ||
+		req.EndpointOverrides != nil {
 		// 注意：读单列字符串必须用 Value()——gdb 的 Model.Scan 只接受 struct 系列，
 		// 传入 *string 会直接报错；此前用 _ = Scan(&string) 吞错导致永远读到空串，
 		// 每次局部更新都会把未提交的 settings 字段静默重置为默认值
@@ -506,9 +515,9 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 			settings.DebugLogApiKeyID = *req.DebugLogApiKeyID
 		}
 		// 类型感知字段的公共前置：计算生效类型（本次传入的类型优先，否则读当前值）。
-		// plugin_key 与 upstream_protocol 两块共用，避免各自重复读库
+		// plugin_key / upstream_protocol / endpoint_overrides 三块共用，避免各自重复读库
 		effectiveType := -1
-		if req.PluginKey != nil || req.Type != nil || req.UpstreamProtocol != nil {
+		if req.PluginKey != nil || req.Type != nil || req.UpstreamProtocol != nil || req.EndpointOverrides != nil {
 			var cur struct {
 				Type int `json:"type"`
 			}
@@ -558,6 +567,25 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 				return nil, common.NewBadRequestError(err.Error())
 			}
 			settings.UpstreamProtocol = proto
+		}
+		// 协议端点覆盖（仅 OpenAI / New API / Sub2API 可配置）：
+		//   - 显式传入：按生效类型严格校验后写入（空 map = 全部清除）；
+		//   - 仅切类型：白名单内沿用现有值，切到白名单外类型时清除残留
+		//（omitempty 序列化时键自然消失）。
+		if req.EndpointOverrides != nil || req.Type != nil {
+			eoType := relay_constant.ProviderType(effectiveType)
+			var next map[string]string
+			switch {
+			case req.EndpointOverrides != nil:
+				next = *req.EndpointOverrides
+			case relay_constant.SupportsEndpointOverride(eoType):
+				next = settings.EndpointOverrides
+			}
+			normalized, err := relay_constant.NormalizeEndpointOverrides(eoType, next)
+			if err != nil {
+				return nil, common.NewBadRequestError(err.Error())
+			}
+			settings.EndpointOverrides = normalized
 		}
 		if settingsJSON, err := json.Marshal(settings); err == nil {
 			data.Settings = string(settingsJSON)
@@ -703,6 +731,7 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		BaseURL:                 ch.BaseURL,
 		BaseURLType:             settings.BaseURLType,
 		UpstreamProtocol:        settings.UpstreamProtocol,
+		EndpointOverrides:       settings.EndpointOverrides,
 		Status:                  ch.Status,
 		Priority:                ch.Priority,
 		Weight:                  ch.Weight,

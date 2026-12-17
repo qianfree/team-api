@@ -13,6 +13,7 @@ import (
 
 	loauth "github.com/qianfree/team-api/internal/logic/common/oauth"
 	"github.com/qianfree/team-api/relay/constant"
+	"github.com/qianfree/team-api/relay/helper"
 	"github.com/qianfree/team-api/relay/override"
 )
 
@@ -26,7 +27,8 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 	a.info = info
 }
 
-// GetRequestURL 构建上游请求 URL
+// GetRequestURL 构建上游请求 URL（端点路径支持 settings.endpoint_overrides 覆盖，
+// 仅 OpenAI / New API / Sub2API 类型生效——这些类型的 Claude 入站委托本适配器，见 helper.EndpointPath）
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 
@@ -36,7 +38,7 @@ func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 		constant.RelayModeResponses, constant.RelayModeResponsesCompact:
 		// Responses/Gemini 入站：请求已由 relaykit 转为 Claude Messages 格式打 /v1/messages，
 		// 响应再转回客户端原生格式
-		return baseURL + "/v1/messages", nil
+		return baseURL + helper.EndpointPath(info, constant.EndpointKeyClaudeMessages, "/v1/messages"), nil
 	default:
 		return "", fmt.Errorf("unsupported relay mode for Claude: %d", info.RelayMode)
 	}

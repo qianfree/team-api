@@ -8,7 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
-import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol } from '@/constants/channel'
+import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/utils/chartTheme'
@@ -85,6 +85,7 @@ const editForm = reactive({
   base_url: '',
   base_url_type: '',
   upstream_protocol: '',
+  endpoint_overrides: { chat_completions: '', claude_messages: '', responses: '' } as Record<string, string>,
   priority: 0,
   weight: 100,
   max_concurrency: 100,
@@ -118,6 +119,10 @@ watch(() => editForm.type, (t) => {
   } else {
     editForm.upstream_protocol = ''
   }
+  // 端点覆盖仅白名单类型可配置，切走时清空残留（后端会拒绝非白名单类型携带该字段）
+  if (!endpointOverrideTypes.includes(t)) {
+    endpointOverrideFields.forEach(f => { editForm.endpoint_overrides[f.key] = '' })
+  }
 })
 
 // === 编辑弹窗供应商分类胶囊（与创建渠道表单一致）：按分类过滤类型下拉 ===
@@ -150,6 +155,11 @@ function openEditModal() {
     upstream_protocol: protocolConfigurableTypes.includes(detailType)
       ? (detail.value.upstream_protocol || defaultUpstreamProtocol(detailType))
       : '',
+    endpoint_overrides: {
+      chat_completions: detail.value.endpoint_overrides?.chat_completions || '',
+      claude_messages: detail.value.endpoint_overrides?.claude_messages || '',
+      responses: detail.value.endpoint_overrides?.responses || '',
+    },
     priority: detail.value.priority || 0,
     weight: detail.value.weight,
     max_concurrency: detail.value.max_concurrency ?? 100,
@@ -171,7 +181,20 @@ function openEditModal() {
 async function handleEditSubmit(done: () => void) {
   editLoading.value = true
   try {
-    await request.put(`/admin/channels/${channelId}`, editForm)
+    // 端点覆盖仅白名单类型提交（后端拒绝非白名单类型携带该字段）；
+    // 白名单内剥掉空值，全空传 {} 显式清除
+    const payload: Record<string, unknown> = { ...editForm }
+    if (endpointOverrideTypes.includes(editForm.type)) {
+      const cleaned: Record<string, string> = {}
+      endpointOverrideFields.forEach(f => {
+        const v = (editForm.endpoint_overrides[f.key] || '').trim()
+        if (v) cleaned[f.key] = v
+      })
+      payload.endpoint_overrides = cleaned
+    } else {
+      delete payload.endpoint_overrides
+    }
+    await request.put(`/admin/channels/${channelId}`, payload)
     Message.success('更新成功')
     done()
     fetchDetail()
@@ -1863,6 +1886,17 @@ function formatHeaders(headers: Record<string, string>): string {
           </div>
           <template #extra>
             <span class="field-help">ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+          </template>
+        </AFormItem>
+        <AFormItem v-if="endpointOverrideTypes.includes(editForm.type)" label="端点覆盖">
+          <div style="display:flex;flex-direction:column;gap:8px;width:100%">
+            <div v-for="f in endpointOverrideFields" :key="f.key" style="display:flex;align-items:center;gap:8px">
+              <span class="field-help" style="width:72px;flex-shrink:0">{{ f.label }}</span>
+              <AInput v-model="editForm.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex:1" />
+            </div>
+          </div>
+          <template #extra>
+            <span class="field-help">ⓘ {{ endpointOverrideHelp }}</span>
           </template>
         </AFormItem>
 

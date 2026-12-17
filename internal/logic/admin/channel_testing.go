@@ -97,20 +97,23 @@ func (s *sAdmin) TestChannel(ctx context.Context, req *v1.ChannelTestReq) (*v1.C
 		return nil, common.NewBadRequestError("解密 API Key 失败")
 	}
 
-	// 解析渠道设置中的 use_proxy
+	// 解析渠道设置中的 use_proxy 与 endpoint_overrides（后者供测试请求命中覆盖路径）
 	useProxy := false
+	var endpointOverrides map[string]string
 	if ch.Settings != "" {
 		var settings struct {
-			UseProxy bool `json:"use_proxy"`
+			UseProxy          bool              `json:"use_proxy"`
+			EndpointOverrides map[string]string `json:"endpoint_overrides"`
 		}
 		if json.Unmarshal([]byte(ch.Settings), &settings) == nil {
 			useProxy = settings.UseProxy
+			endpointOverrides = settings.EndpointOverrides
 		}
 	}
 
 	// 发送最小测试请求（base_url 与转发链路同样做填写形态归一化，保证测试 URL 与真实请求一致）
 	startTime := time.Now()
-	result := sendTestRequest(ctx, ch.Type, helper.NormalizeBaseURL(ch.Type, ch.BaseURL, ch.Settings), apiKey, upstreamModel, useProxy)
+	result := sendTestRequest(ctx, ch.Type, helper.NormalizeBaseURL(ch.Type, ch.BaseURL, ch.Settings), apiKey, upstreamModel, useProxy, endpointOverrides)
 	latencyMs := time.Since(startTime).Milliseconds()
 
 	// 更新健康度（喂给调度引擎的健康体系；探测失败只喂熔断窗口不衰减健康分）。

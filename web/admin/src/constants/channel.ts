@@ -97,3 +97,25 @@ export function filterProviderOption(inputValue: string, option: { label: string
   const input = inputValue.toLowerCase()
   return option.label.toLowerCase().includes(input)
 }
+
+// ---- 协议端点路径覆盖（chn_channels.settings.endpoint_overrides）----
+// 仅上游形态未知的类型可配置（OpenAI 自定义渠道 / New API / Sub2API 聚合网关）：
+// 用于接入路径完全非标的上游（如 chat 端点在 /api/v2/chat）。键名与后端
+// relay/constant.EndpointKey* 一一对应；值 = 拼接在 base_url 之后的绝对路径。
+export const endpointOverrideTypes: number[] = [1, 41, 42]
+
+export interface EndpointOverrideField {
+  key: 'chat_completions' | 'claude_messages' | 'responses'
+  label: string
+  placeholder: string
+}
+
+// 三个端点输入框的元数据：label 为协议名，placeholder 显示默认路径（留空即用默认）
+export const endpointOverrideFields: EndpointOverrideField[] = [
+  { key: 'chat_completions', label: 'Chat', placeholder: '/v1/chat/completions' },
+  { key: 'claude_messages', label: 'Claude', placeholder: '/v1/messages' },
+  { key: 'responses', label: 'Responses', placeholder: '/v1/responses' },
+]
+
+export const endpointOverrideHelp: string =
+  '端点路径覆盖：默认由系统拼接标准路径（占位符所示），上游路径非标时在此填写绝对路径（以 / 开头，拼接在 Base URL 之后）。留空使用默认'

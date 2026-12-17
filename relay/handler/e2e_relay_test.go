@@ -100,6 +100,10 @@ type e2eCase struct {
 	// 触发非直通路径的同格式最小改写（如智谱 Responses 直连的模型名替换）
 	modelMapped bool
 
+	// endpointOverrides 模拟 settings.endpoint_overrides（仅白名单类型生效，
+	// 见 helper.EndpointPath）：覆盖适配器默认端点路径
+	endpointOverrides map[string]string
+
 	// upstreamModel 覆盖上游模型名（默认 "upstream-model"）。
 	// 模型名驱动协议的上游（Vertex：含 "claude" 走 Anthropic 端点、否则走 Gemini 端点）
 	// 必须显式指定，否则测不出该渠道的协议分流。
@@ -168,6 +172,9 @@ func runE2E(t *testing.T, c e2eCase) e2eResult {
 			IsModelMapped:     c.modelMapped,
 			ChatViaResponses:  c.chatViaResponses,
 			SupportsResponses: c.supportsResponses,
+			Settings: common.ChannelSettings{
+				EndpointOverrides: c.endpointOverrides,
+			},
 		},
 	}
 	// chat_via_responses 渠道的 chat 入站：由 relay_handler 置位，此处按真实链路模拟
@@ -458,6 +465,55 @@ func e2eNonStreamCases() []e2eCase {
 		mkResponsesNative("responses→volcengine 直连(模型映射)", constant.ProviderVolcengine, "/api/v3/responses", true),
 		mkResponsesNative("responses→minimax 直连", constant.ProviderMiniMax, "/v1/responses", false),
 		mkResponsesNative("responses→minimax 直连(模型映射)", constant.ProviderMiniMax, "/v1/responses", true),
+
+		// 端点路径覆盖（settings.endpoint_overrides，仅 OpenAI / New API / Sub2API 白名单类型生效）
+		{
+			name:               "openai→openai 端点覆盖(chat)",
+			provider:           constant.ProviderOpenAI,
+			inbound:            constant.RelayFormatOpenAI,
+			mode:               constant.RelayModeChatCompletions,
+			endpointOverrides:  map[string]string{constant.EndpointKeyChatCompletions: "/api/v2/chat"},
+			clientBody:         e2eClientRequests[constant.RelayFormatOpenAI],
+			wantUpstreamFormat: constant.RelayFormatOpenAI,
+			wantPathContains:   "/api/v2/chat",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatOpenAI],
+		},
+		{
+			// NewAPI 多协议透传：Claude 入站委托 claude 适配器，覆盖键 claude_messages 同样生效
+			name:               "claude→newapi 端点覆盖(messages)",
+			provider:           constant.ProviderNewAPI,
+			inbound:            constant.RelayFormatClaude,
+			mode:               constant.RelayModeClaudeMessages,
+			endpointOverrides:  map[string]string{constant.EndpointKeyClaudeMessages: "/api/v2/messages"},
+			clientBody:         e2eClientRequests[constant.RelayFormatClaude],
+			wantUpstreamFormat: constant.RelayFormatClaude,
+			wantPathContains:   "/api/v2/messages",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatClaude],
+		},
+		{
+			name:               "responses→openai 端点覆盖(responses)",
+			provider:           constant.ProviderOpenAI,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			endpointOverrides:  map[string]string{constant.EndpointKeyResponses: "/custom/responses"},
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/custom/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
+		{
+			// 白名单外类型（厂商类型）配了覆盖也不生效：仍走厂商原生端点
+			name:               "openai→zhipu 端点覆盖不生效(非白名单)",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatOpenAI,
+			mode:               constant.RelayModeChatCompletions,
+			endpointOverrides:  map[string]string{constant.EndpointKeyChatCompletions: "/api/v2/chat"},
+			clientBody:         e2eClientRequests[constant.RelayFormatOpenAI],
+			wantUpstreamFormat: constant.RelayFormatOpenAI,
+			wantPathContains:   "/api/paas/v4/chat/completions",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatOpenAI],
+		},
 
 		// Vertex AI：模型名驱动的双协议上游。协议判定必须跟着模型走，
 		// 否则矩阵按渠道类型判成 openai、把 chat 体发到 Gemini/Anthropic 原生端点。

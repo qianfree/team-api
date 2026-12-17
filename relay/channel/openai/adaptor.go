@@ -29,16 +29,18 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 	a.info = info
 }
 
-// GetRequestURL 构建上游请求 URL
+// GetRequestURL 构建上游请求 URL（端点路径支持 settings.endpoint_overrides 覆盖，
+// 仅 OpenAI / New API / Sub2API 类型生效，见 helper.EndpointPath）
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 
 	switch constant.RelayMode(info.RelayMode) {
 	case constant.RelayModeChatCompletions, constant.RelayModeClaudeMessages, constant.RelayModeGeminiChat:
 		if info.UseResponsesAPI {
-			return baseURL + "/v1/responses", nil
+			// chat_via_responses 桥接：请求体已转成 Responses 格式，命中的是 responses 端点
+			return baseURL + helper.EndpointPath(info, constant.EndpointKeyResponses, "/v1/responses"), nil
 		}
-		return baseURL + "/v1/chat/completions", nil
+		return baseURL + helper.EndpointPath(info, constant.EndpointKeyChatCompletions, "/v1/chat/completions"), nil
 	case constant.RelayModeCompletions:
 		return baseURL + "/v1/completions", nil
 	case constant.RelayModeEmbeddings:
@@ -61,12 +63,13 @@ func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 		// 上游原生支持 Responses 协议：直接打 /v1/responses 端点（响应按 Responses 格式原样透传）
 		if info.ChannelMeta.UpstreamSpeaksResponses() {
 			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
-				return baseURL + "/v1/responses/compact", nil
+				// compact 与 responses 共用覆盖键：覆盖值为完整端点路径（极少与 compact 同时配置）
+				return baseURL + helper.EndpointPath(info, constant.EndpointKeyResponses, "/v1/responses/compact"), nil
 			}
-			return baseURL + "/v1/responses", nil
+			return baseURL + helper.EndpointPath(info, constant.EndpointKeyResponses, "/v1/responses"), nil
 		}
 		// 兜底（chat-only 上游）：Responses API 请求转换为 Chat Completions 格式发送
-		return baseURL + "/v1/chat/completions", nil
+		return baseURL + helper.EndpointPath(info, constant.EndpointKeyChatCompletions, "/v1/chat/completions"), nil
 	default:
 		return "", fmt.Errorf("unsupported relay mode: %d", info.RelayMode)
 	}

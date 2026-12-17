@@ -13,15 +13,18 @@ import (
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	relaycommon "github.com/qianfree/team-api/relay/common"
 	"github.com/qianfree/team-api/relay/constant"
+	"github.com/qianfree/team-api/relay/helper"
 )
 
-// sendTestRequest 发送最小测试请求到上游供应商
-func sendTestRequest(ctx context.Context, channelType int, baseURL, apiKey, modelName string, useProxy bool) testResult {
+// sendTestRequest 发送最小测试请求到上游供应商。
+// endpointOverrides 为渠道 settings 的端点覆盖（仅白名单类型经 testEndpointPath 生效），
+// 保证测试 URL 与真实转发请求命中同一路径。
+func sendTestRequest(ctx context.Context, channelType int, baseURL, apiKey, modelName string, useProxy bool, endpointOverrides map[string]string) testResult {
 	baseURL = strings.TrimSuffix(baseURL, "/")
 
 	switch constant.ProviderType(channelType) {
 	case constant.ProviderOpenAI:
-		return testOpenAI(ctx, baseURL, apiKey, modelName, useProxy)
+		return testOpenAI(ctx, baseURL, apiKey, modelName, useProxy, endpointOverrides)
 	case constant.ProviderClaude:
 		return testClaude(ctx, baseURL, apiKey, modelName, useProxy)
 	case constant.ProviderGemini:
@@ -29,9 +32,22 @@ func sendTestRequest(ctx context.Context, channelType int, baseURL, apiKey, mode
 	case constant.ProviderZhipu:
 		return testZhipu(ctx, baseURL, apiKey, modelName, useProxy)
 	default:
-		// 尝试 OpenAI 兼容格式
-		return testOpenAI(ctx, baseURL, apiKey, modelName, useProxy)
+		// 尝试 OpenAI 兼容格式（含 New API / Sub2API 聚合网关，端点覆盖同样生效）
+		return testOpenAI(ctx, baseURL, apiKey, modelName, useProxy, endpointOverrides)
 	}
+}
+
+// testEndpointPath 测试请求的端点路径覆盖（与转发链路 helper.EndpointPath 同一判定口径）
+func testEndpointPath(channelType int, overrides map[string]string, key, defaultPath string) string {
+	info := &relaycommon.RelayInfo{
+		ChannelMeta: &relaycommon.ChannelMeta{
+			ChannelType: channelType,
+			Settings: relaycommon.ChannelSettings{
+				EndpointOverrides: overrides,
+			},
+		},
+	}
+	return helper.EndpointPath(info, key, defaultPath)
 }
 
 // doTestHTTPRequest 发送测试HTTP请求，根据渠道设置决定是否使用代理
@@ -94,14 +110,14 @@ func executeTest(ctx context.Context, method, reqURL string, headers map[string]
 	return result
 }
 
-func testOpenAI(ctx context.Context, baseURL, apiKey, modelName string, useProxy bool) testResult {
+func testOpenAI(ctx context.Context, baseURL, apiKey, modelName string, useProxy bool, endpointOverrides map[string]string) testResult {
 	reqBody := map[string]any{
 		"model":      modelName,
 		"max_tokens": 5,
 		"messages":   []map[string]string{{"role": "user", "content": "hi"}},
 	}
 	bodyJSON, _ := json.Marshal(reqBody)
-	reqURL := baseURL + "/v1/chat/completions"
+	reqURL := baseURL + testEndpointPath(int(constant.ProviderOpenAI), endpointOverrides, constant.EndpointKeyChatCompletions, "/v1/chat/completions")
 	headers := map[string]string{
 		"Authorization": "Bearer " + apiKey,
 		"Content-Type":  "application/json",

@@ -144,6 +144,13 @@ type ChannelSettings struct {
 	// chat-only 行为。取代 chn_abilities 渠道×模型级两开关（迁移 000034 回填）。
 	UpstreamProtocol string `json:"upstream_protocol,omitempty"`
 
+	// EndpointOverrides 协议端点路径覆盖（仅 OpenAI / New API / Sub2API 类型可配置，
+	// 见 relay/constant.SupportsEndpointOverride）：键 = 协议端点
+	//（chat_completions / claude_messages / responses），值 = 拼接在归一化
+	// base_url 之后的绝对路径。命中时替换适配器默认后缀，用于接入路径完全
+	// 非标的上游（如 /api/v2/chat）。校验见 NormalizeEndpointOverrides。
+	EndpointOverrides map[string]string `json:"endpoint_overrides,omitempty"`
+
 	// UseProxy 启用代理，使用系统配置的代理地址转发请求
 	UseProxy bool `json:"use_proxy,omitempty"`
 

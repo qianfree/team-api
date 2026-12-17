@@ -1,6 +1,10 @@
 package constant
 
-import "github.com/gogf/gf/v2/errors/gerror"
+import (
+	"strings"
+
+	"github.com/gogf/gf/v2/errors/gerror"
+)
 
 // ProviderType 定义 AI 供应商类型，与 chn_channels.type 字段对应
 type ProviderType int
@@ -256,4 +260,64 @@ func ProtocolFlags(protocol string) (supportsResponses, chatViaResponses bool) {
 	default: // chat / 空 / 未知值：保守回落 chat-only 行为
 		return false, false
 	}
+}
+
+// 协议端点覆盖键（settings.endpoint_overrides）：键名 = RelayMode.String()，
+// 值为拼接在归一化 base_url 之后的绝对路径（与适配器默认后缀同构）。
+const (
+	EndpointKeyChatCompletions = "chat_completions"
+	EndpointKeyClaudeMessages  = "claude_messages"
+	EndpointKeyResponses       = "responses"
+)
+
+// SupportsEndpointOverride 判断渠道类型是否开放「协议端点路径覆盖」。
+// 仅上游形态未知的类型开放：OpenAI 自定义渠道、New API / Sub2API 聚合网关。
+// 厂商类型的路径是类型固有事实（覆盖是脚枪，且与版本段剥离表/端点登记守卫
+// 语义冲突）；Azure/Cloudflare/Vertex/AWS 的 URL 含部署名/账号 ID/查询串，
+// 整体替换路径不安全，一律排除。
+func SupportsEndpointOverride(providerType ProviderType) bool {
+	switch providerType {
+	case ProviderOpenAI, ProviderNewAPI, ProviderSub2API:
+		return true
+	}
+	return false
+}
+
+// NormalizeEndpointOverrides 校验并归一化渠道的 endpoint_overrides 设置：
+//   - 类型门禁：非白名单类型传非空 map 直接报错（协议行为由类型决定，不可覆盖）；
+//   - 键限三个协议端点键；值须为 "/" 开头的绝对路径，不含 scheme/host/
+//     query/fragment，长度 ≤ 200；
+//   - 空值键 = 清除该项；全空 / 空 map 归一为 nil（键缺省即「未配置」）。
+func NormalizeEndpointOverrides(providerType ProviderType, overrides map[string]string) (map[string]string, error) {
+	if len(overrides) == 0 {
+		return nil, nil
+	}
+	if !SupportsEndpointOverride(providerType) {
+		return nil, gerror.Newf("渠道类型 %s 不支持配置端点覆盖", providerType.String())
+	}
+	for key, path := range overrides {
+		switch key {
+		case EndpointKeyChatCompletions, EndpointKeyClaudeMessages, EndpointKeyResponses:
+		default:
+			return nil, gerror.Newf("无效的端点键 %q（可选：%s / %s / %s）",
+				key, EndpointKeyChatCompletions, EndpointKeyClaudeMessages, EndpointKeyResponses)
+		}
+		if path == "" {
+			continue
+		}
+		if !strings.HasPrefix(path, "/") || strings.Contains(path, "://") ||
+			strings.Contains(path, "?") || strings.Contains(path, "#") || len(path) > 200 {
+			return nil, gerror.Newf("端点 %q 的路径 %q 非法：须以 / 开头、不含协议头/查询串/锚点、长度 ≤ 200", key, path)
+		}
+	}
+	out := make(map[string]string, len(overrides))
+	for key, path := range overrides {
+		if path != "" {
+			out[key] = path
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
