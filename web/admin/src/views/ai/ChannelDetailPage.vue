@@ -135,6 +135,16 @@ const editTypeOptions = computed(() => {
   }
   return opts
 })
+
+// 详情只读区的端点覆盖展示：仅配置了覆盖时渲染（label 与编辑弹窗同源 endpointOverrideFields）
+const overriddenEndpoints = computed(() => {
+  const eo = detail.value?.endpoint_overrides as Record<string, string> | undefined
+  if (!eo) return []
+  return endpointOverrideFields
+    .filter(f => eo[f.key])
+    .map(f => ({ key: f.key, label: f.label, path: eo[f.key] }))
+})
+const hasEndpointOverrides = computed(() => overriddenEndpoints.value.length > 0)
 // 切换分类：已知类型不在分类内时回落到首个选项（插件单选项分类即自动选中）；
 // 未知类型保持不动，避免仅切胶囊就被动改写渠道类型
 watch(editProviderCategory, () => {
@@ -1517,6 +1527,13 @@ function formatHeaders(headers: Record<string, string>): string {
                 </ADescriptionsItem>
                 <ADescriptionsItem label="Base URL" :span="2">
                   <code style="font-size: 13px; word-break: break-all;">{{ detail.base_url || '-' }}</code>
+                </ADescriptionsItem>
+                <ADescriptionsItem v-if="hasEndpointOverrides" label="端点覆盖" :span="2">
+                  <div style="display:flex;flex-direction:column;gap:2px">
+                    <code v-for="f in overriddenEndpoints" :key="f.key" style="font-size: 13px; word-break: break-all;">
+                      {{ f.label }} → {{ f.path }}
+                    </code>
+                  </div>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="优先级">{{ detail.priority }}</ADescriptionsItem>
                 <ADescriptionsItem label="权重">{{ detail.weight }}</ADescriptionsItem>
