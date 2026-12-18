@@ -263,20 +263,52 @@ func c2rConvertContentPart(part map[string]any, role string) map[string]any {
 			return result
 		}
 	case "input_audio":
-		data, _ := part["data"].(string)
-		format, _ := part["format"].(string)
-		return map[string]any{"type": "input_audio", "data": data, "format": format}
+		// chat wire 为嵌套 {"type":"input_audio","input_audio":{"data","format"}}，
+		// Responses 同形（也是嵌套），兼容顶层扁平形态；数据缺失不产出空部件
+		//（空 data 上游必拒，此前读顶层字段恒为空、音频静默丢失）
+		audio := nestedMap(part, "input_audio")
+		data, _ := audio["data"].(string)
+		format, _ := audio["format"].(string)
+		if data == "" {
+			data, _ = part["data"].(string)
+			format, _ = part["format"].(string)
+		}
+		if data == "" {
+			return nil
+		}
+		return map[string]any{"type": "input_audio", "input_audio": map[string]any{"data": data, "format": format}}
 	case "file":
+		// chat wire 为嵌套 {"type":"file","file":{"file_id","file_data","filename"}}，
+		// Responses 的 input_file 为扁平 {file_id | file_data+filename}（file_id 指上游
+		// 文件存储，透传不翻译）；此前读顶层字段恒为空，文件附件静默丢失
+		file := nestedMap(part, "file")
 		result := map[string]any{"type": "input_file"}
-		if fileData, ok := part["file_data"].(string); ok {
+		if fileID, ok := file["file_id"].(string); ok && fileID != "" {
+			result["file_id"] = fileID
+		}
+		if fileData, ok := file["file_data"].(string); ok && fileData != "" {
 			result["file_data"] = fileData
 		}
-		if filename, ok := part["filename"].(string); ok {
+		if filename, ok := file["filename"].(string); ok && filename != "" {
 			result["filename"] = filename
+		}
+		if _, hasID := result["file_id"]; !hasID {
+			if _, hasData := result["file_data"]; !hasData {
+				return nil
+			}
 		}
 		return result
 	}
 	return nil
+}
+
+// nestedMap 取部件内嵌套的 map 字段（chat wire 的 file / input_audio 均为嵌套对象），
+// 缺失时返回空 map（调用方按字段缺失处理）。
+func nestedMap(part map[string]any, key string) map[string]any {
+	if nested, ok := part[key].(map[string]any); ok {
+		return nested
+	}
+	return map[string]any{}
 }
 
 func c2rConvertTools(tools []dto.Tool) []any {

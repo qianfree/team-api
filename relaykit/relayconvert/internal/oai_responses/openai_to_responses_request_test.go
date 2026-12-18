@@ -201,3 +201,69 @@ func TestOpenAIToResponsesRequest_ModelMapping(t *testing.T) {
 		t.Errorf("model = %v, want gpt-4o-upstream", m["model"])
 	}
 }
+
+// TestOpenAIToResponsesRequest_Attachments chat wire 的多模态附件转 Responses 内容部件：
+// image_url→input_image（同前的 URL 口径）、input_audio/file 均为嵌套对象（chat wire 形态），
+// 转换必须解嵌套取值——此前读顶层字段恒为空，音频与文件附件被静默丢弃/发空壳。
+func TestOpenAIToResponsesRequest_Attachments(t *testing.T) {
+	m := convertChatBody(t, &convmeta.Values{}, `{"model":"gpt-5","messages":[{"role":"user","content":[
+		{"type":"text","text":"看附件"},
+		{"type":"image_url","image_url":{"url":"https://x/img.png","detail":"high"}},
+		{"type":"input_audio","input_audio":{"data":"QUJD","format":"wav"}},
+		{"type":"file","file":{"file_data":"data:application/pdf;base64,aGk=","filename":"a.pdf"}},
+		{"type":"file","file":{"file_id":"file-abc123","filename":"b.pdf"}}
+	]}]}`)
+	input, _ := m["input"].([]any)
+	if len(input) != 1 {
+		t.Fatalf("input = %v", input)
+	}
+	msg, _ := input[0].(map[string]any)
+	parts, _ := msg["content"].([]any)
+	if len(parts) != 5 {
+		t.Fatalf("content parts = %v（附件被丢弃）", parts)
+	}
+
+	img, _ := parts[1].(map[string]any)
+	if img["type"] != "input_image" || img["image_url"] != "https://x/img.png" || img["detail"] != "high" {
+		t.Errorf("input_image = %v", img)
+	}
+
+	audio, _ := parts[2].(map[string]any)
+	if audio["type"] != "input_audio" {
+		t.Fatalf("parts[2] = %v, want input_audio", audio)
+	}
+	// Responses 的 input_audio 同为嵌套对象，不是顶层 data/format
+	audioObj, _ := audio["input_audio"].(map[string]any)
+	if audioObj == nil || audioObj["data"] != "QUJD" || audioObj["format"] != "wav" {
+		t.Errorf("input_audio = %v（Responses 侧应嵌套且保留 data/format）", audio)
+	}
+
+	fileData, _ := parts[3].(map[string]any)
+	if fileData["type"] != "input_file" || fileData["file_data"] != "data:application/pdf;base64,aGk=" || fileData["filename"] != "a.pdf" {
+		t.Errorf("input_file(file_data) = %v", fileData)
+	}
+
+	fileID, _ := parts[4].(map[string]any)
+	if fileID["type"] != "input_file" || fileID["file_id"] != "file-abc123" || fileID["filename"] != "b.pdf" {
+		t.Errorf("input_file(file_id) = %v", fileID)
+	}
+}
+
+// TestOpenAIToResponsesRequest_EmptyAttachmentDropped 无内容的附件部件（空 audio data、
+// 既无 file_id 也无 file_data 的 file）不产出空壳 input_audio/input_file——发上游必被拒。
+func TestOpenAIToResponsesRequest_EmptyAttachmentDropped(t *testing.T) {
+	m := convertChatBody(t, &convmeta.Values{}, `{"model":"gpt-5","messages":[{"role":"user","content":[
+		{"type":"text","text":"hi"},
+		{"type":"input_audio","input_audio":{"data":"","format":"wav"}},
+		{"type":"file","file":{"filename":"empty.pdf"}}
+	]}]}`)
+	input, _ := m["input"].([]any)
+	msg, _ := input[0].(map[string]any)
+	parts, _ := msg["content"].([]any)
+	if len(parts) != 1 {
+		t.Fatalf("content parts = %v（空壳附件应被丢弃）", parts)
+	}
+	if parts[0].(map[string]any)["type"] != "input_text" {
+		t.Errorf("parts[0] = %v", parts[0])
+	}
+}

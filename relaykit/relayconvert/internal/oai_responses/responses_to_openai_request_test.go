@@ -195,6 +195,28 @@ func TestResponsesToOpenAIRequest_InputAudioAndFile(t *testing.T) {
 	}
 }
 
+// TestResponsesToOpenAIRequest_InputFileByID 仅带 file_id 的 input_file（文件存于上游
+// 文件存储）同样透传为 chat 的 file:{file_id}——此前被整个丢弃，附件静默丢失。
+func TestResponsesToOpenAIRequest_InputFileByID(t *testing.T) {
+	m := convertResponsesBody(t, &convmeta.Values{}, `{"model":"gpt-4o","input":[{"type":"message","role":"user","content":[`+
+		`{"type":"input_text","text":"read"},`+
+		`{"type":"input_file","file_id":"file-abc123","filename":"b.pdf"}`+
+		`]}]}`)
+	msgs, _ := m["messages"].([]any)
+	if len(msgs) != 1 {
+		t.Fatalf("messages = %v", msgs)
+	}
+	parts, _ := msgs[0].(map[string]any)["content"].([]any)
+	if len(parts) != 2 {
+		t.Fatalf("content parts = %v（file_id 附件被丢弃）", parts)
+	}
+	file, _ := parts[1].(map[string]any)
+	f, _ := file["file"].(map[string]any)
+	if f["file_id"] != "file-abc123" || f["filename"] != "b.pdf" {
+		t.Errorf("file = %v, want file_id passthrough", f)
+	}
+}
+
 // TestResponsesToOpenAIRequest_DeveloperRoleMappedToSystem codex 等客户端会在 input 中
 // 发送 developer 角色消息（新式系统提示）；第三方 chat 上游（serde 严格校验）不识别该角色，
 // 必须映射为 system，否则上游直接拒绝整个请求体。
