@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
-import { IconSearch } from '@arco-design/web-vue/es/icon'
+import { IconSearch, IconDown } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
@@ -99,6 +99,12 @@ const editForm = reactive({
   plugin_key: '',
 })
 
+// 端点覆盖：默认折叠为一行摘要（与创建渠道弹窗一致），已有覆盖值时打开弹窗自动展开
+const editEndpointExpanded = ref(false)
+const editOverriddenEndpointCount = computed(() =>
+  endpointOverrideFields.filter(f => (editForm.endpoint_overrides[f.key] || '').trim()).length
+)
+
 // JS 任务插件渠道（type=43）绑定插件选项：打开编辑弹窗时懒加载
 const { pluginOptions, loadPluginOptions } = usePluginOptions()
 const editFormRules = computed(() => ({
@@ -122,6 +128,7 @@ watch(() => editForm.type, (t) => {
   // 端点覆盖仅白名单类型可配置，切走时清空残留（后端会拒绝非白名单类型携带该字段）
   if (!endpointOverrideTypes.includes(t)) {
     endpointOverrideFields.forEach(f => { editForm.endpoint_overrides[f.key] = '' })
+    editEndpointExpanded.value = false
   }
 })
 
@@ -182,6 +189,8 @@ function openEditModal() {
     web_search_to_google_search: detail.value.web_search_to_google_search || false,
     plugin_key: detail.value.plugin_key || '',
   })
+  // 已有端点覆盖时直接展开（把已生效的配置亮出来），否则保持折叠
+  editEndpointExpanded.value = endpointOverrideFields.some(f => editForm.endpoint_overrides[f.key])
   // 按当前类型定位分类胶囊（未知类型落到「模型厂商」）
   editProviderCategory.value = categoryOfType(editForm.type) ?? 'builtin'
   if (detail.value.type === 43) loadPluginOptions()
@@ -1905,17 +1914,31 @@ function formatHeaders(headers: Record<string, string>): string {
             <span class="field-help">ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
           </template>
         </AFormItem>
-        <AFormItem v-if="endpointOverrideTypes.includes(editForm.type)" label="端点覆盖">
-          <div style="display:flex;flex-direction:column;gap:8px;width:100%">
-            <div v-for="f in endpointOverrideFields" :key="f.key" style="display:flex;align-items:center;gap:8px">
-              <span class="field-help" style="width:72px;flex-shrink:0">{{ f.label }}</span>
-              <AInput v-model="editForm.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex:1" />
+        <!-- 端点覆盖：仅白名单类型渲染；默认折叠为一行摘要，展开后才显示三个路径输入框 -->
+        <div v-if="endpointOverrideTypes.includes(editForm.type)" class="endpoint-override">
+          <button
+            type="button"
+            class="endpoint-override__header"
+            :aria-expanded="editEndpointExpanded"
+            @click="editEndpointExpanded = !editEndpointExpanded"
+          >
+            <span class="endpoint-override__title">端点覆盖<span class="endpoint-override__tag">可选</span></span>
+            <span class="endpoint-override__summary">
+              {{ editOverriddenEndpointCount ? `已覆盖 ${editOverriddenEndpointCount} 项` : '使用默认路径' }}
+            </span>
+            <span class="endpoint-override__toggle">
+              {{ editEndpointExpanded ? '收起' : '配置' }}
+              <IconDown class="endpoint-override__arrow" :class="{ 'is-open': editEndpointExpanded }" />
+            </span>
+          </button>
+          <div v-show="editEndpointExpanded" class="endpoint-override__body">
+            <div v-for="f in endpointOverrideFields" :key="f.key" class="endpoint-override__row">
+              <span class="endpoint-override__label">{{ f.label }}</span>
+              <AInput v-model="editForm.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex: 1" />
             </div>
+            <div class="endpoint-override__help">ⓘ {{ endpointOverrideHelp }}</div>
           </div>
-          <template #extra>
-            <span class="field-help">ⓘ {{ endpointOverrideHelp }}</span>
-          </template>
-        </AFormItem>
+        </div>
 
         <!-- 调度与容量 -->
         <div class="form-group-title">调度与容量</div>
@@ -2235,6 +2258,84 @@ function formatHeaders(headers: Record<string, string>): string {
 }
 .provider-capsules__label {
   font-size: 12px;
+  color: var(--color-text-3);
+}
+/* 端点覆盖：默认折叠为一行摘要条（与创建渠道弹窗同款），展开后显示三行路径输入 */
+.endpoint-override {
+  margin-bottom: 16px;
+  border: 1px solid var(--ta-border-lighter, var(--color-border-2));
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.endpoint-override__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--color-text-1);
+  text-align: left;
+}
+.endpoint-override__title {
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.endpoint-override__tag {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-3);
+}
+.endpoint-override__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.endpoint-override__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgb(var(--primary-6));
+}
+.endpoint-override__arrow {
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+.endpoint-override__arrow.is-open {
+  transform: rotate(180deg);
+}
+.endpoint-override__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  border-top: 1px solid var(--ta-border-lighter, var(--color-border-2));
+}
+.endpoint-override__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.endpoint-override__label {
+  width: 64px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+.endpoint-override__help {
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--color-text-3);
 }
 

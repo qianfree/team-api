@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { IconLeft, IconRight, IconCheck } from '@arco-design/web-vue/es/icon'
+import { IconLeft, IconRight, IconCheck, IconDown } from '@arco-design/web-vue/es/icon'
 import type { FormInstance } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { usePluginOptions } from '@/composables/usePluginOptions'
@@ -69,12 +69,20 @@ const tierOptions = [
   { label: '保底（仅前两层不可用时使用）', value: 'reserve' },
 ]
 
+// 端点覆盖：标准渠道（默认路径）用不到，默认折叠为一行摘要，
+// 只有非标上游需要时再展开填三个路径，避免第一步被三个空输入框拉长
+const endpointExpanded = ref(false)
+const overriddenEndpointCount = computed(() =>
+  endpointOverrideFields.filter(f => (form.endpoint_overrides[f.key] || '').trim()).length
+)
+
 // 每次打开弹窗整体复位：表单默认值 + 回到第一步
 //（嵌套对象浅拷贝会共享引用，端点覆盖需显式重置）
 watch(() => props.visible, (v) => {
   if (!v) return
   Object.assign(form, formDefaults)
   form.endpoint_overrides = { ...formDefaults.endpoint_overrides }
+  endpointExpanded.value = false
   providerCategory.value = 'basic'
   step.value = 1
 })
@@ -102,6 +110,7 @@ watch(() => form.type, (t) => {
   // 端点覆盖仅白名单类型可配置，切走时清空残留（后端会拒绝非白名单类型携带该字段）
   if (!endpointOverrideTypes.includes(t)) {
     endpointOverrideFields.forEach(f => { form.endpoint_overrides[f.key] = '' })
+    endpointExpanded.value = false
   }
 })
 
@@ -234,17 +243,31 @@ async function handleSubmit() {
         <AFormItem field="api_key" label="API Key" required>
           <AInput v-model="form.api_key" type="textarea" :auto-size="{ minRows: 1, maxRows: 4 }" placeholder="sk-xxxx..." />
         </AFormItem>
-        <AFormItem v-if="endpointOverrideTypes.includes(form.type)" label="端点覆盖">
-          <div style="display:flex;flex-direction:column;gap:8px;width:100%">
-            <div v-for="f in endpointOverrideFields" :key="f.key" style="display:flex;align-items:center;gap:8px">
-              <span style="width:72px;flex-shrink:0;color:var(--color-text-3);font-size:12px">{{ f.label }}</span>
-              <AInput v-model="form.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex:1" />
+        <!-- 端点覆盖：仅白名单类型渲染；默认折叠为一行摘要，展开后才显示三个路径输入框 -->
+        <div v-if="endpointOverrideTypes.includes(form.type)" class="endpoint-override">
+          <button
+            type="button"
+            class="endpoint-override__header"
+            :aria-expanded="endpointExpanded"
+            @click="endpointExpanded = !endpointExpanded"
+          >
+            <span class="endpoint-override__title">端点覆盖<span class="endpoint-override__tag">可选</span></span>
+            <span class="endpoint-override__summary">
+              {{ overriddenEndpointCount ? `已覆盖 ${overriddenEndpointCount} 项` : '使用默认路径' }}
+            </span>
+            <span class="endpoint-override__toggle">
+              {{ endpointExpanded ? '收起' : '配置' }}
+              <IconDown class="endpoint-override__arrow" :class="{ 'is-open': endpointExpanded }" />
+            </span>
+          </button>
+          <div v-show="endpointExpanded" class="endpoint-override__body">
+            <div v-for="f in endpointOverrideFields" :key="f.key" class="endpoint-override__row">
+              <span class="endpoint-override__label">{{ f.label }}</span>
+              <AInput v-model="form.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex: 1" />
             </div>
+            <div class="endpoint-override__help">ⓘ {{ endpointOverrideHelp }}</div>
           </div>
-          <template #extra>
-            <span style="color:var(--color-text-3);font-size:12px">ⓘ {{ endpointOverrideHelp }}</span>
-          </template>
-        </AFormItem>
+        </div>
       </div>
 
       <!-- 步骤 2：高级配置（全部可选，保持默认可直接创建） -->
@@ -368,5 +391,83 @@ async function handleSubmit() {
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--ta-border-lighter, var(--color-border-2));
+}
+/* 端点覆盖：默认折叠为一行摘要条（浅色底与分类胶囊同风格），展开后显示三行路径输入 */
+.endpoint-override {
+  margin-bottom: 16px;
+  border: 1px solid var(--ta-border-lighter, var(--color-border-2));
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.endpoint-override__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--color-text-1);
+  text-align: left;
+}
+.endpoint-override__title {
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.endpoint-override__tag {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-3);
+}
+.endpoint-override__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.endpoint-override__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgb(var(--primary-6));
+}
+.endpoint-override__arrow {
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+.endpoint-override__arrow.is-open {
+  transform: rotate(180deg);
+}
+.endpoint-override__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  border-top: 1px solid var(--ta-border-lighter, var(--color-border-2));
+}
+.endpoint-override__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.endpoint-override__label {
+  width: 64px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+.endpoint-override__help {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-3);
 }
 </style>
