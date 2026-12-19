@@ -240,4 +240,59 @@ func TestCaptureProtocol(t *testing.T) {
 	if a3.conversion.UpstreamFormat != "responses" || a3.conversion.Bridge != "responses_api" {
 		t.Errorf("Responses 桥接推导错误: %+v", a3.conversion)
 	}
+
+	// 智谱（登记了 Anthropic + Responses 双端点）+ Claude 入站：
+	// 实际直通 Anthropic 兼容端点（claude → claude），不得误标 Responses 直连
+	zhipuSelection := &ChannelSelection{ChannelID: 9, ChannelType: int(constant.ProviderZhipu)}
+	az := s.BeginAttempt(zhipuSelection, "m", "claude_messages", false, 3)
+	az.CaptureProtocol(&RelayInfo{
+		InboundFormat: constant.RelayFormatClaude,
+		ChannelMeta: &ChannelMeta{
+			ChannelType:       int(constant.ProviderZhipu),
+			SupportsResponses: true,
+		},
+	})
+	if az.conversion.ClientFormat != "claude" || az.conversion.UpstreamFormat != "claude" {
+		t.Errorf("智谱 Claude 入站应为 claude 直通: %+v", az.conversion)
+	}
+	if az.conversion.Bridge != "" {
+		t.Errorf("Claude 直通不应有桥接标志: %q", az.conversion.Bridge)
+	}
+
+	// 同渠道 Responses 入站：Responses 直连标签保持
+	ar := s.BeginAttempt(zhipuSelection, "m", "responses", false, 4)
+	ar.CaptureProtocol(&RelayInfo{
+		InboundFormat: constant.RelayFormatResponses,
+		ChannelMeta: &ChannelMeta{
+			ChannelType:       int(constant.ProviderZhipu),
+			SupportsResponses: true,
+		},
+	})
+	if ar.conversion.UpstreamFormat != "responses" || ar.conversion.Bridge != "responses_direct" {
+		t.Errorf("Responses 直连推导错误: %+v", ar.conversion)
+	}
+
+	// 同渠道 gemini 入站：经 relaykit 转 openai chat，不得误标 Responses 直连
+	ag := s.BeginAttempt(zhipuSelection, "m", "gemini_chat", false, 5)
+	ag.CaptureProtocol(&RelayInfo{
+		InboundFormat: constant.RelayFormatGemini,
+		ChannelMeta: &ChannelMeta{
+			ChannelType:       int(constant.ProviderZhipu),
+			SupportsResponses: true,
+		},
+	})
+	if ag.conversion.UpstreamFormat != "openai" || ag.conversion.Bridge != "" {
+		t.Errorf("gemini 入站应推导为 openai 转换: %+v", ag.conversion)
+	}
+
+	// 多协议原生透传渠道：入站格式即上游格式
+	teamSelection := &ChannelSelection{ChannelID: 9, ChannelType: int(constant.ProviderTeamAPI)}
+	at := s.BeginAttempt(teamSelection, "m", "claude_messages", false, 6)
+	at.CaptureProtocol(&RelayInfo{
+		InboundFormat: constant.RelayFormatClaude,
+		ChannelMeta:   &ChannelMeta{ChannelType: int(constant.ProviderTeamAPI)},
+	})
+	if at.conversion.UpstreamFormat != "claude" || at.conversion.Bridge != "" {
+		t.Errorf("多协议原生透传推导错误: %+v", at.conversion)
+	}
 }

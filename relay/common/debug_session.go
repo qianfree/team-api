@@ -103,7 +103,12 @@ type DebugAttempt struct {
 }
 
 // CaptureProtocol 快照协议转换信息（RelayHandler 在 buildRelayInfo 之后调用一次）。
-// 上游协议按桥接标志与渠道类型推导：直传 > Responses 桥接 > Responses 直连 > 渠道原生协议。
+// 上游协议按实际转发路径推导，判定顺序对齐 relaykit_bridge.EffectiveUpstreamFormat
+// （common 不能反向 import 该包会循环依赖，故按同序复刻）：
+// 直传 > Responses 桥接 > Responses 直连 > Anthropic 端点直通 > 多协议原生透传 > 渠道原生协议。
+// 能力标志（UpstreamSpeaksResponses 等）只代表渠道"有没有"该端点，必须叠加入站格式
+// 才是本请求实际走的路径——此前 Claude 入站撞上登记了 Responses 端点的渠道（智谱等）
+// 被误标为 "claude → responses（Responses 直连）"，而实际直通的是 Anthropic 兼容端点。
 func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 	if a == nil || info == nil {
 		return
@@ -118,9 +123,19 @@ func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 	case info.UseResponsesAPI:
 		conv.UpstreamFormat = string(constant.RelayFormatResponses)
 		conv.Bridge = "responses_api"
-	case info.ChannelMeta != nil && info.ChannelMeta.UpstreamSpeaksResponses():
+	case info.InboundFormat == constant.RelayFormatResponses &&
+		info.ChannelMeta != nil && info.ChannelMeta.UpstreamSpeaksResponses():
 		conv.UpstreamFormat = string(constant.RelayFormatResponses)
 		conv.Bridge = "responses_direct"
+	case info.ChannelMeta != nil && info.InboundFormat == constant.RelayFormatClaude &&
+		constant.HasNativeClaudeEndpoint(info.ChannelMeta.ChannelType):
+		// Claude 入站 + 供应商另挂 Anthropic 兼容端点（如智谱 /api/anthropic/v1/messages）：
+		// Claude 体原样直通，不经任何转换
+		conv.UpstreamFormat = string(constant.RelayFormatClaude)
+	case info.ChannelMeta != nil && constant.IsMultiNativeProvider(info.ChannelMeta.ChannelType) &&
+		isNativePassthroughFormat(info.InboundFormat):
+		// 多协议原生透传渠道（Team API 聚合等）：三种入站一律同格式直达
+		conv.UpstreamFormat = string(info.InboundFormat)
 	default:
 		conv.UpstreamFormat = nativeFormatOfProvider(a.channelType)
 	}
@@ -145,6 +160,15 @@ func nativeFormatOfProvider(providerType int) string {
 	default:
 		return string(constant.RelayFormatOpenAI)
 	}
+}
+
+// isNativePassthroughFormat 多协议原生透传渠道可同格式直达的入站格式。
+func isNativePassthroughFormat(f constant.RelayFormat) bool {
+	switch f {
+	case constant.RelayFormatOpenAI, constant.RelayFormatClaude, constant.RelayFormatGemini:
+		return true
+	}
+	return false
 }
 
 // Submit 中间失败尝试：立即经钩子异步落库（is_final=false，段4为空——该尝试未向客户端写出字节）
