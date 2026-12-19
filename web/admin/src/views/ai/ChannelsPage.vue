@@ -35,10 +35,17 @@ const filterSearch = ref('')
 const filterID = ref<number | null>(null)
 const filterModel = ref('')
 const filterBaseURL = ref('')
+const filterDebug = ref<string | null>(null)
 
 const statusOptions = [
   { label: '全部', value: '' },
   { label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' },
+]
+
+// 调试日志开关筛选：后端按 settings JSONB 的 debug_log_enabled 过滤，与统计口径一致
+const debugOptions = [
+  { label: '全部', value: '' },
+  { label: '已开启', value: 'true' }, { label: '未开启', value: 'false' },
 ]
 
 // 筛选下拉带「全部」项（值为空串， fetchData 空值跳过），与模型列表筛选约定一致
@@ -290,6 +297,7 @@ async function fetchData() {
     if (filterID.value) params.id = filterID.value
     if (filterModel.value) params.model = filterModel.value
     if (filterBaseURL.value) params.base_url = filterBaseURL.value
+    if (filterDebug.value) params.debug_log_enabled = filterDebug.value
     const res: any = await request.get('/admin/channels', { params })
     data.value = res.data?.data?.list || res.data?.list || []
     // 记录本次加载时已持久化的权重/层级，供行内编辑失败回滚
@@ -309,6 +317,7 @@ function resetFilters() {
   filterModel.value = ''
   filterBaseURL.value = ''
   filterSearch.value = ''
+  filterDebug.value = null
   handleFilter()
 }
 
@@ -357,6 +366,14 @@ const filterChips = computed<FilterChip[]>(() => {
       onRemove: () => { filterBaseURL.value = ''; handleFilter() },
     })
   }
+  if (filterDebug.value) {
+    chips.push({
+      key: 'debug_log_enabled',
+      label: '调试',
+      value: filterDebug.value === 'true' ? '已开启' : '未开启',
+      onRemove: () => { filterDebug.value = null; handleFilter() },
+    })
+  }
   return chips
 })
 
@@ -368,6 +385,7 @@ function snapshotFilters() {
     status: filterStatus.value,
     model: filterModel.value,
     baseURL: filterBaseURL.value,
+    debug: filterDebug.value,
   }
 }
 function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
@@ -376,6 +394,7 @@ function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
   filterStatus.value = s.status
   filterModel.value = s.model
   filterBaseURL.value = s.baseURL
+  filterDebug.value = s.debug
 }
 
 // === Create Channel Modal（两步向导组件 ChannelCreateModal 承载） ===
@@ -713,6 +732,20 @@ const { exporting, exportFile } = useExport({
                 <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterBaseURL }">地址</span>
               </template>
             </AInput>
+          </FilterItem>
+
+          <FilterItem name="debug">
+            <ASelect
+              v-model="filterDebug"
+              :options="debugOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterDebug }">调试</span>
+              </template>
+            </ASelect>
           </FilterItem>
         </template>
       </FilterBar>

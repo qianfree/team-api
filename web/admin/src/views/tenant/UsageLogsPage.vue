@@ -148,22 +148,6 @@ const requestTypeColor: Record<string, string> = {
 	'4': 'purple',
 }
 
-// 思考强度 tag 着色：枚举按强度渐进（xhigh/max/ultra 为各家厂商的超高档），
-// budget:N 等其他值统一绿色
-const reasoningEffortColor: Record<string, string> = {
-	none: 'gray',
-	minimal: 'gray',
-	low: 'cyan',
-	medium: 'blue',
-	high: 'purple',
-	enabled: 'purple',
-	adaptive: 'arcoblue',
-	dynamic: 'arcoblue',
-	xhigh: 'magenta',
-	max: 'magenta',
-	ultra: 'magenta',
-}
-
 const billingModeLabel: Record<string, string> = {
 	token: '按量',
 	per_request: '按次',
@@ -561,20 +545,13 @@ const baseColumns: TableColumnData[] = [
 	{
 		title: '模型', dataIndex: 'model_name', width: 200,
 		render({ record }) {
-			if (hasUpstreamModel(record)) {
-				return h('div', [
-					h('div', { style: 'font-weight: 500' }, record.model_name),
-					h('div', { class: 'upstream-model' }, `↳ ${record.upstream_model}`),
-				])
+			// 思考强度并入模型列：模型名下方小字展示，有值才渲染
+			const lines = [h('div', { style: 'font-weight: 500' }, record.model_name)]
+			if (hasUpstreamModel(record)) lines.push(h('div', { class: 'upstream-model' }, `↳ ${record.upstream_model}`))
+			if (record.reasoning_effort) {
+				lines.push(h('div', { class: 'reasoning-effort-line' }, `思考强度: ${record.reasoning_effort}`))
 			}
-			return h('span', { style: 'font-weight: 500' }, record.model_name)
-		},
-	},
-	{
-		title: '思考强度', dataIndex: 'reasoning_effort', width: 110,
-		render({ record }) {
-			if (!record.reasoning_effort) return '-'
-			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
+			return h('div', lines)
 		},
 	},
 	{ title: '渠道', dataIndex: 'channel_name', minWidth: 160, ellipsis: true },
@@ -588,13 +565,6 @@ const baseColumns: TableColumnData[] = [
 				tags.push(h(Tag, { color: billingModeColor[record.billing_mode], size: 'small' }, () => billingModeLabel[record.billing_mode] || record.billing_mode))
 			}
 			return h(Space, { size: 4 }, () => tags)
-		},
-	},
-	{
-		title: '思考强度', dataIndex: 'reasoning_effort', width: 110,
-		render({ record }) {
-			if (!record.reasoning_effort) return '-'
-			return h(Tag, { color: reasoningEffortColor[record.reasoning_effort] || 'green', size: 'small' }, () => record.reasoning_effort)
 		},
 	},
 	{
@@ -2121,6 +2091,12 @@ const { exporting, exportFile } = useExport({
 
 /* 模型上游 */
 .upstream-model {
+	font-size: 11px;
+	color: var(--ta-text-tertiary);
+}
+
+/* 模型列思考强度小字行 */
+.reasoning-effort-line {
 	font-size: 11px;
 	color: var(--ta-text-tertiary);
 }

@@ -4,15 +4,16 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // ChannelListReq 渠道列表请求
 type ChannelListReq struct {
-	g.Meta   `path:"/channels" method:"get" mime:"json" tags:"管理后台-渠道" summary:"渠道列表"`
-	Page     int    `json:"page" d:"1" v:"min:1" dc:"页码"`
-	PageSize int    `json:"page_size" d:"20" v:"min:1|max:100" dc:"每页数量"`
-	Type     int    `json:"type" dc:"供应商类型筛选"`
-	Status   string `json:"status" dc:"状态筛选：active/disabled/testing"`
-	Search   string `json:"search" dc:"搜索关键词（渠道名称/备注）"`
-	ID       int64  `json:"id" dc:"按渠道 ID 精确筛选"`
-	Model    string `json:"model" dc:"按支持的模型名筛选（模糊匹配平台模型名/上游模型名）"`
-	BaseURL  string `json:"base_url" dc:"按 API 地址筛选（模糊匹配）"`
+	g.Meta          `path:"/channels" method:"get" mime:"json" tags:"管理后台-渠道" summary:"渠道列表"`
+	Page            int    `json:"page" d:"1" v:"min:1" dc:"页码"`
+	PageSize        int    `json:"page_size" d:"20" v:"min:1|max:100" dc:"每页数量"`
+	Type            int    `json:"type" dc:"供应商类型筛选"`
+	Status          string `json:"status" dc:"状态筛选：active/disabled/testing"`
+	Search          string `json:"search" dc:"搜索关键词（渠道名称/备注）"`
+	ID              int64  `json:"id" dc:"按渠道 ID 精确筛选"`
+	Model           string `json:"model" dc:"按支持的模型名筛选（模糊匹配平台模型名/上游模型名）"`
+	BaseURL         string `json:"base_url" dc:"按 API 地址筛选（模糊匹配）"`
+	DebugLogEnabled *bool  `json:"debug_log_enabled" dc:"按调试日志开关筛选（true=仅开启调试的渠道，false=未开启）"`
 }
 
 // ChannelListRes 渠道列表响应

@@ -159,6 +159,15 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		// 用 EXISTS 相关子查询而非 JOIN，避免一个渠道命中多个模型时产生重复行、破坏分页与总数。
 		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
 	}
+	if req.DebugLogEnabled != nil {
+		// debug_log_enabled 存于 settings JSONB（无独立列），与统计口径（settings->>'debug_log_enabled' = 'true'）保持一致；
+		// false 侧用 IS DISTINCT FROM 把未配置（NULL/缺键）的渠道一并算作未开启
+		if *req.DebugLogEnabled {
+			query = query.Where("chn_channels.settings->>'debug_log_enabled' = ?", "true")
+		} else {
+			query = query.Where("(chn_channels.settings->>'debug_log_enabled') IS DISTINCT FROM ?", "true")
+		}
+	}
 
 	var total int
 	var channels []struct {
