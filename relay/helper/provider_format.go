@@ -43,6 +43,10 @@ func ProviderNativeFormat(providerType int) constant.RelayFormat {
 //
 // 判据与 vertex adaptor 选择委托适配器 / 构造 URL 的判据**必须是同一个**，
 // 因此权威实现放在这里，adaptor 侧调用本函数，杜绝两处漂移。
+//
+// 已知的同构复刻：relay/common/debug_session.go 的 vertexSpeaksClaude 为渠道调试
+// 日志复刻了本判据（common 不能 import helper 会循环依赖），两处同步由
+// relaykit_bridge 的 route_parity_test 守卫——改本函数判据时必须同步跑该测试。
 func VertexModelFormat(model string) constant.RelayFormat {
 	if strings.Contains(strings.ToLower(model), "claude") {
 		return constant.RelayFormatClaude

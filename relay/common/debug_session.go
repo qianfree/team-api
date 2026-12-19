@@ -3,6 +3,7 @@ package common
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/qianfree/team-api/relay/constant"
 )
@@ -109,6 +110,8 @@ type DebugAttempt struct {
 // 能力标志（UpstreamSpeaksResponses 等）只代表渠道"有没有"该端点，必须叠加入站格式
 // 才是本请求实际走的路径——此前 Claude 入站撞上登记了 Responses 端点的渠道（智谱等）
 // 被误标为 "claude → responses（Responses 直连）"，而实际直通的是 Anthropic 兼容端点。
+// 两处同步（判定顺序、default 分支的模型感知原生格式、直传排除项）由
+// relaykit_bridge 的 route_parity_test 表驱动矩阵守卫，改动本函数时跑该测试核对。
 func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 	if a == nil || info == nil {
 		return
@@ -117,7 +120,8 @@ func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 		ClientFormat: string(info.GetOriginalClientFormat()),
 	}
 	switch {
-	case info.ChannelMeta != nil && info.ChannelMeta.Settings.PassThroughBodyEnabled:
+	case info.ChannelMeta != nil && info.ChannelMeta.Settings.PassThroughBodyEnabled &&
+		!passthroughExcluded(info):
 		conv.UpstreamFormat = conv.ClientFormat
 		conv.Bridge = "pass_through"
 	case info.UseResponsesAPI:
@@ -137,7 +141,7 @@ func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 		// 多协议原生透传渠道（Team API 聚合等）：三种入站一律同格式直达
 		conv.UpstreamFormat = string(info.InboundFormat)
 	default:
-		conv.UpstreamFormat = nativeFormatOfProvider(a.channelType)
+		conv.UpstreamFormat = nativeUpstreamFormatOf(info, a.channelType)
 	}
 	for _, f := range info.ConversionChain() {
 		conv.Chain = append(conv.Chain, string(f))
@@ -149,17 +153,71 @@ func (a *DebugAttempt) CaptureProtocol(info *RelayInfo) {
 	a.conversion = conv
 }
 
-// nativeFormatOfProvider 渠道类型 → 上游原生协议（展示用途）。
-// openai 兼容系渠道占绝大多数，默认 openai；anthropic / gemini 系例外。
-func nativeFormatOfProvider(providerType int) string {
+// nativeUpstreamFormatOf 渠道在当前模型下的上游原生协议（展示用途），与
+// helper.ProviderNativeFormatForModel 同构（common 不能 import helper——helper
+// 依赖 common 会循环引用，故按同构复刻，两处同步由 relaykit_bridge 的
+// route_parity_test 守卫）。此前只看渠道类型：Vertex 是模型名驱动的双协议上游
+// （Claude 模型会误标成 gemini）、Ollama 有自有 wire 格式（会误标成 openai）。
+// 模型名取 UpstreamModelName，缺省回落客户端请求模型名，与 helper 口径一致。
+func nativeUpstreamFormatOf(info *RelayInfo, fallbackType int) string {
+	providerType := fallbackType
+	if info != nil && info.ChannelMeta != nil {
+		providerType = info.ChannelMeta.ChannelType
+	}
 	switch constant.ProviderType(providerType) {
+	case constant.ProviderVertex:
+		// Vertex：模型名含 "claude" 走 Claude 侧（rawPredict），否则 Gemini 侧
+		if vertexSpeaksClaude(info) {
+			return string(constant.RelayFormatClaude)
+		}
+		return string(constant.RelayFormatGemini)
 	case constant.ProviderClaude:
 		return string(constant.RelayFormatClaude)
-	case constant.ProviderGemini, constant.ProviderVertex:
+	case constant.ProviderGemini:
 		return string(constant.RelayFormatGemini)
+	case constant.ProviderOllama:
+		return string(constant.RelayFormatOllama)
 	default:
 		return string(constant.RelayFormatOpenAI)
 	}
+}
+
+// vertexSpeaksClaude Vertex 渠道当前模型是否走 Claude 侧协议，判据与
+// helper.VertexModelFormat 同构（模型名不区分大小写包含 "claude"），
+// 两处同步由 relaykit_bridge 的 route_parity_test 守卫。
+func vertexSpeaksClaude(info *RelayInfo) bool {
+	if info == nil || info.ChannelMeta == nil ||
+		constant.ProviderType(info.ChannelMeta.ChannelType) != constant.ProviderVertex {
+		return false
+	}
+	model := info.ChannelMeta.UpstreamModelName
+	if model == "" {
+		model = info.OriginModelName
+	}
+	return strings.Contains(strings.ToLower(model), "claude")
+}
+
+// passthroughExcluded 显式开启直连（PassThroughBodyEnabled）时的排除项，与
+// handler.CanPassthrough 中「显式开关之前」的排除分支同判据（common 不能 import
+// handler 会循环依赖，故按同构复刻）：命中任一项时请求实际仍走转换/adaptor 改写
+// 路径，调试标注不得记为 pass_through，落后续分支按实际路径标注。
+func passthroughExcluded(info *RelayInfo) bool {
+	mode := constant.RelayMode(info.RelayMode)
+	channelType := constant.ProviderType(info.ChannelMeta.ChannelType)
+	// Gemini 图片生成/编辑：generateContent/predict 结构不一致，必须经 adaptor 组装
+	if (mode == constant.RelayModeImagesGenerations || mode == constant.RelayModeImagesEdits) &&
+		channelType == constant.ProviderGemini {
+		return true
+	}
+	// responses-only 桥接渠道的 chat 入站：必须经 chat→Responses 桥接
+	if info.ChannelMeta.ChatViaResponses && mode == constant.RelayModeChatCompletions {
+		return true
+	}
+	// Vertex Claude 模型：rawPredict 需体内改写，必须经 adaptor
+	if channelType == constant.ProviderVertex && vertexSpeaksClaude(info) {
+		return true
+	}
+	return false
 }
 
 // isNativePassthroughFormat 多协议原生透传渠道可同格式直达的入站格式。
