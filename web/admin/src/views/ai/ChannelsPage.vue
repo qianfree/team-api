@@ -288,7 +288,6 @@ async function fetchChannelStats() {
 
 async function fetchData() {
   loading.value = true
-  fetchChannelStats() // 统计独立拉取，不阻塞列表加载
   try {
     const params: Record<string, any> = { page: pagination.current, page_size: pagination.pageSize }
     if (filterType.value) params.type = filterType.value
@@ -404,9 +403,19 @@ function openCreate() {
   showModal.value = true
 }
 
+// 创建成功：列表与统计（总数/启用数）都受影响，一并刷新
+function handleCreated() {
+  fetchData()
+  fetchChannelStats()
+}
+
 async function deleteChannel(row: any) {
-  try { await request.delete(`/admin/channels/${row.id}`); message.success('删除成功'); fetchData() }
-  catch { /* interceptor handles error toast */ }
+  try {
+    await request.delete(`/admin/channels/${row.id}`)
+    message.success('删除成功')
+    fetchData()
+    fetchChannelStats() // 删除影响总数/启用计数
+  } catch { /* interceptor handles error toast */ }
 }
 
 // 重置渠道健康度：熔断复位 + 成功率恢复，渠道立即恢复被调度选择的能力。
@@ -508,7 +517,12 @@ async function saveTier(record: any, val: string) {
   }
 }
 
-onMounted(fetchData)
+// 统计是全量计数（不随筛选/翻页变化），只在挂载与增删改渠道后刷新，
+// 不跟随列表拉取——翻页/筛选反复重发统计请求无意义
+onMounted(() => {
+  fetchData()
+  fetchChannelStats()
+})
 
 // === OAuth ===
 const showOAuthDialog = ref(false)
@@ -820,7 +834,7 @@ const { exporting, exportFile } = useExport({
     </ACard>
 
     <!-- Create Channel Modal（两步向导：基本信息 + 高级配置） -->
-    <ChannelCreateModal v-model:visible="showModal" @created="fetchData" />
+    <ChannelCreateModal v-model:visible="showModal" @created="handleCreated" />
 
     <!-- 渠道模型检测弹窗（行「检测」按钮入口） -->
     <ChannelModelTestModal
