@@ -20,12 +20,14 @@ func TestJoinModelsURL(t *testing.T) {
 	}{
 		{"裸域名补版本段", "https://api.openai.com", "/v1/models", "https://api.openai.com/v1/models"},
 		{"末尾斜杠", "https://api.openai.com/", "/v1/models", "https://api.openai.com/v1/models"},
-		{"中转站已带 v1", "https://relay.example.com/v1", "/v1/models", "https://relay.example.com/v1/models"},
-		{"智谱 paas v4 已带版本段", "https://open.bigmodel.cn/api/paas/v4", "/v1/models", "https://open.bigmodel.cn/api/paas/v4/models"},
-		{"阿里 compatible-mode", "https://dashscope.aliyuncs.com/compatible-mode/v1", "/v1/models", "https://dashscope.aliyuncs.com/compatible-mode/v1/models"},
+		{"中转站已带 v1 丢弃路径", "https://relay.example.com/v1", "/v1/models", "https://relay.example.com/v1/models"},
+		{"智谱 paas v4 丢弃路径", "https://open.bigmodel.cn/api/paas/v4", "/v1/models", "https://open.bigmodel.cn/v1/models"},
+		{"阿里 compatible-mode 丢弃路径", "https://dashscope.aliyuncs.com/compatible-mode/v1", "/v1/models", "https://dashscope.aliyuncs.com/v1/models"},
+		{"带端口保留端口", "https://relay.example.com:8443/api", "/v1/models", "https://relay.example.com:8443/v1/models"},
 		{"gemini 裸域名", "https://generativelanguage.googleapis.com", "/v1beta/models", "https://generativelanguage.googleapis.com/v1beta/models"},
-		{"gemini 已带版本段", "https://generativelanguage.googleapis.com/v1beta", "/v1beta/models", "https://generativelanguage.googleapis.com/v1beta/models"},
+		{"gemini 已带版本段丢弃路径", "https://generativelanguage.googleapis.com/v1beta", "/v1beta/models", "https://generativelanguage.googleapis.com/v1beta/models"},
 		{"主机名含 v 不误判", "https://v2.example.com", "/v1/models", "https://v2.example.com/v1/models"},
+		{"无协议头回退原样拼接", "relay.example.com/v1", "/v1/models", "relay.example.com/v1/v1/models"},
 	}
 
 	for _, c := range cases {
@@ -108,6 +110,7 @@ func TestFetchUpstreamModelList(t *testing.T) {
 	tests := []struct {
 		name         string
 		provider     constant.ProviderType
+		basePath     string // 追加在测试服务器域名后的路径，模拟 base_url 的填写习惯
 		wantPath     string
 		wantProtocol string
 		checkHeader  func(t *testing.T, r *http.Request)
@@ -124,6 +127,44 @@ func TestFetchUpstreamModelList(t *testing.T) {
 				}
 			},
 			body: `{"object":"list","data":[{"id":"gpt-4o"},{"id":"gpt-4o-mini"}]}`,
+		},
+		{
+			name:         "智谱 base_url 带路径前缀走专属路径",
+			provider:     constant.ProviderZhipu,
+			basePath:     "/api/paas/v4",
+			wantPath:     "/api/paas/v4/models",
+			wantProtocol: "openai",
+			checkHeader: func(t *testing.T, r *http.Request) {
+				if got := r.Header.Get("Authorization"); got != "Bearer sk-test" {
+					t.Fatalf("Authorization = %q, want Bearer sk-test", got)
+				}
+			},
+			body: `{"data":[{"id":"glm-4-plus"}]}`,
+		},
+		{
+			name:         "智谱 base_url 裸域名也走专属路径",
+			provider:     constant.ProviderZhipu,
+			wantPath:     "/api/paas/v4/models",
+			wantProtocol: "openai",
+			checkHeader: func(t *testing.T, r *http.Request) {
+				if got := r.Header.Get("Authorization"); got != "Bearer sk-test" {
+					t.Fatalf("Authorization = %q, want Bearer sk-test", got)
+				}
+			},
+			body: `{"data":[{"id":"glm-4-plus"}]}`,
+		},
+		{
+			name:         "阿里 base_url 带路径前缀走专属路径",
+			provider:     constant.ProviderAli,
+			basePath:     "/compatible-mode/v1",
+			wantPath:     "/compatible-mode/v1/models",
+			wantProtocol: "openai",
+			checkHeader: func(t *testing.T, r *http.Request) {
+				if got := r.Header.Get("Authorization"); got != "Bearer sk-test" {
+					t.Fatalf("Authorization = %q, want Bearer sk-test", got)
+				}
+			},
+			body: `{"data":[{"id":"qwen-max"}]}`,
 		},
 		{
 			name:         "Claude 用 x-api-key",
@@ -166,7 +207,7 @@ func TestFetchUpstreamModelList(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			list, protocol, err := fetchUpstreamModelList(context.Background(), tt.provider, srv.URL, "sk-test", false)
+			list, protocol, err := fetchUpstreamModelList(context.Background(), tt.provider, srv.URL+tt.basePath, "sk-test", false)
 			if err != nil {
 				t.Fatalf("拉取失败: %v", err)
 			}
