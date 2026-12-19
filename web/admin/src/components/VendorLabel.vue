@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 厂商统一展示组件:品牌小图标 + 名称文字(替代彩色 Tag)
 // - 有图标:渲染品牌 SVG(单色图标用品牌色,纯黑品牌省略显色、跟随文字色以兼容暗色模式)
-// - 无图标厂商(cohere/zhipu/xunfei 等):品牌色首字徽标兜底
+// - 无图标厂商(cohere/xunfei 等):品牌色首字徽标兜底
 // - 空 vendor:显示 '—'
 // 图标数据见 constants/vendorIcons.ts,新增厂商在该文件追加映射即可
 import { computed } from 'vue'

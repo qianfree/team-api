@@ -908,6 +908,15 @@ function resetImport() {
               <template #prefix>
                 <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterVendor }">厂商</span>
               </template>
+              <!-- 选项/选中值均带厂商 Logo（VendorLabel 渲染品牌图标+名称）；「全部」为空值走纯文本 -->
+              <template #label="{ data }">
+                <VendorLabel v-if="data && data.value" :vendor="data.value" />
+                <span v-else-if="data">{{ data.label }}</span>
+              </template>
+              <template #option="{ data }">
+                <VendorLabel v-if="data && data.value" :vendor="data.value" />
+                <span v-else>{{ data.label }}</span>
+              </template>
             </ASelect>
           </FilterItem>
 
@@ -1145,7 +1154,17 @@ function resetImport() {
               placeholder="选择研发厂商"
               allow-search
               :filter-option="filterVendorOption"
-            />
+            >
+              <!-- 选项/选中值均带厂商 Logo；「未分类」为空值走纯文本 -->
+              <template #label="{ data }">
+                <VendorLabel v-if="data && data.value" :vendor="data.value" />
+                <span v-else-if="data">{{ data.label }}</span>
+              </template>
+              <template #option="{ data }">
+                <VendorLabel v-if="data && data.value" :vendor="data.value" />
+                <span v-else>{{ data.label }}</span>
+              </template>
+            </ASelect>
           </AFormItem>
           <AFormItem label="状态">
             <ASelect v-model="form.status" :options="statusOptions.filter(o => o.value)" />

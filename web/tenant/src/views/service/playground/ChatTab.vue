@@ -497,8 +497,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<!-- 高度偏移 ≈ 顶栏与页边距 + 上方工具栏卡片，保证对话卡片完整落在视口内 -->
-	<div class="flex flex-col lg:h-[calc(100vh-15rem)] lg:overflow-hidden">
+	<!-- 高度由父级（PlaygroundPage 根容器）flex 撑满视口剩余空间，内容底边与侧栏底边对齐，
+	     不再依赖手写视口偏移魔数；内部各自滚动 -->
+	<div class="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
 		<!-- grid-rows minmax(0,1fr) 强制行高等于容器高，左列卡片内部滚动，
 		     使参数面板与对话区等高对齐，不再出现左栏半截卡片下的大片空白。
 		     左列 22rem：参数区控件较多（模型下拉、Max Tokens、System Prompt、两个开关），

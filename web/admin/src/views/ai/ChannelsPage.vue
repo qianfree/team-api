@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h } from 'vue'
+import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Button, Space, Switch, Dropdown, Doption, Modal, Message, Radio, InputNumber, Select, Tooltip } from '@arco-design/web-vue'
 import { IconInfoCircle, IconRefresh, IconDelete, IconSearch, IconDownload } from '@arco-design/web-vue/es/icon'
@@ -11,10 +11,12 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import ChannelCreateModal from '@/components/ChannelCreateModal.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
 import { hasPermission } from '@/utils/permission'
-import { providerTypeOptions, providerTypeName } from '@/constants/channel'
+import { providerTypeOptions, providerTypeName, filterProviderOption } from '@/constants/channel'
 
 const router = useRouter()
 const message = Message
@@ -27,17 +29,20 @@ const providerTagColor: Record<number, string> = {
 const loading = ref(false)
 const data = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: true, pageSizeOptions: [10, 20, 50] })
-const filterType = ref<number | undefined>(undefined)
-const filterStatus = ref<string | undefined>(undefined)
+const filterType = ref<number | string | null>(null)
+const filterStatus = ref<string | null>(null)
 const filterSearch = ref('')
-const filterID = ref<number | undefined>(undefined)
+const filterID = ref<number | null>(null)
 const filterModel = ref('')
 const filterBaseURL = ref('')
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
+  { label: '全部', value: '' },
   { label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' },
 ]
+
+// 筛选下拉带「全部」项（值为空串， fetchData 空值跳过），与模型列表筛选约定一致
+const typeFilterOptions = [{ label: '全部', value: '' }, ...providerTypeOptions]
 const breakerTagColor: Record<number, string> = { 0: 'green', 1: 'red', 2: 'orange' }
 const breakerLabel: Record<number, string> = { 0: '正常', 1: '熔断', 2: '半开' }
 
@@ -297,6 +302,82 @@ async function fetchData() {
 
 function handleFilter() { pagination.current = 1; fetchData() }
 
+function resetFilters() {
+  filterID.value = null
+  filterType.value = null
+  filterStatus.value = null
+  filterModel.value = ''
+  filterBaseURL.value = ''
+  filterSearch.value = ''
+  handleFilter()
+}
+
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (filterID.value) {
+    chips.push({
+      key: 'id',
+      label: '渠道ID',
+      value: String(filterID.value),
+      onRemove: () => { filterID.value = null; handleFilter() },
+    })
+  }
+  if (filterType.value) {
+    const opt = typeFilterOptions.find(o => o.value === filterType.value)
+    chips.push({
+      key: 'type',
+      label: '类型',
+      value: opt?.label || String(filterType.value),
+      onRemove: () => { filterType.value = null; handleFilter() },
+    })
+  }
+  if (filterStatus.value) {
+    const opt = statusOptions.find(o => o.value === filterStatus.value)
+    chips.push({
+      key: 'status',
+      label: '状态',
+      value: opt?.label || filterStatus.value,
+      onRemove: () => { filterStatus.value = null; handleFilter() },
+    })
+  }
+  if (filterModel.value) {
+    chips.push({
+      key: 'model',
+      label: '模型',
+      value: filterModel.value,
+      onRemove: () => { filterModel.value = ''; handleFilter() },
+    })
+  }
+  if (filterBaseURL.value) {
+    chips.push({
+      key: 'base_url',
+      label: '地址',
+      value: filterBaseURL.value,
+      onRemove: () => { filterBaseURL.value = ''; handleFilter() },
+    })
+  }
+  return chips
+})
+
+// 浮层/移动端抽屉草稿：打开时快照，取消或点击外部时回滚（渠道名搜索常驻主行不进草稿）
+function snapshotFilters() {
+  return {
+    id: filterID.value,
+    type: filterType.value,
+    status: filterStatus.value,
+    model: filterModel.value,
+    baseURL: filterBaseURL.value,
+  }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  filterID.value = s.id
+  filterType.value = s.type
+  filterStatus.value = s.status
+  filterModel.value = s.model
+  filterBaseURL.value = s.baseURL
+}
+
 // === Create Channel Modal（两步向导组件 ChannelCreateModal 承载） ===
 const showModal = ref(false)
 
@@ -532,18 +613,109 @@ const { exporting, exportFile } = useExport({
     </AModal>
 
     <!-- Filters -->
-    <ACard :bordered="false" class="mb-4">
-      <div class="filter-bar">
-        <AInputNumber v-model="filterID" placeholder="渠道 ID" :min="1" allow-clear style="width: 120px" @change="handleFilter" @clear="handleFilter" />
-        <ASelect v-model="filterType" :options="[{ label: '全部类型', value: '' }, ...providerTypeOptions]" placeholder="供应商类型" allow-clear allow-search style="width: 180px" @change="handleFilter" />
-        <AInput v-model="filterModel" placeholder="搜索模型名..." allow-clear style="width: 160px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <ASelect v-model="filterStatus" :options="statusOptions" placeholder="状态" allow-clear style="width: 120px" @change="handleFilter" />
-        <AInput v-model="filterBaseURL" placeholder="搜索地址..." allow-clear style="width: 220px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <AInput v-model="filterSearch" placeholder="搜索渠道名..." allow-clear style="width: 200px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <div class="filter-actions">
-          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
-        </div>
-      </div>
+    <ACard :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
+      <FilterBar
+        layout="grid"
+        storage-key="admin-channels"
+        :chips="filterChips"
+        :has-active-filters="Boolean(filterSearch.trim())"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="handleFilter"
+        @reset="resetFilters"
+      >
+        <!-- 统一栅格：渠道名/类型/状态为高频（primary），ID/模型/地址跟随其后补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem primary name="search">
+            <AInput
+              v-model="filterSearch"
+              placeholder="搜索渠道名称"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <IconSearch class="text-[var(--color-text-3)]" />
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem primary name="type">
+            <ASelect
+              v-model="filterType"
+              :options="typeFilterOptions"
+              placeholder="全部"
+              allow-clear
+              allow-search
+              :filter-option="filterProviderOption"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterType }">类型</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="status">
+            <ASelect
+              v-model="filterStatus"
+              :options="statusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="id">
+            <AInputNumber
+              v-model="filterID"
+              placeholder="输入 ID"
+              :min="1"
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterID }">ID</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+
+          <FilterItem name="model">
+            <AInput
+              v-model="filterModel"
+              placeholder="输入模型名"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem name="base_url" :mobile-span="2">
+            <AInput
+              v-model="filterBaseURL"
+              placeholder="输入 Base URL"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterBaseURL }">地址</span>
+              </template>
+            </AInput>
+          </FilterItem>
+        </template>
+      </FilterBar>
     </ACard>
 
     <!-- Table -->

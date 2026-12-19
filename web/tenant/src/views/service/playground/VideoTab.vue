@@ -543,7 +543,7 @@ onUnmounted(() => {
 <template>
 	<!-- 与对话/图片 Tab 同一套等高布局：左参数栏内部滚动，右侧为对话式生成记录、
 	     消息区撑满滚动，提示词与素材入口收在卡片底部，主操作按钮落在输入区操作行 -->
-	<div class="flex flex-col lg:h-[calc(100vh-15rem)] lg:overflow-hidden">
+	<div class="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1">
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">
