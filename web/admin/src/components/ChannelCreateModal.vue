@@ -236,7 +236,10 @@ async function handleSubmit() {
               {{ form.base_url ? '留空则自动使用默认地址' : '将使用默认地址: ' + providerDefaultURLs[form.type] }}
             </span>
             <span v-if="form.type !== 43" style="color:var(--color-text-3);font-size:12px;display:block">
-              ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
+              ⓘ 建议只填写域名（如 https://api.openai.com），系统自动拼接标准 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
+            </span>
+            <span v-if="endpointOverrideTypes.includes(form.type)" style="color:var(--color-text-3);font-size:12px;display:block">
+              ⓘ 上游路径非标时，请在下方「端点覆盖」中自定义路径，Base URL 只需填写域名即可
             </span>
           </template>
         </AFormItem>

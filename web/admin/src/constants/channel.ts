@@ -37,8 +37,8 @@ providerTypeOptions.forEach(o => { providerTypeName[o.value] = o.label })
 // 新增供应商无需登记归类。
 const basicProviderTypes = [1, 2, 3]
 // 聚合平台类型：多协议原生透传的聚合网关上游，需自行填写实例地址
-//（亦供表单按聚合语义做地址占位提示）
-export const aggregateProviderTypes = [41, 42, 44]
+//（亦供表单按聚合语义做地址占位提示）。数组顺序即分类下拉的展示顺序：Team API 置顶
+export const aggregateProviderTypes = [44, 41, 42]
 const pluginProviderTypes = [43]
 export const providerCategoryMap: Record<string, { label: string; types: number[] }> = {
   basic: { label: '三大协议', types: basicProviderTypes },
@@ -50,12 +50,13 @@ export const providerCategoryMap: Record<string, { label: string; types: number[
   plugin: { label: '插件', types: pluginProviderTypes },
 }
 
-// 按分类过滤供应商类型选项（未知分类返回全量）
+// 按分类过滤供应商类型选项（未知分类返回全量）。
+// 分类内选项顺序跟随各分类 types 数组的声明顺序，需要控制展示顺序时调整 types 即可
 export function filterTypeOptionsByCategory(category: string) {
   const cat = providerCategoryMap[category]
   if (!cat) return providerTypeOptions
-  const allow = new Set(cat.types)
-  return providerTypeOptions.filter(o => allow.has(o.value))
+  const byValue = new Map(providerTypeOptions.map(o => [o.value, o]))
+  return cat.types.map(v => byValue.get(v)).filter(Boolean) as { label: string; value: number }[]
 }
 
 // 反查类型所属分类 key（未知/已下线编号返回 null），编辑回显时用于定位初始分类

@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Button, Space, Switch, Dropdown, Doption, Modal, Message, Radio, InputNumber, Select, Tooltip } from '@arco-design/web-vue'
-import { IconInfoCircle, IconRefresh, IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
+import { IconInfoCircle, IconRefresh, IconDelete, IconSearch, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
@@ -10,6 +10,8 @@ import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import ChannelCreateModal from '@/components/ChannelCreateModal.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
 import { hasPermission } from '@/utils/permission'
 import { providerTypeOptions, providerTypeName } from '@/constants/channel'
@@ -70,7 +72,7 @@ function openChannelTest(row: any) {
   showChannelTest.value = true
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '名称', dataIndex: 'name', width: 140 },
   {
@@ -240,8 +242,41 @@ const columns: TableColumnData[] = [
   },
 ]
 
+// === 表格设置（列显隐/顺序/宽度/密度，localStorage 持久化） ===
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_channels', baseColumns, {
+  lockedKeys: ['actions'],
+})
+
+// === 渠道统计（表格工具栏展示：总数 / 启用数 / 调试日志开启数） ===
+const channelStats = ref<{ total: number; active: number; debug_enabled: number } | null>(null)
+
+async function fetchChannelStats() {
+  try {
+    const res: any = await request.get('/admin/channels/stats')
+    channelStats.value = res.data?.data || null
+  } catch {
+    channelStats.value = null // 拉取失败回退占位文案，不打断列表
+  }
+}
+
 async function fetchData() {
   loading.value = true
+  fetchChannelStats() // 统计独立拉取，不阻塞列表加载
   try {
     const params: Record<string, any> = { page: pagination.current, page_size: pagination.pageSize }
     if (filterType.value) params.type = filterType.value
@@ -314,6 +349,7 @@ async function toggleStatus(record: any) {
       status: nextStatus,
     })
     message.success(nextStatus === 'active' ? '已启用' : '已禁用')
+    fetchChannelStats() // 启停影响启用计数，同步刷新统计
   } catch {
     record.status = prevStatus // 失败回滚，错误提示由 request 拦截器统一处理
   } finally {
@@ -455,20 +491,12 @@ const { exporting, exportFile } = useExport({
       <template #actions>
         <AButton type="primary" data-tour="channels-create" @click="openCreate">创建渠道</AButton>
         <AButton type="outline" status="success" @click="showOAuthDialog = true">官方渠道授权</AButton>
-        <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
-          <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
-          </template>
-        </ADropdown>
+        <AButton type="text" @click="showSchedulingGuide = true">
+          <template #icon><IconInfoCircle /></template>
+          调度说明
+        </AButton>
       </template>
     </PageHeader>
-
-    <!-- 渠道调度说明（点击弹窗） -->
-    <div class="scheduling-hint" @click="showSchedulingGuide = true">
-      <IconInfoCircle /> 了解优先级、权重、亲和与容量如何共同调度 →
-    </div>
 
     <!-- 调度说明弹窗 -->
     <AModal v-model:visible="showSchedulingGuide" title="新版渠道调度说明" :width="680" :footer="false">
@@ -519,19 +547,66 @@ const { exporting, exportFile } = useExport({
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <span v-if="channelStats" class="text-xs text-[var(--color-text-3)]">
+          共 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.total }}</strong> 个渠道
+          · 启用 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.active }}</strong>
+          · 调试日志
+          <strong
+            class="font-semibold"
+            :class="channelStats.debug_enabled > 0 ? 'text-[#f59e0b]' : 'text-[var(--color-text-1)]'"
+          >{{ channelStats.debug_enabled }}</strong>
+        </span>
+        <span v-else class="text-xs text-[var(--color-text-3)]">渠道列表</span>
+        <div class="flex items-center gap-0.5">
+          <ADropdown trigger="hover">
+            <AButton
+              type="text"
+              size="small"
+              class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+              :loading="exporting"
+            >
+              <template #icon><IconDownload /></template>
+              导出
+            </AButton>
+            <template #content>
+              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
+              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            </template>
+          </ADropdown>
+          <TableColumnSetting
+            button-type="text"
+            button-size="small"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1310 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
         row-key="id"
         :row-click="openDetail"
         card-title-key="name"
         card-subtitle-key="base_url"
         card-badge-key="tier"
         :card-fields="['type', 'status', 'health_score', 'breaker_state', 'weight']"
+        @column-resize="setColumnWidth"
       />
       <div class="table-footer">
         <TableStats :total="pagination.total" />
@@ -613,20 +688,6 @@ const { exporting, exportFile } = useExport({
 /* 统计栏移入底部后，去掉全局样式的下边距，与分页栏垂直居中 */
 .table-footer :deep(.table-stats) {
   margin-bottom: 0;
-}
-.scheduling-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 16px;
-  font-size: 13px;
-  color: var(--color-text-3);
-  cursor: pointer;
-  transition: color 0.2s;
-  user-select: none;
-}
-.scheduling-hint:hover {
-  color: rgb(var(--arcoblue-6));
 }
 .scheduling-guide {
   color: var(--color-text-1);

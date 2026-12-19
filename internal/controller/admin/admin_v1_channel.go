@@ -55,3 +55,6 @@ func (c *ControllerV1) ChannelResetHealth(ctx context.Context, req *v1.ChannelRe
 func (c *ControllerV1) ChannelOptions(ctx context.Context, req *v1.ChannelOptionsReq) (res *v1.ChannelOptionsRes, err error) {
 	return service.Admin().ListChannelOptions(ctx, req)
 }
+func (c *ControllerV1) ChannelStats(ctx context.Context, req *v1.ChannelStatsReq) (res *v1.ChannelStatsRes, err error) {
+	return service.Admin().GetChannelStats(ctx, req)
+}

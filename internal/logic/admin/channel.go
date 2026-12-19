@@ -111,6 +111,29 @@ func (s *sAdmin) ListChannelOptions(ctx context.Context, _ *v1.ChannelOptionsReq
 	return &v1.ChannelOptionsRes{List: list}, nil
 }
 
+// GetChannelStats 渠道统计（列表页顶部展示：总数 / 启用数 / 调试日志开启数）。
+// debug_log_enabled 存于 settings JSONB（无独立列），计数用 settings->>'debug_log_enabled' 判断。
+func (s *sAdmin) GetChannelStats(ctx context.Context, _ *v1.ChannelStatsReq) (*v1.ChannelStatsRes, error) {
+	var row struct {
+		Total        int `json:"total"`
+		Active       int `json:"active"`
+		DebugEnabled int `json:"debug_enabled"`
+	}
+	err := dao.ChnChannels.Ctx(ctx).
+		Fields("COUNT(*) AS total, " +
+			"COUNT(*) FILTER (WHERE status = 'active') AS active, " +
+			"COUNT(*) FILTER (WHERE settings->>'debug_log_enabled' = 'true') AS debug_enabled").
+		Scan(&row)
+	if err = common.IgnoreScanNoRows(err); err != nil {
+		return nil, err
+	}
+	return &v1.ChannelStatsRes{
+		Total:        row.Total,
+		Active:       row.Active,
+		DebugEnabled: row.DebugEnabled,
+	}, nil
+}
+
 // ListChannels 获取渠道列表
 func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.ChannelListRes, error) {
 	query := dao.ChnChannels.Ctx(ctx).

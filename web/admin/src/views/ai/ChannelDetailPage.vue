@@ -1911,7 +1911,10 @@ function formatHeaders(headers: Record<string, string>): string {
             <AInput v-model="editForm.base_url" placeholder="留空使用供应商默认地址" style="flex:1" />
           </div>
           <template #extra>
-            <span class="field-help">ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+            <span class="field-help">ⓘ 建议只填写域名（如 https://api.openai.com），系统自动拼接标准 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+            <span v-if="endpointOverrideTypes.includes(editForm.type)" class="field-help" style="display:block">
+              ⓘ 上游路径非标时，请在「端点覆盖」中自定义路径，Base URL 只需填写域名即可
+            </span>
           </template>
         </AFormItem>
         <!-- 端点覆盖：仅白名单类型渲染；默认折叠为一行摘要，展开后才显示三个路径输入框 -->

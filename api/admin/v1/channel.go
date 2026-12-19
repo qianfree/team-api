@@ -68,6 +68,18 @@ type ChannelOptionItem struct {
 	Status string `json:"status"`
 }
 
+// ChannelStatsReq 渠道统计请求（列表页顶部展示：总数 / 启用数 / 调试日志开启数）
+type ChannelStatsReq struct {
+	g.Meta `path:"/channels/stats" method:"get" mime:"json" tags:"管理后台-渠道" summary:"渠道统计"`
+}
+
+// ChannelStatsRes 渠道统计响应
+type ChannelStatsRes struct {
+	Total        int `json:"total" dc:"渠道总数"`
+	Active       int `json:"active" dc:"状态为启用（active）的渠道数"`
+	DebugEnabled int `json:"debug_enabled" dc:"开启调试日志的渠道数"`
+}
+
 // ChannelCreateReq 创建渠道请求
 type ChannelCreateReq struct {
 	g.Meta                  `path:"/channels" method:"post" mime:"json" tags:"管理后台-渠道" summary:"创建渠道"`
