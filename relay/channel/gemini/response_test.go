@@ -206,3 +206,42 @@ func TestGeminiUsageToCommon_CacheSemantics(t *testing.T) {
 		t.Errorf("reasoning tokens = %+v, want 100", usage.CompletionTokenDetails)
 	}
 }
+
+// TestGeminiUsageToCommon_ToolUsePromptBilled 工具轮回灌输入必须并入计费输入：
+// 官方口径 prompt 与 toolUse 并列（均按输入价计费），漏加 toolUse 会导致
+// function calling 多轮 / agentic video 场景漏计费
+func TestGeminiUsageToCommon_ToolUsePromptBilled(t *testing.T) {
+	usage := geminiUsageToCommon(&dto.GeminiUsageMetadata{
+		PromptTokenCount:        1000,
+		ToolUsePromptTokenCount: 512,
+		CandidatesTokenCount:    200,
+		CachedContentTokenCount: 300,
+		ThoughtsTokenCount:      50,
+		TotalTokenCount:         1762,
+	})
+
+	if usage.PromptTokens != 1512 {
+		t.Errorf("PromptTokens = %d, want 1512 (prompt 1000 + toolUse 512)", usage.PromptTokens)
+	}
+	// cached 仍 ⊆ promptTokenCount：扣减口径不受 toolUse 并入影响
+	if !usage.CacheIncludedInPrompt {
+		t.Error("CacheIncludedInPrompt = false, want true")
+	}
+	if usage.PromptTokensDetails.CachedTokens != 300 {
+		t.Errorf("CachedTokens = %d, want 300", usage.PromptTokensDetails.CachedTokens)
+	}
+	// 方言快照保留 toolUse 原生数值（对账真相源）
+	if usage.Dialect == nil || usage.Dialect.Gemini == nil || usage.Dialect.Gemini.ToolUsePromptTokenCount != 512 {
+		t.Errorf("dialect snapshot toolUse = %+v, want 512", usage.Dialect)
+	}
+
+	// Claude 出站视图同步对齐：input = (prompt + toolUse) - cached
+	cu := claudeUsageFromGemini(&dto.GeminiUsageMetadata{
+		PromptTokenCount:        1000,
+		ToolUsePromptTokenCount: 512,
+		CachedContentTokenCount: 300,
+	})
+	if cu.InputTokens != 1212 {
+		t.Errorf("claude visible InputTokens = %d, want 1212", cu.InputTokens)
+	}
+}

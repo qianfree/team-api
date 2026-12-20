@@ -27,6 +27,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/admin"
 	"github.com/qianfree/team-api/internal/logic/aianalysis"
 	"github.com/qianfree/team-api/internal/logic/billing"
+	"github.com/qianfree/team-api/internal/logic/billing/usageaudit"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	relayLogic "github.com/qianfree/team-api/internal/logic/relay"
@@ -554,6 +555,13 @@ func registerCronJobs(cs *common.CronScheduler) {
 		// 日对账：聚合对账（bil_records vs bil_transactions）+ 交叉对账（usage_logs 反连接
 		// 发现漏结算免单请求）+ 冻结余额一致性校验，结果经日志告警
 		_, err := billing.RunDailyReconciliation(ctx)
+		return err
+	})
+	cs.Register("usage_reconcile", "用量快照对账", "40 5 * * *", func(ctx context.Context) error {
+		// 用量对账双轨（阶段 2）：从 bil_usage_logs.usage_detail 的方言快照独立解码计费桶，
+		// 与归一层标量列比对，发现「上游报了但归一链路丢失/变形」的用量差异。
+		// 灰度开关 usage_reconcile_enabled（默认关闭）；usage_reconcile_channel_types 限定渠道
+		_, err := usageaudit.RunUsageReconcile(ctx)
 		return err
 	})
 	cs.Register("update_check", "系统更新检查", "0 */6 * * *", func(ctx context.Context) error {

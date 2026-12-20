@@ -429,6 +429,9 @@ func recordRealtimeUsage(
 		ClientIP:        rc.ClientIP,
 	}
 
+	// 用量明细三明治文档（Realtime 为会话累计快照，Estimated=true）
+	record.UsageDetail = common.BuildUsageDetailDoc(usage)
+
 	if proxyErr == nil {
 		record.Success = true
 		record.Status = "success"

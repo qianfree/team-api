@@ -359,7 +359,7 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 		       u.request_id, u.task_id, u.relay_mode, u.inbound_endpoint, u.billing_source, u.stream_end_reason,
 		       u.error_message, u.client_ip, u.user_agent, u.service_tier, u.reasoning_effort,
 		       u.image_count, u.image_size, u.billing_summary,
-		       u.tool_usage, u.tool_surcharge_cost, u.request_meta,
+		       u.tool_usage, u.tool_surcharge_cost, u.request_meta, u.usage_detail,
 		       COALESCE(t.username, '') AS username, COALESCE(p.name, '') AS project_name, COALESCE(ak.name, '') AS api_key_name
 		 FROM bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id
 		 WHERE ` + conditions + ` LIMIT 1`
@@ -376,6 +376,14 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 		if k == "request_meta" {
 			if rm := relaycommon.ParseRequestMeta(v.Val()); rm != nil {
 				m[k] = rm
+			}
+			continue
+		}
+		if k == "usage_detail" {
+			// 只透出归一层（normalized）：snapshot/raw 含上游原生报文与平台侧信息，
+			// 与 billing_snapshot 同原则禁止下发租户
+			if nu := relaycommon.ParseUsageDetailNormalized(v.Val()); nu != nil {
+				m[k] = nu
 			}
 			continue
 		}

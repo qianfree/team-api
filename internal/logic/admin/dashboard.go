@@ -508,7 +508,7 @@ const usageLogDetailFields = usageLogListFields + `,
 		u.error_message, u.client_ip, u.user_agent, u.service_tier, u.stream_end_reason,
 		u.image_count, u.image_size, u.pre_deduct_amount, u.refund_amount, u.supplement_amount,
 		u.billing_summary, u.billing_snapshot, u.inbound_endpoint, u.request_id, u.task_id, u.upstream_request_id,
-		u.tool_usage, u.tool_surcharge_cost`
+		u.tool_usage, u.tool_surcharge_cost, u.usage_detail`
 
 // GetAllUsageLogs 获取所有租户的用量日志（管理后台）
 func (s *sAdmin) GetAllUsageLogs(ctx context.Context, req *v1.AdminUsageLogListReq) (*v1.AdminUsageLogListRes, error) {

@@ -697,6 +697,10 @@ func settleSuccessfulRequest(
 		// 请求规格元数据
 		RequestMeta: v.requestMeta,
 	}
+
+	// 用量明细三明治文档（归一层 + 方言快照 + 原文），落 usage_detail JSONB
+	usageRecord.UsageDetail = common.BuildUsageDetailDoc(usage)
+
 	if v.requestMeta != nil {
 		if v.requestMeta.Count > 0 {
 			usageRecord.ImageCount = v.requestMeta.Count
@@ -1575,6 +1579,8 @@ func recordFailedUsageWithTokens(provider common.DataProvider, rc *RelayContext,
 		record.PromptTokens = usage.PromptTokens
 		record.CompletionTokens = usage.CompletionTokens
 		record.TotalTokens = usage.TotalTokens
+		// 流中断等场景已有部分 usage：快照是终帧原生数值（中断估算只改归一层）
+		record.UsageDetail = common.BuildUsageDetailDoc(usage)
 	}
 	// 流中断结算成功时补充费用字段：中断已按已传输部分实际扣费，用量记录须与账本一致，
 	// 否则后台看到的中断请求永远是 0 费用（结算与用量记录是两条独立写入链路）

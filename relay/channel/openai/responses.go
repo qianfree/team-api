@@ -251,7 +251,49 @@ func responsesUsageToCommon(u *dto.ResponsesUsage) *common.Usage {
 			RejectedPredictionTokens: d.RejectedPredictionTokens,
 		}
 	}
+	// 方言快照：Responses usage 字段对位到 UsageWithDetails（input/output_tokens 语义同构），
+	// Source 标 oai_responses 供对账区分路径；raw 留存原始 ResponsesUsage 报文
+	usage.Dialect = common.NewOpenAIDialectSnapshot(responsesUsageToSnapshot(u), common.DialectSourceOAIResponses)
+	if usage.Dialect != nil {
+		if rawUsage, merr := json.Marshal(u); merr == nil {
+			usage.Dialect.SetRaw(rawUsage)
+		}
+	}
 	return usage
+}
+
+// responsesUsageToSnapshot 将 ResponsesUsage 对位为 OpenAI 方言快照载体 UsageWithDetails。
+// 字段名不同（input_tokens vs prompt_tokens）但语义同构；details 的 TTL/模态细分一并转译
+func responsesUsageToSnapshot(u *dto.ResponsesUsage) *dto.UsageWithDetails {
+	if u == nil {
+		return nil
+	}
+	snapshot := &dto.UsageWithDetails{
+		PromptTokens:     u.InputTokens,
+		CompletionTokens: u.OutputTokens,
+		TotalTokens:      u.TotalTokens,
+	}
+	if d := u.InputTokensDetails; d != nil {
+		snapshot.PromptTokensDetails = &dto.TokenDetails{
+			CachedTokens:             d.CachedTokens,
+			CacheWriteTokens:         d.CacheWriteTokens,
+			CachedTokensDetails:      d.CachedTokensDetails,
+			CacheWriteTokensDetails:  d.CacheWriteTokensDetails,
+			TextTokens:               d.TextTokens,
+			AudioTokens:              d.AudioTokens,
+			ImageTokens:              d.ImageTokens,
+		}
+	}
+	if d := u.OutputTokenDetails; d != nil {
+		snapshot.CompletionTokenDetails = &dto.TokenDetails{
+			TextTokens:               d.TextTokens,
+			AudioTokens:              d.AudioTokens,
+			ReasoningTokens:          d.ReasoningTokens,
+			AcceptedPredictionTokens: d.AcceptedPredictionTokens,
+			RejectedPredictionTokens: d.RejectedPredictionTokens,
+		}
+	}
+	return snapshot
 }
 
 // applyResponsesToolCalls 从 Responses 响应 output 项统计服务端/云端工具调用计数

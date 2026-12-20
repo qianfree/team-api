@@ -272,8 +272,12 @@ type AdminUsageLogItem struct {
 	//（如 {"web_search": 3}，无工具调用为空）与附加费合计（已含在 total_cost 中）
 	ToolUsage         string                   `json:"tool_usage"`
 	ToolSurchargeCost float64                  `json:"tool_surcharge_cost"`
-	RequestMeta       *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
-	CreatedAt         *gtime.Time              `json:"created_at"`
+	// UsageDetail 用量明细三明治 JSONB 原样字符串（v/semantic/source/normalized/
+	// snapshot/raw）：normalized 为计费口径归一层，snapshot 为上游方言快照（对账
+	// 真相源），raw 为上游 usage 原文（截断）。仅管理端可见，租户端只透出 normalized
+	UsageDetail string                   `json:"usage_detail"`
+	RequestMeta *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
+	CreatedAt   *gtime.Time              `json:"created_at"`
 }
 
 // AdminUsageLogDetailReq 用量日志详情（列表只返回表格展示字段，

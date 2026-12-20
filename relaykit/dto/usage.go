@@ -16,6 +16,10 @@ type UsageWithDetails struct {
 	TotalTokens            int           `json:"total_tokens"`
 	PromptTokensDetails    *TokenDetails `json:"prompt_tokens_details,omitempty"`
 	CompletionTokenDetails *TokenDetails `json:"completion_tokens_details,omitempty"`
+	// PromptCacheHitTokens DeepSeek 特有缓存命中报数（usage 顶层，prompt_cache_hit_tokens，
+	// 旧版/部分部署不报 prompt_tokens_details.cached_tokens）。归一捕获时若 cached_tokens
+	// 缺失则以此回填（hit + miss = prompt_tokens，子集口径与 cached_tokens 同）
+	PromptCacheHitTokens int `json:"prompt_cache_hit_tokens,omitempty"`
 }
 
 // TokenDetails Token 类型细分

@@ -126,6 +126,14 @@ func handleClaudeInboundNonStream(ctx context.Context, resp *http.Response, info
 		usage.TotalTokens = openaiResp.Usage.TotalTokens
 		usage.PromptTokensDetails = common.DtoTokenDetailsToCommon(openaiResp.Usage.PromptTokensDetails)
 		usage.CompletionTokenDetails = common.DtoTokenDetailsToCommon(openaiResp.Usage.CompletionTokenDetails)
+		// 本路径持有上游原始 body：挂真 OpenAI 原生方言快照 + raw 原文
+		//（优于 bridge 合成快照——Claude 入站仅影响出站展示形态，计费真相保持上游方言）
+		usage.Dialect = common.NewOpenAIDialectSnapshot(&openaiResp.Usage, common.DialectSourceOAIChat)
+		if usage.Dialect != nil {
+			if rawUsage, merr := json.Marshal(openaiResp.Usage); merr == nil {
+				usage.Dialect.SetRaw(rawUsage)
+			}
+		}
 	}
 	usage.CacheIncludedInPrompt = true
 	return usage, nil

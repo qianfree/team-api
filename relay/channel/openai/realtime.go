@@ -230,7 +230,38 @@ func (p *RealtimeProxy) Proxy(ctx context.Context) (*common.Usage, error) {
 			TextTokens:   sumUsage.InputTokenDetails.TextTokens,
 		}
 	}
+	// 方言快照：Realtime 为多次 response.done 的会话累计值（非单报文原生），标 Estimated
+	usage.Dialect = common.NewOpenAIDialectSnapshot(realtimeSumToSnapshot(&sumUsage), common.DialectSourceRealtime)
+	if usage.Dialect != nil {
+		usage.Dialect.Estimated = true
+	}
 	return usage, nil
+}
+
+// realtimeSumToSnapshot 将累计后的 RealtimeUsage 对位为 OpenAI 方言快照载体
+func realtimeSumToSnapshot(u *dto.RealtimeUsage) *dto.UsageWithDetails {
+	if u == nil {
+		return nil
+	}
+	snapshot := &dto.UsageWithDetails{
+		PromptTokens:     u.InputTokens,
+		CompletionTokens: u.OutputTokens,
+		TotalTokens:      u.TotalTokens,
+	}
+	if d := u.InputTokenDetails; d != nil {
+		snapshot.PromptTokensDetails = &dto.TokenDetails{
+			CachedTokens: d.CachedTokens,
+			AudioTokens:  d.AudioTokens,
+			TextTokens:   d.TextTokens,
+		}
+	}
+	if d := u.OutputTokenDetails; d != nil {
+		snapshot.CompletionTokenDetails = &dto.TokenDetails{
+			AudioTokens: d.AudioTokens,
+			TextTokens:  d.TextTokens,
+		}
+	}
+	return snapshot
 }
 
 // accumulateUsage 累加 Realtime 使用量

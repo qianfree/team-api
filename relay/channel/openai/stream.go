@@ -37,6 +37,10 @@ func StreamHandler(ctx context.Context, resp *http.Response, info *common.RelayI
 				if streamResp.Usage.CompletionTokenDetails != nil {
 					totalUsage.CompletionTokenDetails = streamResp.Usage.CompletionTokenDetails
 				}
+				// DeepSeek 兼容：流式终帧 usage 顶层报 prompt_cache_hit_tokens 时记录
+				if streamResp.Usage.PromptCacheHitTokens > 0 {
+					totalUsage.PromptCacheHitTokens = streamResp.Usage.PromptCacheHitTokens
+				}
 			}
 			for _, choice := range streamResp.Choices {
 				if choice.Delta.Content != nil {
@@ -65,7 +69,10 @@ func StreamHandler(ctx context.Context, resp *http.Response, info *common.RelayI
 		PromptTokensDetails:    common.DtoTokenDetailsToCommon(totalUsage.PromptTokensDetails),
 		CompletionTokenDetails: common.DtoTokenDetailsToCommon(totalUsage.CompletionTokenDetails),
 		CacheIncludedInPrompt:  true,
+		Dialect:                common.NewOpenAIDialectSnapshot(&totalUsage, common.DialectSourceOAIChat),
 	}
+	// DeepSeek 兼容：未报 cached_tokens 但报顶层 prompt_cache_hit_tokens 时回填缓存读桶
+	common.ApplyPromptCacheHitFallback(usage, totalUsage.PromptCacheHitTokens)
 
 	// 如果上游未返回 usage，用累积的响应文本分词估算（流中断时上浮 25%）
 	if usage.TotalTokens == 0 && responseTextBuf.Len() > 0 {
@@ -113,6 +120,10 @@ func StreamHandlerForCompletions(ctx context.Context, resp *http.Response, info 
 				if streamResp.Usage.CompletionTokenDetails != nil {
 					totalUsage.CompletionTokenDetails = streamResp.Usage.CompletionTokenDetails
 				}
+				// DeepSeek 兼容：流式终帧 usage 顶层报 prompt_cache_hit_tokens 时记录
+				if streamResp.Usage.PromptCacheHitTokens > 0 {
+					totalUsage.PromptCacheHitTokens = streamResp.Usage.PromptCacheHitTokens
+				}
 			}
 			for _, choice := range streamResp.Choices {
 				responseTextBuf.WriteString(choice.Text)
@@ -132,7 +143,10 @@ func StreamHandlerForCompletions(ctx context.Context, resp *http.Response, info 
 		PromptTokensDetails:    common.DtoTokenDetailsToCommon(totalUsage.PromptTokensDetails),
 		CompletionTokenDetails: common.DtoTokenDetailsToCommon(totalUsage.CompletionTokenDetails),
 		CacheIncludedInPrompt:  true,
+		Dialect:                common.NewOpenAIDialectSnapshot(&totalUsage, common.DialectSourceOAIChat),
 	}
+	// DeepSeek 兼容：未报 cached_tokens 但报顶层 prompt_cache_hit_tokens 时回填缓存读桶
+	common.ApplyPromptCacheHitFallback(usage, totalUsage.PromptCacheHitTokens)
 
 	if usage.TotalTokens == 0 && responseTextBuf.Len() > 0 {
 		estimated := helper.EstimateStreamOutputTokens(info, responseTextBuf.String())

@@ -43,7 +43,7 @@ func TestUsageFromConvertedChatResponse(t *testing.T) {
 			CompletionTokenDetails: &dto.TokenDetails{ReasoningTokens: 4},
 		},
 	})
-	usage, ok := UsageFromConvertedChatResponse(body)
+	usage, ok := UsageFromConvertedChatResponse(body, "ollama")
 	if !ok {
 		t.Fatal("expected ok=true")
 	}
@@ -64,7 +64,7 @@ func TestUsageFromConvertedChatResponse(t *testing.T) {
 	}
 
 	// 畸形 JSON
-	if usage, ok := UsageFromConvertedChatResponse([]byte("not-json")); ok || usage != nil {
+	if usage, ok := UsageFromConvertedChatResponse([]byte("not-json"), "ollama"); ok || usage != nil {
 		t.Errorf("expected (nil,false) for malformed body, got (%+v,%v)", usage, ok)
 	}
 }

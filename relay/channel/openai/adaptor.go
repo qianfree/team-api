@@ -376,14 +376,24 @@ func (a *Adaptor) handleChatNonStreamResponse(ctx context.Context, resp *http.Re
 
 	var chatResp dto.ChatCompletionResponse
 	if err := json.Unmarshal(body, &chatResp); err == nil {
-		return &common.Usage{
+		usage := &common.Usage{
 			PromptTokens:           chatResp.Usage.PromptTokens,
 			CompletionTokens:       chatResp.Usage.CompletionTokens,
 			TotalTokens:            chatResp.Usage.TotalTokens,
 			PromptTokensDetails:    common.DtoTokenDetailsToCommon(chatResp.Usage.PromptTokensDetails),
 			CompletionTokenDetails: common.DtoTokenDetailsToCommon(chatResp.Usage.CompletionTokenDetails),
 			CacheIncludedInPrompt:  true,
-		}, nil
+			Dialect:                common.NewOpenAIDialectSnapshot(&chatResp.Usage, common.DialectSourceOAIChat),
+		}
+		// DeepSeek 兼容：未报 cached_tokens 但报顶层 prompt_cache_hit_tokens 时回填缓存读桶
+		common.ApplyPromptCacheHitFallback(usage, chatResp.Usage.PromptCacheHitTokens)
+		// raw 层留痕：usage 子对象原样（非整包响应体）
+		if usage.Dialect != nil {
+			if rawUsage, merr := json.Marshal(chatResp.Usage); merr == nil {
+				usage.Dialect.SetRaw(rawUsage)
+			}
+		}
+		return usage, nil
 	}
 
 	return &common.Usage{}, nil

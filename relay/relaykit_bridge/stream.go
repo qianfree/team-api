@@ -82,6 +82,10 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 	//（Gemini 的 cached ⊆ promptTokenCount；Claude 转换时已做 input+cache_read+cache_creation 加法）。
 	// 置 CacheIncludedInPrompt 让计费按明细扣减缓存部分，避免「input 全价 + cache 价」双重计费
 	capturedUsage := &common.Usage{CacheIncludedInPrompt: true}
+	// lastDtoUsage 留存终帧的转换产物 usage（OpenAI 口径），转换结束后装方言快照：
+	// bridge 路径拿不到上游原生报文（已在转换器内部消费），快照为转换产物形态，
+	// Source 标注上游格式供对账区分（原生直通路径的快照才是真方言）
+	var lastDtoUsage *dto.UsageWithDetails
 	var (
 		gotFinish           bool // 转换器是否已产出带 finish_reason 的结束 chunk
 		gotResponseTerminal bool // Responses 客户端方向：转换器是否已产出终止态事件（completed/incomplete/failed）
@@ -107,6 +111,7 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 			capturedUsage.TotalTokens = streamChunk.Usage.TotalTokens
 			capturedUsage.PromptTokensDetails = common.DtoTokenDetailsToCommon(streamChunk.Usage.PromptTokensDetails)
 			capturedUsage.CompletionTokenDetails = common.DtoTokenDetailsToCommon(streamChunk.Usage.CompletionTokenDetails)
+			lastDtoUsage = streamChunk.Usage // 终帧胜出留存（快照原料）
 		}
 		if len(streamChunk.Choices) > 0 && streamChunk.Choices[0].FinishReason != nil {
 			gotFinish = true
@@ -149,6 +154,7 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 			captureToolCalls(capturedUsage, c.ToolCalls)
 			if c.Usage != nil {
 				captureDtoUsage(capturedUsage, c.Usage)
+				lastDtoUsage = c.Usage // 终帧胜出留存（快照原料）
 			}
 			if c.Data == nil {
 				return nil
@@ -215,6 +221,13 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 	err := fn(ctx, info, upstreamBody, chunkWriter)
 	duration := time.Since(start)
 	monitor.TrackConverterCall(converterID, string(upstream), string(clientFormat), duration, err)
+
+	// 方言快照：bridge 路径的快照为转换产物形态（OpenAI 口径，子集法），Source 标注
+	// 上游格式。中断估算只改归一层 capturedUsage，快照保持终帧原生数值（流在 usage
+	// 帧之前中断时 lastDtoUsage 为 nil，不挂快照）
+	if lastDtoUsage != nil {
+		capturedUsage.Dialect = common.NewOpenAIDialectSnapshot(lastDtoUsage, string(upstream))
+	}
 
 	if err != nil {
 		// 客户端断开判定：ctx 已取消，或已出现过写客户端失败。后者兜住「写失败先于

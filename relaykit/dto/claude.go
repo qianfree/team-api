@@ -206,4 +206,16 @@ type ClaudeUsage struct {
 	CacheCreation            *ClaudeCacheUsage      `json:"cache_creation,omitempty"`
 	ServerToolUse            *ClaudeServerToolUsage `json:"server_tool_use,omitempty"`
 	ServiceTier              string                 `json:"service_tier,omitempty"`
+	// OutputTokensDetails 输出 token 分类细分（官方较新字段）：thinking_tokens 为
+	// 只读拆分（⊆ output_tokens，计费仍按 output_tokens 全额），归一层不消费、快照层保留
+	OutputTokensDetails *ClaudeOutputTokenDetails `json:"output_tokens_details,omitempty"`
+	// InferenceGeo 本请求推理所在地理区域（官方较新字段，观测用）
+	InferenceGeo string `json:"inference_geo,omitempty"`
+	// Speed 推理速度模式：standard / fast（官方较新字段，观测用）
+	Speed string `json:"speed,omitempty"`
+}
+
+// ClaudeOutputTokenDetails Claude 输出 token 细分
+type ClaudeOutputTokenDetails struct {
+	ThinkingTokens int `json:"thinking_tokens"`
 }

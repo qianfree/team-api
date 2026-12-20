@@ -178,7 +178,7 @@ func (a *Adaptor) handleChatNonStreamResponse(ctx context.Context, resp *http.Re
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(convertedBody)
-	if usage, ok := relaykit_bridge.UsageFromConvertedChatResponse(convertedBody); ok {
+	if usage, ok := relaykit_bridge.UsageFromConvertedChatResponse(convertedBody, "ollama"); ok {
 		return usage, nil
 	}
 	return &common.Usage{}, nil

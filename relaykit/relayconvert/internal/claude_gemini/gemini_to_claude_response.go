@@ -171,6 +171,7 @@ func geminiToClaudeResponse(geminiResp *dto.GeminiChatResponse, info convmeta.Me
 
 // claudeUsageFromGemini 按 Claude 协议口径换算用量（客户端可见值，非计费值）。
 //   - Claude 的 input_tokens 不含缓存命中，Gemini 的 promptTokenCount 已含 cachedContentTokenCount，需扣减
+//   - toolUsePromptTokenCount（工具轮回灌输入）并入 input_tokens，与计费口径 geminiBillingUsage 对齐
 //   - Claude 的 output_tokens 含思考，Gemini 的 candidatesTokenCount 不含 thoughtsTokenCount，需合计
 func claudeUsageFromGemini(um *dto.GeminiUsageMetadata) *dto.ClaudeUsage {
 	if um == nil {
@@ -183,12 +184,12 @@ func claudeUsageFromGemini(um *dto.GeminiUsageMetadata) *dto.ClaudeUsage {
 	}
 }
 
-// claudeInputTokens 计算 Claude 口径的 input_tokens（扣除缓存命中部分）
+// claudeInputTokens 计算 Claude 口径的 input_tokens（prompt + toolUse 后扣除缓存命中部分）
 func claudeInputTokens(um *dto.GeminiUsageMetadata) int {
 	if um == nil {
 		return 0
 	}
-	input := um.PromptTokenCount - um.CachedContentTokenCount
+	input := um.PromptTokenCount + um.ToolUsePromptTokenCount - um.CachedContentTokenCount
 	if input < 0 {
 		return 0
 	}

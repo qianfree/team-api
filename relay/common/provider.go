@@ -223,6 +223,11 @@ type UsageRecord struct {
 	BillingSnapshot string // JSON 字符串
 	BillingSummary  string // 人类可读中文文本
 
+	// 用量明细三明治文档（normalized + snapshot + raw），由 BuildUsageDetailDoc
+	// 从归一 Usage 与方言侧车组装；落库 bil_usage_logs.usage_detail JSONB。
+	// nil = 无可用用量明细（全零且无快照），落库写 NULL
+	UsageDetail *UsageDetailDoc
+
 	// 工具调用计费（联网搜索/云端工具按次附加费）：计数来自渠道采集（usage.ToolCalls），
 	// 费用来自结算结果；明细（单价/倍率/分项费用）在 BillingSnapshot.tool_surcharges
 	ToolUsage         map[string]int
