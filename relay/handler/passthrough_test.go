@@ -309,6 +309,44 @@ func TestCanPassThrough_XAIImagesEditsBlocked(t *testing.T) {
 	}
 }
 
+// TestCanPassThrough_GeminiImagesBlocked Gemini 渠道的图片生成/编辑：入站 OpenAI Images
+// 格式（JSON/multipart）与上游 generateContent/predict 结构不一致，参考图/蒙版必须经
+// adaptor.ConvertRequest 组装为 contents.parts，即使显式开启直连也不得透传；
+// 同渠道 Gemini 原生 chat 入站不受影响。
+func TestCanPassThrough_GeminiImagesBlocked(t *testing.T) {
+	for _, mode := range []constant.RelayMode{
+		constant.RelayModeImagesGenerations,
+		constant.RelayModeImagesEdits,
+	} {
+		blocked := &common.RelayInfo{
+			InboundFormat: constant.RelayFormatOpenAI,
+			RelayMode:     int(mode),
+			ChannelMeta: &common.ChannelMeta{
+				ChannelType: int(constant.ProviderGemini),
+				Settings: common.ChannelSettings{
+					PassThroughBodyEnabled: true,
+				},
+			},
+		}
+		if canPassThrough(blocked) {
+			t.Errorf("Gemini channel mode %d must NOT pass through, even with explicit passthrough", mode)
+		}
+	}
+
+	// 同渠道的 Gemini 原生 chat 入站仍可直连（体与端点天然匹配）
+	nativeChat := &common.RelayInfo{
+		InboundFormat: constant.RelayFormatGemini,
+		RelayMode:     int(constant.RelayModeGeminiChat),
+		ChannelMeta: &common.ChannelMeta{
+			ChannelType: int(constant.ProviderGemini),
+			Settings:    common.ChannelSettings{},
+		},
+	}
+	if !canPassThrough(nativeChat) {
+		t.Error("Gemini channel native chat inbound should pass through")
+	}
+}
+
 // TestRequestConverterIDForRoute 验证请求侧 converter ID 解析（矩阵已统一收敛到
 // relaykit_bridge.RequestConverterIDForRoute），含反向、跨原生方向与 Ollama 的 RelayMode 守卫。
 func TestRequestConverterIDForRoute(t *testing.T) {
@@ -417,6 +455,55 @@ func TestCanPassThrough_NativeClaudeEndpoint_ClaudeInbound(t *testing.T) {
 	}
 	if got := relaykit_bridge.EffectiveUpstreamFormat(info); got != constant.RelayFormatClaude {
 		t.Errorf("EffectiveUpstreamFormat = %q, want %q", got, constant.RelayFormatClaude)
+	}
+}
+
+// nativeResponsesInfo 构造 Responses 入站 + 指定供应商的 RelayInfo。
+// SupportsResponses 置位模拟目录派生（HasNativeResponsesEndpoint 登记的供应商，
+// dispatchadapter.protocolFlagsOf 据登记叠加置位）。
+func nativeResponsesInfo(provider constant.ProviderType) *common.RelayInfo {
+	return &common.RelayInfo{
+		InboundFormat: constant.RelayFormatResponses,
+		RelayMode:     int(constant.RelayModeResponses),
+		ChannelMeta: &common.ChannelMeta{
+			ChannelType:       int(provider),
+			SupportsResponses: true,
+			Settings:          common.ChannelSettings{},
+		},
+	}
+}
+
+// TestCanPassThrough_NativeResponsesEndpoint 类型自带原生 Responses 端点的供应商
+// （HasNativeResponsesEndpoint 登记：智谱/阿里/Kimi/火山/MiniMax），Responses 入站在
+// 无映射/改写时应可原样直连；有模型映射时走转换路径但方向是 Responses→Responses
+// （同格式最小改写），不会被矩阵转成 chat 发到 chat 端点。
+func TestCanPassThrough_NativeResponsesEndpoint(t *testing.T) {
+	nativeResponses := []constant.ProviderType{
+		constant.ProviderZhipu, constant.ProviderAli, constant.ProviderMoonshot,
+		constant.ProviderVolcengine, constant.ProviderMiniMax,
+	}
+	for _, p := range nativeResponses {
+		info := nativeResponsesInfo(p)
+		if !canPassThrough(info) {
+			t.Errorf("provider %d：原生 Responses 端点渠道的 Responses 入站应可直连", p)
+		}
+
+		info.ChannelMeta.IsModelMapped = true
+		if canPassThrough(info) {
+			t.Errorf("provider %d：有模型映射时不应直连", p)
+		}
+		if got := relaykit_bridge.EffectiveUpstreamFormat(info); got != constant.RelayFormatResponses {
+			t.Errorf("provider %d：EffectiveUpstreamFormat = %q, want %q（有映射也应保持 Responses 方向，不得转 chat）",
+				p, got, constant.RelayFormatResponses)
+		}
+	}
+
+	// 覆盖只对 Responses 入站生效：同一渠道的 chat 入站仍是 OpenAI 主协议（不桥接）
+	chatInfo := nativeResponsesInfo(constant.ProviderZhipu)
+	chatInfo.InboundFormat = constant.RelayFormatOpenAI
+	chatInfo.RelayMode = int(constant.RelayModeChatCompletions)
+	if got := relaykit_bridge.EffectiveUpstreamFormat(chatInfo); got != constant.RelayFormatOpenAI {
+		t.Errorf("chat 入站不应被覆盖: got %q, want %q", got, constant.RelayFormatOpenAI)
 	}
 }
 

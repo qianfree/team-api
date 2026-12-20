@@ -1,6 +1,10 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+
+	relaycommon "github.com/qianfree/team-api/relay/common"
+)
 
 // === 租户端异步任务查询 ===
 
@@ -31,8 +35,9 @@ type TenantTaskItem struct {
 	ResultThumbURL  string  `json:"result_thumb_url,omitempty"` // 结果图预览缩略图 URL（仅任务详情、re-host 图片任务返回）
 	Username        string  `json:"username,omitempty"`
 	SubmitTime      string  `json:"submit_time,omitempty"`
-	FinishTime      string  `json:"finish_time,omitempty"`
-	CreatedAt       string  `json:"created_at"`
+	FinishTime  string                   `json:"finish_time,omitempty"`
+	CreatedAt   string                   `json:"created_at"`
+	RequestMeta *relaycommon.RequestMeta `json:"request_meta,omitempty"`
 }
 
 type TenantTaskListRes struct {

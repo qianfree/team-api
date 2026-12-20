@@ -121,6 +121,7 @@ type SyncImageJob struct {
 	RequestBody     []byte
 	PreDeductAmount decimal.Decimal
 	Ratios          map[string]any
+	RequestMeta     *common.RequestMeta
 	SubmitTime      time.Time
 }
 
@@ -932,6 +933,7 @@ func buildUsageTask(job *SyncImageJob, sel *common.ChannelSelection, status stri
 		ModelName:       job.Model,
 		PreDeductAmount: job.PreDeductAmount,
 		ActualCost:      actualCost,
+		RequestMeta:     job.RequestMeta,
 		SubmitTime:      &submit,
 		FinishTime:      &finish,
 	}

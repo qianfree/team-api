@@ -38,6 +38,7 @@ import (
 	"github.com/qianfree/team-api/internal/response"
 	"github.com/qianfree/team-api/internal/utility/crypto"
 	relaycommon "github.com/qianfree/team-api/relay/common"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 
 	adminHandler "github.com/qianfree/team-api/internal/handler/admin"
 	"github.com/qianfree/team-api/internal/handler/landing"
@@ -58,6 +59,10 @@ var (
 			s := g.Server()
 
 			printBanner()
+
+			// 后台预热 token 估算分词器（预扣/流中断兜底/count_tokens 依赖，
+			// 词表解析约数百毫秒，避免首个请求承担冷启动）
+			tokenestimate.Warmup()
 
 			// Auto-migrate database schema
 			if err := runAutoMigrate(ctx); err != nil {

@@ -39,6 +39,16 @@ func Success(r *ghttp.Request, data interface{}) {
 // internal) are replaced with "服务器内部错误" to prevent information leakage.
 // The original error is logged with request_id for debugging.
 func Error(r *ghttp.Request, err error) {
+	// 客户端主动断开/取消（切页、刷新、前端超时 abort）：无人接收响应、
+	// 无数据损害，不作为系统错误记 WARN 或落 sys_error_logs，按 nginx 惯例
+	// 回 499；连接已断时响应写不出去，写状态仅对连接仍存活的场景有意义
+	// （如上游主动取消而非客户端断连）。
+	if IsClientCanceledError(err) {
+		r.Response.WriteHeader(499) // nginx 惯例：client closed request
+		r.SetError(nil)
+		return
+	}
+
 	code := 500
 	msg := "服务器内部错误"
 

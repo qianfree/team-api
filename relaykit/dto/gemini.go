@@ -38,6 +38,7 @@ type GeminiPart struct {
 	ExecutableCode      *GeminiExecutableCode      `json:"executableCode,omitempty"`
 	CodeExecutionResult *GeminiCodeExecutionResult `json:"codeExecutionResult,omitempty"`
 	VideoMetadata       *GeminiVideoMetadata       `json:"videoMetadata,omitempty"`
+	ImageMetadata       *GeminiImageMetadata       `json:"imageMetadata,omitempty"`
 }
 
 // GeminiInlineData Gemini 内联数据（图片、音频等）
@@ -86,6 +87,11 @@ type GeminiVideoMetadata struct {
 	EndOffset   string `json:"endOffset,omitempty"`
 }
 
+// GeminiImageMetadata Gemini 图片元数据（Nano Banana 3 蒙版编辑：输入 part 的角色标记）
+type GeminiImageMetadata struct {
+	ReferenceType string `json:"referenceType,omitempty"` // BASE_IMAGE / MASK
+}
+
 // GeminiGenerationConfig Gemini 生成配置
 type GeminiGenerationConfig struct {
 	Temperature        *float64              `json:"temperature,omitempty"`
@@ -113,6 +119,8 @@ type GeminiGenerationConfig struct {
 type GeminiImageConfig struct {
 	AspectRatio string `json:"aspectRatio,omitempty"`
 	ImageSize   string `json:"imageSize,omitempty"`
+	Task        string `json:"task,omitempty"`       // UPSCALE / SVG_LAYERING（Nano Banana 3）
+	Background  string `json:"background,omitempty"` // TRANSPARENT / OPAQUE / AUTO（Nano Banana 3）
 }
 
 // GeminiThinkingConfig Gemini 思考配置

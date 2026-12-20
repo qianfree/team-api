@@ -15,6 +15,7 @@ import (
 	"github.com/qianfree/team-api/internal/middleware"
 
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // getTenantSettings 读取租户的 settings JSONB 为 map。
@@ -247,7 +248,7 @@ func (s *sTenant) TenantRequestAuditLogs(ctx context.Context, req *v1.TenantRequ
 	// user_agent 供「客户端」列解析展示。request_id / query_params / task_completed_at
 	// 等列表不展示的字段经详情接口获取。
 	dataM := auditDB.Ctx(ctx).Model("aud_request_logs").Safe().
-		Fields("id, tenant_id, user_id, project_id, api_key_id, method, path, model_name, status_code, client_ip, user_agent, latency_ms, first_token_ms, tenant_audit_level as audit_level, task_id, task_status, created_at").
+		Fields("id, tenant_id, user_id, project_id, api_key_id, method, path, model_name, status_code, client_ip, user_agent, latency_ms, first_token_ms, tenant_audit_level as audit_level, task_id, task_status, request_meta, created_at").
 		OrderDesc("created_at").
 		Page(page, pageSize)
 	if where != "" {
@@ -262,6 +263,12 @@ func (s *sTenant) TenantRequestAuditLogs(ctx context.Context, req *v1.TenantRequ
 	for _, row := range result {
 		m := make(map[string]any, len(row))
 		for k, v := range row {
+			if k == "request_meta" {
+				if rm := relaycommon.ParseRequestMeta(v.Val()); rm != nil {
+					m[k] = rm
+				}
+				continue
+			}
 			m[k] = v.Val()
 		}
 		items = append(items, m)
@@ -300,6 +307,11 @@ func (s *sTenant) TenantRequestAuditLogDetail(ctx context.Context, req *v1.Tenan
 	b, _ := json.Marshal(record)
 	var detail map[string]any
 	_ = json.Unmarshal(b, &detail)
+	if rm := relaycommon.ParseRequestMeta(record.RequestMeta); rm != nil {
+		detail["request_meta"] = rm
+	} else {
+		delete(detail, "request_meta")
+	}
 	detail["request_body"] = record.TenantRequestBody
 	detail["response_body"] = record.TenantResponseBody
 	detail["audit_level"] = record.TenantAuditLevel

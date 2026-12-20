@@ -31,6 +31,10 @@ func KitFormat(f constant.RelayFormat) types.RelayFormat {
 //   - Claude 入站 + 供应商另挂 Anthropic 兼容端点：上游实际说 Claude（同格式 → 无转换）；
 //   - UseResponsesAPI：chat 入站经 /v1/responses 桥接（渠道 ChatViaResponses 配置）；
 //   - Responses 入站 + 上游原生支持 Responses：保持 Responses 直连（同格式 → 无转换）。
+//
+// ⚠️ common.DebugAttempt.CaptureProtocol 为渠道调试日志按同序复刻了本函数的判定
+// （common 反向 import 本包会循环依赖），两处同步由 route_parity_test 的矩阵守卫——
+// 调整本函数的分支顺序或语义时必须跑该测试。
 func EffectiveUpstreamFormat(info *common.RelayInfo) constant.RelayFormat {
 	// 取模型维度的原生格式：Vertex 是模型名驱动的双协议上游（Gemini / Claude），
 	// 按渠道类型判会落到 openai 并让矩阵把体转成 chat 发到原生端点

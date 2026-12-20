@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h, computed, watch } from 'vue'
+import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Button, Space, Switch, Dropdown, Doption, Modal, Message, Radio, InputNumber, Select, Tooltip } from '@arco-design/web-vue'
-import { IconInfoCircle, IconRefresh, IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
+import { IconInfoCircle, IconRefresh, IconDelete, IconSearch, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
-import type { FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
+import ChannelCreateModal from '@/components/ChannelCreateModal.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
+import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
+import { FilterItem } from '@/components/filter-grid'
+import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
-import { usePluginOptions } from '@/composables/usePluginOptions'
 import { hasPermission } from '@/utils/permission'
-import { providerTypeOptions, providerTypeName, filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerTypeName, filterProviderOption } from '@/constants/channel'
 
 const router = useRouter()
 const message = Message
@@ -26,17 +29,27 @@ const providerTagColor: Record<number, string> = {
 const loading = ref(false)
 const data = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: true, pageSizeOptions: [10, 20, 50] })
-const filterType = ref<number | undefined>(undefined)
-const filterStatus = ref<string | undefined>(undefined)
+const filterType = ref<number | string | null>(null)
+const filterStatus = ref<string | null>(null)
 const filterSearch = ref('')
-const filterID = ref<number | undefined>(undefined)
+const filterID = ref<number | null>(null)
 const filterModel = ref('')
 const filterBaseURL = ref('')
+const filterDebug = ref<string | null>(null)
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
+  { label: '全部', value: '' },
   { label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' },
 ]
+
+// 调试日志开关筛选：后端按 settings JSONB 的 debug_log_enabled 过滤，与统计口径一致
+const debugOptions = [
+  { label: '全部', value: '' },
+  { label: '已开启', value: 'true' }, { label: '未开启', value: 'false' },
+]
+
+// 筛选下拉带「全部」项（值为空串， fetchData 空值跳过），与模型列表筛选约定一致
+const typeFilterOptions = [{ label: '全部', value: '' }, ...providerTypeOptions]
 const breakerTagColor: Record<number, string> = { 0: 'green', 1: 'red', 2: 'orange' }
 const breakerLabel: Record<number, string> = { 0: '正常', 1: '熔断', 2: '半开' }
 
@@ -50,11 +63,6 @@ function breakerTooltip(state: number, models: number): string {
 
 const tierLabel: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
 const tierTagColor: Record<string, string> = { primary: 'arcoblue', secondary: 'orange', reserve: 'gray' }
-const tierOptions = [
-  { label: '首选（承接主要流量）', value: 'primary' },
-  { label: '备用（零星保温流量，主力饱和时溢出承接）', value: 'secondary' },
-  { label: '保底（仅前两层不可用时使用）', value: 'reserve' },
-]
 
 function healthColor(score: number | null | undefined) {
   if (score === null || score === undefined) return '#94a3b8'
@@ -76,7 +84,7 @@ function openChannelTest(row: any) {
   showChannelTest.value = true
 }
 
-const columns: TableColumnData[] = [
+const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '名称', dataIndex: 'name', width: 140 },
   {
@@ -246,6 +254,38 @@ const columns: TableColumnData[] = [
   },
 ]
 
+// === 表格设置（列显隐/顺序/宽度/密度，localStorage 持久化） ===
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_channels', baseColumns, {
+  lockedKeys: ['actions'],
+})
+
+// === 渠道统计（表格工具栏展示：总数 / 启用数 / 调试日志开启数） ===
+const channelStats = ref<{ total: number; active: number; debug_enabled: number } | null>(null)
+
+async function fetchChannelStats() {
+  try {
+    const res: any = await request.get('/admin/channels/stats')
+    channelStats.value = res.data?.data || null
+  } catch {
+    channelStats.value = null // 拉取失败回退占位文案，不打断列表
+  }
+}
+
 async function fetchData() {
   loading.value = true
   try {
@@ -256,6 +296,7 @@ async function fetchData() {
     if (filterID.value) params.id = filterID.value
     if (filterModel.value) params.model = filterModel.value
     if (filterBaseURL.value) params.base_url = filterBaseURL.value
+    if (filterDebug.value) params.debug_log_enabled = filterDebug.value
     const res: any = await request.get('/admin/channels', { params })
     data.value = res.data?.data?.list || res.data?.list || []
     // 记录本次加载时已持久化的权重/层级，供行内编辑失败回滚
@@ -268,89 +309,113 @@ async function fetchData() {
 
 function handleFilter() { pagination.current = 1; fetchData() }
 
-// === Create/Edit Modal ===
-const showModal = ref(false)
-const formLoading = ref(false)
-const formRef = ref<FormInstance>()
-
-const formRules = computed(() => ({
-  name: [{ required: true, message: '请输入渠道名称' }],
-  type: [{ required: true, message: '请选择供应商类型' }],
-  api_key: [{ required: true, message: '请输入 API Key' }],
-  // JS 任务插件渠道必须绑定具体插件（type=43），其余类型无此项
-  ...(form.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
-}))
-
-const providerDefaultURLs: Record<number, string> = {
-  1: 'https://api.openai.com',
-  2: 'https://api.anthropic.com',
-  3: 'https://generativelanguage.googleapis.com',
-  4: 'https://dashscope.aliyuncs.com',
-  6: 'https://hunyuan.tencentcloudapi.com',
-  7: 'https://open.bigmodel.cn',
-  8: 'https://api.deepseek.com',
-  9: 'https://api.moonshot.cn',
-  10: 'https://ark.cn-beijing.volces.com/api',
-  11: 'https://bedrock-runtime.us-east-1.amazonaws.com',
-  12: 'https://{resource}.openai.azure.com',
-  13: 'https://us-central1-aiplatform.googleapis.com',
-  15: 'https://api.mistral.ai',
-  16: 'https://api.x.ai',
-  18: 'https://api.lingyiwanwu.com',
-  19: 'https://qianfan.baidubce.com',
-  20: 'https://api.cloudflare.com',
-  22: 'http://localhost:11434',
-  25: 'https://api.siliconflow.cn',
-  26: 'https://spark-api-open.xf-yun.com',
-  27: 'https://openrouter.ai/api',
-  28: 'http://localhost:9997',
-  29: 'https://api.minimax.chat',
-  30: '',
-  34: '',
-  35: 'https://chatgpt.com',
+function resetFilters() {
+  filterID.value = null
+  filterType.value = null
+  filterStatus.value = null
+  filterModel.value = ''
+  filterBaseURL.value = ''
+  filterSearch.value = ''
+  filterDebug.value = null
+  handleFilter()
 }
 
-const form = reactive({ name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
+// 已生效的筛选条件胶囊（grid 模式按 FilterItem name 关联：收起态可见的条件不出胶囊，移动端显示全部）
+const filterChips = computed<FilterChip[]>(() => {
+  const chips: FilterChip[] = []
+  if (filterID.value) {
+    chips.push({
+      key: 'id',
+      label: '渠道ID',
+      value: String(filterID.value),
+      onRemove: () => { filterID.value = null; handleFilter() },
+    })
+  }
+  if (filterType.value) {
+    const opt = typeFilterOptions.find(o => o.value === filterType.value)
+    chips.push({
+      key: 'type',
+      label: '类型',
+      value: opt?.label || String(filterType.value),
+      onRemove: () => { filterType.value = null; handleFilter() },
+    })
+  }
+  if (filterStatus.value) {
+    const opt = statusOptions.find(o => o.value === filterStatus.value)
+    chips.push({
+      key: 'status',
+      label: '状态',
+      value: opt?.label || filterStatus.value,
+      onRemove: () => { filterStatus.value = null; handleFilter() },
+    })
+  }
+  if (filterModel.value) {
+    chips.push({
+      key: 'model',
+      label: '模型',
+      value: filterModel.value,
+      onRemove: () => { filterModel.value = ''; handleFilter() },
+    })
+  }
+  if (filterBaseURL.value) {
+    chips.push({
+      key: 'base_url',
+      label: '地址',
+      value: filterBaseURL.value,
+      onRemove: () => { filterBaseURL.value = ''; handleFilter() },
+    })
+  }
+  if (filterDebug.value) {
+    chips.push({
+      key: 'debug_log_enabled',
+      label: '调试',
+      value: filterDebug.value === 'true' ? '已开启' : '未开启',
+      onRemove: () => { filterDebug.value = null; handleFilter() },
+    })
+  }
+  return chips
+})
+
+// 浮层/移动端抽屉草稿：打开时快照，取消或点击外部时回滚（渠道名搜索常驻主行不进草稿）
+function snapshotFilters() {
+  return {
+    id: filterID.value,
+    type: filterType.value,
+    status: filterStatus.value,
+    model: filterModel.value,
+    baseURL: filterBaseURL.value,
+    debug: filterDebug.value,
+  }
+}
+function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
+  filterID.value = s.id
+  filterType.value = s.type
+  filterStatus.value = s.status
+  filterModel.value = s.model
+  filterBaseURL.value = s.baseURL
+  filterDebug.value = s.debug
+}
+
+// === Create Channel Modal（两步向导组件 ChannelCreateModal 承载） ===
+const showModal = ref(false)
 
 function openCreate() {
-  Object.assign(form, { name: '', type: 1, base_url: '', base_url_type: '', api_key: '', priority: 0, weight: 100, max_concurrency: 100, tier: 'primary', strict_capacity: false, test_model: '', remark: '', status: 'active', use_proxy: false, plugin_key: '' })
-  providerCategory.value = 'basic'
   showModal.value = true
 }
 
-// === 供应商分类胶囊（分类过滤 + 联动类型下拉） ===
-const providerCategory = ref('basic')
-const typeOptions = computed(() => filterTypeOptionsByCategory(providerCategory.value))
-// 切换分类：当前类型不在分类内时回落到首个选项（单选项分类即自动选中）；
-// form.type 变化会触发上面的 watch，插件加载/清理由它接管
-watch(providerCategory, () => {
-  if (!typeOptions.value.some(o => o.value === form.type)) {
-    form.type = typeOptions.value[0].value
-  }
-})
-
-// JS 插件下拉选项：类型切到 43 时懒加载；切走时清掉残留绑定
-// （须在 form 声明之后注册：watch 注册即求值 getter，放前面会触发 TDZ）
-const { pluginOptions, loadPluginOptions } = usePluginOptions()
-watch(() => form.type, (t) => {
-  if (t !== 43) form.plugin_key = ''
-  else loadPluginOptions()
-})
-
-async function handleSubmit(done: () => void) {
-  const errors = await formRef.value?.validate()
-  if (errors) { return false }
-  formLoading.value = true
-  try {
-    await request.post('/admin/channels', form)
-    message.success('创建成功')
-    done(); fetchData()
-  } catch { return false } finally { formLoading.value = false }
+// 创建成功：列表与统计（总数/启用数）都受影响，一并刷新
+function handleCreated() {
+  fetchData()
+  fetchChannelStats()
 }
 
 async function deleteChannel(row: any) {
-  try { await request.delete(`/admin/channels/${row.id}`); message.success('删除成功'); fetchData() }
-  catch { /* interceptor handles error toast */ }
+  try {
+    await request.delete(`/admin/channels/${row.id}`)
+    message.success('删除成功')
+    fetchData()
+    fetchChannelStats() // 删除影响总数/启用计数
+  } catch { /* interceptor handles error toast */ }
 }
 
 // 重置渠道健康度：熔断复位 + 成功率恢复，渠道立即恢复被调度选择的能力。
@@ -393,6 +458,7 @@ async function toggleStatus(record: any) {
       status: nextStatus,
     })
     message.success(nextStatus === 'active' ? '已启用' : '已禁用')
+    fetchChannelStats() // 启停影响启用计数，同步刷新统计
   } catch {
     record.status = prevStatus // 失败回滚，错误提示由 request 拦截器统一处理
   } finally {
@@ -451,7 +517,12 @@ async function saveTier(record: any, val: string) {
   }
 }
 
-onMounted(fetchData)
+// 统计是全量计数（不随筛选/翻页变化），只在挂载与增删改渠道后刷新，
+// 不跟随列表拉取——翻页/筛选反复重发统计请求无意义
+onMounted(() => {
+  fetchData()
+  fetchChannelStats()
+})
 
 // === OAuth ===
 const showOAuthDialog = ref(false)
@@ -534,20 +605,12 @@ const { exporting, exportFile } = useExport({
       <template #actions>
         <AButton type="primary" data-tour="channels-create" @click="openCreate">创建渠道</AButton>
         <AButton type="outline" status="success" @click="showOAuthDialog = true">官方渠道授权</AButton>
-        <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
-          <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
-          </template>
-        </ADropdown>
+        <AButton type="text" @click="showSchedulingGuide = true">
+          <template #icon><IconInfoCircle /></template>
+          调度说明
+        </AButton>
       </template>
     </PageHeader>
-
-    <!-- 渠道调度说明（点击弹窗） -->
-    <div class="scheduling-hint" @click="showSchedulingGuide = true">
-      <IconInfoCircle /> 了解优先级、权重、亲和与容量如何共同调度 →
-    </div>
 
     <!-- 调度说明弹窗 -->
     <AModal v-model:visible="showSchedulingGuide" title="新版渠道调度说明" :width="680" :footer="false">
@@ -583,34 +646,186 @@ const { exporting, exportFile } = useExport({
     </AModal>
 
     <!-- Filters -->
-    <ACard :bordered="false" class="mb-4">
-      <div class="filter-bar">
-        <AInputNumber v-model="filterID" placeholder="渠道 ID" :min="1" allow-clear style="width: 120px" @change="handleFilter" @clear="handleFilter" />
-        <ASelect v-model="filterType" :options="[{ label: '全部类型', value: '' }, ...providerTypeOptions]" placeholder="供应商类型" allow-clear allow-search style="width: 180px" @change="handleFilter" />
-        <AInput v-model="filterModel" placeholder="搜索模型名..." allow-clear style="width: 160px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <ASelect v-model="filterStatus" :options="statusOptions" placeholder="状态" allow-clear style="width: 120px" @change="handleFilter" />
-        <AInput v-model="filterBaseURL" placeholder="搜索地址..." allow-clear style="width: 220px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <AInput v-model="filterSearch" placeholder="搜索渠道名..." allow-clear style="width: 200px" @keydown.enter="handleFilter" @clear="handleFilter" />
-        <div class="filter-actions">
-          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
-        </div>
-      </div>
+    <ACard :bordered="false" class="mb-3" :body-style="{ padding: '12px 16px' }">
+      <FilterBar
+        layout="grid"
+        storage-key="admin-channels"
+        :chips="filterChips"
+        :has-active-filters="Boolean(filterSearch.trim())"
+        :loading="loading"
+        :snapshot="snapshotFilters"
+        :restore="restoreFilters"
+        @search="handleFilter"
+        @reset="resetFilters"
+      >
+        <!-- 统一栅格：渠道名/类型/状态为高频（primary），ID/模型/地址跟随其后补满收起行 -->
+        <template #default="{ apply }">
+          <FilterItem primary name="search">
+            <AInput
+              v-model="filterSearch"
+              placeholder="搜索渠道名称"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <IconSearch class="text-[var(--color-text-3)]" />
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem primary name="type">
+            <ASelect
+              v-model="filterType"
+              :options="typeFilterOptions"
+              placeholder="全部"
+              allow-clear
+              allow-search
+              :filter-option="filterProviderOption"
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterType }">类型</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem primary name="status">
+            <ASelect
+              v-model="filterStatus"
+              :options="statusOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+
+          <FilterItem name="id">
+            <AInputNumber
+              v-model="filterID"
+              placeholder="输入 ID"
+              :min="1"
+              allow-clear
+              @keydown.enter="apply"
+              @change="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterID }">ID</span>
+              </template>
+            </AInputNumber>
+          </FilterItem>
+
+          <FilterItem name="model">
+            <AInput
+              v-model="filterModel"
+              placeholder="输入模型名"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem name="base_url" :mobile-span="2">
+            <AInput
+              v-model="filterBaseURL"
+              placeholder="输入 Base URL"
+              allow-clear
+              @keydown.enter="apply"
+              @clear="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterBaseURL }">地址</span>
+              </template>
+            </AInput>
+          </FilterItem>
+
+          <FilterItem name="debug">
+            <ASelect
+              v-model="filterDebug"
+              :options="debugOptions"
+              placeholder="全部"
+              allow-clear
+              @change="apply"
+            >
+              <template #prefix>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterDebug }">调试</span>
+              </template>
+            </ASelect>
+          </FilterItem>
+        </template>
+      </FilterBar>
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <span v-if="channelStats" class="text-xs text-[var(--color-text-3)]">
+          共 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.total }}</strong> 个渠道
+          · 启用 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.active }}</strong>
+          · 调试日志
+          <strong
+            class="font-semibold"
+            :class="channelStats.debug_enabled > 0 ? 'text-[#f59e0b]' : 'text-[var(--color-text-1)]'"
+          >{{ channelStats.debug_enabled }}</strong>
+        </span>
+        <span v-else class="text-xs text-[var(--color-text-3)]">渠道列表</span>
+        <div class="flex items-center gap-0.5">
+          <ADropdown trigger="hover">
+            <AButton
+              type="text"
+              size="small"
+              class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+              :loading="exporting"
+            >
+              <template #icon><IconDownload /></template>
+              导出
+            </AButton>
+            <template #content>
+              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
+              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            </template>
+          </ADropdown>
+          <TableColumnSetting
+            button-type="text"
+            button-size="small"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1310 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
         row-key="id"
         :row-click="openDetail"
         card-title-key="name"
         card-subtitle-key="base_url"
         card-badge-key="tier"
         :card-fields="['type', 'status', 'health_score', 'breaker_state', 'weight']"
+        @column-resize="setColumnWidth"
       />
       <div class="table-footer">
         <TableStats :total="pagination.total" />
@@ -618,116 +833,8 @@ const { exporting, exportFile } = useExport({
       </div>
     </ACard>
 
-    <!-- Create Channel Modal -->
-    <AModal v-model:visible="showModal" title="创建渠道" :width="920" :mask-closable="false" :on-before-ok="handleSubmit" :ok-loading="formLoading">
-      <AForm ref="formRef" :model="form" :rules="formRules" :auto-label-width="true" layout="vertical">
-        <!-- 供应商分类胶囊：过滤下方类型下拉（模式切换） -->
-        <div class="provider-capsules">
-          <span class="provider-capsules__label">分类</span>
-          <ARadioGroup v-model="providerCategory" type="button" size="small">
-            <Radio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</Radio>
-          </ARadioGroup>
-        </div>
-        <!-- 基础信息 -->
-        <div class="form-group-title">基础信息</div>
-        <ARow :gutter="16">
-          <ACol :span="12">
-            <AFormItem field="name" label="渠道名称" required><AInput v-model="form.name" placeholder="例如：OpenAI 主力" /></AFormItem>
-          </ACol>
-          <ACol :span="12">
-            <AFormItem field="type" label="供应商类型" required>
-              <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" />
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <AFormItem v-if="form.type === 43" field="plugin_key" label="绑定插件" required>
-          <ASelect
-            v-model="form.plugin_key"
-            :options="pluginOptions"
-            placeholder="选择该渠道服务的 JS 插件"
-            allow-search
-          />
-          <template #extra>
-            <span style="color:var(--color-text-3);font-size:12px">
-              ⓘ /pjs/{{ form.plugin_key || '{plugin_key}' }}/ 路由的请求只会调度到绑定了该插件的渠道
-            </span>
-          </template>
-        </AFormItem>
-        <AFormItem label="Base URL">
-          <div class="base-url-row">
-            <ASelect
-              v-if="form.type !== 43"
-              v-model="form.base_url_type"
-              :options="baseURLTypeOptions"
-              style="width: 130px; flex-shrink: 0"
-            />
-            <AInput
-              v-model="form.base_url"
-              :placeholder="form.type === 43
-                ? '插件上游 API 地址（插件返回相对路径时以此为前缀，可留空）'
-                : (providerDefaultURLs[form.type] || 'https://api.openai.com')"
-              style="flex: 1"
-            />
-          </div>
-          <template #extra>
-            <span v-if="providerDefaultURLs[form.type]" style="color:var(--color-text-3);font-size:12px">
-              {{ form.base_url ? '留空则自动使用默认地址' : '将使用默认地址: ' + providerDefaultURLs[form.type] }}
-            </span>
-            <span v-if="form.type !== 43" style="color:var(--color-text-3);font-size:12px;display:block">
-              ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
-            </span>
-          </template>
-        </AFormItem>
-        <AFormItem field="api_key" label="API Key" required>
-          <AInput v-model="form.api_key" type="textarea" :auto-size="{ minRows: 1, maxRows: 4 }" placeholder="sk-xxxx..." />
-        </AFormItem>
-        <!-- 调度与容量 -->
-        <div class="form-group-title">调度与容量</div>
-        <ARow :gutter="16">
-          <ACol :span="6">
-            <AFormItem label="调度层级">
-              <ASelect v-model="form.tier" :options="tierOptions" />
-              <template #extra><span class="field-help">三档固定层级</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="权重">
-              <AInputNumber v-model="form.weight" :min="0" :max="100" class="w-full" />
-              <template #extra><span class="field-help">同层级内按比例分配</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="最大并发">
-              <AInputNumber v-model="form.max_concurrency" :min="0" class="w-full" />
-              <template #extra><span class="field-help">0 = 自动估算</span></template>
-            </AFormItem>
-          </ACol>
-          <ACol :span="6">
-            <AFormItem label="严格容量">
-              <ASwitch v-model="form.strict_capacity" />
-              <template #extra><span class="field-help">Redis 故障保守限流</span></template>
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <ARow :gutter="16">
-          <ACol :span="8">
-            <AFormItem label="状态">
-              <ASelect v-model="form.status" :options="[{ label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' }]" />
-            </AFormItem>
-          </ACol>
-          <ACol :span="8">
-            <AFormItem label="测试模型"><AInput v-model="form.test_model" placeholder="gpt-4o-mini" /></AFormItem>
-          </ACol>
-          <ACol :span="8">
-            <AFormItem label="使用代理">
-              <ASwitch v-model="form.use_proxy" />
-              <template #extra><span class="field-help">需先在系统设置配置代理</span></template>
-            </AFormItem>
-          </ACol>
-        </ARow>
-        <AFormItem label="备注"><AInput v-model="form.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="备注（选填）" /></AFormItem>
-      </AForm>
-    </AModal>
+    <!-- Create Channel Modal（两步向导：基本信息 + 高级配置） -->
+    <ChannelCreateModal v-model:visible="showModal" @created="handleCreated" />
 
     <!-- 渠道模型检测弹窗（行「检测」按钮入口） -->
     <ChannelModelTestModal
@@ -801,20 +908,6 @@ const { exporting, exportFile } = useExport({
 .table-footer :deep(.table-stats) {
   margin-bottom: 0;
 }
-.scheduling-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 16px;
-  font-size: 13px;
-  color: var(--color-text-3);
-  cursor: pointer;
-  transition: color 0.2s;
-  user-select: none;
-}
-.scheduling-hint:hover {
-  color: rgb(var(--arcoblue-6));
-}
 .scheduling-guide {
   color: var(--color-text-1);
   font-size: 14px;
@@ -867,40 +960,6 @@ const { exporting, exportFile } = useExport({
   border-radius: 3px;
   color: rgb(var(--arcoblue-6));
   background: var(--color-primary-light-1);
-}
-.field-help {
-  color: var(--color-text-3);
-  font-size: 12px;
-}
-.form-group-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-2);
-  margin: 12px 0 12px;
-  padding-left: 8px;
-  border-left: 3px solid #165dff;
-  line-height: 1.2;
-}
-/* Base URL 输入框 + 地址形态选择并排 */
-.base-url-row {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-/* 供应商分类胶囊条：置于表单顶部，视觉上与表单分组标题对齐 */
-.provider-capsules {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 12px;
-  margin-bottom: 4px;
-  border-radius: var(--ta-radius, 6px);
-  background: var(--color-fill-1);
-}
-.provider-capsules__label {
-  font-size: 12px;
-  color: var(--color-text-3);
 }
 </style>
 

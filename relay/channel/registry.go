@@ -85,7 +85,8 @@ func GetAdaptor(providerType int) common.Adaptor {
 		return &openai.Adaptor{}
 	// 多协议原生透传：上游同时支持 OpenAI/Claude/Gemini，按入站格式委托对应原生适配器
 	case constant.ProviderNewAPI,
-		constant.ProviderSub2API:
+		constant.ProviderSub2API,
+		constant.ProviderTeamAPI:
 		return &multinative.Adaptor{}
 	default:
 		return nil

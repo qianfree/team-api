@@ -66,6 +66,9 @@ type TaskRelayContext struct {
 	// Debug 渠道调试日志会话；nil = 渠道未开启调试（所有方法 nil-safe）。
 	// 由 HandleTaskSubmit 在提交前创建，响应写完后经 FinalizeAndSubmit 补段4并提交
 	Debug *common.DebugSession
+
+	// RequestMeta 任务请求规格元数据（提交阶段提取，供任务表与提交审计共用）
+	RequestMeta *common.RequestMeta
 }
 
 func checkTaskIPWhitelist(whitelist string, clientIP string) bool {
@@ -160,6 +163,7 @@ func HandleTaskSubmit(
 			relayMode = int(constant.RelayModeVideoGenerations)
 		}
 	}
+	rc.RequestMeta = common.ExtractTaskRequestMeta(constant.RelayMode(relayMode), body, nil)
 
 	// scope 闸门与同步管线（validateRelayRequest → billing.CheckScope）同口径：此前这里只拦
 	// read_only，chat_only/rerank_only 等类型化 scope 的密钥可越权提交按次计费的视频/音乐/异步图片任务
@@ -483,6 +487,9 @@ func HandleTaskSubmit(
 	}
 	privateData, _ := json.Marshal(privateDataMap)
 
+	requestMeta := common.ExtractTaskRequestMeta(constant.RelayMode(relayMode), body, finalRatios)
+	rc.RequestMeta = requestMeta
+
 	task := &common.AsyncTask{
 		PublicTaskID:    publicTaskID,
 		RequestID:       rc.RequestID,
@@ -499,6 +506,7 @@ func HandleTaskSubmit(
 		PreDeductAmount: preDeductAmount,
 		Data:            taskData,
 		PrivateData:     privateData,
+		RequestMeta:     requestMeta,
 		SubmitTime:      &now,
 	}
 

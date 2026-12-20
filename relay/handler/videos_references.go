@@ -80,18 +80,24 @@ func parseVideosReferences(raw json.RawMessage) ([]common.VideoReference, *commo
 	out := make([]common.VideoReference, 0, len(items))
 	for i, item := range items {
 		var ref struct {
-			Role   *string `json:"role"`
-			URL    *string `json:"url"`
-			FileID *string `json:"file_id"`
+			Role     *string  `json:"role"`
+			URL      *string  `json:"url"`
+			FileID   *string  `json:"file_id"`
+			Duration *float64 `json:"duration"`
 		}
 		if err := json.Unmarshal(item, &ref); err != nil || !strings.HasPrefix(strings.TrimSpace(string(item)), "{") {
 			return nil, referencesError(errCodeInvalidReferences, "invalid references[%d]: expected an object {role, url|file_id}", i)
 		}
-		out = append(out, common.VideoReference{
+		r := common.VideoReference{
 			Role:   strings.TrimSpace(deref(ref.Role)),
 			URL:    strings.TrimSpace(deref(ref.URL)),
 			FileID: strings.TrimSpace(deref(ref.FileID)),
-		})
+		}
+		// duration 为可选声明（仅 reference_video 有意义）：负值视为未声明
+		if ref.Duration != nil && *ref.Duration > 0 {
+			r.DurationSeconds = *ref.Duration
+		}
+		out = append(out, r)
 	}
 	return out, nil
 }

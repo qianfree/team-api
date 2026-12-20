@@ -5,6 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
+
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // === 仪表盘 ===
@@ -172,9 +174,10 @@ type AdminUsageLogListItem struct {
 	ModelName             string      `json:"model_name"`
 	UpstreamModel         string      `json:"upstream_model"`
 	RequestType           int         `json:"request_type"`
-	BillingMode           string      `json:"billing_mode"`
-	ReasoningEffort       string      `json:"reasoning_effort"`
-	InputTokens           int         `json:"input_tokens"`
+	BillingMode           string                   `json:"billing_mode"`
+	ReasoningEffort       string                   `json:"reasoning_effort"`
+	RequestMeta           *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
+	InputTokens           int                      `json:"input_tokens"`
 	OutputTokens          int         `json:"output_tokens"`
 	CacheCreationTokens   int         `json:"cache_creation_tokens"`
 	CacheReadTokens       int         `json:"cache_read_tokens"`
@@ -267,9 +270,10 @@ type AdminUsageLogItem struct {
 	UpstreamRequestId     string  `json:"upstream_request_id"`
 	// 工具调用计费（联网搜索/云端工具按次附加费）：计数 JSONB 原样字符串
 	//（如 {"web_search": 3}，无工具调用为空）与附加费合计（已含在 total_cost 中）
-	ToolUsage         string      `json:"tool_usage"`
-	ToolSurchargeCost float64     `json:"tool_surcharge_cost"`
-	CreatedAt         *gtime.Time `json:"created_at"`
+	ToolUsage         string                   `json:"tool_usage"`
+	ToolSurchargeCost float64                  `json:"tool_surcharge_cost"`
+	RequestMeta       *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
+	CreatedAt         *gtime.Time              `json:"created_at"`
 }
 
 // AdminUsageLogDetailReq 用量日志详情（列表只返回表格展示字段，

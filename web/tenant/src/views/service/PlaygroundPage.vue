@@ -106,10 +106,12 @@ watch(selectedKeyId, loadModels, { immediate: true })
 </script>
 
 <template>
-	<div>
+	<!-- 桌面端撑满 tenant-main 剩余高度（flex 链：布局已约束视口高），使内容底边与侧栏底边对齐；
+	     移动端不约束高度，保持常规文档流 -->
+	<div class="lg:flex lg:h-full lg:flex-col">
 		<!-- 统一工具栏：左侧模型类型分段控件，右侧调用身份（API Key）与计费提示。
 		     计费提示从原对话区黄色横幅迁移至此，不再占用对话区高度。 -->
-		<div class="card mb-3">
+		<div class="card mb-3 lg:flex-none">
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
 				<!-- 左侧：模型类型分段控件 -->
 				<div class="tabs flex-wrap" role="tablist">

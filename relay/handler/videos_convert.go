@@ -462,9 +462,14 @@ func BuildVideosTaskBody(req *videosCreateRequest) ([]byte, error) {
 	// 字段，只承载首/尾帧，供未升级 references 的老适配器沿用——reference_* 不写入
 	// images[]（否则会被当作首帧）
 	if refs := req.References; len(refs) > 0 {
-		out := make([]map[string]string, 0, len(refs))
+		out := make([]map[string]any, 0, len(refs))
 		for _, ref := range refs {
-			out = append(out, map[string]string{"role": ref.Role, "url": ref.URL})
+			item := map[string]any{"role": ref.Role, "url": ref.URL}
+			// 客户端声明的参考素材时长（调度能力过滤用，适配器不消费）
+			if ref.DurationSeconds > 0 {
+				item["duration"] = ref.DurationSeconds
+			}
+			out = append(out, item)
 			switch ref.Role {
 			case common.RefRoleFirstFrame:
 				metadata["image"] = ref.URL

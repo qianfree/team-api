@@ -134,6 +134,49 @@ func e2eStreamCases() []e2eCase {
 			constant.RelayModeResponses, constant.RelayFormatClaude),
 		mk("responses客户端←gemini上游", constant.ProviderGemini, constant.RelayFormatResponses,
 			constant.RelayModeResponses, constant.RelayFormatGemini),
+
+		// 智谱原生 Responses 直连：智谱流式以 response.completed 收尾、不发送
+		// data: [DONE]（官方行为），验证直通链路在该收尾语义下正常终止并提取用量
+		{
+			name:                "responses客户端←zhipu原生上游(无DONE)",
+			provider:            constant.ProviderZhipu,
+			inbound:             constant.RelayFormatResponses,
+			mode:                constant.RelayModeResponses,
+			stream:              true,
+			supportsResponses:   true,
+			clientBody:          e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat:  constant.RelayFormatResponses,
+			upstreamContentType: "text/event-stream",
+			upstreamBody: "event: response.created\n" +
+				"data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_up\",\"object\":\"response\",\"created_at\":1700000000,\"status\":\"in_progress\",\"model\":\"upstream-model\"}}\n\n" +
+				"event: response.output_text.delta\n" +
+				"data: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg_up\",\"output_index\":0,\"content_index\":0,\"delta\":\"Hi there!\"}\n\n" +
+				"event: response.completed\n" +
+				"data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_up\",\"object\":\"response\",\"created_at\":1700000000,\"status\":\"completed\",\"model\":\"upstream-model\",\"usage\":{\"input_tokens\":12,\"output_tokens\":7,\"total_tokens\":19}}}\n\n",
+		},
+
+		// 其余登记厂商的原生 Responses 直连（标准 OpenAI 流式语料）
+		mkResponsesNativeStream("responses客户端←ali原生上游", constant.ProviderAli),
+		mkResponsesNativeStream("responses客户端←moonshot原生上游", constant.ProviderMoonshot),
+		mkResponsesNativeStream("responses客户端←volcengine原生上游", constant.ProviderVolcengine),
+		mkResponsesNativeStream("responses客户端←minimax原生上游", constant.ProviderMiniMax),
+	}
+}
+
+// mkResponsesNativeStream 构造「Responses 客户端 ← 登记厂商原生 Responses 上游」
+// 流式直连用例（SupportsResponses 置位模拟目录派生，语料用标准 OpenAI Responses 流）。
+func mkResponsesNativeStream(name string, provider constant.ProviderType) e2eCase {
+	return e2eCase{
+		name:                name,
+		provider:            provider,
+		inbound:             constant.RelayFormatResponses,
+		mode:                constant.RelayModeResponses,
+		stream:              true,
+		supportsResponses:   true,
+		clientBody:          e2eClientRequests[constant.RelayFormatResponses],
+		wantUpstreamFormat:  constant.RelayFormatResponses,
+		upstreamContentType: "text/event-stream",
+		upstreamBody:        e2eUpstreamStreams[constant.RelayFormatResponses],
 	}
 }
 

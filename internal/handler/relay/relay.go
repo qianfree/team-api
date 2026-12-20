@@ -566,12 +566,16 @@ func recordAudit(r *ghttp.Request, rc *handler.RelayContext, capture *ResponseCa
 	// 解析失败静默兜底，审计不因畸形请求体阻塞。
 	var isStream bool
 	var modelName string
+	requestMeta := rc.RequestMeta
 	if fields, err := handler.ParseRequestBodyFields(body, r.Header); err == nil {
 		if streamVal, ok := fields["stream"]; ok {
 			_ = json.Unmarshal(streamVal, &isStream)
 		}
 		if modelVal, ok := fields["model"]; ok {
 			_ = json.Unmarshal(modelVal, &modelName)
+		}
+		if requestMeta == nil {
+			requestMeta = relay_common.ExtractRelayRequestMeta(relay_constant.Path2RelayMode(path), fields)
 		}
 	}
 
@@ -601,6 +605,7 @@ func recordAudit(r *ghttp.Request, rc *handler.RelayContext, capture *ResponseCa
 		RequestHeaders:  captureRequestHeaders(r),
 		ResponseHeaders: capture.ResponseHeaders(),
 		ForwardingTrace: rc.ForwardingTrace,
+		RequestMeta:     requestMeta,
 	})
 
 	// 渠道调试日志：补段4（客户端响应，此时错误分支的 WriteRelayError 已写入 rc.Writer）

@@ -146,6 +146,9 @@ type (
 		// 注意与 /admin/channels 的区别：后者是渠道管理列表（分页 + 健康度联表 + 运行态），
 		// 下拉场景不要用它 —— 那是本接口存在的意义。
 		ListChannelOptions(ctx context.Context, _ *v1.ChannelOptionsReq) (*v1.ChannelOptionsRes, error)
+		// GetChannelStats 渠道统计（列表页顶部展示：总数 / 启用数 / 调试日志开启数）。
+		// debug_log_enabled 存于 settings JSONB（无独立列），计数用 settings->>'debug_log_enabled' 判断。
+		GetChannelStats(ctx context.Context, _ *v1.ChannelStatsReq) (*v1.ChannelStatsRes, error)
 		// ListChannels 获取渠道列表
 		ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.ChannelListRes, error)
 		// CloneChannel 克隆渠道

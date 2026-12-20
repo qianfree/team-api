@@ -27,15 +27,25 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 
 // GetRequestURL 构建上游请求 URL。
 // Claude 协议走 Anthropic 兼容端点，OpenAI 走 compatible-mode 端点，图像生成使用独立端点。
+// Responses 协议走百炼原生端点 /compatible-mode/v1/responses（HasNativeResponsesEndpoint 登记类型派生置位）。
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := normalizeBaseURL(info.ChannelMeta.BaseURL)
 
 	switch constant.RelayMode(info.RelayMode) {
 	case constant.RelayModeClaudeMessages:
 		return baseURL + "/apps/anthropic/v1/messages", nil
-	// Gemini/Responses 入站：矩阵已把请求体转成 OpenAI chat 格式，走 compatible-mode chat 端点
-	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat,
-		constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+	case constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+		// 上游原生支持 Responses 协议：直连百炼 compatible-mode Responses 端点
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
+				return baseURL + "/compatible-mode/v1/responses/compact", nil
+			}
+			return baseURL + "/compatible-mode/v1/responses", nil
+		}
+		// 兜底（chat-only 上游）：请求体已由 relaykit 转成 OpenAI chat 格式，走 chat 端点
+		return baseURL + "/compatible-mode/v1/chat/completions", nil
+	// Gemini 入站：矩阵已把请求体转成 OpenAI chat 格式，走 compatible-mode chat 端点
+	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat:
 		return baseURL + "/compatible-mode/v1/chat/completions", nil
 	case constant.RelayModeCompletions:
 		return baseURL + "/compatible-mode/v1/completions", nil
@@ -68,7 +78,8 @@ func (a *Adaptor) SetupRequestHeader(header http.Header, info *common.RelayInfo)
 }
 
 // ConvertRequest 转换请求体。
-// Claude 入站直接透传到 Anthropic 兼容端点，其他格式先转为 OpenAI 再做 DashScope 特有适配。
+// Claude 入站直接透传到 Anthropic 兼容端点，Responses 入站保持 Responses 格式仅做模型映射，
+// 其他格式先转为 OpenAI 再做 DashScope 特有适配。
 func (a *Adaptor) ConvertRequest(ctx context.Context, info *common.RelayInfo, requestBody []byte) (io.Reader, error) {
 	// Claude 入站：仅做模型映射，不做 DashScope top_p 裁剪（Claude 格式请求体不含 top_p）
 	if info.InboundFormat == constant.RelayFormatClaude {
@@ -78,6 +89,17 @@ func (a *Adaptor) ConvertRequest(ctx context.Context, info *common.RelayInfo, re
 	// 同步 multimodal 图片（qwen-image-2.x）：OpenAI Images 请求体 → DashScope messages 格式
 	if isMultimodalImageMode(info) {
 		return convertMultimodalImageRequest(requestBody, info)
+	}
+
+	// Responses 入站 + 上游原生支持：保持 Responses 格式，仅做模型映射
+	//（不做 DashScope thinking_budget 裁剪等 chat 体适配）。
+	// chat-only 上游的 Responses→chat 转换已由 relaykit 接管，该分支不可达，注册缺失时显式报错。
+	if mode := constant.RelayMode(info.RelayMode); mode == constant.RelayModeResponses ||
+		mode == constant.RelayModeResponsesCompact {
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			return convertResponsesRequest(requestBody, info)
+		}
+		return nil, constant.NewChannelError("ali adaptor: relaykit converter unavailable for responses inbound on chat-only channel", nil)
 	}
 
 	processed, err := postProcessRequest(requestBody, info)
@@ -195,6 +217,24 @@ func normalizeBaseURL(raw string) string {
 
 // convertClaudeRequest 处理 Claude 入站请求的模型映射。
 func convertClaudeRequest(requestBody []byte, info *common.RelayInfo) (io.Reader, error) {
+	if !info.ChannelMeta.IsModelMapped {
+		return bytes.NewReader(requestBody), nil
+	}
+	var rawMap map[string]json.RawMessage
+	if err := json.Unmarshal(requestBody, &rawMap); err != nil {
+		return bytes.NewReader(requestBody), nil
+	}
+	rawMap["model"] = json.RawMessage(`"` + info.ChannelMeta.UpstreamModelName + `"`)
+	result, err := json.Marshal(rawMap)
+	if err != nil {
+		return bytes.NewReader(requestBody), nil
+	}
+	return bytes.NewReader(result), nil
+}
+
+// convertResponsesRequest 处理 Responses 入站请求的最小改写（仅模型名映射），
+// 保持 Responses 体原样语义直发百炼原生端点（不做 chat 体私有适配）。
+func convertResponsesRequest(requestBody []byte, info *common.RelayInfo) (io.Reader, error) {
 	if !info.ChannelMeta.IsModelMapped {
 		return bytes.NewReader(requestBody), nil
 	}

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 )
 
 // buildEditsMultipart 构造官方 SDK / curl 形态的 /v1/images/edits multipart 表单：
@@ -61,10 +63,10 @@ func TestParseRequestBodyFields_JSONWithoutContentType(t *testing.T) {
 	}
 }
 
-// 官方 SDK / curl 形态：image[] 多文件 + mask 文件 + 标量字段，模型名可正常提取
+// 官方 SDK / curl 形态：image[] 多文件 + mask 文件 + 标量字段，模型名与规格字段可正常提取
 func TestParseRequestBodyFields_MultipartImagesEdits(t *testing.T) {
 	body, contentType := buildEditsMultipart(t,
-		map[string]string{"model": "gpt-image-1", "prompt": "a cat on sofa", "size": "1024x1024"},
+		map[string]string{"model": "gpt-image-1", "prompt": "a cat on sofa", "size": "1024x1024", "quality": "high"},
 		map[string][]byte{
 			"image[]": []byte("fake-png-bytes-1"),
 			"mask":    []byte("fake-mask-bytes"),
@@ -76,12 +78,18 @@ func TestParseRequestBodyFields_MultipartImagesEdits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var model string
+	var model, size, quality string
 	if err := json.Unmarshal(fields["model"], &model); err != nil || model != "gpt-image-1" {
 		t.Fatalf("model = %q, err = %v", model, err)
 	}
-	// 白名单外的标量字段（prompt/size）不收集；文件 part 更不进 map
-	for _, key := range []string{"prompt", "size", "image[]", "mask"} {
+	if err := json.Unmarshal(fields["size"], &size); err != nil || size != "1024x1024" {
+		t.Fatalf("size = %q, err = %v", size, err)
+	}
+	if err := json.Unmarshal(fields["quality"], &quality); err != nil || quality != "high" {
+		t.Fatalf("quality = %q, err = %v", quality, err)
+	}
+	// 白名单外的标量字段（prompt）不收集；文件 part 更不进 map
+	for _, key := range []string{"prompt", "image[]", "mask"} {
 		if _, ok := fields[key]; ok {
 			t.Errorf("unexpected field %q collected", key)
 		}
@@ -123,8 +131,9 @@ func TestParseRequestBodyFields_InvalidJSON(t *testing.T) {
 	}
 }
 
-// STT/图片编辑 multipart 体的预扣估算：文件 part 按固定成本计入，不随文件大小放大
-// （10MB 音频按 len/4 折算会被估成 ~260 万 token，预扣冻穿余额且误报余额不足）
+// STT/图片编辑 multipart 体的预扣估算：标量字段聚合分词计数，文件 part 按固定
+// 成本计入，不随文件大小放大（10MB 音频按字节折算会被估成 ~260 万 token，
+// 预扣冻穿余额且误报余额不足）
 func TestEstimateMultipartInputTokens(t *testing.T) {
 	audio := bytes.Repeat([]byte{0}, 10<<20) // 10MB
 	body, contentType := buildEditsMultipart(t,
@@ -132,10 +141,18 @@ func TestEstimateMultipartInputTokens(t *testing.T) {
 		map[string][]byte{"file": audio},
 	)
 
-	got := estimateInputTokens(body, contentType)
-	want := (len("whisper-1")+len("transcribe this"))/4 + inlineMediaTokenCost
+	got := estimateInputTokens(body, contentType, "whisper-1")
+	// 字段以 \n 分隔聚合后分词，与字段拼接顺序无关
+	var fields strings.Builder
+	for _, v := range []string{"whisper-1", "transcribe this"} {
+		if fields.Len() > 0 {
+			fields.WriteByte('\n')
+		}
+		fields.WriteString(v)
+	}
+	want := tokenestimate.CountText(fields.String()) + inlineMediaTokenCost
 	if got != want {
-		t.Errorf("estimateInputTokens(multipart) = %d, want %d (标量文本/4 + 单文件固定成本)", got, want)
+		t.Errorf("estimateInputTokens(multipart) = %d, want %d (标量文本分词 + 单文件固定成本)", got, want)
 	}
 	// 回归保护：不得与按字节折算处于同一量级（naive ≈ 10MB/4 ≈ 262 万）
 	if naive := len(body) / 4; got >= naive/10 {
@@ -149,14 +166,14 @@ func TestEstimateMultipartInputTokens_MultiFileAndTextOnly(t *testing.T) {
 		map[string]string{"model": "gpt-image-1", "prompt": "a cat"},
 		map[string][]byte{"image": {1}, "mask": {2}},
 	)
-	want := (len("gpt-image-1")+len("a cat"))/4 + 2*inlineMediaTokenCost
-	if got := estimateInputTokens(body, contentType); got != want {
+	want := tokenestimate.CountText("gpt-image-1\na cat") + 2*inlineMediaTokenCost
+	if got := estimateInputTokens(body, contentType, "gpt-image-1"); got != want {
 		t.Errorf("multi-file estimate = %d, want %d", got, want)
 	}
 
 	textBody, textCT := buildEditsMultipart(t,
 		map[string]string{"model": "whisper-1"}, nil)
-	if got, want := estimateInputTokens(textBody, textCT), len("whisper-1")/4; got != want {
+	if got, want := estimateInputTokens(textBody, textCT, "whisper-1"), tokenestimate.CountText("whisper-1"); got != want {
 		t.Errorf("text-only estimate = %d, want %d", got, want)
 	}
 }
@@ -164,7 +181,7 @@ func TestEstimateMultipartInputTokens_MultiFileAndTextOnly(t *testing.T) {
 // 声明 multipart 但缺 boundary（畸形请求）：退化为单文件固定成本，不按字节折算
 func TestEstimateMultipartInputTokens_MissingBoundary(t *testing.T) {
 	big := bytes.Repeat([]byte{0}, 4<<20)
-	if got := estimateInputTokens(big, "multipart/form-data"); got != inlineMediaTokenCost {
+	if got := estimateInputTokens(big, "multipart/form-data", "whisper-1"); got != inlineMediaTokenCost {
 		t.Errorf("missing boundary estimate = %d, want %d", got, inlineMediaTokenCost)
 	}
 }

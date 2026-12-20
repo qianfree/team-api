@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -35,6 +36,11 @@ var consumedMultipartFields = map[string]bool{
 	"max_completion_tokens": true,
 	"max_output_tokens":     true,
 	"n":                     true, // 图片协议张数（images/edits multipart 形态），计费放大用
+	"size":                  true, // 图片尺寸（request_meta 展示用）
+	"quality":               true, // 图片质量（request_meta 展示用）
+	"aspect_ratio":          true, // 图片比例（request_meta 展示用）
+	"ratio":                 true, // 图片比例别名（request_meta 展示用）
+	"resolution":            true, // 分辨率档位（request_meta 展示用）
 	"metadata":              true,
 	"previous_response_id":  true,
 	"conversation_id":       true,
@@ -47,17 +53,18 @@ func isMultipartContentType(contentType string) bool {
 }
 
 // estimateMultipartInputTokens 估算 multipart 请求体的输入 token（仅用于预扣）：
-// 标量字段按文本 len/4，文件 part（STT 音频、图片编辑的 image[]/mask 等二进制
-// 载荷）按固定成本计入，不按字节数折算——10MB 音频按 len/4 会被估成约 260 万
-// token，预扣直接冻穿余额甚至误报余额不足。音频时长/图片分辨率在网关侧无法
-// 低价获得，固定成本只是闸门，结算仍以上游 usage 为准。
-func estimateMultipartInputTokens(body []byte, contentType string) int {
+// 标量字段聚合后用内嵌分词器计数，文件 part（STT 音频、图片编辑的 image[]/mask
+// 等二进制载荷）按固定成本计入，不按字节数折算——10MB 音频按字节折算会被估成
+// 约 260 万 token，预扣直接冻穿余额甚至误报余额不足。音频时长/图片分辨率在网关侧
+// 无法低价获得，固定成本只是闸门，结算仍以上游 usage 为准。
+func estimateMultipartInputTokens(body []byte, contentType, model string) int {
 	_, params, err := mime.ParseMediaType(contentType)
 	if err != nil || params["boundary"] == "" {
 		return inlineMediaTokenCost
 	}
 
-	textBytes, files := 0, 0
+	var textParts strings.Builder
+	files := 0
 	mr := multipart.NewReader(bytes.NewReader(body), params["boundary"])
 	for {
 		part, err := mr.NextPart()
@@ -72,10 +79,14 @@ func estimateMultipartInputTokens(body []byte, contentType string) int {
 		if err != nil {
 			break
 		}
-		textBytes += len(raw)
+		// 字段间用换行分隔：分词计数不因 map 遍历序（字段拼接顺序）而漂移
+		if textParts.Len() > 0 {
+			textParts.WriteByte('\n')
+		}
+		textParts.Write(raw)
 	}
 
-	estimated := textBytes/4 + files*inlineMediaTokenCost
+	estimated := tokenestimate.CountTextForModel(model, textParts.String()) + files*inlineMediaTokenCost
 	if estimated == 0 {
 		estimated = 1
 	}

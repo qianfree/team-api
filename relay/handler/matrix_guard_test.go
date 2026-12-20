@@ -208,6 +208,57 @@ func TestMatrixGuard_NativeClaudeEndpointRegistry(t *testing.T) {
 	}
 }
 
+// TestMatrixGuard_NativeResponsesEndpointRegistry 守卫 Responses 原生端点登记完整性：
+// HasNativeResponsesEndpoint 集合中的供应商，其 adaptor 必须真的对 Responses 模式
+// 返回与 chat 端点不同的地址。能力位由目录 protocolFlagsOf 据登记叠加为
+// SupportsResponses=true，直通判定与转换矩阵均按该标志裁决——若 adaptor 缺少
+// 对应分支，Responses 体会被直连发到 chat 端点（chat 端点吃不了 Responses 体）。
+//
+// 注意与 Claude 侧守卫（TestMatrixGuard_NativeClaudeEndpointRegistry）的差异：
+// 本守卫只做单向断言（登记 ⇒ 端点独立）。反向（端点独立 ⇒ 必须登记）不成立——
+// openai/deepseek 等适配器的 Responses 分支由渠道 settings（upstream_protocol）
+// 驱动，属于运营者声明路径，登记反而会越过配置强行置位。
+func TestMatrixGuard_NativeResponsesEndpointRegistry(t *testing.T) {
+	for _, p := range guardProviders() {
+		if !constant.HasNativeResponsesEndpoint(int(p)) {
+			continue
+		}
+
+		// Responses 入站的 URL（按真实链路模拟：登记供应商由目录派生置位）
+		respInfo := guardInfo(p, constant.RelayFormatResponses, constant.RelayModeResponses)
+		respInfo.ChannelMeta.SupportsResponses = true
+		respAdaptor := channel.GetAdaptor(int(p))
+		respAdaptor.Init(respInfo)
+		respURL, respErr := respAdaptor.GetRequestURL(respInfo)
+
+		// chat 入站的 URL
+		chatInfo := guardInfo(p, constant.RelayFormatOpenAI, constant.RelayModeChatCompletions)
+		chatAdaptor := channel.GetAdaptor(int(p))
+		chatAdaptor.Init(chatInfo)
+		chatURL, chatErr := chatAdaptor.GetRequestURL(chatInfo)
+
+		if respErr != nil || chatErr != nil || respURL == chatURL {
+			t.Errorf("%s(%d)：已登记 HasNativeResponsesEndpoint 但 Responses 端点不独立（resp=%q err=%v, chat=%q err=%v）\n"+
+				"→ SupportsResponses 置位后 Responses 入站会被直连到 chat 端点（chat 端点吃不了 Responses 体）。"+
+				"请补 adaptor 的 GetRequestURL 分支或移除登记",
+				p.String(), p, respURL, respErr, chatURL, chatErr)
+			continue
+		}
+
+		// 直通判定与矩阵口径联动（同 TestMatrixGuard_PassthroughNeverConverted 第二段）：
+		// Responses 入站应判为原生匹配（可直连）且矩阵不产生转换器
+		if !inboundMatchesChannelNative(respInfo) {
+			t.Errorf("%s(%d)：登记供应商的 Responses 入站应判为原生匹配（可直连）", p.String(), p)
+		}
+		upstream := relaykit_bridge.EffectiveUpstreamFormat(respInfo)
+		if id := relaykit_bridge.RequestConverterIDForRoute(constant.RelayFormatResponses, upstream, respInfo.RelayMode); id != "" {
+			t.Errorf("%s(%d)：登记供应商的 Responses 入站不应被矩阵转换（got %s，有效上游=%s）\n"+
+				"→ 配置模型映射后请求体会被转成 %s 而 adaptor 按 Responses 原生端点发送，体与端点错配",
+				p.String(), p, id, upstream, upstream)
+		}
+	}
+}
+
 // expectedPostProcessors 实现了 common.RequestPostProcessor 的供应商期望清单。
 // 该接口仅在 relaykit 接管转换时由 convertRequestBody 调用，承载格式转换之外的
 // 供应商私有适配（zhipu GLM top_p 裁剪 + 图片前缀剥离、ali DashScope thinking_budget 裁剪）。

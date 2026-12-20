@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -27,7 +28,9 @@ import (
 // 各家列表协议不一致，按供应商分支：
 //   - Gemini：GET /v1beta/models（x-goog-api-key）
 //   - Claude：GET /v1/models（x-api-key + anthropic-version）
-//   - 其它：GET /v1/models（Bearer，OpenAI 兼容；覆盖 DeepSeek / Moonshot / 智谱 / 各类中转站）
+//   - 智谱：GET /api/paas/v4/models（Bearer，与 chat 端点同根）
+//   - 阿里：GET /compatible-mode/v1/models（Bearer，百炼兼容模式端点）
+//   - 其它：GET /v1/models（Bearer，OpenAI 兼容；覆盖 DeepSeek / Moonshot / 各类中转站）
 //
 // 拉不到时返回可读错误，前端降级为手动输入——不阻断添加流程。
 func (s *sAdmin) FetchChannelUpstreamModels(ctx context.Context, req *v1.ChannelUpstreamModelsReq) (*v1.ChannelUpstreamModelsRes, error) {
@@ -159,7 +162,7 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 	}
 
 	protocol := "openai"
-	reqURL := joinModelsURL(base, "/v1/models")
+	reqURL := joinModelsURL(base, modelsListPath(pt))
 	headers := map[string]string{
 		"Accept":        "application/json",
 		"Authorization": "Bearer " + apiKey,
@@ -168,14 +171,13 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 	switch pt {
 	case constant.ProviderGemini:
 		protocol = "gemini"
-		reqURL = joinModelsURL(base, "/v1beta/models") + "?pageSize=1000"
+		reqURL += "?pageSize=1000"
 		headers = map[string]string{
 			"Accept":         "application/json",
 			"x-goog-api-key": apiKey,
 		}
 	case constant.ProviderClaude:
 		protocol = "claude"
-		reqURL = joinModelsURL(base, "/v1/models")
 		headers = map[string]string{
 			"Accept":            "application/json",
 			"x-api-key":         apiKey,
@@ -204,56 +206,34 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 }
 
 // joinModelsURL 拼接模型列表地址。
-// 中转站与云厂商的 base_url 常已带版本段（https://host/v1、https://open.bigmodel.cn/api/paas/v4、
-// https://dashscope.aliyuncs.com/compatible-mode/v1），再拼一次 /v1/models 会得到
-// /v1/v1/models 这种 404 地址，所以这里检测 base 是否已有版本段，有则只补 /models。
+// 提取 base 的纯域名（scheme://host，丢弃全部路径）后拼供应商专属路径（modelsListPath）：
+// base_url 里填的路径前缀五花八门（https://host/v1、https://host/api/paas/v4、
+// https://host/compatible-mode/v1），统一以「纯域名 + 专属路径」的确定性口径请求，
+// 填裸域名或带前缀路径都能得到同一地址。解析不出 scheme+host（如无协议头）时
+// 原样回退 base + suffix。
 func joinModelsURL(base, suffix string) string {
 	base = strings.TrimSuffix(strings.TrimSpace(base), "/")
-	_, tail := splitVersionSuffix(suffix)
-	if hasVersionSegment(base) {
-		return base + tail
+	if u, err := url.Parse(base); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host + suffix
 	}
 	return base + suffix
 }
 
-// splitVersionSuffix 把 "/v1/models" 拆成 ("/v1", "/models")；没有版本段时返回 ("", suffix)。
-func splitVersionSuffix(suffix string) (string, string) {
-	i := strings.LastIndex(suffix, "/")
-	if i <= 0 {
-		return "", suffix
+// modelsListPath 返回各供应商模型列表接口在域名后的路径。
+// 大多数供应商是标准 OpenAI 兼容路径 /v1/models；云厂商把 OpenAI 兼容端点挂在
+// 自有路径前缀下的在此登记，须与 relay/channel 适配器的 chat 端点保持同根
+// （智谱 /api/paas/v4/chat/completions、阿里 /compatible-mode/v1/chat/completions）。
+func modelsListPath(pt constant.ProviderType) string {
+	switch pt {
+	case constant.ProviderGemini:
+		return "/v1beta/models"
+	case constant.ProviderZhipu:
+		return "/api/paas/v4/models"
+	case constant.ProviderAli:
+		return "/compatible-mode/v1/models"
+	default:
+		return "/v1/models"
 	}
-	head, tail := suffix[:i], suffix[i:]
-	if !isVersionSegment(head[strings.LastIndex(head, "/")+1:]) {
-		return "", suffix
-	}
-	return head, tail
-}
-
-func hasVersionSegment(base string) bool {
-	for _, seg := range strings.Split(base, "/") {
-		if isVersionSegment(seg) {
-			return true
-		}
-	}
-	return false
-}
-
-// isVersionSegment 识别 v1 / v4 / v1beta / v2alpha 这类版本段。
-func isVersionSegment(seg string) bool {
-	s := strings.ToLower(seg)
-	if len(s) < 2 || s[0] != 'v' {
-		return false
-	}
-	rest := s[1:]
-	i := 0
-	for i < len(rest) && rest[i] >= '0' && rest[i] <= '9' {
-		i++
-	}
-	if i == 0 {
-		return false
-	}
-	rest = rest[i:]
-	return rest == "" || rest == "alpha" || rest == "beta"
 }
 
 // upstreamModelEntry 兼容各家列表条目的字段差异（OpenAI data[].id / Gemini models[].name）。

@@ -32,9 +32,22 @@ func (a *openaiAdaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	}
 
 	switch constant.RelayMode(info.RelayMode) {
-	// Gemini/Responses 入站：矩阵已把请求体转成 OpenAI chat 格式，走 chat 端点
-	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat,
-		constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+	case constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+		// 上游原生支持 Responses 协议：直连 Ark Responses 端点
+		//（模型维度端点，bot- 前缀不分流）
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
+				return baseURL + "/api/v3/responses/compact", nil
+			}
+			return baseURL + "/api/v3/responses", nil
+		}
+		// 兜底（chat-only 上游）：矩阵已把请求体转成 OpenAI chat 格式，走 chat 端点
+		if strings.HasPrefix(modelName, "bot-") {
+			return baseURL + "/api/v3/bots/chat/completions", nil
+		}
+		return baseURL + "/api/v3/chat/completions", nil
+	// Gemini 入站：矩阵已把请求体转成 OpenAI chat 格式，走 chat 端点
+	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat:
 		if strings.HasPrefix(modelName, "bot-") {
 			return baseURL + "/api/v3/bots/chat/completions", nil
 		}
@@ -66,8 +79,20 @@ func (a *openaiAdaptor) SetupRequestHeader(header http.Header, info *common.Rela
 // ConvertRequest 非 OpenAI 格式先转换为 OpenAI，再做模型映射。
 // 流式请求注入 stream_options.include_usage，确保火山 OpenAI 端点在流式响应末尾
 // 返回 usage（计费需要）；images 模式使用原生参数，不注入。
+// Responses 入站 + 上游原生支持时保持 Responses 格式，仅做模型映射。
 // 注：不注入 reasoning_effort——火山 OpenAI 端点用 doubao 原生 thinking 而非 reasoning_effort。
 func (a *openaiAdaptor) ConvertRequest(ctx context.Context, info *common.RelayInfo, requestBody []byte) (io.Reader, error) {
+	// Responses 入站 + 上游原生支持：保持 Responses 格式，仅做模型映射
+	//（不 ConvertToOpenAI、不注入 stream_options——usage 由 response.completed 事件携带）。
+	// chat-only 上游的 Responses→chat 转换已由 relaykit 接管，该分支不可达，注册缺失时显式报错。
+	if mode := constant.RelayMode(info.RelayMode); mode == constant.RelayModeResponses ||
+		mode == constant.RelayModeResponsesCompact {
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			return mapModelIfNeeded(requestBody, info), nil
+		}
+		return nil, constant.NewChannelError("volcengine adaptor: relaykit converter unavailable for responses inbound on chat-only channel", nil)
+	}
+
 	if info.InboundFormat != "" && info.InboundFormat != constant.RelayFormatOpenAI {
 		converted, err := openai.ConvertToOpenAI(requestBody, info)
 		if err != nil {

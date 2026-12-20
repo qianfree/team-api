@@ -96,6 +96,14 @@ type e2eCase struct {
 	chatViaResponses  bool
 	supportsResponses bool
 
+	// modelMapped 模拟渠道配置了模型映射（IsModelMapped），
+	// 触发非直通路径的同格式最小改写（如智谱 Responses 直连的模型名替换）
+	modelMapped bool
+
+	// endpointOverrides 模拟 settings.endpoint_overrides（仅白名单类型生效，
+	// 见 helper.EndpointPath）：覆盖适配器默认端点路径
+	endpointOverrides map[string]string
+
 	// upstreamModel 覆盖上游模型名（默认 "upstream-model"）。
 	// 模型名驱动协议的上游（Vertex：含 "claude" 走 Anthropic 端点、否则走 Gemini 端点）
 	// 必须显式指定，否则测不出该渠道的协议分流。
@@ -161,8 +169,12 @@ func runE2E(t *testing.T, c e2eCase) e2eResult {
 			BaseURL:           up.srv.URL,
 			ApiKey:            "sk-e2e-test",
 			UpstreamModelName: upstreamModel,
+			IsModelMapped:     c.modelMapped,
 			ChatViaResponses:  c.chatViaResponses,
 			SupportsResponses: c.supportsResponses,
+			Settings: common.ChannelSettings{
+				EndpointOverrides: c.endpointOverrides,
+			},
 		},
 	}
 	// chat_via_responses 渠道的 chat 入站：由 relay_handler 置位，此处按真实链路模拟
@@ -416,6 +428,99 @@ func e2eNonStreamCases() []e2eCase {
 		mk("claude→claude 直连", constant.ProviderClaude, constant.RelayFormatClaude,
 			constant.RelayModeClaudeMessages, constant.RelayFormatClaude, "/v1/messages"),
 
+		// Team API 聚合渠道：多协议原生透传（multinative 按入站格式委托原生适配器）
+		mk("claude→teamapi 直连", constant.ProviderTeamAPI, constant.RelayFormatClaude,
+			constant.RelayModeClaudeMessages, constant.RelayFormatClaude, "/v1/messages"),
+		mk("openai→teamapi 直连", constant.ProviderTeamAPI, constant.RelayFormatOpenAI,
+			constant.RelayModeChatCompletions, constant.RelayFormatOpenAI, "/v1/chat/completions"),
+
+		// 智谱：类型自带原生 Responses 端点（HasNativeResponsesEndpoint 登记派生置位），
+		// responses 入站直连 /api/v1/responses（与 chat 端点 /api/paas/v4 不同根）
+		{
+			name:               "responses→zhipu 直连",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/api/v1/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
+		// 同渠道配置模型映射：走非直通的最小改写路径（仅替换模型名），
+		// 仍发 Responses 格式到原生端点——不转 chat、不注入 stream_options
+		{
+			name:               "responses→zhipu 直连(模型映射)",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			modelMapped:        true,
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/api/v1/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
+
+		// 其余登记厂商的同构直连（含模型映射变体，覆盖各家 ConvertRequest 最小改写分支）
+		mkResponsesNative("responses→ali 直连", constant.ProviderAli, "/compatible-mode/v1/responses", false),
+		mkResponsesNative("responses→ali 直连(模型映射)", constant.ProviderAli, "/compatible-mode/v1/responses", true),
+		mkResponsesNative("responses→moonshot 直连", constant.ProviderMoonshot, "/v1/responses", false),
+		mkResponsesNative("responses→moonshot 直连(模型映射)", constant.ProviderMoonshot, "/v1/responses", true),
+		mkResponsesNative("responses→volcengine 直连", constant.ProviderVolcengine, "/api/v3/responses", false),
+		mkResponsesNative("responses→volcengine 直连(模型映射)", constant.ProviderVolcengine, "/api/v3/responses", true),
+		mkResponsesNative("responses→minimax 直连", constant.ProviderMiniMax, "/v1/responses", false),
+		mkResponsesNative("responses→minimax 直连(模型映射)", constant.ProviderMiniMax, "/v1/responses", true),
+
+		// 端点路径覆盖（settings.endpoint_overrides，仅 OpenAI / New API / Sub2API 白名单类型生效）
+		{
+			name:               "openai→openai 端点覆盖(chat)",
+			provider:           constant.ProviderOpenAI,
+			inbound:            constant.RelayFormatOpenAI,
+			mode:               constant.RelayModeChatCompletions,
+			endpointOverrides:  map[string]string{constant.EndpointKeyChatCompletions: "/api/v2/chat"},
+			clientBody:         e2eClientRequests[constant.RelayFormatOpenAI],
+			wantUpstreamFormat: constant.RelayFormatOpenAI,
+			wantPathContains:   "/api/v2/chat",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatOpenAI],
+		},
+		{
+			// NewAPI 多协议透传：Claude 入站委托 claude 适配器，覆盖键 claude_messages 同样生效
+			name:               "claude→newapi 端点覆盖(messages)",
+			provider:           constant.ProviderNewAPI,
+			inbound:            constant.RelayFormatClaude,
+			mode:               constant.RelayModeClaudeMessages,
+			endpointOverrides:  map[string]string{constant.EndpointKeyClaudeMessages: "/api/v2/messages"},
+			clientBody:         e2eClientRequests[constant.RelayFormatClaude],
+			wantUpstreamFormat: constant.RelayFormatClaude,
+			wantPathContains:   "/api/v2/messages",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatClaude],
+		},
+		{
+			name:               "responses→openai 端点覆盖(responses)",
+			provider:           constant.ProviderOpenAI,
+			inbound:            constant.RelayFormatResponses,
+			mode:               constant.RelayModeResponses,
+			supportsResponses:  true,
+			endpointOverrides:  map[string]string{constant.EndpointKeyResponses: "/custom/responses"},
+			clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+			wantUpstreamFormat: constant.RelayFormatResponses,
+			wantPathContains:   "/custom/responses",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
+		},
+		{
+			// 白名单外类型（厂商类型）配了覆盖也不生效：仍走厂商原生端点
+			name:               "openai→zhipu 端点覆盖不生效(非白名单)",
+			provider:           constant.ProviderZhipu,
+			inbound:            constant.RelayFormatOpenAI,
+			mode:               constant.RelayModeChatCompletions,
+			endpointOverrides:  map[string]string{constant.EndpointKeyChatCompletions: "/api/v2/chat"},
+			clientBody:         e2eClientRequests[constant.RelayFormatOpenAI],
+			wantUpstreamFormat: constant.RelayFormatOpenAI,
+			wantPathContains:   "/api/paas/v4/chat/completions",
+			upstreamBody:       e2eUpstreamResponses[constant.RelayFormatOpenAI],
+		},
+
 		// Vertex AI：模型名驱动的双协议上游。协议判定必须跟着模型走，
 		// 否则矩阵按渠道类型判成 openai、把 chat 体发到 Gemini/Anthropic 原生端点。
 		vertexCase("openai→vertex(gemini)", constant.RelayFormatOpenAI, constant.RelayModeChatCompletions, "gemini-2.5-pro"),
@@ -425,6 +530,24 @@ func e2eNonStreamCases() []e2eCase {
 		vertexCase("openai→vertex(claude)", constant.RelayFormatOpenAI, constant.RelayModeChatCompletions, "claude-sonnet-4-5"),
 		vertexCase("claude→vertex(claude) 同格式", constant.RelayFormatClaude, constant.RelayModeClaudeMessages, "claude-sonnet-4-5"),
 		vertexCase("gemini→vertex(claude)", constant.RelayFormatGemini, constant.RelayModeGeminiChat, "claude-sonnet-4-5"),
+	}
+}
+
+// mkResponsesNative 构造「Responses 入站 → 登记厂商原生 Responses 端点直连」用例：
+// SupportsResponses 置位模拟目录派生（HasNativeResponsesEndpoint），modelMapped
+// 触发非直通的最小改写路径（仅替换模型名，仍发 Responses 格式）。
+func mkResponsesNative(name string, provider constant.ProviderType, pathContains string, modelMapped bool) e2eCase {
+	return e2eCase{
+		name:               name,
+		provider:           provider,
+		inbound:            constant.RelayFormatResponses,
+		mode:               constant.RelayModeResponses,
+		supportsResponses:  true,
+		modelMapped:        modelMapped,
+		clientBody:         e2eClientRequests[constant.RelayFormatResponses],
+		wantUpstreamFormat: constant.RelayFormatResponses,
+		wantPathContains:   pathContains,
+		upstreamBody:       e2eUpstreamResponses[constant.RelayFormatResponses],
 	}
 }
 

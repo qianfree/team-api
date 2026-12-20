@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -78,8 +77,10 @@ func MiddlewareHandlerResponse(r *ghttp.Request) {
 // isSystemError 判断错误是否为需要记录日志的系统级错误（5xx / 未知）。
 // 业务错误（4xx、>= 10000）和客户端错误属于正常流程，不应污染日志。
 func isSystemError(err error) bool {
-	// 客户端主动断开连接属于正常现象，不作为系统错误记录
-	if errors.Is(err, context.Canceled) {
+	// 客户端主动断开连接属于正常现象，不作为系统错误记录（含 Go 侧
+	// context canceled 与 PG 侧 57014 查询取消，见 response.IsClientCanceledError）；
+	// 超时（DeadlineExceeded）不在此列 —— 超时往往意味着慢查询等真实问题，保留告警。
+	if response.IsClientCanceledError(err) {
 		return false
 	}
 

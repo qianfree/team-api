@@ -679,8 +679,12 @@ func applyTaskPollResult(
 
 	// 处理终态
 	if taskInfo.Status == common.TaskStatusSuccess {
+		// 终态若上游返回了更准确的实际规格（分辨率/时长/参考素材），合并回任务 request_meta
+		if merged, changed := common.MergeRequestMetaMaterialUsage(task.RequestMeta, taskInfo.MaterialUsage); changed {
+			task.RequestMeta = merged
+		}
 		task.ResultURL = taskInfo.ResultURL
-		DefaultAsyncProvider.UpdateTask(ctx, task) // 更新 result_url
+		DefaultAsyncProvider.UpdateTask(ctx, task) // 更新 result_url（及合并后的 request_meta）
 
 		// 结算计费。用量日志写入原则：结算成功且 billing_settled 已落库才写——
 		// 结算失败/落库失败时延后到 handleUnsettledTasks 重试结算成功后补写，
@@ -1025,6 +1029,23 @@ func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicIn
 
 		// 任务的上游请求 ID = 调用追踪 ID（上游返回时），否则为任务句柄（轮询同款标识）
 		UpstreamRequestID: upstreamRequestID,
+
+		RequestMeta: task.RequestMeta,
+	}
+	if task.RequestMeta != nil {
+		if record.DurationSeconds == 0 && task.RequestMeta.Duration > 0 {
+			record.DurationSeconds = int(task.RequestMeta.Duration)
+		}
+		if relayMode == int(constant.RelayModeImagesGenerations) || relayMode == int(constant.RelayModeImagesEdits) {
+			if task.RequestMeta.Count > 0 {
+				record.ImageCount = task.RequestMeta.Count
+			}
+			if task.RequestMeta.Size != "" {
+				record.ImageSize = task.RequestMeta.Size
+			} else if task.RequestMeta.Resolution != "" {
+				record.ImageSize = task.RequestMeta.Resolution
+			}
+		}
 	}
 
 	// 从结算结果填充计费快照
@@ -1090,6 +1111,7 @@ func recordTaskCompletionAudit(task *common.AsyncTask, status string, resultBody
 		TaskUpstreamHeaders: upstreamHeaders,
 		TaskCompletedAt:     &now,
 		LatencyMs:           latencyMs,
+		RequestMeta:         task.RequestMeta,
 	})
 }
 

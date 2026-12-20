@@ -92,7 +92,7 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 
 <template>
 	<!-- 与其余 Tab 同一套等高布局：左参数栏内部滚动，主操作常驻底部，右结果区撑满 -->
-	<div class="flex flex-col lg:h-[calc(100vh-15rem)] lg:overflow-hidden">
+	<div class="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1">
 			<!-- Left: 参数 -->
 			<div class="flex lg:min-h-0">

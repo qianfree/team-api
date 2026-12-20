@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/qianfree/team-api/relay/constant"
 	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
@@ -360,4 +361,36 @@ func TestCatalog_PlatformNamesByUpstream(t *testing.T) {
 	assert.Equal(t, []string{"MiniMax-H3", "MiniMax-H3-Pro"}, c.PlatformNamesByUpstream("minimax-h3"))
 	assert.Nil(t, c.PlatformNamesByUpstream("gpt-4o"))
 	assert.Nil(t, c.PlatformNamesByUpstream("unknown"))
+}
+
+// TestProtocolFlagsOf 验证渠道协议能力派生：settings（upstream_protocol）派生
+// 与厂商类型固有能力（HasNativeResponsesEndpoint）叠加，以及 Codex 类型锁定。
+func TestProtocolFlagsOf(t *testing.T) {
+	cases := []struct {
+		name         string
+		channelType  int
+		settingsJSON string
+		wantSupports bool
+		wantViaResp  bool
+	}{
+		// 智谱：类型自带原生 Responses 端点，登记即置位（不依赖、也不开放渠道级配置）
+		{"智谱空settings类型叠加", int(constant.ProviderZhipu), "", true, false},
+		{"智谱显式chat仍被类型叠加(只升不降)", int(constant.ProviderZhipu), `{"upstream_protocol":"chat"}`, true, false},
+		// 存量迁移回填值不被覆盖：chat_via_responses 桥接语义保持原行为
+		{"智谱存量responses回填保持桥接", int(constant.ProviderZhipu), `{"upstream_protocol":"responses"}`, true, true},
+		{"智谱存量dual回填", int(constant.ProviderZhipu), `{"upstream_protocol":"dual"}`, true, false},
+		// 未登记类型：纯 settings 派生
+		{"OpenAI空settings默认chat", int(constant.ProviderOpenAI), "", false, false},
+		{"OpenAI显式dual", int(constant.ProviderOpenAI), `{"upstream_protocol":"dual"}`, true, false},
+		{"DeepSeek类型不叠加(未登记)", int(constant.ProviderDeepSeek), "", false, false},
+		// Codex：类型锁定 responses-only
+		{"Codex类型锁定", int(constant.ProviderCodex), "", true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			supports, via := protocolFlagsOf(c.channelType, c.settingsJSON)
+			assert.Equal(t, c.wantSupports, supports, "supportsResponses")
+			assert.Equal(t, c.wantViaResp, via, "chatViaResponses")
+		})
+	}
 }

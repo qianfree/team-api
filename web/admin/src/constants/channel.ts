@@ -23,32 +23,40 @@ export const providerTypeOptions: { label: string; value: number }[] = [
   { label: 'Codex', value: 35 },
   { label: 'New API', value: 41 }, { label: 'Sub2API', value: 42 },
   { label: 'JS 任务插件', value: 43 },
+  { label: 'Team API', value: 44 },
 ]
 
 // value -> label 映射，便于表格/详情按数值取展示名
 export const providerTypeName: Record<number, string> = {}
 providerTypeOptions.forEach(o => { providerTypeName[o.value] = o.label })
 
-// 供应商分类（创建渠道表单顶部的模式切换胶囊），三类划分：
-// 三大协议 = OpenAI / Claude / Gemini 三家基础协议；插件 = JS 任务插件；
-// 模型厂商 = 其余全部内置厂商，由「全量 - 三大协议 - 插件」自动推导，新增供应商无需登记归类。
+// 供应商分类（创建渠道表单顶部的模式切换胶囊），四类划分：
+// 三大协议 = OpenAI / Claude / Gemini 三家基础协议；聚合平台 = 聚合网关类上游
+//（New API / Sub2API / Team API，多协议原生透传、需填实例地址）；插件 = JS 任务插件；
+// 模型厂商 = 其余全部内置厂商，由「全量 - 三大协议 - 聚合平台 - 插件」自动推导，
+// 新增供应商无需登记归类。
 const basicProviderTypes = [1, 2, 3]
+// 聚合平台类型：多协议原生透传的聚合网关上游，需自行填写实例地址
+//（亦供表单按聚合语义做地址占位提示）。数组顺序即分类下拉的展示顺序：Team API 置顶
+export const aggregateProviderTypes = [44, 41, 42]
 const pluginProviderTypes = [43]
 export const providerCategoryMap: Record<string, { label: string; types: number[] }> = {
   basic: { label: '三大协议', types: basicProviderTypes },
   builtin: {
     label: '模型厂商',
-    types: providerTypeOptions.map(o => o.value).filter(v => !basicProviderTypes.includes(v) && !pluginProviderTypes.includes(v)),
+    types: providerTypeOptions.map(o => o.value).filter(v => !basicProviderTypes.includes(v) && !aggregateProviderTypes.includes(v) && !pluginProviderTypes.includes(v)),
   },
+  aggregate: { label: '聚合平台', types: aggregateProviderTypes },
   plugin: { label: '插件', types: pluginProviderTypes },
 }
 
-// 按分类过滤供应商类型选项（未知分类返回全量）
+// 按分类过滤供应商类型选项（未知分类返回全量）。
+// 分类内选项顺序跟随各分类 types 数组的声明顺序，需要控制展示顺序时调整 types 即可
 export function filterTypeOptionsByCategory(category: string) {
   const cat = providerCategoryMap[category]
   if (!cat) return providerTypeOptions
-  const allow = new Set(cat.types)
-  return providerTypeOptions.filter(o => allow.has(o.value))
+  const byValue = new Map(providerTypeOptions.map(o => [o.value, o]))
+  return cat.types.map(v => byValue.get(v)).filter(Boolean) as { label: string; value: number }[]
 }
 
 // 反查类型所属分类 key（未知/已下线编号返回 null），编辑回显时用于定位初始分类
@@ -66,8 +74,56 @@ export const baseURLTypeOptions: { label: string; value: string }[] = [
   { label: '带版本前缀', value: 'versioned' },
 ]
 
+// 渠道级上游协议（chn_channels.settings.upstream_protocol，仅 OpenAI(1)/Codex(35) 类型可配置）：
+// dual=上游同时支持 chat 与 /v1/responses，两种入站均直连透传（OpenAI 类型默认）；
+// chat=上游无 /v1/responses，responses 入站由系统转成 chat 发送；
+// responses=responses-only 中转（如 Codex 类），chat 入站由系统桥接成 responses 发送。
+// Codex 类型结构性锁定 responses，表单中禁用选择。
+// 标签保持短词（内联在供应商类型后面的紧凑下拉），语义说明由 upstreamProtocolHelp 提供。
+export const upstreamProtocolOptions: { label: string; value: string }[] = [
+  { label: '双协议', value: 'dual' },
+  { label: '仅 Chat', value: 'chat' },
+  { label: '仅 Responses', value: 'responses' },
+]
+
+// 可配置上游协议的渠道类型（OpenAI 自定义渠道 + Codex；Codex 锁定 responses 由调用方处理）
+export const protocolConfigurableTypes: number[] = [1, 35]
+
+// 类型 → 协议下拉的默认值（OpenAI 默认双协议；Codex 锁定 responses）
+export function defaultUpstreamProtocol(type: number): string {
+  return type === 35 ? 'responses' : 'dual'
+}
+
+// 协议下拉的悬浮说明（表单内联展示不放长文案，Tooltip 承载语义）
+export function upstreamProtocolHelp(type: number): string {
+  if (type === 35) return 'Codex 渠道仅有 Responses 协议，已锁定'
+  return '上游协议：双协议=chat 与 /v1/responses 均直连透传；仅 Chat=上游无 /v1/responses（responses 入站自动转 chat）；仅 Responses=responses-only 中转（chat 入站自动桥接）。修改后对渠道全部模型生效'
+}
+
 // Arco Select 的 allow-search 自定义过滤：小写包含匹配
 export function filterProviderOption(inputValue: string, option: { label: string; value: number }) {
   const input = inputValue.toLowerCase()
   return option.label.toLowerCase().includes(input)
 }
+
+// ---- 协议端点路径覆盖（chn_channels.settings.endpoint_overrides）----
+// 仅上游形态未知的类型可配置（OpenAI 自定义渠道 / New API / Sub2API / Team API
+// 聚合网关）：用于接入路径完全非标的上游（如 chat 端点在 /api/v2/chat）。
+// 键名与后端 relay/constant.EndpointKey* 一一对应；值 = 拼接在 base_url 之后的绝对路径。
+export const endpointOverrideTypes: number[] = [1, 41, 42, 44]
+
+export interface EndpointOverrideField {
+  key: 'chat_completions' | 'claude_messages' | 'responses'
+  label: string
+  placeholder: string
+}
+
+// 三个端点输入框的元数据：label 为协议名，placeholder 显示默认路径（留空即用默认）
+export const endpointOverrideFields: EndpointOverrideField[] = [
+  { key: 'chat_completions', label: 'Chat', placeholder: '/v1/chat/completions' },
+  { key: 'claude_messages', label: 'Claude', placeholder: '/v1/messages' },
+  { key: 'responses', label: 'Responses', placeholder: '/v1/responses' },
+]
+
+export const endpointOverrideHelp: string =
+  '端点路径覆盖：默认由系统拼接标准路径（占位符所示），上游路径非标时在此填写绝对路径（以 / 开头，拼接在 Base URL 之后）。留空使用默认'

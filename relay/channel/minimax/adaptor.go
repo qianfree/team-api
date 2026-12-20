@@ -27,15 +27,25 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 
 // GetRequestURL 构建上游请求 URL。
 // Claude 协议走 Anthropic 兼容端点，OpenAI 走 /v1/text/chatcompletion_v2，图片走 /v1/image/generation。
+// Responses 协议走 MiniMax 原生端点 /v1/responses（HasNativeResponsesEndpoint 登记类型派生置位）。
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 
 	switch constant.RelayMode(info.RelayMode) {
 	case constant.RelayModeClaudeMessages:
 		return baseURL + "/anthropic/v1/messages", nil
-	// Gemini/Responses 入站：矩阵已把请求体转成 OpenAI chat 格式，走 chat 端点
-	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat,
-		constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+	case constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+		// 上游原生支持 Responses 协议：直连 MiniMax Responses 端点
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
+				return baseURL + "/v1/responses/compact", nil
+			}
+			return baseURL + "/v1/responses", nil
+		}
+		// 兜底（chat-only 上游）：请求体已由 relaykit 转成 OpenAI chat 格式，走 chat 端点
+		return baseURL + "/v1/text/chatcompletion_v2", nil
+	// Gemini 入站：矩阵已把请求体转成 OpenAI chat 格式，走 chat 端点
+	case constant.RelayModeChatCompletions, constant.RelayModeGeminiChat:
 		return baseURL + "/v1/text/chatcompletion_v2", nil
 	case constant.RelayModeImagesGenerations:
 		return baseURL + "/v1/image/generation", nil

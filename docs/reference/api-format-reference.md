@@ -181,7 +181,7 @@ Hailuo 2.x 及旧型号（T2V/I2V/S2V-01，传入即转发不拦截）走 v1 扁
 | `aspect_ratio` | string | | 画面比例（`16:9`/`9:16`） |
 | `sound` | string | | `"on"`/`"off"`（宽松兼容 bool） |
 | `watermark` | bool | | 水印开关（宽松兼容 `"on"`/`"off"`/`"true"`/`"false"`）；归一进 `metadata.watermark`，各适配器映射到上游原生词汇（火山 `watermark`、阿里 `parameters.watermark`、MiniMax `aigc_watermark`、可灵 `watermark_info.enabled`；Sora/Veo 上游无此参数、忽略）。与 `extra.watermark` 同传时归一后须一致，否则 400 |
-| `references[]` | array | | 参考素材唯一通道 `[{role, url|file_id}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio / **file** / **link**（file=文档文件参考、link=网页链接参考，万相 wan3.0 原生词汇：各 ≤1 且互斥、可与 reference_* 组合、与首尾帧互斥，仅 wan3 类模型支持）；file_id 网关解析为签名 URL（link 不接受 file_id；file 不限内容类型） |
+| `references[]` | array | | 参考素材唯一通道 `[{role, url|file_id, duration?}]`，role ∈ first_frame / last_frame / reference_image / reference_video / reference_audio / **file** / **link**（file=文档文件参考、link=网页链接参考，万相 wan3.0 原生词汇：各 ≤1 且互斥、可与 reference_* 组合、与首尾帧互斥，仅 wan3 类模型支持）；file_id 网关解析为签名 URL（link 不接受 file_id；file 不限内容类型）；`duration`（number，秒）为 reference_video 可选声明——网关不探测视频元数据，客户端声明后随任务体透传给适配器按需消费 |
 | `extra` | object | | **厂商参数唯一通道**（metadata 已并入）：已知键直接写键名（可灵 `mode`(std/pro，计费联动)/`negative_prompt`/`cfg_scale`/`camera_control`/`image_tail`、火山 `seed`/`watermark`/`return_last_frame`、阿里 `negative_prompt`/`audio_url`/`prompt_extend`/`watermark`/`seed`），网关映射到上游正确位置；其余键按上游原生路径平铺深合并（见上节） |
 
 **废弃字段直接 400**（错误码 `field_deprecated`，message 给出替代指引），不静默忽略——丢弃参考素材/时长会「按请求计费、按默认档生成」：
@@ -358,7 +358,7 @@ Claude Code / Codex 经 chat-only 渠道（GPT 系列）调用时，上游 chat 
 
 ### Responses 上游的流式收尾语义（反方向 + 直连透传）
 
-Responses 上游有两种落地：给 OpenAI chat 客户端（渠道 `ChatViaResponses` 桥接，或 relaykit Responses→chat 转换）与给 Responses 客户端的直连透传（codex 渠道 / 原生 Responses 上游）。
+Responses 上游有两种落地：给 OpenAI chat 客户端（渠道级 `upstream_protocol=responses` 的 ChatViaResponses 桥接，或 `chat` 渠道的 Responses→chat 转换）与给 Responses 客户端的直连透传（codex 渠道 / 原生 Responses 上游）。
 
 | 上游 Responses 流结束方式 | OpenAI chat 客户端 | Responses 客户端（直连透传） | 宿主记账 |
 |---|---|---|---|

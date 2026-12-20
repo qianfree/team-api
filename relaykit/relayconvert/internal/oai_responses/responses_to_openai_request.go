@@ -220,8 +220,9 @@ type r2cContentPart struct {
 	// input_audio：Responses 为 {"type":"input_audio","input_audio":{"data","format"}}，
 	// chat 同形，原样透传
 	InputAudio *r2cInputAudio `json:"input_audio,omitempty"`
-	// input_file：Responses 为扁平 {"type":"input_file","file_data","filename"}，
-	// 转换为 chat 的 {"type":"file","file":{"file_data","filename"}}
+	// input_file：Responses 为扁平 {"type":"input_file","file_id" | "file_data","filename"}，
+	// 转换为 chat 的 {"type":"file","file":{"file_id" | "file_data","filename"}}
+	FileID   string `json:"file_id,omitempty"`
 	FileData string `json:"file_data,omitempty"`
 	Filename string `json:"filename,omitempty"`
 }
@@ -396,9 +397,11 @@ func r2cConvertMessage(item r2cInputItem) *dto.Message {
 				}})
 			}
 		case "input_file":
-			// 文件输入：Responses 扁平 {file_data,filename} → chat 的 file:{file_data,filename}
-			if part.FileData != "" {
+			// 文件输入：Responses 扁平 {file_id | file_data,filename} → chat 的嵌套 file 对象；
+			// file_id 指上游文件存储，透传不翻译（仅 file_id 时此前被整个丢弃，附件静默丢失）
+			if part.FileData != "" || part.FileID != "" {
 				chatParts = append(chatParts, dto.ContentPart{Type: "file", File: &dto.FileData{
+					FileID:   part.FileID,
 					FileData: part.FileData,
 					Filename: part.Filename,
 				}})

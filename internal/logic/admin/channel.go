@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -46,6 +47,7 @@ var providerTypeNames = map[int]string{
 	41: "New API",
 	42: "Sub2API",
 	43: "JS Task Plugin",
+	44: "Team API",
 }
 
 // channelRuntimeStates 返回目录快照的渠道熔断聚合（管理后台列表/详情展示用）。
@@ -110,6 +112,29 @@ func (s *sAdmin) ListChannelOptions(ctx context.Context, _ *v1.ChannelOptionsReq
 	return &v1.ChannelOptionsRes{List: list}, nil
 }
 
+// GetChannelStats 渠道统计（列表页顶部展示：总数 / 启用数 / 调试日志开启数）。
+// debug_log_enabled 存于 settings JSONB（无独立列），计数用 settings->>'debug_log_enabled' 判断。
+func (s *sAdmin) GetChannelStats(ctx context.Context, _ *v1.ChannelStatsReq) (*v1.ChannelStatsRes, error) {
+	var row struct {
+		Total        int `json:"total"`
+		Active       int `json:"active"`
+		DebugEnabled int `json:"debug_enabled"`
+	}
+	err := dao.ChnChannels.Ctx(ctx).
+		Fields("COUNT(*) AS total, " +
+			"COUNT(*) FILTER (WHERE status = 'active') AS active, " +
+			"COUNT(*) FILTER (WHERE settings->>'debug_log_enabled' = 'true') AS debug_enabled").
+		Scan(&row)
+	if err = common.IgnoreScanNoRows(err); err != nil {
+		return nil, err
+	}
+	return &v1.ChannelStatsRes{
+		Total:        row.Total,
+		Active:       row.Active,
+		DebugEnabled: row.DebugEnabled,
+	}, nil
+}
+
 // ListChannels 获取渠道列表
 func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.ChannelListRes, error) {
 	query := dao.ChnChannels.Ctx(ctx).
@@ -134,6 +159,15 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		// 按支持的模型名筛选：渠道需具备匹配的模型能力（chn_abilities）。
 		// 用 EXISTS 相关子查询而非 JOIN，避免一个渠道命中多个模型时产生重复行、破坏分页与总数。
 		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
+	}
+	if req.DebugLogEnabled != nil {
+		// debug_log_enabled 存于 settings JSONB（无独立列），与统计口径（settings->>'debug_log_enabled' = 'true'）保持一致；
+		// false 侧用 IS DISTINCT FROM 把未配置（NULL/缺键）的渠道一并算作未开启
+		if *req.DebugLogEnabled {
+			query = query.Where("chn_channels.settings->>'debug_log_enabled' = ?", "true")
+		} else {
+			query = query.Where("(chn_channels.settings->>'debug_log_enabled') IS DISTINCT FROM ?", "true")
+		}
 	}
 
 	var total int
@@ -176,24 +210,25 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		settings := relay.ParseChannelSettings(ch.Settings)
 
 		item := v1.ChannelItem{
-			ID:             ch.ID,
-			Name:           ch.Name,
-			Type:           ch.Type,
-			TypeName:       typeName,
-			BaseURL:        ch.BaseURL,
-			BaseURLType:    settings.BaseURLType,
-			Status:         ch.Status,
-			Priority:       ch.Priority,
-			Weight:         ch.Weight,
-			MaxConcurrency: ch.MaxConcurrency,
-			Tier:           ch.Tier,
-			StrictCapacity: ch.StrictCapacity,
-			TestModel:      ch.TestModel,
-			Remark:         ch.Remark,
-			UseProxy:       settings.UseProxy,
-			PluginKey:      settings.PluginKey,
-			CreatedAt:      ch.CreatedAt.String(),
-			HealthScore:    ch.HealthScore,
+			ID:               ch.ID,
+			Name:             ch.Name,
+			Type:             ch.Type,
+			TypeName:         typeName,
+			BaseURL:          ch.BaseURL,
+			BaseURLType:      settings.BaseURLType,
+			UpstreamProtocol: settings.UpstreamProtocol,
+			Status:           ch.Status,
+			Priority:         ch.Priority,
+			Weight:           ch.Weight,
+			MaxConcurrency:   ch.MaxConcurrency,
+			Tier:             ch.Tier,
+			StrictCapacity:   ch.StrictCapacity,
+			TestModel:        ch.TestModel,
+			Remark:           ch.Remark,
+			UseProxy:         settings.UseProxy,
+			PluginKey:        settings.PluginKey,
+			CreatedAt:        ch.CreatedAt.String(),
+			HealthScore:      ch.HealthScore,
 		}
 		if rs, ok := runtimeStates[ch.ID]; ok {
 			item.BreakerState = int(rs.Breaker)
@@ -282,17 +317,16 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 		return nil, err
 	}
 
-	// 克隆 abilities
+	// 克隆 abilities（协议能力已上收为渠道级 upstream_protocol，随 settings 整体复制，
+	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝）
 	var abilities []struct {
-		ModelName         string  `json:"model_name"`
-		UpstreamModel     string  `json:"upstream_model"`
-		Enabled           bool    `json:"enabled"`
-		CostRatio         float64 `json:"cost_ratio"`
-		SupportsResponses bool    `json:"supports_responses"`
-		ChatViaResponses  bool    `json:"chat_via_responses"`
+		ModelName     string  `json:"model_name"`
+		UpstreamModel string  `json:"upstream_model"`
+		Enabled       bool    `json:"enabled"`
+		CostRatio     float64 `json:"cost_ratio"`
 	}
 	err = dao.ChnAbilities.Ctx(ctx).
-		Fields("model_name, upstream_model, enabled, cost_ratio, supports_responses, chat_via_responses").
+		Fields("model_name, upstream_model, enabled, cost_ratio").
 		Where("channel_id", req.ID).
 		Scan(&abilities)
 	if err != nil {
@@ -300,13 +334,11 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 	}
 	for _, ab := range abilities {
 		_, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-			ChannelId:         newID,
-			ModelName:         ab.ModelName,
-			UpstreamModel:     ab.UpstreamModel,
-			Enabled:           ab.Enabled,
-			CostRatio:         ab.CostRatio,
-			SupportsResponses: ab.SupportsResponses,
-			ChatViaResponses:  ab.ChatViaResponses,
+			ChannelId:     newID,
+			ModelName:     ab.ModelName,
+			UpstreamModel: ab.UpstreamModel,
+			Enabled:       ab.Enabled,
+			CostRatio:     ab.CostRatio,
 		})
 		if err != nil {
 			g.Log().Warningf(ctx, "clone ability %s for channel %d failed: %v", ab.ModelName, newID, err)
@@ -331,14 +363,16 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 		baseURL = defaultProviderURL(req.Type)
 	}
 
-	// JS 任务插件渠道：必须显式绑定插件——/pjs 分发器按 settings.plugin_key 强校验
-	// 渠道与插件的对应关系（jsdispatcher.go），缺绑定则该渠道的模型请求全部 400。
+	// JS 任务插件渠道：必须显式绑定插件，且插件须已启用（在当前 generation）——
+	// 绑定未启用插件的渠道会被调度目录静默剔除（dispatchadapter 按 PluginActive
+	// 预检剔除），配置期不拦的话用户只会在调用侧看到「没有可用渠道」而不知原因。
+	// PluginActive = 已启用 + 有激活版本 + 编译通过，与调度目录剔除口径同一谓词。
 	if req.Type == int(relay_constant.ProviderJSTask) {
 		if req.PluginKey == "" {
 			return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件（plugin_key）")
 		}
-		if _, err := jsplugin.DefaultRegistry().ActiveManifest(ctx, req.PluginKey); err != nil {
-			return nil, common.NewBadRequestError("绑定的插件不存在或没有激活版本：" + req.PluginKey)
+		if !jsplugin.PluginActive(req.PluginKey) {
+			return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + req.PluginKey + "，请先在插件管理中启用后再绑定")
 		}
 	}
 
@@ -355,6 +389,22 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 	}
 	if req.Type == int(relay_constant.ProviderJSTask) {
 		settings["plugin_key"] = req.PluginKey
+	}
+	// 渠道级上游协议：OpenAI 默认 dual、Codex 锁定 responses（归一化内置），其余类型不可设置
+	upstreamProtocol, err := relay_constant.NormalizeUpstreamProtocol(relay_constant.ProviderType(req.Type), req.UpstreamProtocol)
+	if err != nil {
+		return nil, common.NewBadRequestError(err.Error())
+	}
+	if upstreamProtocol != "" {
+		settings["upstream_protocol"] = upstreamProtocol
+	}
+	// 协议端点覆盖：非标路径上游（如 /api/v2/chat）的逃生口，仅白名单类型可配置
+	endpointOverrides, err := relay_constant.NormalizeEndpointOverrides(relay_constant.ProviderType(req.Type), req.EndpointOverrides)
+	if err != nil {
+		return nil, common.NewBadRequestError(err.Error())
+	}
+	if endpointOverrides != nil {
+		settings["endpoint_overrides"] = endpointOverrides
 	}
 	settingsJSON := "{}"
 	if len(settings) > 0 {
@@ -468,7 +518,8 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 	// 若写成多个同构块，各自从 DB 读旧值再各自 marshal，同请求多字段时会互相覆盖。
 	if req.UseProxy != nil || req.WebSearchToGoogleSearch != nil || req.DebugLogEnabled != nil ||
 		req.DebugLogTenantID != nil || req.DebugLogUserID != nil || req.DebugLogApiKeyID != nil ||
-		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil {
+		req.PluginKey != nil || req.Type != nil || req.BaseURLType != nil || req.UpstreamProtocol != nil ||
+		req.EndpointOverrides != nil {
 		// 注意：读单列字符串必须用 Value()——gdb 的 Model.Scan 只接受 struct 系列，
 		// 传入 *string 会直接报错；此前用 _ = Scan(&string) 吞错导致永远读到空串，
 		// 每次局部更新都会把未提交的 settings 字段静默重置为默认值
@@ -499,34 +550,82 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 		if req.DebugLogApiKeyID != nil {
 			settings.DebugLogApiKeyID = *req.DebugLogApiKeyID
 		}
-		// JS 插件绑定：type=43 渠道的 plugin_key 由 /pjs 分发器强校验，
-		// 换绑/清绑都走这里；类型切走时残留绑定一并清除
-		if req.PluginKey != nil || req.Type != nil {
+		// 类型感知字段的公共前置：计算生效类型（本次传入的类型优先，否则读当前值）。
+		// plugin_key / upstream_protocol / endpoint_overrides 三块共用，避免各自重复读库
+		effectiveType := -1
+		if req.PluginKey != nil || req.Type != nil || req.UpstreamProtocol != nil || req.EndpointOverrides != nil {
 			var cur struct {
 				Type int `json:"type"`
 			}
 			if err := dao.ChnChannels.Ctx(ctx).Where("id", req.ID).Fields("type").Scan(&cur); err != nil {
 				return nil, gerror.Wrap(err, "读取渠道类型失败")
 			}
-			effectiveType := cur.Type
+			effectiveType = cur.Type
 			if req.Type != nil {
 				effectiveType = *req.Type
 			}
+		}
+		// JS 插件绑定：type=43 渠道的 plugin_key 由 /pjs 分发器强校验，
+		// 换绑/清绑都走这里；类型切走时残留绑定一并清除。
+		// 启用门禁只在绑定关系变化时校验：存量渠道绑定的插件事后被停用时，
+		// 不应连渠道其他字段（权重/名称等）都改不了——渠道本身已被调度目录剔除，
+		// 运维可见；而新换绑的插件必须是 PluginActive（已启用+已激活+编译通过），
+		// 与创建渠道同口径，防止绑定后渠道被静默剔除。
+		if req.PluginKey != nil || req.Type != nil {
 			if req.PluginKey != nil && *req.PluginKey != "" {
-				if _, err := jsplugin.DefaultRegistry().ActiveManifest(ctx, *req.PluginKey); err != nil {
-					return nil, common.NewBadRequestError("绑定的插件不存在或没有激活版本：" + *req.PluginKey)
-				}
 				if effectiveType != int(relay_constant.ProviderJSTask) {
 					return nil, common.NewBadRequestError("仅 JS 任务插件渠道（type=43）可绑定插件")
+				}
+				if settings.PluginKey != *req.PluginKey && !jsplugin.PluginActive(*req.PluginKey) {
+					return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + *req.PluginKey + "，请先在插件管理中启用后再绑定")
 				}
 				settings.PluginKey = *req.PluginKey
 			}
 			if effectiveType == int(relay_constant.ProviderJSTask) && settings.PluginKey == "" {
-				return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件（plugin_key）")
+				return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件")
 			}
 			if effectiveType != int(relay_constant.ProviderJSTask) {
 				settings.PluginKey = "" // 切走插件渠道类型：清除残留绑定
 			}
+		}
+		// 渠道级上游协议（仅 OpenAI/Codex 可配置，Codex 锁定 responses）：
+		//   - 显式传入：按生效类型严格校验后写入（OpenAI 传空串 = 恢复默认 dual）；
+		//   - 仅切类型：隐式跟随——OpenAI 沿用现有合法值（空=默认 dual）、Codex 归一
+		//     为 responses、其余类型清除（omitempty 序列化时键自然消失）。
+		//     隐式路径不把旧值带进 codex 严格校验，避免类型切换被残留配置误拦
+		if req.UpstreamProtocol != nil || req.Type != nil {
+			protoType := relay_constant.ProviderType(effectiveType)
+			requested := ""
+			switch {
+			case req.UpstreamProtocol != nil:
+				requested = *req.UpstreamProtocol
+			case relay_constant.SupportsUpstreamProtocolSetting(protoType) && protoType != relay_constant.ProviderCodex:
+				requested = settings.UpstreamProtocol
+			}
+			proto, err := relay_constant.NormalizeUpstreamProtocol(protoType, requested)
+			if err != nil {
+				return nil, common.NewBadRequestError(err.Error())
+			}
+			settings.UpstreamProtocol = proto
+		}
+		// 协议端点覆盖（仅 OpenAI / New API / Sub2API 可配置）：
+		//   - 显式传入：按生效类型严格校验后写入（空 map = 全部清除）；
+		//   - 仅切类型：白名单内沿用现有值，切到白名单外类型时清除残留
+		//（omitempty 序列化时键自然消失）。
+		if req.EndpointOverrides != nil || req.Type != nil {
+			eoType := relay_constant.ProviderType(effectiveType)
+			var next map[string]string
+			switch {
+			case req.EndpointOverrides != nil:
+				next = *req.EndpointOverrides
+			case relay_constant.SupportsEndpointOverride(eoType):
+				next = settings.EndpointOverrides
+			}
+			normalized, err := relay_constant.NormalizeEndpointOverrides(eoType, next)
+			if err != nil {
+				return nil, common.NewBadRequestError(err.Error())
+			}
+			settings.EndpointOverrides = normalized
 		}
 		if settingsJSON, err := json.Marshal(settings); err == nil {
 			data.Settings = string(settingsJSON)
@@ -671,6 +770,8 @@ func (s *sAdmin) GetChannelDetail(ctx context.Context, req *v1.ChannelDetailReq)
 		TypeName:                typeName,
 		BaseURL:                 ch.BaseURL,
 		BaseURLType:             settings.BaseURLType,
+		UpstreamProtocol:        settings.UpstreamProtocol,
+		EndpointOverrides:       settings.EndpointOverrides,
 		Status:                  ch.Status,
 		Priority:                ch.Priority,
 		Weight:                  ch.Weight,
@@ -730,6 +831,11 @@ func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteR
 
 // SetChannelAbilities 设置渠道模型能力
 func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error) {
+	// JS 插件渠道能力校验：启用行的上游模型必须 ∈ 绑定插件的有效清单。
+	// 配置期拦截，避免「渠道配好了、调用侧却 400/无可用渠道」的静默故障。
+	if err := validateJSChannelAbilities(ctx, req.ChannelID, req.Abilities); err != nil {
+		return nil, err
+	}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 			return err
@@ -740,13 +846,11 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 				costRatio = 1.0
 			}
 			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-				ChannelId:         req.ChannelID,
-				ModelName:         ab.ModelName,
-				UpstreamModel:     ab.UpstreamModel,
-				Enabled:           ab.Enabled,
-				CostRatio:         costRatio,
-				SupportsResponses: ab.SupportsResponses,
-				ChatViaResponses:  ab.ChatViaResponses,
+				ChannelId:     req.ChannelID,
+				ModelName:     ab.ModelName,
+				UpstreamModel: ab.UpstreamModel,
+				Enabled:       ab.Enabled,
+				CostRatio:     costRatio,
 			}); err != nil {
 				return err
 			}
@@ -759,6 +863,80 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
 
 	return nil, nil
+}
+
+// validateJSChannelAbilities JS 插件渠道（type=43）保存能力的前置校验：
+// 绑定插件在当前 generation 时校验能力行；插件未激活/未绑定/渠道非 JS 类型时跳过
+// ——插件不在 generation 的渠道本身已被调度目录剔除，不应阻止管理员清理能力行。
+func validateJSChannelAbilities(ctx context.Context, channelID int64, abilities []v1.AbilityItem) error {
+	var ch struct {
+		Type     int    `json:"type"`
+		Settings string `json:"settings"`
+	}
+	if err := dao.ChnChannels.Ctx(ctx).Where("id", channelID).Fields("type, settings").Scan(&ch); err != nil {
+		return gerror.Wrap(err, "读取渠道信息失败")
+	}
+	if ch.Type != int(relay_constant.ProviderJSTask) {
+		return nil
+	}
+	var settings struct {
+		PluginKey string `json:"plugin_key"`
+	}
+	if ch.Settings == "" || json.Unmarshal([]byte(ch.Settings), &settings) != nil || settings.PluginKey == "" {
+		return nil
+	}
+	plugin, ok := jsplugin.CurrentGeneration().Plugin(settings.PluginKey)
+	if !ok {
+		return nil
+	}
+	return validateJSPluginAbilities(plugin, abilities)
+}
+
+// validateJSPluginAbilities 校验 JS 插件渠道能力行的上游模型 ∈ 插件有效清单
+// （meta.models ∪ modelsFromConfig 扩展），与运行期 jsbridge 校验同口径：
+// 有效上游名 = trim(upstream_model)，为空回落平台模型名，大小写不敏感匹配。
+// 禁用行不参与调度、不校验——保留「先停用止血、再修映射」的运维路径。
+func validateJSPluginAbilities(plugin *jsplugin.ActivePlugin, abilities []v1.AbilityItem) error {
+	if plugin == nil {
+		return nil
+	}
+	var bad []string
+	seen := make(map[string]struct{})
+	for _, ab := range abilities {
+		if !ab.Enabled {
+			continue
+		}
+		upstream := strings.TrimSpace(ab.UpstreamModel)
+		if upstream == "" {
+			upstream = strings.TrimSpace(ab.ModelName)
+		}
+		if upstream == "" || plugin.Manifest.SupportsUpstreamModel(upstream) {
+			continue
+		}
+		if _, dup := seen[upstream]; dup {
+			continue
+		}
+		seen[upstream] = struct{}{}
+		bad = append(bad, upstream)
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	return common.NewBadRequestError(fmt.Sprintf(
+		"上游模型 %s 不在插件 %q 的支持清单中（支持：%s）；请修改该能力行的上游模型名，或先在插件配置中扩展模型清单",
+		strings.Join(bad, "、"), plugin.Key, summarizeSupportedModels(plugin.Manifest.Models)))
+}
+
+// summarizeSupportedModels 支持清单摘要：最多展示前 5 个，超出部分折叠为「等 N 个」。
+func summarizeSupportedModels(models []string) string {
+	const maxShown = 5
+	if len(models) == 0 {
+		return "（空）"
+	}
+	if len(models) <= maxShown {
+		return strings.Join(models, "、")
+	}
+	return strings.Join(models[:maxShown], "、") + fmt.Sprintf(" 等 %d 个", len(models))
 }
 
 // GetChannelKeys 获取渠道 Key 列表
@@ -808,13 +986,11 @@ func (s *sAdmin) GetChannelKeys(ctx context.Context, req *v1.ChannelKeyListReq) 
 // GetChannelAbilities 获取渠道模型能力列表
 func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbilitiesGetReq) (*v1.ChannelAbilitiesGetRes, error) {
 	var abilities []struct {
-		ID                int64   `json:"id" orm:"id"`
-		ModelName         string  `json:"model_name" orm:"model_name"`
-		UpstreamModel     string  `json:"upstream_model" orm:"upstream_model"`
-		Enabled           bool    `json:"enabled" orm:"enabled"`
-		CostRatio         float64 `json:"cost_ratio" orm:"cost_ratio"`
-		SupportsResponses bool    `json:"supports_responses" orm:"supports_responses"`
-		ChatViaResponses  bool    `json:"chat_via_responses" orm:"chat_via_responses"`
+		ID            int64   `json:"id" orm:"id"`
+		ModelName     string  `json:"model_name" orm:"model_name"`
+		UpstreamModel string  `json:"upstream_model" orm:"upstream_model"`
+		Enabled       bool    `json:"enabled" orm:"enabled"`
+		CostRatio     float64 `json:"cost_ratio" orm:"cost_ratio"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -829,13 +1005,11 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 	abilityRecords := make([]abilityRecord, len(abilities))
 	for i, a := range abilities {
 		abilityRecords[i] = abilityRecord{
-			ID:                a.ID,
-			ModelName:         a.ModelName,
-			UpstreamModel:     a.UpstreamModel,
-			Enabled:           a.Enabled,
-			CostRatio:         a.CostRatio,
-			SupportsResponses: a.SupportsResponses,
-			ChatViaResponses:  a.ChatViaResponses,
+			ID:            a.ID,
+			ModelName:     a.ModelName,
+			UpstreamModel: a.UpstreamModel,
+			Enabled:       a.Enabled,
+			CostRatio:     a.CostRatio,
 		}
 	}
 
@@ -845,13 +1019,11 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 	list := make([]v1.AbilityItem, len(abilities))
 	for i, a := range abilities {
 		item := v1.AbilityItem{
-			ID:                a.ID,
-			ModelName:         a.ModelName,
-			UpstreamModel:     a.UpstreamModel,
-			Enabled:           a.Enabled,
-			CostRatio:         a.CostRatio,
-			SupportsResponses: a.SupportsResponses,
-			ChatViaResponses:  a.ChatViaResponses,
+			ID:            a.ID,
+			ModelName:     a.ModelName,
+			UpstreamModel: a.UpstreamModel,
+			Enabled:       a.Enabled,
+			CostRatio:     a.CostRatio,
 		}
 
 		// 填充健康数据
@@ -878,13 +1050,11 @@ type ModelHealthData struct {
 
 // abilityRecord 能力记录（用于类型匹配）
 type abilityRecord struct {
-	ID                int64
-	ModelName         string
-	UpstreamModel     string
-	Enabled           bool
-	CostRatio         float64
-	SupportsResponses bool
-	ChatViaResponses  bool
+	ID            int64
+	ModelName     string
+	UpstreamModel string
+	Enabled       bool
+	CostRatio     float64
 }
 
 // batchGetModelHealth 批量读取模型级健康状态（从 Redis）
@@ -1010,6 +1180,7 @@ var defaultProviderURLs = map[int]string{
 	35: "https://chatgpt.com",
 	41: "", // New API 自引用渠道，需自行填写实例地址
 	42: "", // Sub2API 渠道，需自行填写实例地址
+	44: "", // Team API 聚合渠道（本项目实例作为上游），需自行填写实例地址
 }
 
 // defaultProviderURL 返回供应商类型的默认 API 地址

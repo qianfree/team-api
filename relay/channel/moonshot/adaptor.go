@@ -28,12 +28,23 @@ func (a *Adaptor) Init(info *common.RelayInfo) {
 
 // GetRequestURL 构建上游请求 URL。
 // Claude 协议走 Anthropic 兼容端点，其他走标准 OpenAI 路径。
+// Responses 协议走 Kimi 原生端点 /v1/responses（HasNativeResponsesEndpoint 登记类型派生置位）。
 func (a *Adaptor) GetRequestURL(info *common.RelayInfo) (string, error) {
 	baseURL := strings.TrimSuffix(info.ChannelMeta.BaseURL, "/")
 
 	switch constant.RelayMode(info.RelayMode) {
 	case constant.RelayModeClaudeMessages:
 		return baseURL + "/anthropic/v1/messages", nil
+	case constant.RelayModeResponses, constant.RelayModeResponsesCompact:
+		// 上游原生支持 Responses 协议：直连 Kimi Responses 端点
+		if info.ChannelMeta.UpstreamSpeaksResponses() {
+			if constant.RelayMode(info.RelayMode) == constant.RelayModeResponsesCompact {
+				return baseURL + "/v1/responses/compact", nil
+			}
+			return baseURL + "/v1/responses", nil
+		}
+		// 兜底（chat-only 上游）：请求体已由 relaykit 转成 OpenAI chat 格式
+		return baseURL + "/v1/chat/completions", nil
 	case constant.RelayModeChatCompletions:
 		return baseURL + "/v1/chat/completions", nil
 	case constant.RelayModeCompletions:

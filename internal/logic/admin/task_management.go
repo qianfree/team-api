@@ -14,6 +14,7 @@ import (
 	"github.com/qianfree/team-api/internal/dao"
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
+	relaycommon "github.com/qianfree/team-api/relay/common"
 )
 
 // TaskList 大模型异步任务列表
@@ -72,6 +73,7 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 		TenantId        int64       `json:"tenant_id"`
 		TenantName      string      `json:"tenant_name"`
 		UserId          int64       `json:"user_id"`
+		RequestMeta     string      `json:"request_meta"`
 		SubmitTime      *gtime.Time `json:"submit_time"`
 		FinishTime      *gtime.Time `json:"finish_time"`
 		CreatedAt       *gtime.Time `json:"created_at"`
@@ -103,6 +105,7 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 			TenantID:        t.TenantId,
 			TenantName:      t.TenantName,
 			UserID:          t.UserId,
+			RequestMeta:     relaycommon.ParseRequestMeta(t.RequestMeta),
 			CreatedAt:       t.CreatedAt.Format("Y-m-d H:i:s"),
 		}
 		if t.SubmitTime != nil {
@@ -141,6 +144,7 @@ func (s *sAdmin) TaskDetail(ctx context.Context, req *v1.TaskDetailReq) (*v1.Tas
 		TenantId        int64       `json:"tenant_id"`
 		UserId          int64       `json:"user_id"`
 		PrivateData     string      `json:"private_data"`
+		RequestMeta     string      `json:"request_meta"`
 		RequestId       string      `json:"request_id"`
 		SubmitTime      *gtime.Time `json:"submit_time"`
 		StartTime       *gtime.Time `json:"start_time"`
@@ -172,6 +176,7 @@ func (s *sAdmin) TaskDetail(ctx context.Context, req *v1.TaskDetailReq) (*v1.Tas
 		TenantID:        task.TenantId,
 		UserID:          task.UserId,
 		RequestID:       task.RequestId,
+		RequestMeta:     relaycommon.ParseRequestMeta(task.RequestMeta),
 		CreatedAt:       task.CreatedAt.Format("Y-m-d H:i:s"),
 	}
 	if task.SubmitTime != nil {

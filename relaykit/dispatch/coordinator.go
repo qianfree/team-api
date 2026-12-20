@@ -348,7 +348,8 @@ func (s *RouteSession) selectChannel(ctx context.Context) *Decision {
 	return nil
 }
 
-// buildCandidates 构建打分候选集：排除本请求已失败渠道与熔断 OPEN 渠道；
+// buildCandidates 构建打分候选集：排除本请求已失败渠道、熔断 OPEN 渠道与
+// 能力不匹配渠道（请求规格超出渠道能力配置，硬排除不参与扩组兜底）；
 // HALF_OPEN 渠道进入候选（选中时再取探测令牌）；tierFactor=0 的层级在
 // 无候选时按层级顺序扩组兜底。
 //

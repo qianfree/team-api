@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -87,7 +88,9 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 		gotClaudeTerminal   bool // Claude 客户端方向：转换器是否已产出 message_stop
 		firstChunk          bool
 		writeFailed         bool // 写客户端已失败（连接不可达），客户端断开的可靠信号
-		transferredTextLen  int  // 已转发的文本/思考内容长度，供流中断输出估算
+		// 已转发的文本/思考内容，供流中断时按已转发文本分词估算输出 token。
+		// 仅在流生命周期内驻留（与 openai 渠道的 responseTextBuf 同口径）。
+		transferredText strings.Builder
 	)
 
 	// writeChatChunk：OpenAI chat chunk 的写出与状态追踪（Usage 提取、finish 追踪、
@@ -110,10 +113,10 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 		}
 		for _, choice := range streamChunk.Choices {
 			if text, ok := choice.Delta.Content.(string); ok {
-				transferredTextLen += len(text)
+				transferredText.WriteString(text)
 			}
 			if choice.Delta.ReasoningContent != nil {
-				transferredTextLen += len(*choice.Delta.ReasoningContent)
+				transferredText.WriteString(*choice.Delta.ReasoningContent)
 			}
 		}
 		if err := helper.WriteSSEDataJSON(safeWriter, streamChunk); err != nil {
@@ -160,9 +163,9 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 			case "message_stop":
 				gotClaudeTerminal = true
 			}
-			// 中断估算所需的已转发文本长度：此前只在 OpenAI chunk 路径累计，Claude / Responses
+			// 中断估算所需的已转发文本：此前只在 OpenAI chunk 路径累计，Claude / Responses
 			// 客户端方向流中断时输出一律按 0 估算、只计输入
-			transferredTextLen += streamEventTextLen(c)
+			transferredText.WriteString(streamEventText(c))
 			var err error
 			if c.Event != "" {
 				err = helper.WriteSSEEventJSON(safeWriter, c.Event, c.Data)
@@ -225,8 +228,8 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 			}
 			// 客户端已不可达，不写 terminal/[DONE]；MarkClientGone 按首字节前后区分形态
 			info.MarkClientGone(endErr)
-			// 流中断计费兜底：输出缺失按已转发文本 2 字符/token 估算，输入用请求侧估算值补齐
-			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredTextLen)
+			// 流中断计费兜底：输出缺失按已转发文本分词估算，输入用请求侧估算值补齐
+			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredText.String())
 			return capturedUsage, true, common.ErrStreamInterrupted
 		}
 		g.Log().Warningf(ctx, "[relaykit] convert stream failed (converter=%s): %v", converterID, err)
@@ -235,11 +238,11 @@ func convertStreamViaRelaykit(ctx context.Context, info *common.RelayInfo, upstr
 		switch {
 		case errors.Is(err, helper.ErrStreamIdleTimeout):
 			setEndReason(common.StreamEndReasonTimeout, err)
-			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredTextLen)
+			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredText.String())
 		case errors.Is(err, relayconvert.ErrUpstreamStreamTruncated):
 			// 上游未发完成信号即 EOF：客户端已收到部分输出，属流中断，按已转发部分结算
 			setEndReason(common.StreamEndReasonUpstreamTruncated, err)
-			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredTextLen)
+			helper.ApplyInterruptedUsageFallback(info, capturedUsage, transferredText.String())
 		default:
 			setEndReason(common.StreamEndReasonError, err)
 		}
@@ -352,30 +355,30 @@ func claudeStreamErrorType(err error) string {
 }
 
 // streamEventTextLen 提取一帧 StreamEvent 中已转发给客户端的文本/思考增量长度，供流中断时
-// 按 2 字符/token 估算输出用量。只认增量事件：Responses 的 output_text / reasoning_summary_text
+// 按分词计数估算输出用量。只认增量事件：Responses 的 output_text / reasoning_summary_text
 // delta（map 负载）与 Claude 的 content_block_delta（text_delta / thinking_delta）；
 // done / 终止事件携带的是全文重复，不计入。
-func streamEventTextLen(c *relayconvert.StreamEvent) int {
+func streamEventText(c *relayconvert.StreamEvent) string {
 	switch c.Event {
 	case "response.output_text.delta", "response.reasoning_summary_text.delta":
 		if m, ok := c.Data.(map[string]any); ok {
 			if delta, ok := m["delta"].(string); ok {
-				return len(delta)
+				return delta
 			}
 		}
 	case "content_block_delta":
 		if resp, ok := c.Data.(*dto.ClaudeResponse); ok && resp.Delta != nil {
-			n := 0
+			var sb strings.Builder
 			if resp.Delta.Text != nil {
-				n += len(*resp.Delta.Text)
+				sb.WriteString(*resp.Delta.Text)
 			}
 			if resp.Delta.Thinking != nil {
-				n += len(*resp.Delta.Thinking)
+				sb.WriteString(*resp.Delta.Thinking)
 			}
-			return n
+			return sb.String()
 		}
 	}
-	return 0
+	return ""
 }
 
 // captureDtoUsage 把 StreamEvent 携带的带明细 Usage 累计进宿主 Usage（后到覆盖先到）。

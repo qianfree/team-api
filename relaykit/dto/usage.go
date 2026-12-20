@@ -143,6 +143,7 @@ type ImageRequest struct {
 	N                 *int            `json:"n,omitempty"`
 	Size              string          `json:"size,omitempty"`
 	Quality           string          `json:"quality,omitempty"`
+	Task              string          `json:"task,omitempty"` // Nano Banana 3 扩展：upscale / svg_layering，映射 imageConfig.task
 	ResponseFormat    string          `json:"response_format,omitempty"`
 	Style             string          `json:"style,omitempty"`
 	User              string          `json:"user,omitempty"`

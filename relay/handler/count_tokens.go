@@ -3,21 +3,20 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"strings"
 
+	"github.com/qianfree/team-api/relay/common/tokenestimate"
 	"github.com/qianfree/team-api/relay/dto"
 )
 
 // count_tokens 端点的本地估算参数。
 //
-// 说明：本平台不内置精确分词器（tiktoken 等），POST /v1/messages/count_tokens
-// 采用「本地粗略估算」策略——不请求上游、不计费，仅供客户端做上下文窗口管理的近似参考，
-// 返回值不保证与上游精确计数一致。估算按字符类别加权：CJK 表意文字 token 密度远高于拉丁字母。
+// 说明：Claude 官方分词器不公开，POST /v1/messages/count_tokens 采用「本地近似」
+// 策略——不请求上游、不计费，仅供客户端做上下文窗口管理的近似参考，返回值不保证
+// 与上游精确计数一致。文本部分用内嵌的 tiktoken BPE 分词计数（对 Claude 实际
+// tokenizer 的近似，误差通常在 ±10~20% 内，见 tokenestimate 包说明）；
+// 图片/文档无法本地解码，按固定值计。结构开销常量来自 Anthropic 公布的口径。
 const (
-	latinTokenWeight = 0.25 // 拉丁字母/数字/空白/标点：约 4 字符/token
-	cjkTokenWeight   = 0.6  // CJK 表意文字：约 1.67 字符/token
-
 	claudeImageTokens     = 1600 // 单张图片/文档的粗略 token 估值（无法本地解码，按固定值计）
 	claudeMessageOverhead = 3    // 每条消息的结构化开销
 	claudeToolOverhead    = 8    // 每个工具定义的结构化开销
@@ -169,35 +168,9 @@ func estimateRawTokens(raw json.RawMessage) int {
 	return estimateTextTokens(string(raw))
 }
 
-// estimateTextTokens 按字符类别粗略估算文本 token 数：CJK 表意文字权重高，其余字符权重低。
+// estimateTextTokens 用内嵌 tiktoken 分词计数（对 Claude tokenizer 的 cl100k 近似）。
 func estimateTextTokens(text string) int {
-	if text == "" {
-		return 0
-	}
-	var weighted float64
-	for _, r := range text {
-		if isCJK(r) {
-			weighted += cjkTokenWeight
-		} else {
-			weighted += latinTokenWeight
-		}
-	}
-	return int(math.Ceil(weighted))
-}
-
-// isCJK 判断字符是否属于常见 CJK 表意文字区段（中日韩统一表意文字及扩展、假名、谚文等）。
-func isCJK(r rune) bool {
-	switch {
-	case r >= 0x4E00 && r <= 0x9FFF, // CJK 统一表意文字
-		r >= 0x3400 && r <= 0x4DBF,   // CJK 扩展 A
-		r >= 0x20000 && r <= 0x2A6DF, // CJK 扩展 B
-		r >= 0xF900 && r <= 0xFAFF,   // CJK 兼容表意文字
-		r >= 0x3040 && r <= 0x30FF,   // 平假名 + 片假名
-		r >= 0xAC00 && r <= 0xD7AF,   // 谚文音节
-		r >= 0x3000 && r <= 0x303F:   // CJK 符号和标点
-		return true
-	}
-	return false
+	return tokenestimate.CountText(text)
 }
 
 // bytesTrimSpace 去除 RawMessage 两端的 JSON 空白字符。

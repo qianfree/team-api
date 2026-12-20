@@ -2,13 +2,13 @@
 import { ref, reactive, computed, onMounted, h, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { Tag, Button, Popconfirm, Message, RadioGroup, Radio, InputNumber, Input, Switch } from '@arco-design/web-vue'
-import { IconSearch } from '@arco-design/web-vue/es/icon'
+import { IconSearch, IconDown } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
-import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions } from '@/constants/channel'
+import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/utils/chartTheme'
@@ -72,6 +72,58 @@ async function fetchDetail() {
   }
 }
 
+// === JS 插件渠道（type=43）：插件有效模型清单 ===
+// 用于能力配置提示：启用能力行的上游模型必须 ∈ 绑定插件支持清单，否则调度能选中
+// 渠道但提交链会 400（用户侧表现为「配了渠道却无可用渠道/调用失败」）。判定与后端
+// SetChannelAbilities 校验、运行期 jsbridge 校验同口径：trim(upstream_model) 为空
+// 回落平台模型名，大小写不敏感。清单经 upstream_models 端点获取——type=43 时后端
+// 直接返回插件 manifest 清单（含 modelsFromConfig 扩展，不触上游），按 owned_by
+// 前缀 js: 识别；清单拉不到时不判（提示缺位，后端保存校验兜底）。
+const isJSPluginChannel = computed(() => detail.value?.type === 43)
+const pluginSupportedModels = ref<string[]>([])
+const pluginModelsLoaded = ref(false)
+
+async function loadPluginSupportedModels() {
+  if (!isJSPluginChannel.value || !detail.value?.plugin_key) {
+    pluginSupportedModels.value = []
+    pluginModelsLoaded.value = false
+    return
+  }
+  try {
+    const res: any = await request.get(`/admin/channels/${channelId}/upstream_models`, { _suppressErrorMsg: true } as any)
+    const data = res.data?.data || res.data
+    const prefix = `js:${detail.value.plugin_key}`
+    pluginSupportedModels.value = (data?.list || [])
+      .filter((m: any) => m.owned_by === prefix)
+      .map((m: any) => String(m.id))
+    pluginModelsLoaded.value = true
+  } catch {
+    pluginSupportedModels.value = []
+    pluginModelsLoaded.value = false
+  }
+}
+
+// 类型/绑定变化时重拉清单（编辑抽屉换绑插件保存后 fetchDetail 会触发本 watch）
+watch(() => [detail.value?.type, detail.value?.plugin_key], () => { loadPluginSupportedModels() })
+
+const pluginSupportedSet = computed(() =>
+  new Set(pluginSupportedModels.value.map(m => m.trim().toLowerCase())))
+
+// pluginSupportedSummary 清单摘要文案（前 8 个，超出折叠）
+const pluginSupportedSummary = computed(() => {
+  const list = pluginSupportedModels.value
+  if (!list.length) return '（空）'
+  return list.length <= 8 ? list.join('、') : `${list.slice(0, 8).join('、')} 等 ${list.length} 个`
+})
+
+// pluginRejectsModel 上游模型是否不在插件支持清单内（清单未就绪时不判）
+function pluginRejectsModel(upstream: string, platform: string): boolean {
+  if (!pluginModelsLoaded.value) return false
+  const name = (upstream || '').trim() || (platform || '').trim()
+  if (!name) return false
+  return !pluginSupportedSet.value.has(name.toLowerCase())
+}
+
 function goBack() {
   router.push({ name: 'AdminChannels' })
 }
@@ -84,6 +136,8 @@ const editForm = reactive({
   name: '',
   base_url: '',
   base_url_type: '',
+  upstream_protocol: '',
+  endpoint_overrides: { chat_completions: '', claude_messages: '', responses: '' } as Record<string, string>,
   priority: 0,
   weight: 100,
   max_concurrency: 100,
@@ -97,16 +151,37 @@ const editForm = reactive({
   plugin_key: '',
 })
 
+// 端点覆盖：默认折叠为一行摘要（与创建渠道弹窗一致），已有覆盖值时打开弹窗自动展开
+const editEndpointExpanded = ref(false)
+const editOverriddenEndpointCount = computed(() =>
+  endpointOverrideFields.filter(f => (editForm.endpoint_overrides[f.key] || '').trim()).length
+)
+
 // JS 任务插件渠道（type=43）绑定插件选项：打开编辑弹窗时懒加载
 const { pluginOptions, loadPluginOptions } = usePluginOptions()
 const editFormRules = computed(() => ({
   ...(editForm.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
 }))
 
-// 类型切走 43 时清掉残留的插件绑定，避免提交时带上无效 plugin_key
+// 类型切走 43 时清掉残留的插件绑定，避免提交时带上无效 plugin_key；
+// 上游协议随类型联动——Codex 锁定 responses；其它可配置类型仅在当前值为空时落
+// 默认（保留详情回填值，避免 openEditModal 赋值 type 触发本 watch 冲掉回填）；
+// 切到不可配置类型时清空（后端拒绝非 1/35 类型携带该字段）
 watch(() => editForm.type, (t) => {
   if (t !== 43) editForm.plugin_key = ''
   else loadPluginOptions()
+  if (t === 35) {
+    editForm.upstream_protocol = 'responses'
+  } else if (protocolConfigurableTypes.includes(t)) {
+    if (!editForm.upstream_protocol) editForm.upstream_protocol = defaultUpstreamProtocol(t)
+  } else {
+    editForm.upstream_protocol = ''
+  }
+  // 端点覆盖仅白名单类型可配置，切走时清空残留（后端会拒绝非白名单类型携带该字段）
+  if (!endpointOverrideTypes.includes(t)) {
+    endpointOverrideFields.forEach(f => { editForm.endpoint_overrides[f.key] = '' })
+    editEndpointExpanded.value = false
+  }
 })
 
 // === 编辑弹窗供应商分类胶囊（与创建渠道表单一致）：按分类过滤类型下拉 ===
@@ -119,6 +194,16 @@ const editTypeOptions = computed(() => {
   }
   return opts
 })
+
+// 详情只读区的端点覆盖展示：仅配置了覆盖时渲染（label 与编辑弹窗同源 endpointOverrideFields）
+const overriddenEndpoints = computed(() => {
+  const eo = detail.value?.endpoint_overrides as Record<string, string> | undefined
+  if (!eo) return []
+  return endpointOverrideFields
+    .filter(f => eo[f.key])
+    .map(f => ({ key: f.key, label: f.label, path: eo[f.key] }))
+})
+const hasEndpointOverrides = computed(() => overriddenEndpoints.value.length > 0)
 // 切换分类：已知类型不在分类内时回落到首个选项（插件单选项分类即自动选中）；
 // 未知类型保持不动，避免仅切胶囊就被动改写渠道类型
 watch(editProviderCategory, () => {
@@ -129,11 +214,21 @@ watch(editProviderCategory, () => {
 
 function openEditModal() {
   if (!detail.value) return
+  const detailType = detail.value.type ?? 0
   Object.assign(editForm, {
-    type: detail.value.type ?? 0,
+    type: detailType,
     name: detail.value.name || '',
     base_url: detail.value.base_url || '',
     base_url_type: detail.value.base_url_type || '',
+    // 数据库迁移时操作不当，这里保存需要手动清除上游协议字段
+    upstream_protocol: protocolConfigurableTypes.includes(detailType)
+      ? (detail.value.upstream_protocol || defaultUpstreamProtocol(detailType))
+      : '',
+    endpoint_overrides: {
+      chat_completions: detail.value.endpoint_overrides?.chat_completions || '',
+      claude_messages: detail.value.endpoint_overrides?.claude_messages || '',
+      responses: detail.value.endpoint_overrides?.responses || '',
+    },
     priority: detail.value.priority || 0,
     weight: detail.value.weight,
     max_concurrency: detail.value.max_concurrency ?? 100,
@@ -146,6 +241,8 @@ function openEditModal() {
     web_search_to_google_search: detail.value.web_search_to_google_search || false,
     plugin_key: detail.value.plugin_key || '',
   })
+  // 已有端点覆盖时直接展开（把已生效的配置亮出来），否则保持折叠
+  editEndpointExpanded.value = endpointOverrideFields.some(f => editForm.endpoint_overrides[f.key])
   // 按当前类型定位分类胶囊（未知类型落到「模型厂商」）
   editProviderCategory.value = categoryOfType(editForm.type) ?? 'builtin'
   if (detail.value.type === 43) loadPluginOptions()
@@ -155,7 +252,20 @@ function openEditModal() {
 async function handleEditSubmit(done: () => void) {
   editLoading.value = true
   try {
-    await request.put(`/admin/channels/${channelId}`, editForm)
+    // 端点覆盖仅白名单类型提交（后端拒绝非白名单类型携带该字段）；
+    // 白名单内剥掉空值，全空传 {} 显式清除
+    const payload: Record<string, unknown> = { ...editForm }
+    if (endpointOverrideTypes.includes(editForm.type)) {
+      const cleaned: Record<string, string> = {}
+      endpointOverrideFields.forEach(f => {
+        const v = (editForm.endpoint_overrides[f.key] || '').trim()
+        if (v) cleaned[f.key] = v
+      })
+      payload.endpoint_overrides = cleaned
+    } else {
+      delete payload.endpoint_overrides
+    }
+    await request.put(`/admin/channels/${channelId}`, payload)
     Message.success('更新成功')
     done()
     fetchDetail()
@@ -218,6 +328,17 @@ const abilityColumns: TableColumnData[] = [
           'onUpdate:modelValue': (v: string) => handleUpstreamModelChange(record, v),
           onChange: () => scheduleAbilitySave('上游模型名已更新'),
         }),
+        // 上游模型不在绑定插件支持清单内：启用行的能力调度能选中渠道、提交链会 400
+        //（后端保存同口径校验会拦截启用行）。禁用行同样标出，提醒重新启用前先修映射。
+        isJSPluginChannel.value && pluginRejectsModel(record.upstream_model, record.model_name)
+          ? h(Tag, {
+            size: 'small',
+            color: 'orange',
+            title: record.enabled
+              ? `上游模型 ${upstream} 不在插件 ${detail.value?.plugin_key} 的支持清单内，调用会报错；请修正映射或先停用该行`
+              : `上游模型 ${upstream} 不在插件支持清单内：该行已停用不受影响，重新启用前请先修正映射`,
+          }, () => '插件不支持')
+          : null,
         // 同一上游模型被多个平台模型共用时给出提示：这是合法配置（上游一个聚合名、平台按档位拆名），
         // 标出来是为了让运营一眼认出「这行不是配错了」
         shared.length
@@ -240,32 +361,6 @@ const abilityColumns: TableColumnData[] = [
         step: 0.05,
         size: 'mini',
         onChange: (v: number) => handleCostRatioChange(record, v),
-      })
-    },
-  },
-  {
-    title: 'Responses 协议', dataIndex: 'supports_responses', width: 110,
-    render({ record }) {
-      const key = `${record.id}:supports_responses`
-      return h(Switch, {
-        modelValue: !!record.supports_responses,
-        size: 'small',
-        loading: togglingAbilityKey.value === key,
-        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
-        onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'supports_responses', Boolean(v)),
-      })
-    },
-  },
-  {
-    title: 'Chat 经 Responses', dataIndex: 'chat_via_responses', width: 120,
-    render({ record }) {
-      const key = `${record.id}:chat_via_responses`
-      return h(Switch, {
-        modelValue: !!record.chat_via_responses,
-        size: 'small',
-        loading: togglingAbilityKey.value === key,
-        disabled: abilitySaving.value || togglingAbilityKey.value !== null,
-        onChange: (v: string | number | boolean) => handleToggleProtoFlag(record, 'chat_via_responses', Boolean(v)),
       })
     },
   },
@@ -390,7 +485,8 @@ async function submitAbilities(list: any[]): Promise<boolean> {
   }
 }
 
-// abilityPayload 组装能力批量提交体（cost_ratio / 协议开关必须随行提交，否则会被重置为默认值）
+// abilityPayload 组装能力批量提交体（cost_ratio 必须随行提交，否则会被重置为默认值）。
+// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带。
 function abilityPayload(list: any[]) {
   return {
     channel_id: Number(channelId),
@@ -399,8 +495,6 @@ function abilityPayload(list: any[]) {
       upstream_model: a.upstream_model || '',
       enabled: a.enabled,
       cost_ratio: a.cost_ratio ?? 1,
-      supports_responses: !!a.supports_responses,
-      chat_via_responses: !!a.chat_via_responses,
     })),
   }
 }
@@ -470,19 +564,6 @@ function handleCostRatioChange(record: any, value: number) {
 
 function handleUpstreamModelChange(record: any, value: string) {
   record.upstream_model = value
-}
-
-// 协议能力开关（supports_responses / chat_via_responses）：即时整表提交
-async function handleToggleProtoFlag(ab: any, flag: 'supports_responses' | 'chat_via_responses', value: boolean) {
-  if (abilitySaving.value || togglingAbilityKey.value !== null) return
-  const key = `${ab.id}:${flag}`
-  togglingAbilityKey.value = key
-  const newList = abilitiesData.value.map(a => a.id === ab.id ? { ...a, [flag]: value } : a)
-  if (await submitAbilities(newList)) {
-    abilitiesData.value = newList
-    Message.success(flag === 'supports_responses' ? 'Responses 协议支持已更新' : 'Chat 经 Responses 已更新')
-  }
-  togglingAbilityKey.value = null
 }
 
 async function handleDeleteAbility(id: number) {
@@ -638,7 +719,9 @@ function suggestPlatformName(name: string): string {
 
 // 清单行状态按平台名判定：平台名是本渠道能力的唯一键；
 // 上游名重复是合法的（多个平台模型共用同一上游模型），这里不判重。
-type PendingRow = { key: number, upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string }
+// pluginUnsupported 为独立维度（不挤占 status 枚举）：上游模型不在绑定插件
+// 支持清单内——与 status 的「平台库收录」判定正交，一行可能同时未收录且不支持。
+type PendingRow = { key: number, upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string, pluginUnsupported: boolean }
 
 const pendingRows = computed<PendingRow[]>(() => {
   // 只统计「本次会新增」的行是否撞名：已存在的行本身会被跳过，不该把同名的另一行也判成重复
@@ -657,7 +740,8 @@ const pendingRows = computed<PendingRow[]>(() => {
     else if (isUncataloged(platform)) status = 'uncataloged'
     else if (isDeprecatedModel(platform)) status = 'deprecated'
     const suggestion = status === 'uncataloged' ? suggestPlatformName(platform) : ''
-    return { key: r.key, upstream, platform, mapped: !!upstream && upstream !== platform, status, suggestion }
+    const pluginUnsupported = isJSPluginChannel.value && pluginRejectsModel(upstream, platform)
+    return { key: r.key, upstream, platform, mapped: !!upstream && upstream !== platform, status, suggestion, pluginUnsupported }
   })
 })
 
@@ -836,6 +920,9 @@ function openAddAbilityModal() {
   resetAddAbility()
   showAddAbilityModal.value = true
   fetchModels()
+  // JS 渠道顺带刷新插件支持清单：插件配置（modelsFromConfig 扩展）/ 版本激活可能
+  // 在页面打开期间变化，清单不新鲜会让「插件不支持」判定漏报
+  loadPluginSupportedModels()
 }
 
 async function handleAddAbility(done: (closed: boolean) => void) {
@@ -1519,6 +1606,13 @@ function formatHeaders(headers: Record<string, string>): string {
                 <ADescriptionsItem label="Base URL" :span="2">
                   <code style="font-size: 13px; word-break: break-all;">{{ detail.base_url || '-' }}</code>
                 </ADescriptionsItem>
+                <ADescriptionsItem v-if="hasEndpointOverrides" label="端点覆盖" :span="2">
+                  <div style="display:flex;flex-direction:column;gap:2px">
+                    <code v-for="f in overriddenEndpoints" :key="f.key" style="font-size: 13px; word-break: break-all;">
+                      {{ f.label }} → {{ f.path }}
+                    </code>
+                  </div>
+                </ADescriptionsItem>
                 <ADescriptionsItem label="优先级">{{ detail.priority }}</ADescriptionsItem>
                 <ADescriptionsItem label="权重">{{ detail.weight }}</ADescriptionsItem>
                 <ADescriptionsItem label="最大并发">
@@ -1656,12 +1750,6 @@ function formatHeaders(headers: Record<string, string>): string {
                   </div>
                   <div>
                     <span style="font-weight: 500;">成本比例：</span>该渠道相对基准价的成本系数，1.0 为标准。小于 1（如 0.8）表示更便宜，多渠道择优时更优先调度；大于 1（如 1.5）表示更贵，优先级降低。仅用于渠道调度，不影响对用户的计费。
-                  </div>
-                  <div>
-                    <span style="font-weight: 500;">Responses 协议：</span>该模型在上游支持 OpenAI Responses API（/v1/responses）。开启后 /v1/responses 端点请求直连上游原生协议转发（不经 chat 转换），且调度时优先选择此类渠道。
-                  </div>
-                  <div>
-                    <span style="font-weight: 500;">Chat 经 Responses：</span>上游仅有 Responses 协议（responses-only，如 Codex 类中转）。开启后 /v1/chat/completions 请求自动经桥接转换发送到 /v1/responses。
                   </div>
                   <div>
                     <span style="font-weight: 500;">启用：</span>关闭后该模型在本渠道不参与调度（请求会走其它已启用渠道），配置本身保留，可随时重新打开。
@@ -1845,13 +1933,25 @@ function formatHeaders(headers: Record<string, string>): string {
         <ARow :gutter="16">
           <ACol :span="12">
             <AFormItem label="供应商类型" required>
-              <ASelect
-                v-model="editForm.type"
-                :options="editTypeOptions"
-                placeholder="搜索或选择供应商"
-                allow-search
-                :filter-option="filterProviderOption"
-              />
+              <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
+              <div style="display:flex;gap:8px;width:100%">
+                <ASelect
+                  v-model="editForm.type"
+                  :options="editTypeOptions"
+                  placeholder="搜索或选择供应商"
+                  allow-search
+                  :filter-option="filterProviderOption"
+                  style="flex:1"
+                />
+                <ATooltip v-if="protocolConfigurableTypes.includes(editForm.type)" :content="upstreamProtocolHelp(editForm.type)" position="top">
+                  <ASelect
+                    v-model="editForm.upstream_protocol"
+                    :options="upstreamProtocolOptions"
+                    :disabled="editForm.type === 35"
+                    style="width: 128px; flex-shrink: 0"
+                  />
+                </ATooltip>
+              </div>
             </AFormItem>
           </ACol>
           <ACol :span="12">
@@ -1880,9 +1980,37 @@ function formatHeaders(headers: Record<string, string>): string {
             <AInput v-model="editForm.base_url" placeholder="留空使用供应商默认地址" style="flex:1" />
           </div>
           <template #extra>
-            <span class="field-help">ⓘ 填站点根（如 https://api.openai.com），系统自动拼 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+            <span class="field-help">ⓘ 建议只填写域名（如 https://api.openai.com），系统自动拼接标准 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+            <span v-if="endpointOverrideTypes.includes(editForm.type)" class="field-help" style="display:block">
+              ⓘ 上游路径非标时，请在「端点覆盖」中自定义路径，Base URL 只需填写域名即可
+            </span>
           </template>
         </AFormItem>
+        <!-- 端点覆盖：仅白名单类型渲染；默认折叠为一行摘要，展开后才显示三个路径输入框 -->
+        <div v-if="endpointOverrideTypes.includes(editForm.type)" class="endpoint-override">
+          <button
+            type="button"
+            class="endpoint-override__header"
+            :aria-expanded="editEndpointExpanded"
+            @click="editEndpointExpanded = !editEndpointExpanded"
+          >
+            <span class="endpoint-override__title">端点覆盖<span class="endpoint-override__tag">可选</span></span>
+            <span class="endpoint-override__summary">
+              {{ editOverriddenEndpointCount ? `已覆盖 ${editOverriddenEndpointCount} 项` : '使用默认路径' }}
+            </span>
+            <span class="endpoint-override__toggle">
+              {{ editEndpointExpanded ? '收起' : '配置' }}
+              <IconDown class="endpoint-override__arrow" :class="{ 'is-open': editEndpointExpanded }" />
+            </span>
+          </button>
+          <div v-show="editEndpointExpanded" class="endpoint-override__body">
+            <div v-for="f in endpointOverrideFields" :key="f.key" class="endpoint-override__row">
+              <span class="endpoint-override__label">{{ f.label }}</span>
+              <AInput v-model="editForm.endpoint_overrides[f.key]" :placeholder="f.placeholder" allow-clear style="flex: 1" />
+            </div>
+            <div class="endpoint-override__help">ⓘ {{ endpointOverrideHelp }}</div>
+          </div>
+        </div>
 
         <!-- 调度与容量 -->
         <div class="form-group-title">调度与容量</div>
@@ -1993,6 +2121,11 @@ function formatHeaders(headers: Record<string, string>): string {
           </AButton>
         </div>
 
+        <!-- JS 插件渠道：绑定插件的支持清单提示——上游模型名必须落在清单内，否则启用后调用 400 -->
+        <div v-if="isJSPluginChannel && pluginModelsLoaded" class="plugin-models-hint">
+          本渠道绑定插件 <b>{{ detail?.plugin_key }}</b>，支持模型：{{ pluginSupportedSummary }}；上游模型名不在清单内的能力行会标记「插件不支持」，启用后调用将报错
+        </div>
+
         <div v-if="upstreamPanelOpen" class="upstream-panel">
           <div class="upstream-toolbar">
             <AInput v-model="upstreamKeyword" size="small" placeholder="搜索上游模型名" allow-clear style="width: 220px" />
@@ -2069,6 +2202,12 @@ function formatHeaders(headers: Record<string, string>): string {
                 @update:model-value="(v: string) => setRowUpstream(r.key, v)"
               />
               <span class="pending-status">
+                <ATag
+                  v-if="r.pluginUnsupported"
+                  size="small"
+                  color="orange"
+                  :title="`上游模型 ${r.upstream || r.platform} 不在插件支持清单内，启用后调用会报错；请修正上游模型名，或点「从上游获取」从插件清单中选模型`"
+                >插件不支持</ATag>
                 <ATag v-if="!r.platform" size="small" color="red">平台名不能为空</ATag>
                 <ATag v-else-if="r.status === 'exists'" size="small" color="gray">已配置，将跳过</ATag>
                 <ATag v-else-if="r.status === 'dup'" size="small" color="red">平台名重复</ATag>
@@ -2204,6 +2343,84 @@ function formatHeaders(headers: Record<string, string>): string {
   font-size: 12px;
   color: var(--color-text-3);
 }
+/* 端点覆盖：默认折叠为一行摘要条（与创建渠道弹窗同款），展开后显示三行路径输入 */
+.endpoint-override {
+  margin-bottom: 16px;
+  border: 1px solid var(--ta-border-lighter, var(--color-border-2));
+  border-radius: var(--ta-radius, 6px);
+  background: var(--color-fill-1);
+}
+.endpoint-override__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--color-text-1);
+  text-align: left;
+}
+.endpoint-override__title {
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.endpoint-override__tag {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-3);
+}
+.endpoint-override__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.endpoint-override__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgb(var(--primary-6));
+}
+.endpoint-override__arrow {
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+.endpoint-override__arrow.is-open {
+  transform: rotate(180deg);
+}
+.endpoint-override__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  border-top: 1px solid var(--ta-border-lighter, var(--color-border-2));
+}
+.endpoint-override__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.endpoint-override__label {
+  width: 64px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+.endpoint-override__help {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-3);
+}
 
 /* === 添加模型能力弹窗 === */
 .add-ability-body { display: flex; flex-direction: column; gap: 12px; }
@@ -2294,6 +2511,16 @@ function formatHeaders(headers: Record<string, string>): string {
 .upstream-toolbar { display: flex; align-items: center; gap: 8px; }
 .upstream-toolbar-gap { flex: 1; }
 .upstream-meta { font-size: 12px; color: var(--color-text-3); }
+/* JS 插件渠道支持清单提示：轻量信息条（弹窗内、录入区下方） */
+.plugin-models-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.plugin-models-hint b { color: var(--color-text-2); }
 .upstream-error {
   font-size: 12px;
   line-height: 1.6;

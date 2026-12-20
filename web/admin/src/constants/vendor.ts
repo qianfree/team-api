@@ -31,29 +31,6 @@ export const vendorOptions: { label: string; value: string }[] = [
 export const vendorLabelMap: Record<string, string> = {}
 vendorOptions.forEach(o => { vendorLabelMap[o.value] = o.label })
 
-// value -> Arco Tag 预设色映射（淡底深字，取接近品牌色的预设）
-export const vendorTagColor: Record<string, string> = {
-  openai: 'green',
-  anthropic: 'orange',
-  google: 'arcoblue',
-  xai: 'gray',
-  mistral: 'orangered',
-  cohere: 'cyan',
-  meta: 'blue',
-  alibaba: 'purple', // 图标用通义千问 mark（品牌紫），Tag 色随之取紫
-  bytedance: 'arcoblue',
-  deepseek: 'blue',
-  zhipu: 'purple',
-  moonshot: 'gray',
-  minimax: 'red',
-  baidu: 'blue',
-  tencent: 'cyan',
-  xunfei: 'arcoblue',
-  kuaishou: 'orangered',
-  midjourney: 'gray',
-  suno: 'purple',
-}
-
 // Arco Select 的 allow-search 自定义过滤：小写包含匹配
 export function filterVendorOption(inputValue: string, option: { label: string; value: string }) {
   const input = inputValue.toLowerCase()

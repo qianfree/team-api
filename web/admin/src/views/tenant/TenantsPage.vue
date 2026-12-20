@@ -2,15 +2,17 @@
 import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  Tag, Button, Space, Message, InputNumber,
+  Tag, Button, Space, Message,
 } from '@arco-design/web-vue'
-import { IconSearch } from '@arco-design/web-vue/es/icon'
+import { IconSearch, IconSync, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData, FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
+import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 
 const router = useRouter()
@@ -131,7 +133,7 @@ async function handleCreateSubmit(done: () => void) {
 }
 
 // 列定义为 computed：钱包余额列头币种跟随本位币（配置异步加载后自动更新）
-const columns = computed<TableColumnData[]>(() => [
+const baseColumns = computed<TableColumnData[]>(() => [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '租户名', dataIndex: 'name', width: 160, ellipsis: true },
   { title: '代码', dataIndex: 'code', width: 120 },
@@ -231,6 +233,25 @@ const columns = computed<TableColumnData[]>(() => [
     },
   },
 ])
+
+// 表格列控制：列显隐/排序/固定/列宽记忆 + 密度切换，持久化到 localStorage；
+// baseColumns 为 computed（钱包余额列头币种异步变更），composable 内部 watch 会自动同步元数据
+const {
+  columns,
+  scrollX,
+  tableSize,
+  columnResizable,
+  columnSettings,
+  isCustomized,
+  setTableSize,
+  setColumnResizable,
+  setColumnVisible,
+  setAllVisible,
+  reorderColumns,
+  setColumnWidth,
+  setColumnFixed,
+  resetColumns,
+} = useTableColumns('admin_tenants', baseColumns)
 
 async function fetchData() {
   loading.value = true
@@ -335,13 +356,6 @@ const { exporting, exportFile } = useExport({
     <PageHeader title="租户列表" subtitle="管理平台上的所有租户组织">
       <template #actions>
         <AButton type="primary" @click="openCreate">创建租户</AButton>
-        <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
-          <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
-          </template>
-        </ADropdown>
       </template>
     </PageHeader>
 
@@ -390,18 +404,66 @@ const { exporting, exportFile } = useExport({
     </ACard>
 
     <!-- Table -->
-    <ACard :bordered="false">
+    <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+      <!-- 表格工具栏：左刷新，右导出报表 + 表格设置（列显隐/排序/固定/密度） -->
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+        <AButton
+          type="text"
+          size="small"
+          class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+          :loading="loading"
+          @click="fetchData"
+        >
+          <template #icon><IconSync /></template>
+          刷新
+        </AButton>
+        <div class="flex items-center gap-0.5">
+          <ADropdown trigger="hover">
+            <AButton
+              type="text"
+              size="small"
+              class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+              :loading="exporting"
+            >
+              <template #icon><IconDownload /></template>
+              导出报表
+            </AButton>
+            <template #content>
+              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
+              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            </template>
+          </ADropdown>
+          <TableColumnSetting
+            button-type="text"
+            button-size="mini"
+            :items="columnSettings"
+            :size="tableSize"
+            :resizable="columnResizable"
+            :customized="isCustomized"
+            @update:size="setTableSize"
+            @update:resizable="setColumnResizable"
+            @toggle-visible="setColumnVisible"
+            @toggle-all="setAllVisible"
+            @toggle-fixed="setColumnFixed"
+            @reorder="reorderColumns"
+            @reset="resetColumns"
+          />
+        </div>
+      </div>
       <ResponsiveTable
         :columns="columns"
         :data="data"
         :loading="loading"
-        :scroll="{ x: 1530 }"
+        :scroll="{ x: scrollX }"
         :stripe="true"
+        :size="tableSize"
+        :column-resizable="columnResizable"
         row-key="id"
         card-title-key="name"
         card-subtitle-key="code"
         card-badge-key="status"
         :card-fields="['owner_name', 'member_count', 'level', 'wallet_balance', 'total_consumed']"
+        @column-resize="setColumnWidth"
       />
       <div class="table-footer">
         <TableStats :total="pagination.total" />
@@ -504,9 +566,5 @@ const { exporting, exportFile } = useExport({
 </template>
 
 <style scoped>
-.table-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 16px;
-}
+/* 表格工具栏与底部统计/分页布局由全局 .page-table 样式接管 */
 </style>

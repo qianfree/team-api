@@ -163,7 +163,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 	// client_gone，真实成因被掩盖。SafeWriter 只保证单次 Write 原子，保证不了整帧原子。
 	frame := helper.NewSSEFrameWriter(writer)
 	var usage dto.ClaudeUsage
-	var transferredTextLen int // 已转发的文本/思考内容长度，供流中断输出估算
+	var transferredText strings.Builder // 已转发的文本/思考内容，供流中断输出分词估算
 
 	// onWriteFail 写客户端失败：立即关闭上游连接，停止 token 生成，按流中断结算
 	onWriteFail := func(writeErr error) (*common.Usage, error) {
@@ -173,7 +173,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 		cleanup()
 		info.MarkClientGone(writeErr)
 		interruptedUsage := buildUsageFromClaude(&usage)
-		helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredTextLen)
+		helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredText.String())
 		return interruptedUsage, common.ErrStreamInterrupted
 	}
 
@@ -194,7 +194,7 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 			cleanup()
 			info.MarkClientGone(streamCtx.Err())
 			interruptedUsage := buildUsageFromClaude(&usage)
-			helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredTextLen)
+			helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredText.String())
 			return interruptedUsage, common.ErrStreamInterrupted
 		default:
 		}
@@ -209,8 +209,8 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 			info.StreamStatus.SetEndReason(common.StreamEndReasonError, err)
 			// 已有部分输出时按部分成功处理（避免标记为完全失败）
 			interruptedUsage := buildUsageFromClaude(&usage)
-			if transferredTextLen > 0 {
-				helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredTextLen)
+			if transferredText.Len() > 0 {
+				helper.ApplyInterruptedUsageFallback(info, interruptedUsage, transferredText.String())
 			}
 			return interruptedUsage, fmt.Errorf("upstream stream interrupted: %w", err)
 		}
@@ -233,13 +233,13 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 							usage = *event.Message.Usage
 						}
 					case "content_block_delta":
-						// 累计已转发文本长度，供流中断（message_delta 未到达时）输出估算
+						// 累计已转发文本，供流中断（message_delta 未到达时）输出分词估算
 						if event.Delta != nil {
 							if event.Delta.Text != nil {
-								transferredTextLen += len(*event.Delta.Text)
+								transferredText.WriteString(*event.Delta.Text)
 							}
 							if event.Delta.Thinking != nil {
-								transferredTextLen += len(*event.Delta.Thinking)
+								transferredText.WriteString(*event.Delta.Thinking)
 							}
 						}
 					case "message_delta":
