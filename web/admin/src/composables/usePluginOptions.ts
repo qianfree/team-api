@@ -3,11 +3,14 @@ import request from '@/utils/request'
 
 /**
  * JS 任务插件渠道（type=43）绑定插件的下拉选项。
- * 懒加载 + 进程内去重：仅在渠道表单需要时拉取一次；不筛启用状态——
- * 绑定关系独立于插件运行状态（未启用插件也可先绑好，启用后即生效）。
+ * 懒加载 + 进程内去重：仅在渠道表单需要时拉取一次。
+ * 未启用（in_service=false）插件置灰不可选——绑定未启用插件的渠道会被调度
+ * 目录静默剔除，调用侧只能看到「没有可用渠道」而不知原因，故配置期直接禁止；
+ * in_service 与后端调度目录剔除用的 PluginActive 同口径（已启用 + 有激活
+ * 版本 + 编译通过）。置灰而非隐藏：管理员能看到插件存在及不可选的原因。
  */
 export function usePluginOptions() {
-  const pluginOptions = ref<{ label: string; value: string }[]>([])
+  const pluginOptions = ref<{ label: string; value: string; disabled?: boolean }[]>([])
   const pluginOptionsLoaded = ref(false)
 
   async function loadPluginOptions(force = false) {
@@ -16,8 +19,9 @@ export function usePluginOptions() {
       const res: any = await request.get('/admin/js-plugins')
       const list = res.data?.data?.list || res.data?.list || []
       pluginOptions.value = list.map((p: any) => ({
-        label: `${p.name}（${p.key}）`,
+        label: p.in_service ? `${p.name}（${p.key}）` : `${p.name}（${p.key}）· 未启用`,
         value: p.key,
+        disabled: !p.in_service,
       }))
       pluginOptionsLoaded.value = true
     } catch {

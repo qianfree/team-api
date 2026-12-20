@@ -72,6 +72,58 @@ async function fetchDetail() {
   }
 }
 
+// === JS 插件渠道（type=43）：插件有效模型清单 ===
+// 用于能力配置提示：启用能力行的上游模型必须 ∈ 绑定插件支持清单，否则调度能选中
+// 渠道但提交链会 400（用户侧表现为「配了渠道却无可用渠道/调用失败」）。判定与后端
+// SetChannelAbilities 校验、运行期 jsbridge 校验同口径：trim(upstream_model) 为空
+// 回落平台模型名，大小写不敏感。清单经 upstream_models 端点获取——type=43 时后端
+// 直接返回插件 manifest 清单（含 modelsFromConfig 扩展，不触上游），按 owned_by
+// 前缀 js: 识别；清单拉不到时不判（提示缺位，后端保存校验兜底）。
+const isJSPluginChannel = computed(() => detail.value?.type === 43)
+const pluginSupportedModels = ref<string[]>([])
+const pluginModelsLoaded = ref(false)
+
+async function loadPluginSupportedModels() {
+  if (!isJSPluginChannel.value || !detail.value?.plugin_key) {
+    pluginSupportedModels.value = []
+    pluginModelsLoaded.value = false
+    return
+  }
+  try {
+    const res: any = await request.get(`/admin/channels/${channelId}/upstream_models`, { _suppressErrorMsg: true } as any)
+    const data = res.data?.data || res.data
+    const prefix = `js:${detail.value.plugin_key}`
+    pluginSupportedModels.value = (data?.list || [])
+      .filter((m: any) => m.owned_by === prefix)
+      .map((m: any) => String(m.id))
+    pluginModelsLoaded.value = true
+  } catch {
+    pluginSupportedModels.value = []
+    pluginModelsLoaded.value = false
+  }
+}
+
+// 类型/绑定变化时重拉清单（编辑抽屉换绑插件保存后 fetchDetail 会触发本 watch）
+watch(() => [detail.value?.type, detail.value?.plugin_key], () => { loadPluginSupportedModels() })
+
+const pluginSupportedSet = computed(() =>
+  new Set(pluginSupportedModels.value.map(m => m.trim().toLowerCase())))
+
+// pluginSupportedSummary 清单摘要文案（前 8 个，超出折叠）
+const pluginSupportedSummary = computed(() => {
+  const list = pluginSupportedModels.value
+  if (!list.length) return '（空）'
+  return list.length <= 8 ? list.join('、') : `${list.slice(0, 8).join('、')} 等 ${list.length} 个`
+})
+
+// pluginRejectsModel 上游模型是否不在插件支持清单内（清单未就绪时不判）
+function pluginRejectsModel(upstream: string, platform: string): boolean {
+  if (!pluginModelsLoaded.value) return false
+  const name = (upstream || '').trim() || (platform || '').trim()
+  if (!name) return false
+  return !pluginSupportedSet.value.has(name.toLowerCase())
+}
+
 function goBack() {
   router.push({ name: 'AdminChannels' })
 }
@@ -276,6 +328,17 @@ const abilityColumns: TableColumnData[] = [
           'onUpdate:modelValue': (v: string) => handleUpstreamModelChange(record, v),
           onChange: () => scheduleAbilitySave('上游模型名已更新'),
         }),
+        // 上游模型不在绑定插件支持清单内：启用行的能力调度能选中渠道、提交链会 400
+        //（后端保存同口径校验会拦截启用行）。禁用行同样标出，提醒重新启用前先修映射。
+        isJSPluginChannel.value && pluginRejectsModel(record.upstream_model, record.model_name)
+          ? h(Tag, {
+            size: 'small',
+            color: 'orange',
+            title: record.enabled
+              ? `上游模型 ${upstream} 不在插件 ${detail.value?.plugin_key} 的支持清单内，调用会报错；请修正映射或先停用该行`
+              : `上游模型 ${upstream} 不在插件支持清单内：该行已停用不受影响，重新启用前请先修正映射`,
+          }, () => '插件不支持')
+          : null,
         // 同一上游模型被多个平台模型共用时给出提示：这是合法配置（上游一个聚合名、平台按档位拆名），
         // 标出来是为了让运营一眼认出「这行不是配错了」
         shared.length
@@ -656,7 +719,9 @@ function suggestPlatformName(name: string): string {
 
 // 清单行状态按平台名判定：平台名是本渠道能力的唯一键；
 // 上游名重复是合法的（多个平台模型共用同一上游模型），这里不判重。
-type PendingRow = { key: number, upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string }
+// pluginUnsupported 为独立维度（不挤占 status 枚举）：上游模型不在绑定插件
+// 支持清单内——与 status 的「平台库收录」判定正交，一行可能同时未收录且不支持。
+type PendingRow = { key: number, upstream: string, platform: string, mapped: boolean, status: '' | 'exists' | 'dup' | 'uncataloged' | 'deprecated', suggestion: string, pluginUnsupported: boolean }
 
 const pendingRows = computed<PendingRow[]>(() => {
   // 只统计「本次会新增」的行是否撞名：已存在的行本身会被跳过，不该把同名的另一行也判成重复
@@ -675,7 +740,8 @@ const pendingRows = computed<PendingRow[]>(() => {
     else if (isUncataloged(platform)) status = 'uncataloged'
     else if (isDeprecatedModel(platform)) status = 'deprecated'
     const suggestion = status === 'uncataloged' ? suggestPlatformName(platform) : ''
-    return { key: r.key, upstream, platform, mapped: !!upstream && upstream !== platform, status, suggestion }
+    const pluginUnsupported = isJSPluginChannel.value && pluginRejectsModel(upstream, platform)
+    return { key: r.key, upstream, platform, mapped: !!upstream && upstream !== platform, status, suggestion, pluginUnsupported }
   })
 })
 
@@ -854,6 +920,9 @@ function openAddAbilityModal() {
   resetAddAbility()
   showAddAbilityModal.value = true
   fetchModels()
+  // JS 渠道顺带刷新插件支持清单：插件配置（modelsFromConfig 扩展）/ 版本激活可能
+  // 在页面打开期间变化，清单不新鲜会让「插件不支持」判定漏报
+  loadPluginSupportedModels()
 }
 
 async function handleAddAbility(done: (closed: boolean) => void) {
@@ -2052,6 +2121,11 @@ function formatHeaders(headers: Record<string, string>): string {
           </AButton>
         </div>
 
+        <!-- JS 插件渠道：绑定插件的支持清单提示——上游模型名必须落在清单内，否则启用后调用 400 -->
+        <div v-if="isJSPluginChannel && pluginModelsLoaded" class="plugin-models-hint">
+          本渠道绑定插件 <b>{{ detail?.plugin_key }}</b>，支持模型：{{ pluginSupportedSummary }}；上游模型名不在清单内的能力行会标记「插件不支持」，启用后调用将报错
+        </div>
+
         <div v-if="upstreamPanelOpen" class="upstream-panel">
           <div class="upstream-toolbar">
             <AInput v-model="upstreamKeyword" size="small" placeholder="搜索上游模型名" allow-clear style="width: 220px" />
@@ -2128,6 +2202,12 @@ function formatHeaders(headers: Record<string, string>): string {
                 @update:model-value="(v: string) => setRowUpstream(r.key, v)"
               />
               <span class="pending-status">
+                <ATag
+                  v-if="r.pluginUnsupported"
+                  size="small"
+                  color="orange"
+                  :title="`上游模型 ${r.upstream || r.platform} 不在插件支持清单内，启用后调用会报错；请修正上游模型名，或点「从上游获取」从插件清单中选模型`"
+                >插件不支持</ATag>
                 <ATag v-if="!r.platform" size="small" color="red">平台名不能为空</ATag>
                 <ATag v-else-if="r.status === 'exists'" size="small" color="gray">已配置，将跳过</ATag>
                 <ATag v-else-if="r.status === 'dup'" size="small" color="red">平台名重复</ATag>
@@ -2431,6 +2511,16 @@ function formatHeaders(headers: Record<string, string>): string {
 .upstream-toolbar { display: flex; align-items: center; gap: 8px; }
 .upstream-toolbar-gap { flex: 1; }
 .upstream-meta { font-size: 12px; color: var(--color-text-3); }
+/* JS 插件渠道支持清单提示：轻量信息条（弹窗内、录入区下方） */
+.plugin-models-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.plugin-models-hint b { color: var(--color-text-2); }
 .upstream-error {
   font-size: 12px;
   line-height: 1.6;

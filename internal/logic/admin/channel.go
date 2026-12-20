@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -362,14 +363,16 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 		baseURL = defaultProviderURL(req.Type)
 	}
 
-	// JS 任务插件渠道：必须显式绑定插件——/pjs 分发器按 settings.plugin_key 强校验
-	// 渠道与插件的对应关系（jsdispatcher.go），缺绑定则该渠道的模型请求全部 400。
+	// JS 任务插件渠道：必须显式绑定插件，且插件须已启用（在当前 generation）——
+	// 绑定未启用插件的渠道会被调度目录静默剔除（dispatchadapter 按 PluginActive
+	// 预检剔除），配置期不拦的话用户只会在调用侧看到「没有可用渠道」而不知原因。
+	// PluginActive = 已启用 + 有激活版本 + 编译通过，与调度目录剔除口径同一谓词。
 	if req.Type == int(relay_constant.ProviderJSTask) {
 		if req.PluginKey == "" {
 			return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件（plugin_key）")
 		}
-		if _, err := jsplugin.DefaultRegistry().ActiveManifest(ctx, req.PluginKey); err != nil {
-			return nil, common.NewBadRequestError("绑定的插件不存在或没有激活版本：" + req.PluginKey)
+		if !jsplugin.PluginActive(req.PluginKey) {
+			return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + req.PluginKey + "，请先在插件管理中启用后再绑定")
 		}
 	}
 
@@ -563,14 +566,18 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 			}
 		}
 		// JS 插件绑定：type=43 渠道的 plugin_key 由 /pjs 分发器强校验，
-		// 换绑/清绑都走这里；类型切走时残留绑定一并清除
+		// 换绑/清绑都走这里；类型切走时残留绑定一并清除。
+		// 启用门禁只在绑定关系变化时校验：存量渠道绑定的插件事后被停用时，
+		// 不应连渠道其他字段（权重/名称等）都改不了——渠道本身已被调度目录剔除，
+		// 运维可见；而新换绑的插件必须是 PluginActive（已启用+已激活+编译通过），
+		// 与创建渠道同口径，防止绑定后渠道被静默剔除。
 		if req.PluginKey != nil || req.Type != nil {
 			if req.PluginKey != nil && *req.PluginKey != "" {
-				if _, err := jsplugin.DefaultRegistry().ActiveManifest(ctx, *req.PluginKey); err != nil {
-					return nil, common.NewBadRequestError("绑定的插件不存在或没有激活版本：" + *req.PluginKey)
-				}
 				if effectiveType != int(relay_constant.ProviderJSTask) {
 					return nil, common.NewBadRequestError("仅 JS 任务插件渠道（type=43）可绑定插件")
+				}
+				if settings.PluginKey != *req.PluginKey && !jsplugin.PluginActive(*req.PluginKey) {
+					return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + *req.PluginKey + "，请先在插件管理中启用后再绑定")
 				}
 				settings.PluginKey = *req.PluginKey
 			}
@@ -824,6 +831,11 @@ func (s *sAdmin) DeleteChannelKey(ctx context.Context, req *v1.ChannelKeyDeleteR
 
 // SetChannelAbilities 设置渠道模型能力
 func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbilityBatchReq) (*v1.ChannelAbilityBatchRes, error) {
+	// JS 插件渠道能力校验：启用行的上游模型必须 ∈ 绑定插件的有效清单。
+	// 配置期拦截，避免「渠道配好了、调用侧却 400/无可用渠道」的静默故障。
+	if err := validateJSChannelAbilities(ctx, req.ChannelID, req.Abilities); err != nil {
+		return nil, err
+	}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 			return err
@@ -851,6 +863,80 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	dispatchadapter.InvalidateChannel(ctx, req.ChannelID)
 
 	return nil, nil
+}
+
+// validateJSChannelAbilities JS 插件渠道（type=43）保存能力的前置校验：
+// 绑定插件在当前 generation 时校验能力行；插件未激活/未绑定/渠道非 JS 类型时跳过
+// ——插件不在 generation 的渠道本身已被调度目录剔除，不应阻止管理员清理能力行。
+func validateJSChannelAbilities(ctx context.Context, channelID int64, abilities []v1.AbilityItem) error {
+	var ch struct {
+		Type     int    `json:"type"`
+		Settings string `json:"settings"`
+	}
+	if err := dao.ChnChannels.Ctx(ctx).Where("id", channelID).Fields("type, settings").Scan(&ch); err != nil {
+		return gerror.Wrap(err, "读取渠道信息失败")
+	}
+	if ch.Type != int(relay_constant.ProviderJSTask) {
+		return nil
+	}
+	var settings struct {
+		PluginKey string `json:"plugin_key"`
+	}
+	if ch.Settings == "" || json.Unmarshal([]byte(ch.Settings), &settings) != nil || settings.PluginKey == "" {
+		return nil
+	}
+	plugin, ok := jsplugin.CurrentGeneration().Plugin(settings.PluginKey)
+	if !ok {
+		return nil
+	}
+	return validateJSPluginAbilities(plugin, abilities)
+}
+
+// validateJSPluginAbilities 校验 JS 插件渠道能力行的上游模型 ∈ 插件有效清单
+// （meta.models ∪ modelsFromConfig 扩展），与运行期 jsbridge 校验同口径：
+// 有效上游名 = trim(upstream_model)，为空回落平台模型名，大小写不敏感匹配。
+// 禁用行不参与调度、不校验——保留「先停用止血、再修映射」的运维路径。
+func validateJSPluginAbilities(plugin *jsplugin.ActivePlugin, abilities []v1.AbilityItem) error {
+	if plugin == nil {
+		return nil
+	}
+	var bad []string
+	seen := make(map[string]struct{})
+	for _, ab := range abilities {
+		if !ab.Enabled {
+			continue
+		}
+		upstream := strings.TrimSpace(ab.UpstreamModel)
+		if upstream == "" {
+			upstream = strings.TrimSpace(ab.ModelName)
+		}
+		if upstream == "" || plugin.Manifest.SupportsUpstreamModel(upstream) {
+			continue
+		}
+		if _, dup := seen[upstream]; dup {
+			continue
+		}
+		seen[upstream] = struct{}{}
+		bad = append(bad, upstream)
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	return common.NewBadRequestError(fmt.Sprintf(
+		"上游模型 %s 不在插件 %q 的支持清单中（支持：%s）；请修改该能力行的上游模型名，或先在插件配置中扩展模型清单",
+		strings.Join(bad, "、"), plugin.Key, summarizeSupportedModels(plugin.Manifest.Models)))
+}
+
+// summarizeSupportedModels 支持清单摘要：最多展示前 5 个，超出部分折叠为「等 N 个」。
+func summarizeSupportedModels(models []string) string {
+	const maxShown = 5
+	if len(models) == 0 {
+		return "（空）"
+	}
+	if len(models) <= maxShown {
+		return strings.Join(models, "、")
+	}
+	return strings.Join(models[:maxShown], "、") + fmt.Sprintf(" 等 %d 个", len(models))
 }
 
 // GetChannelKeys 获取渠道 Key 列表
