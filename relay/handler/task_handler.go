@@ -348,7 +348,8 @@ func HandleTaskSubmit(
 	preDeductAmount, err := billingProvider.PreDeductTask(ctx, rc.TenantID, rc.RequestID, estimatedCost, modelName)
 	if err != nil {
 		// 钱包余额不足 → 402；其余（DB/Redis 故障）为内部错误 → 500，
-		// 冒充 402 会误导排障方向（与 RelayHandler 预扣段同口径）
+		// 冒充 402 会误导排障方向（与 RelayHandler 预扣段同口径）；
+		// 诊断信息（预估费用/可用额度）不透出接口，仅由 wallet 层落 Warning 日志
 		if errors.Is(err, common.ErrInsufficientBalance) {
 			g.Log().Warningf(ctx, "HandleTaskSubmit: pre-deduct rejected, model=%s, err=%v", modelName, err)
 			writeTaskError(rc.Writer, http.StatusPaymentRequired, "insufficient balance", "")

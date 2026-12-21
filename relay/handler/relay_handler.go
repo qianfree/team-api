@@ -811,7 +811,8 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 			}
 			// 钱包余额不足（Lua 返回码 0 哨兵）：402；其余（DB/Redis/定价查询故障）是
 			// 内部错误，冒充 402 会误导排障方向且向客户端泄露内部细节，一律 500。
-			// 402 不带 Cause：客户端只见干净文案，完整错误链留在写出器 5xx 日志中。
+			// 402 不带 Cause：客户端只见干净文案，完整错误链留在写出器 5xx 日志中；
+			// 预估费用/可用额度等诊断信息不透出接口，仅由 wallet 层落 Warning 日志。
 			if errors.Is(err, common.ErrInsufficientBalance) {
 				return nil, nil, constant.NewQuotaError("insufficient balance", nil)
 			}

@@ -29,6 +29,13 @@ func (b *BillingProviderImpl) PreDeduct(ctx context.Context, tenantID int64, mod
 		return 0, err
 	}
 
+	// 预扣观测日志：估算输入与预扣金额一行打全，便于核对「预估费用为何这么大」——
+	// input_tokens 为请求侧 tiktoken 估算值；max_tokens 为客户端传入上限（0=未传，
+	// 此时按模型上限×80% 估算输出，见 EstimatePreDeductAmount）。Info 级每请求一条，
+	// 排障期观察用，量大的部署可降级 Debug 或移除。
+	g.Log().Infof(ctx, "[PreDeduct] tenant=%d model=%s request=%s input_tokens=%d max_tokens=%d count=%d stream=%t estimated=%.6f",
+		tenantID, modelName, requestID, inputTokens, maxTokens, count, isStream, amount)
+
 	return amount, nil
 }
 

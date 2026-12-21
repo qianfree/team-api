@@ -20,6 +20,8 @@ var ErrBillingFormulaEval = errors.New("request parameters incompatible with mod
 
 // ErrInsufficientBalance 钱包余额不足（预扣 Lua 返回码 0 哨兵错误）。
 // handler 层用 errors.Is 识别后返回 402；其余预扣错误一律 500（内部故障不冒充余额不足）。
+// 预估费用/可用额度等诊断信息不随错误透出接口（避免向调用方泄露余额与计费口径），
+// 仅由 billing 层 wallet.PreDeduct 落 Warning 日志供服务端排查。
 var ErrInsufficientBalance = errors.New("insufficient balance")
 
 // MaxImageCount 图片协议顶层 n（一次生成张数）上限，与 OpenAI images API 的 1~10 一致。

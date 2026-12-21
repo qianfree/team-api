@@ -122,7 +122,8 @@ func HandleSyncImageSubmit(r *ghttp.Request, body []byte, rc *relay_handler.Task
 	}
 	preDeduct, err := taskBillingProvider.PreDeductTask(ctx, rc.TenantID, rc.RequestID, estimatedCost, modelName)
 	if err != nil {
-		// 钱包余额不足 → 402；其余（DB/Redis 故障）为内部错误 → 500（与 RelayHandler 预扣段同口径）
+		// 钱包余额不足 → 402；其余（DB/Redis 故障）为内部错误 → 500（与 RelayHandler 预扣段同口径）；
+		// 诊断信息（预估费用/可用额度）不透出接口，仅由 wallet 层落 Warning 日志
 		if errors.Is(err, relay_common.ErrInsufficientBalance) {
 			writeSyncImageError(w, http.StatusPaymentRequired, "insufficient balance")
 			return

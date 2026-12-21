@@ -283,7 +283,8 @@ func HandleRealtime(w http.ResponseWriter, r *http.Request, rc *RealtimeContext,
 				return nil, nil, constant.NewRequestError(common.ErrBillingFormulaEval.Error()+": "+modelName, billErr)
 			}
 			// 钱包余额不足 → 402；其余（DB/Redis/定价查询故障）为内部错误 → 500，
-			// 与 RelayHandler 同口径（见 relay_handler.go 预扣段注释）
+			// 与 RelayHandler 同口径（见 relay_handler.go 预扣段注释）；
+			// 诊断信息（预估费用/可用额度）不透出接口，仅由 wallet 层落 Warning 日志
 			if errors.Is(billErr, common.ErrInsufficientBalance) {
 				return nil, nil, constant.NewQuotaError("insufficient balance", nil)
 			}
