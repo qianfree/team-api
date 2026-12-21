@@ -121,6 +121,28 @@ func (s *sTenant) Register(ctx context.Context, req *v1.TenantRegisterReq) (*v1.
 		}
 	}
 
+	// 全局用户名查重：注册创建的是新租户，(tenant_id, username) 复合唯一约束
+	// 拦不住跨租户重名，需在应用层保证系统内用户名未被使用
+	usernameCount, err := dao.TntUsers.Ctx(ctx).
+		Where("username", username).Count()
+	if err != nil {
+		return nil, err
+	}
+	if usernameCount > 0 {
+		return nil, common.NewBusinessError(consts.CodeUsernameExists, consts.MsgUsernameExists)
+	}
+
+	// 全局邮箱查重：owner 邮箱是 admin 登录与找回密码的全局检索键，重复会导致
+	// 登录/重置命中错误账户；放在人机验证之后，与防枚举策略一致
+	emailCount, err := dao.TntUsers.Ctx(ctx).
+		Where("email", email).Count()
+	if err != nil {
+		return nil, err
+	}
+	if emailCount > 0 {
+		return nil, common.NewBusinessError(consts.CodeEmailExists, consts.MsgEmailExists)
+	}
+
 	// Check tenant code uniqueness（仅用户显式传入时；自动生成的已在生成时查重）
 	if userProvidedCode {
 		count, err := dao.TntTenants.Ctx(ctx).
