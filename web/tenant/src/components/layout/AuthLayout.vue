@@ -9,7 +9,7 @@
 					<div class="mb-8 text-center">
 						<div class="flex items-center justify-center gap-3">
 							<div class="auth-brand-mark">
-								<img src="/favicon.png" :alt="siteName" class="h-8 w-8 rounded-lg object-contain" />
+								<img src="/logo.svg" :alt="siteName" class="h-8 w-8 rounded-lg object-contain" />
 							</div>
 							<h1 class="text-2xl font-bold leading-tight text-ink">{{ siteName }}</h1>
 						</div>

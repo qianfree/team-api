@@ -335,7 +335,7 @@ useSeo({
 			<header class="mp-header">
 				<div class="mx-auto flex h-16 w-full max-w-[100rem] items-center justify-between px-4 sm:px-6 lg:px-8">
 					<router-link :to="{ name: 'TenantHome' }" class="flex items-center gap-2.5" aria-label="返回首页">
-						<img src="/favicon.png" :alt="siteName" class="h-8 w-8 rounded-lg" />
+						<img src="/logo.svg" :alt="siteName" class="h-8 w-8 rounded-lg" />
 						<span class="text-lg font-bold tracking-tight">{{ siteName }}</span>
 						<span class="mp-header-tag">模型广场</span>
 					</router-link>
@@ -535,7 +535,7 @@ useSeo({
 			<footer class="relative border-t border-[var(--mp-line)] py-8">
 				<div class="flex flex-col items-center gap-2 px-4 text-center">
 					<div class="flex items-center gap-2">
-						<img src="/favicon.png" :alt="siteName" class="h-5 w-5 rounded" />
+						<img src="/logo.svg" :alt="siteName" class="h-5 w-5 rounded" />
 						<span class="text-sm font-semibold text-[var(--mp-text-dim)]">{{ siteName }}</span>
 					</div>
 					<p class="text-xs text-[var(--mp-text-mute)]">统一的大模型 API 接入与管理平台</p>

@@ -204,7 +204,7 @@ function backToLogin() {
       <div class="login-brand__content">
         <div class="login-brand__header">
           <div class="login-brand__logo-wrap">
-            <img src="/favicon.png" :alt="siteName" class="login-brand__logo" />
+            <img src="/logo.svg" :alt="siteName" class="login-brand__logo" />
           </div>
           <span class="login-brand__badge">Admin Console</span>
         </div>
@@ -288,7 +288,7 @@ function backToLogin() {
 
       <!-- Mobile Brand (hidden on desktop) -->
       <div class="login-mobile-brand">
-        <img src="/favicon.png" :alt="siteName" class="login-brand__logo" />
+        <img src="/logo.svg" :alt="siteName" class="login-brand__logo" />
         <div class="login-mobile-brand__text">
           <span class="login-mobile-brand__name">{{ siteName }}</span>
           <span class="login-mobile-brand__sub">管理后台</span>

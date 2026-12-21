@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Team-API admin logo">
+<defs>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f172a" stop-opacity=".13"/><stop offset=".5" stop-color="#0f172a" stop-opacity=".19"/><stop offset="1" stop-color="#0f172a" stop-opacity=".30"/></linearGradient>
+</defs>
+<rect x="12" y="12" width="488" height="488" rx="112" fill="#ffffff"/>
+<rect x="14" y="14" width="484" height="484" rx="110" fill="none" stroke="url(#edge)" stroke-width="4"/>
+<g transform="translate(256 256) scale(1.08) translate(-255.88 -249.62)"><defs>
+<linearGradient id="pa" gradientUnits="userSpaceOnUse" x1="97.02" y1="-35.31" x2="277.21" y2="-100.9"><stop offset="0" stop-color="#1d72e7"/><stop offset="0.4" stop-color="#274ce4"/><stop offset="0.7" stop-color="#3a1de2"/><stop offset="0.9" stop-color="#4a04e2"/><stop offset="1" stop-color="#5006e4"/></linearGradient>
+<linearGradient id="ga" gradientUnits="userSpaceOnUse" x1="285.79" y1="-92.86" x2="109.13" y2="-35.46"><stop offset="0" stop-color="#119471"/><stop offset="0.25" stop-color="#119f7c"/><stop offset="0.5" stop-color="#13af85"/><stop offset="0.75" stop-color="#13a880"/><stop offset="1" stop-color="#169776"/></linearGradient>
+<linearGradient id="oa" gradientUnits="userSpaceOnUse" x1="285.08" y1="-92.63" x2="109.13" y2="-35.46"><stop offset="0" stop-color="#d84722"/><stop offset="0.35" stop-color="#da532d"/><stop offset="0.7" stop-color="#dc6542"/><stop offset="1" stop-color="#dc7352"/></linearGradient>
+<radialGradient id="pb" cx=".5" cy=".5" r=".5" fx=".3" fy=".055"><stop offset="0" stop-color="#8c3dfc"/><stop offset="0.3" stop-color="#8a3afa"/><stop offset="0.5" stop-color="#7f31f7"/><stop offset="0.75" stop-color="#6d21f0"/><stop offset="1" stop-color="#590ee8"/></radialGradient>
+<radialGradient id="gb" cx=".5" cy=".5" r=".5" fx=".35" fy=".03"><stop offset="0" stop-color="#32e5a6"/><stop offset="0.3" stop-color="#33e6a7"/><stop offset="0.5" stop-color="#28d59b"/><stop offset="0.75" stop-color="#1ebd8b"/><stop offset="1" stop-color="#13a27b"/></radialGradient>
+<radialGradient id="ob" cx=".5" cy=".5" r=".5" fx=".275" fy=".055"><stop offset="0" stop-color="#ee8a46"/><stop offset="0.3" stop-color="#ef8c47"/><stop offset="0.5" stop-color="#ea8041"/><stop offset="0.75" stop-color="#e4703b"/><stop offset="1" stop-color="#de5f34"/></radialGradient>
+<radialGradient id="cb" cx=".5" cy=".5" r=".5" fx=".25" fy=".08"><stop offset="0" stop-color="#0ce7f9"/><stop offset="0.25" stop-color="#0ceafb"/><stop offset="0.5" stop-color="#08e1f5"/><stop offset="0.75" stop-color="#07d4ea"/><stop offset="1" stop-color="#0ec1da"/></radialGradient>
+<path id="arm" d="M355.5 84.5C333.28 86.87 311.53 91.37 291 98.9C271.38 106.75 252.7 118.08 237.25 132.5C225.7 144.05 216.18 157.94 209.27 172.75C201.39 190.93 197.5 211.19 197.5 231C197.5 238.7 197.55 246.5 199.13 254.03C200.82 249.23 201.13 244.17 202.03 239.25C203.38 232.49 205.27 225.85 207.25 219.25C214.32 199.06 225.37 179.28 241 164.68C247.1 159.4 253.58 154.47 260.5 150.32C268.69 145.68 277.52 142.13 286.5 139.28C307.34 133.38 329.69 132.55 351.28 134.25Z"/>
+</defs>
+<use href="#arm" fill="url(#pa)"/><circle cx="360" cy="109.85" r="25.38" fill="url(#pb)"/>
+<g transform="rotate(-120 255.88 249.62)"><use href="#arm" fill="url(#ga)"/><circle cx="360" cy="109.85" r="25.38" fill="url(#gb)"/></g>
+<g transform="rotate(120 255.88 249.62)"><use href="#arm" fill="url(#oa)"/><circle cx="360" cy="109.85" r="25.38" fill="url(#ob)"/></g>
+<circle cx="255.88" cy="249.62" r="37.62" fill="url(#cb)"/>
+</g>
+</svg>

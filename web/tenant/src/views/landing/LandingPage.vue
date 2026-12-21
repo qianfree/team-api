@@ -14,7 +14,7 @@
     <nav class="nav">
       <div class="brand">
         <div class="brand__mark">
-          <img src="/favicon.svg" alt="Team-API logo" />
+          <img src="/logo.svg" alt="Team-API logo" />
         </div>
         <span class="brand__name">{{ siteName }}</span>
         <span class="brand__tag">AI Gateway</span>
@@ -236,9 +236,9 @@
                   <circle cx="330" cy="230" r="72" fill="none" stroke="url(#coreFill)" stroke-width="1.8"/>
                   <circle cx="330" cy="230" r="72" fill="none" stroke="url(#coreFill)" stroke-width="8" opacity=".14"/>
 
-                  <!-- 品牌 mark：项目轨道 logo（public/favicon.svg），与顶部导航同源。
+                  <!-- 品牌 mark：项目轨道 logo（public/logo.svg，原画布留白版），与顶部导航同源。
                        34px 见方，使轨道的实际显示宽度与原 28px 底砖相当（logo 自身留白约 26%）。 -->
-                  <image href="/favicon.svg" x="313" y="191" width="34" height="34"/>
+                  <image href="/logo.svg" x="313" y="191" width="34" height="34"/>
 
                   <text x="330" y="248" text-anchor="middle" class="core__label">Team-API</text>
                   <text x="330" y="266" text-anchor="middle" class="core__sub">AI GATEWAY</text>
@@ -1002,7 +1002,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 
 .brand { display: flex; align-items: center; gap: 12px; }
-/* 项目 logo（三色轨道，public/favicon.svg）自带紫/绿/橙配色，
+/* 项目 logo（三色轨道，public/logo.svg）自带紫/绿/橙配色，
    直接陈列在深色页面上即可 —— 不再垫渐变底砖（两套彩色会互相打架）。
    发光改用 drop-shadow 让光晕贴合轨道形状，脉冲外环保留。 */
 .brand__mark {
