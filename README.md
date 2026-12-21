@@ -31,9 +31,11 @@
 
 > 在线演示地址：
 > 
-> 管理端：https://team-api.net/admin/, 未做好数据安全措施，暂不公开登录方式
+> 管理端：https://team-api.net/admin/, 用户名：admin，密码：team-api.net666
 > 
 > 用户端：https://team-api.net, 用户名：liu@163.com, 密码：Demo123456
+> 
+> 友好体验，请勿修改密码
 
 ---
 
