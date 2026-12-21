@@ -7,6 +7,8 @@
 			:disabled="disabled"
 			:status="error ? 'error' : undefined"
 			:size="naiveSize"
+			:filterable="filterable"
+			:filter="filterable ? matchLabelOrValue : undefined"
 			@update:value="handleChange"
 		/>
 	</div>
@@ -27,13 +29,16 @@ const props = withDefaults(defineProps<{
 	size?: 'sm' | 'md'
 	containerClass?: string
 	panelClass?: string
+	/** 开启后下拉面板顶部显示搜索框；默认同时匹配选项 label 与 value（不区分大小写） */
+	filterable?: boolean
 }>(), {
 	placeholder: '请选择',
 	disabled: false,
 	error: false,
 	size: 'md',
 	containerClass: '',
-	panelClass: ''
+	panelClass: '',
+	filterable: false
 })
 
 const emit = defineEmits<{
@@ -43,6 +48,17 @@ const emit = defineEmits<{
 
 // BaseSelect 的 size 语义映射到 Naive 的 size
 const naiveSize = props.size === 'sm' ? 'small' : 'medium'
+
+// Naive 默认过滤只匹配 label；这里扩展为 label 或 value 均可命中，
+// 便于模型场景下按 model_id（如 gpt-4o）搜索仅展示 model_name 的选项。
+function matchLabelOrValue(pattern: string, option: SelectOption) {
+	const p = pattern.trim().toLowerCase()
+	if (!p) return true
+	return (
+		option.label.toLowerCase().includes(p) ||
+		String(option.value).toLowerCase().includes(p)
+	)
+}
 
 function handleChange(value: string | number | null) {
 	const v = (value ?? '') as string | number

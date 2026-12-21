@@ -51,7 +51,10 @@ const orderTypeLabel: Record<string, string> = {
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '订单号', dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
-  { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
+  {
+    title: '租户', dataIndex: 'tenant_name', width: 150, ellipsis: true, tooltip: true,
+    render({ record }) { return `[${record.tenant_id}]${record.tenant_name}` },
+  },
   {
     title: '类型', dataIndex: 'order_type', width: 80,
     render({ record }) { return h(Tag, { size: 'small' }, () => orderTypeLabel[record.order_type] || record.order_type) },
@@ -232,7 +235,7 @@ const { exporting, exportFile } = useExport({
         :data="orders"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1020 }"
+        :scroll="{ x: 1050 }"
         card-title-key="order_no"
         card-badge-key="status"
         card-subtitle-key="created_at"

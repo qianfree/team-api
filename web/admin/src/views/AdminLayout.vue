@@ -410,8 +410,8 @@ const ALL_MENU_GROUPS = [
     label: '租户管理',
     icon: IconUserGroup,
     items: [
-      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
       { name: 'AdminTenantLevels', label: '租户级别', icon: IconTrophy, perm: 'tenant:view' },
+      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
       { name: 'AdminMembers', label: '成员列表', icon: IconUser, perm: 'member:view' },
     ],
   },
