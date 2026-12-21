@@ -735,7 +735,7 @@ onUnmounted(() => {
     <!-- Desktop Sidebar -->
     <div class="admin-sidebar" :class="{ 'admin-sidebar--collapsed': collapsed }">
       <div class="admin-sidebar__logo" @click="openUpdateModal" style="cursor: pointer;">
-        <img src="/favicon.png" alt="Logo" class="admin-sidebar__logo-icon" />
+        <img src="/logo.svg" alt="Logo" class="admin-sidebar__logo-icon" />
         <Transition name="fade">
           <span v-if="!collapsed" class="admin-sidebar__logo-text">
             {{ siteName || 'Team-API' }}
@@ -828,7 +828,7 @@ onUnmounted(() => {
       <Transition name="slide">
         <div v-if="mobileMenuOpen" class="admin-sidebar admin-sidebar--mobile">
           <div class="admin-sidebar__logo">
-            <img src="/favicon.png" alt="Logo" class="admin-sidebar__logo-icon" />
+            <img src="/logo.svg" alt="Logo" class="admin-sidebar__logo-icon" />
             <span class="admin-sidebar__logo-text">{{ siteName || 'Team-API' }}</span>
           </div>
           <div class="admin-sidebar__menu">
