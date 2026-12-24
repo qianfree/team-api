@@ -1063,8 +1063,10 @@ type ToolSurchargeItem struct {
 }
 
 // EstimatePreDeductAmount 估算预扣金额
-// 输出 token 估算：用户指定 max_tokens 时按其值（截断到模型上限）；未指定时按模型 max_output_tokens 的 80%。
-// 按估算全额冻结（无上限封顶），下限 0.001 本位币；未配置定价的模型 fail-closed 返回错误拒绝请求。
+// 输出 token 估算：用户指定 max_tokens 时按其值（截断到模型上限）；未指定时按模型 max_output_tokens 上限。
+// token/tiered 计费按「输入侧全额 + 输出侧最大输出费用 × preDeductOutputRatio」冻结（输出侧结算多退少补）；
+// per_request/formula 仍按估算全额冻结（按次定价精确、公式无法拆分输入/输出侧）。
+// 下限 0.001 本位币；未配置定价的模型 fail-closed 返回错误拒绝请求。
 // count 为按次计费放大倍数（图片协议顶层 n），<=1 不放大；token 计费不受其影响（usage 已随 n 放大）。
 // headers/body 为客户端原始请求（formula 模式请求规则探测用；时间函数基准取当前时刻，
 // 与结算的 billAt≈受理时刻几乎重合，跨小时边界以结算为准不漂移）。
@@ -1142,7 +1144,8 @@ func EstimatePreDeductAmount(ctx context.Context, tenantID int64, modelName stri
 
 	estimatedOutput := requestedMaxTokens
 	if estimatedOutput <= 0 {
-		estimatedOutput = int(float64(maxOutput) * 0.8)
+		// 未传 max_tokens：按模型上限估最大输出费用，冻结比例见 preDeductOutputRatio
+		estimatedOutput = maxOutput
 		if estimatedOutput <= 0 {
 			estimatedOutput = 4096
 		}
@@ -1156,11 +1159,28 @@ func EstimatePreDeductAmount(ctx context.Context, tenantID int64, modelName stri
 		return 0, gerror.Wrapf(err, "estimate pre-deduct: calculate cost")
 	}
 
-	if breakdown.TotalCost < 0.001 {
+	total := estimateTokenModePreDeduct(breakdown)
+	if total < 0.001 {
 		return 0.001, nil
 	}
 
-	return math.Ceil(breakdown.TotalCost*1000000) / 1000000, nil
+	return math.Ceil(total*1000000) / 1000000, nil
+}
+
+// preDeductOutputRatio token/tiered 计费预扣的输出侧冻结比例。
+// 预扣只需覆盖输入侧全额 + 输出侧最大输出费用的 20%：输入侧在受理时已确定、全额冻结无争议；
+// 输出侧实际用量远低于上限是常态，全额冻结会把高输出价/大 max_output_tokens 模型的单笔
+// 预扣推高到余额量级，误报「余额不足」。输出侧差额由结算多退少补；余额充足的文本请求
+// 另有信任旁路（PreDeductWithTrust）完全不冻结。
+const preDeductOutputRatio = 0.2
+
+// estimateTokenModePreDeduct token/tiered 模式的预扣组合：输入侧全额 + 输出侧 × preDeductOutputRatio。
+// breakdown.InputCost / OutputCost 均已含租户×时段乘数（computeCost 链路）；
+// 估算场景 usage=nil，缓存项恒为 0，Input+Output 即全部费用项。纯函数便于单测。
+func estimateTokenModePreDeduct(breakdown *CostBreakdown) float64 {
+	return InexactFloat64(RoundMoney(
+		NewFromFloat(breakdown.InputCost).
+			Add(NewFromFloat(breakdown.OutputCost).Mul(NewFromFloat(preDeductOutputRatio)))))
 }
 
 // validatePricingConfigured 校验模型定价有效性（fail-closed）。

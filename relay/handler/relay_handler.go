@@ -590,7 +590,9 @@ func settleSuccessfulRequest(
 	}
 
 	var settleResult *common.SettlementResult
-	if billing != nil && preDeductAmount > 0 {
+	// 结算守卫不得依赖冻结额：信任旁路放行的请求冻结额为 0 但必须结算（否则免费放行）。
+	// 估算额下限 0.001 保证任何计费请求都满足结算条件，守卫收敛为 billing != nil。
+	if billing != nil {
 		settleResult = billing.SettleWithUsage(postCtx, rc.TenantID, rc.UserID, rc.ApiKeyID, selection.ChannelID,
 			v.modelName, rc.RequestID, v.relayModeStr,
 			usage, preDeductAmount, info)
@@ -797,9 +799,12 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 	})
 	defer monitor.UnregisterRequest(rc.RequestID)
 
-	var preDeductAmount float64
+	var preDeductAmount float64 // 实际冻结额（结算/退款口径；信任旁路放行时为 0）
 	if billing != nil {
-		amt, err := billing.PreDeduct(ctx, rc.TenantID, v.modelName, v.imageCount, v.estimatedTokens, v.maxTokens, v.isStream, rc.RequestID, headers, body)
+		// 估算额与冻结额分离（PreDeductWithTrust）：额度是"控制线"计数器，按估算额预检；
+		// 资金侧只有冻结额参与结算与退款。文本对话族（isTextRelayMode）且可用余额超过
+		// 信任阈值时不冻结直接放行，结算按实际用量全额扣款（允许负余额）。
+		estimated, frozen, err := billing.PreDeductWithTrust(ctx, rc.TenantID, v.modelName, v.imageCount, v.estimatedTokens, v.maxTokens, rc.RequestID, headers, body, isTextRelayMode(v.relayMode))
 		if err != nil {
 			// 未配价模型 fail-closed：返回明确的请求错误，而非误导性的"余额不足"
 			if errors.Is(err, common.ErrModelPricingNotConfigured) {
@@ -817,18 +822,18 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 			}
 			return nil, nil, constant.NewInternalError("billing temporarily unavailable", err)
 		}
-		preDeductAmount = amt
-		v.billingResult.PreDeductAmount = amt
-		// 成员/Key 额度检查只做这一次（带实际预扣额）：额度是"控制线"计数器而非资源冻结，
-		// 预扣前后检查的竞态语义相同。原先预扣前额外的 Check(0) 快速闸门对全量请求
+		preDeductAmount = frozen
+		v.billingResult.PreDeductAmount = frozen
+		// 成员/Key 额度检查只做这一次（带估算额）：额度是"控制线"计数器而非资源冻结，
+		// 检查前后竞态语义相同。原先预扣前额外的 Check(0) 快速闸门对全量请求
 		// 各多付一次 Redis 往返，只为让"额度已耗尽"的请求少走一步预扣+退款，得不偿失
 		//（该场景已被上游 QPS 限流兜底），故移除。
-		if err := billing.CheckApiKeyQuota(ctx, rc.ApiKeyID, amt); err != nil {
-			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, amt)
+		if err := billing.CheckApiKeyQuota(ctx, rc.ApiKeyID, estimated); err != nil {
+			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, frozen)
 			return nil, nil, constant.NewQuotaError("API key quota exceeded", nil)
 		}
-		if err := billing.CheckMemberQuota(ctx, rc.TenantID, rc.UserID, amt); err != nil {
-			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, amt)
+		if err := billing.CheckMemberQuota(ctx, rc.TenantID, rc.UserID, estimated); err != nil {
+			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, frozen)
 			return nil, nil, constant.NewQuotaError("member quota exceeded", nil)
 		}
 	}
@@ -1106,7 +1111,8 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 					streamUsage = &common.Usage{}
 				}
 				var interruptSettle *common.SettlementResult
-				if billing != nil && preDeductAmount > 0 {
+				// 守卫不依赖冻结额（信任旁路放行的请求冻结额为 0 但须按已消费部分结算）
+				if billing != nil {
 					settleResult, err := billing.SettleStreamInterrupted(settleCtx, rc.TenantID, rc.UserID, rc.ApiKeyID, selection.ChannelID,
 						v.modelName, rc.RequestID, v.relayModeStr, streamUsage, preDeductAmount, rc.ProjectID, info.ImageCount, info.StartTime, headers, body)
 					if err != nil {
@@ -1659,6 +1665,26 @@ func applyMissingUsageFallback(usage *common.Usage, v *relayValidation) bool {
 	usage.PromptTokens = v.estimatedTokens
 	usage.TotalTokens = v.estimatedTokens
 	return true
+}
+
+// isTextRelayMode 判断是否为可参与预扣信任旁路的文本对话族模式（token 计费、
+// 输出侧成本可由结算多退少补）。排除项及理由：图片生成/编辑（per_request 按次定价，
+// 单笔可高价且张数已知，须足额冻结）、音频（时长不可知，费用敞口大）、realtime
+// （独立预扣管线，会话按分钟累积）、任务类（独立 TaskBillingProvider）。
+func isTextRelayMode(mode constant.RelayMode) bool {
+	switch mode {
+	case constant.RelayModeChatCompletions,
+		constant.RelayModeCompletions,
+		constant.RelayModeResponses,
+		constant.RelayModeResponsesCompact,
+		constant.RelayModeClaudeMessages,
+		constant.RelayModeGeminiChat,
+		constant.RelayModeModerations,
+		constant.RelayModeEmbeddings,
+		constant.RelayModeRerank:
+		return true
+	}
+	return false
 }
 
 // estimateInputTokens 估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。

@@ -416,6 +416,10 @@ const (
 // 系统配置 key：本位币（系统初始化向导选定后不可更改，bil_ 记账层与全站显示货币）
 const OptionKeyBillingCurrency = "billing_currency"
 
+// 系统配置 key：预扣信任余额阈值（本位币，performance 分类；文本模型可用余额超过该值时
+// 跳过预扣冻结直接放行，结算全额扣款；默认 30，0=禁用旁路）
+const OptionKeyTrustBalanceThreshold = "billing_trust_balance_threshold"
+
 // 本位币取值
 const (
 	BillingCurrencyUSD = "USD"

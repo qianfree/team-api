@@ -543,6 +543,27 @@ func TestPreDeductRounding_AlreadyCeiled(t *testing.T) {
 	assertFloat(t, rounded, 0.123456, "already ceiled")
 }
 
+// estimateTokenModePreDeduct 预扣组合口径：输入侧全额 + 输出侧 × preDeductOutputRatio。
+// InputCost/OutputCost 为 computeCost 产出的已乘租户×时段乘数分项，纯组合函数只验证比例。
+func TestEstimateTokenModePreDeduct(t *testing.T) {
+	tests := []struct {
+		name string
+		bd   *CostBreakdown
+		want float64
+	}{
+		{"输入全额加输出两成", &CostBreakdown{InputCost: 1.0, OutputCost: 4.0}, 1.8},
+		{"仅输入", &CostBreakdown{InputCost: 0.5}, 0.5},
+		{"仅输出（零输入价合法）", &CostBreakdown{OutputCost: 5.0}, 1.0},
+		{"全零", &CostBreakdown{}, 0},
+		{"高输出价场景显著降额", &CostBreakdown{InputCost: 2.0, OutputCost: 60.0}, 14.0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertFloat(t, estimateTokenModePreDeduct(tt.bd), tt.want, tt.name)
+		})
+	}
+}
+
 // ─── PricingResult 结构体验证 ────────────────────────────────────────
 
 func TestPricingResult_Defaults(t *testing.T) {

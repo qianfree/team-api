@@ -160,6 +160,18 @@ func readWalletHash(ctx context.Context, tenantID int64) (balanceMicro, frozenMi
 	return balanceMicro, frozenMicro, consumedMicro, hasConsumed, true, nil
 }
 
+// availableBalanceLight 轻量读取可用余额（balance - frozen，decimal 本位币）。
+// 供信任旁路判定（shouldTrustBypass）：hash 缺失或读取失败返回 ok=false，调用方据此
+// 走正常预扣路径（冻结 Lua 自带缺失重建与原子判定），此处刻意不做灾难恢复——
+// 高频路径少一次 DB 依赖，重建语义收敛在预扣/结算两个既有入口。
+func availableBalanceLight(ctx context.Context, tenantID int64) (decimal.Decimal, bool) {
+	balanceMicro, frozenMicro, _, _, exists, err := readWalletHash(ctx, tenantID)
+	if err != nil || !exists {
+		return decimal.Zero, false
+	}
+	return FromMicro(balanceMicro).Sub(FromMicro(frozenMicro)), true
+}
+
 // rebuildWalletFromDB 灾难恢复：钱包 hash 缺失时从 DB 物化值重建。
 // frozen 不取 DB 值，而是按该租户【幸存的预扣 hash】重算——Redis 全丢时在途预扣已不可考，
 // frozen 归零（接受窗口期超扣风险）；部分丢失（如 hash 被误删）时幸存明细仍能提供精确冻结。
