@@ -194,7 +194,7 @@ func HandleTaskSubmit(
 			// 解码计划，等价分发器的 decodeRequest 环节，jsbridge 全链无感复用）。
 			// 未声明或非支持端点保持明确拒绝（预扣尚未发生，无资金副作用）。
 			if jsplugin.SubmitPlanFromContext(ctx) == nil {
-				surface := standardEntrySurface(path)
+				surface := StandardEntrySurface(path)
 				if surface == "" {
 					writeTaskError(rc.Writer, http.StatusBadRequest,
 						fmt.Sprintf("model %q is served by JS plugin %q; submit via its native routes /pjs/%s/... (this endpoint is not supported for plugin models)", modelName, pluginKey, pluginKey), "")
@@ -562,10 +562,11 @@ func estimateTaskRatios(ctx context.Context, adaptor common.TaskAdaptor, info *c
 	return adaptor.EstimateBilling(ctx, info, body), nil
 }
 
-// standardEntrySurface 标准任务端点路径 → 入口标识（JS 插件 standardVideos 解码用）。
+// StandardEntrySurface 标准任务端点路径 → 入口标识（JS 插件 standardVideos 解码用）。
 // 空串 = 非支持端点：厂商原生协议端点（MiniMax/阿里等）的 body 不是通用任务体，
 // 不参与标准入口合成，对 JS 插件模型保持明确拒绝。
-func standardEntrySurface(path string) string {
+// 导出供选渠道阶段的本地预检（internal/handler/relay）复用，防两处端点清单漂移。
+func StandardEntrySurface(path string) string {
 	switch path {
 	case "/v1/videos":
 		return contract.SurfaceOpenAIVideos

@@ -7,6 +7,7 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { capabilitySummary, refRoleLabels } from '@/utils/capability'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
@@ -364,6 +365,28 @@ const abilityColumns: TableColumnData[] = [
       })
     },
   },
+  // 规格能力声明（迁移 000034）：调度按请求规格（分辨率/时长/宽高比/音频/参考素材）
+  // 对候选渠道硬过滤；未声明（不限制）的渠道不受影响
+  {
+    title: '规格限制', dataIndex: 'capabilities', width: 180,
+    render({ record }) {
+      const summary = capabilitySummary(record.capabilities)
+      return h('div', { style: 'display: flex; align-items: center; gap: 6px; min-width: 0' }, [
+        summary
+          ? h('span', {
+              title: summary,
+              style: 'font-size: 12px; color: var(--color-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1',
+            }, summary)
+          : h(Tag, { size: 'small' }, () => '不限制'),
+        h(Button, {
+          size: 'mini',
+          type: 'text',
+          disabled: abilitySaving.value,
+          onClick: () => openCapabilityModal(record),
+        }, () => '配置'),
+      ])
+    },
+  },
   {
     title: '启用', dataIndex: 'enabled', width: 80,
     render({ record }) {
@@ -486,7 +509,8 @@ async function submitAbilities(list: any[]): Promise<boolean> {
 }
 
 // abilityPayload 组装能力批量提交体（cost_ratio 必须随行提交，否则会被重置为默认值）。
-// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带。
+// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带；
+// capabilities（规格能力声明）随行提交，null = 不限制。
 function abilityPayload(list: any[]) {
   return {
     channel_id: Number(channelId),
@@ -495,6 +519,7 @@ function abilityPayload(list: any[]) {
       upstream_model: a.upstream_model || '',
       enabled: a.enabled,
       cost_ratio: a.cost_ratio ?? 1,
+      capabilities: a.capabilities ?? null,
     })),
   }
 }
@@ -564,6 +589,130 @@ function handleCostRatioChange(record: any, value: number) {
 
 function handleUpstreamModelChange(record: any, value: string) {
   record.upstream_model = value
+}
+
+// === 规格能力声明（capabilities）配置弹窗 ===
+// 交互模型：留空/不勾选 = 该维度不限制；全部留空 = 兼容存量默认放行。
+// 调度器按请求规格（分辨率/时长/宽高比/音频/参考素材）对候选渠道做硬过滤，
+// 声明写错的直接后果是「请求被错误排除 → 400」，保存前后端都会强校验。
+const showCapabilityModal = ref(false)
+const capabilityTarget = ref<any>(null)
+// 编辑模式：form=常用表单（不编辑 profiles 但保留）；json=高级模式（完整声明含组合约束）
+const capabilityMode = ref<'form' | 'json'>('form')
+const capabilityJsonText = ref('')
+const capabilityForm = reactive({
+  resolutions: [] as string[],
+  extraResolutions: '',
+  minDuration: undefined as number | undefined,
+  maxDuration: undefined as number | undefined,
+  smartDuration: '' as '' | 'true' | 'false',
+  aspectRatios: [] as string[],
+  extraAspectRatios: '',
+  audio: '' as '' | 'true' | 'false',
+  textOnly: false,
+  refRoles: [] as string[],
+  maxRefImages: undefined as number | undefined,
+  maxRefVideos: undefined as number | undefined,
+  maxRefAudios: undefined as number | undefined,
+})
+
+const resolutionOptions = ['480P', '720P', '768P', '1080P', '2K', '4K'].map(v => ({ label: v, value: v }))
+const ratioOptions = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'].map(v => ({ label: v, value: v }))
+const refRoleOptions = Object.entries(refRoleLabels).map(([value, label]) => ({ label: `${label}（${value}）`, value }))
+// 当前编辑行是否携带组合约束（表单模式只保留不编辑，提示切换 JSON 模式）
+const capabilityHasProfiles = computed(() => (capabilityTarget.value?.capabilities?.profiles?.length || 0) > 0)
+
+async function openCapabilityModal(record: any) {
+  // 有内联编辑尚未落库（防抖等待中）时先刷写：整表 PUT 以本地数据为准，不刷写会丢待存修改
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  capabilityTarget.value = record
+  capabilityMode.value = 'form'
+  capabilityJsonText.value = JSON.stringify(record.capabilities || {}, null, 2)
+  const c = record.capabilities || {}
+  capabilityForm.resolutions = [...(c.resolutions || [])]
+  capabilityForm.extraResolutions = ''
+  capabilityForm.minDuration = c.min_duration > 0 ? c.min_duration : undefined
+  capabilityForm.maxDuration = c.max_duration > 0 ? c.max_duration : undefined
+  capabilityForm.smartDuration = c.smart_duration === undefined || c.smart_duration === null ? '' : String(c.smart_duration) as '' | 'true' | 'false'
+  capabilityForm.aspectRatios = [...(c.aspect_ratios || [])]
+  capabilityForm.extraAspectRatios = ''
+  capabilityForm.audio = c.support_audio === undefined || c.support_audio === null ? '' : String(c.support_audio) as '' | 'true' | 'false'
+  capabilityForm.textOnly = c.support_references === false
+  capabilityForm.refRoles = [...(c.reference_roles || [])]
+  capabilityForm.maxRefImages = c.max_ref_images > 0 ? c.max_ref_images : undefined
+  capabilityForm.maxRefVideos = c.max_ref_videos > 0 ? c.max_ref_videos : undefined
+  capabilityForm.maxRefAudios = c.max_ref_audios > 0 ? c.max_ref_audios : undefined
+  showCapabilityModal.value = true
+}
+
+// buildCapabilitiesFromForm 表单 → capabilities 提交体；全空返回 null（不限制）。
+// 补充输入按逗号/空白切分合并，分辨率统一大写、去重（后端保存时同口径归一）。
+// profiles（组合约束）表单不可编辑：原样透传，防止表单保存整体覆盖丢失。
+function buildCapabilitiesFromForm(): any | null {
+  const extraResolutions = capabilityForm.extraResolutions
+    .split(/[,，\s]+/).map(v => v.trim().toUpperCase()).filter(Boolean)
+  const extraRatios = capabilityForm.extraAspectRatios
+    .split(/[,，\s]+/).map(v => v.trim()).filter(Boolean)
+  const caps: any = {}
+  const resolutions = [...new Set([...capabilityForm.resolutions, ...extraResolutions])]
+  if (resolutions.length) caps.resolutions = resolutions
+  if (capabilityForm.minDuration != null) caps.min_duration = capabilityForm.minDuration
+  if (capabilityForm.maxDuration != null) caps.max_duration = capabilityForm.maxDuration
+  if (capabilityForm.smartDuration) caps.smart_duration = capabilityForm.smartDuration === 'true'
+  const ratios = [...new Set([...capabilityForm.aspectRatios, ...extraRatios])]
+  if (ratios.length) caps.aspect_ratios = ratios
+  if (capabilityForm.audio) caps.support_audio = capabilityForm.audio === 'true'
+  if (capabilityForm.textOnly) caps.support_references = false
+  if (!capabilityForm.textOnly && capabilityForm.refRoles.length) caps.reference_roles = capabilityForm.refRoles
+  if (capabilityForm.maxRefImages != null) caps.max_ref_images = capabilityForm.maxRefImages
+  if (capabilityForm.maxRefVideos != null) caps.max_ref_videos = capabilityForm.maxRefVideos
+  if (capabilityForm.maxRefAudios != null) caps.max_ref_audios = capabilityForm.maxRefAudios
+  const prevProfiles = capabilityTarget.value?.capabilities?.profiles
+  if (prevProfiles?.length) caps.profiles = prevProfiles
+  return Object.keys(caps).length ? caps : null
+}
+
+// buildCapabilitiesFromJson 高级模式：JSON 文本 → capabilities 提交体。
+// 客户端仅拦非法 JSON 与非对象结构，字段级校验由后端 ValidateCapabilities 兜底。
+function buildCapabilitiesFromJson(): any | null | false {
+  const text = capabilityJsonText.value.trim()
+  if (!text) return null
+  let parsed: any
+  try {
+    parsed = JSON.parse(text)
+  } catch (e: any) {
+    Message.warning(`JSON 格式错误：${e?.message || e}`)
+    return false // false = 校验失败，保持弹窗打开
+  }
+  if (parsed === null || Array.isArray(parsed) || typeof parsed !== 'object') {
+    Message.warning('能力声明必须是 JSON 对象（如 {"resolutions":["1080P"]}），留空表示不限制')
+    return false
+  }
+  return Object.keys(parsed).length ? parsed : null
+}
+
+async function handleCapabilitySubmit(done: (closed: boolean) => void) {
+  const target = capabilityTarget.value
+  if (!target) return false
+  let caps: any | null | false
+  if (capabilityMode.value === 'json') {
+    caps = buildCapabilitiesFromJson()
+    if (caps === false) return false
+  } else {
+    const { minDuration, maxDuration } = capabilityForm
+    if (minDuration != null && maxDuration != null && minDuration > maxDuration) {
+      Message.warning('时长区间下界不能大于上界')
+      return false
+    }
+    caps = buildCapabilitiesFromForm()
+  }
+  const newList = abilitiesData.value.map(a => a.id === target.id ? { ...a, capabilities: caps } : a)
+  if (await submitAbilities(newList)) {
+    abilitiesData.value = newList
+    Message.success(caps ? '规格限制已保存' : '已清除规格限制（不限制）')
+    done(true)
+  }
+  return false
 }
 
 async function handleDeleteAbility(id: number) {
@@ -2247,6 +2396,108 @@ function formatHeaders(headers: Record<string, string>): string {
       </div>
     </AModal>
 
+    <!-- 规格能力声明配置弹窗：留空/不勾选 = 该维度不限制；全部留空 = 兼容存量默认放行。
+         调度器按请求规格对候选渠道做硬过滤，声明写错会让请求被错误排除（400），后端保存时同口径校验 -->
+    <AModal
+      v-model:visible="showCapabilityModal"
+      :title="`规格限制 · ${capabilityTarget?.model_name || ''}`"
+      :width="640"
+      :mask-closable="false"
+      :on-before-ok="handleCapabilitySubmit"
+      unmount-on-close
+    >
+      <div class="capability-form">
+        <div class="capability-mode-row">
+          <ARadioGroup v-model="capabilityMode" type="button" size="small">
+            <ARadio value="form">表单模式</ARadio>
+            <ARadio value="json">JSON 模式</ARadio>
+          </ARadioGroup>
+          <span class="capability-sub-hint">JSON 模式可编辑组合约束 profiles 等完整字段</span>
+        </div>
+        <template v-if="capabilityMode === 'json'">
+          <div class="capability-hint">
+            完整能力声明 JSON（字段与后端 ChannelCapabilities 同源）；留空 = 不限制。
+            保存时后端会做字段级校验与归一（如分辨率大写、时长区间合法、profiles ≤ 32 条）。
+          </div>
+          <ATextarea
+            v-model="capabilityJsonText"
+            :auto-size="{ minRows: 14, maxRows: 24 }"
+            spellcheck="false"
+            class="capability-json-editor"
+            placeholder='留空 = 不限制；示例：{"resolutions":["1080P"],"min_duration":5,"max_duration":15,"profiles":[{"resolutions":["1080P"],"max_duration":15}]}'
+          />
+        </template>
+        <template v-else>
+        <div class="capability-hint">
+          留空 / 不勾选 = 该维度不限制；未配置任何项 = 兼容存量默认放行（请求不会被过滤）。
+          勾选后，不满足条件的请求将不会调度到本渠道（同模型的其他渠道可继续承接）。
+        </div>
+        <div v-if="capabilityHasProfiles" class="capability-profiles-hint">
+          当前声明含 {{ capabilityTarget?.capabilities?.profiles?.length }} 条组合约束（profiles，如 1080P 仅支持 15s 内）：
+          表单模式会原样保留但不可编辑，完整调整请切换 JSON 模式。
+        </div>
+        <AForm layout="vertical">
+          <AFormItem label="分辨率档位">
+            <ACheckboxGroup v-model="capabilityForm.resolutions" :options="resolutionOptions" />
+            <AInput
+              v-model="capabilityForm.extraResolutions"
+              size="small"
+              placeholder="补充自定义档位（逗号分隔，如 1K）"
+              style="margin-top: 6px"
+            />
+          </AFormItem>
+          <AFormItem label="时长区间（秒，留空 = 不限制）">
+            <div class="capability-duration-row">
+              <AInputNumber v-model="capabilityForm.minDuration" :min="1" :max="600" placeholder="最短" style="width: 150px" />
+              <span>—</span>
+              <AInputNumber v-model="capabilityForm.maxDuration" :min="1" :max="600" placeholder="最长" style="width: 150px" />
+            </div>
+          </AFormItem>
+          <AFormItem label="智能时长（duration = -1）">
+            <ARadioGroup v-model="capabilityForm.smartDuration">
+              <ARadio value="">不限制</ARadio>
+              <ARadio value="true">支持</ARadio>
+              <ARadio value="false">不支持</ARadio>
+            </ARadioGroup>
+          </AFormItem>
+          <AFormItem label="宽高比">
+            <ACheckboxGroup v-model="capabilityForm.aspectRatios" :options="ratioOptions" />
+            <AInput
+              v-model="capabilityForm.extraAspectRatios"
+              size="small"
+              placeholder="补充自定义比例（逗号分隔，如 2.35:1）"
+              style="margin-top: 6px"
+            />
+          </AFormItem>
+          <AFormItem label="音频生成">
+            <ARadioGroup v-model="capabilityForm.audio">
+              <ARadio value="">不限制</ARadio>
+              <ARadio value="true">支持</ARadio>
+              <ARadio value="false">不支持</ARadio>
+            </ARadioGroup>
+          </AFormItem>
+          <AFormItem label="参考素材">
+            <div class="capability-refs">
+              <ASwitch v-model="capabilityForm.textOnly">
+                <template #checked>仅文生视频（禁止一切参考素材）</template>
+                <template #unchecked>允许参考素材</template>
+              </ASwitch>
+              <template v-if="!capabilityForm.textOnly">
+                <ACheckboxGroup v-model="capabilityForm.refRoles" :options="refRoleOptions" />
+                <div class="capability-ref-counts">
+                  <AInputNumber v-model="capabilityForm.maxRefImages" :min="1" :max="99" placeholder="参考图上限" style="width: 130px" />
+                  <AInputNumber v-model="capabilityForm.maxRefVideos" :min="1" :max="99" placeholder="参考视频上限" style="width: 130px" />
+                  <AInputNumber v-model="capabilityForm.maxRefAudios" :min="1" :max="99" placeholder="参考音频上限" style="width: 130px" />
+                </div>
+                <span class="capability-sub-hint">数量上限留空 = 不限制；勾选角色后，携带未勾选角色的请求不会调度到本渠道</span>
+              </template>
+            </div>
+          </AFormItem>
+        </AForm>
+        </template>
+      </div>
+    </AModal>
+
     <!-- 模型能力行快捷测试弹窗（行「测试」按钮入口，打开即自动测试对应模型） -->
     <ChannelModelTestModal
       v-model:visible="showModelTestModal"
@@ -2473,6 +2724,33 @@ function formatHeaders(headers: Record<string, string>): string {
   padding: 12px;
   text-align: center;
 }
+
+/* === 规格能力声明配置弹窗 === */
+.capability-form { display: flex; flex-direction: column; gap: 4px; }
+.capability-mode-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.capability-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.capability-profiles-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgb(var(--orange-6));
+  background: rgba(var(--orange-1), 0.6);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+.capability-json-editor { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.capability-duration-row { display: flex; align-items: center; gap: 10px; }
+.capability-refs { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.capability-ref-counts { display: flex; gap: 10px; }
+.capability-sub-hint { font-size: 12px; color: var(--color-text-4); }
 /* 标签输入区：外观对齐 Arco 输入框（同样的边框/圆角/内边距），内部是标签 + 原生 input */
 .tag-field {
   flex: 1;

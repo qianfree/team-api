@@ -25,6 +25,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/relay"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/utility/export"
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 // modelOptionsCache 模型下拉选项缓存（全量模型，单个条目）。
@@ -196,12 +197,13 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 		pricingMap[p.ModelId] = p
 	}
 
-	// 批量查询渠道支持情况
+	// 批量查询渠道支持情况（含规格能力声明原文，供模型级能力并集聚合）
 	type channelAbilityRow struct {
-		ModelName   string `json:"model_name"`
-		ChannelID   int64  `json:"channel_id"`
-		ChannelName string `json:"channel_name"`
-		Type        int    `json:"type"`
+		ModelName    string `json:"model_name"`
+		ChannelID    int64  `json:"channel_id"`
+		ChannelName  string `json:"channel_name"`
+		Type         int    `json:"type"`
+		Capabilities string `json:"capabilities"`
 	}
 	modelIdStrs := make([]string, 0, len(models))
 	for _, m := range models {
@@ -211,7 +213,7 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 	if len(modelIdStrs) > 0 {
 		err = dao.ChnAbilities.Ctx(ctx).
 			LeftJoin("chn_channels", "chn_channels.id = chn_abilities.channel_id").
-			Fields("chn_abilities.model_name, chn_abilities.channel_id, chn_channels.name AS channel_name, chn_channels.type").
+			Fields("chn_abilities.model_name, chn_abilities.channel_id, chn_channels.name AS channel_name, chn_channels.type, COALESCE(chn_abilities.capabilities::text, '') AS capabilities").
 			Where("chn_abilities.model_name IN (?)", modelIdStrs).
 			Where("chn_abilities.enabled", true).
 			Where("chn_channels.status", "active").
@@ -221,12 +223,31 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 		}
 	}
 	channelMap := make(map[string][]v1.ModelChannelInfo, len(channelRows))
+	// 模型级能力并集：逐渠道 UnionChannelCapabilities，任一渠道未声明 → 整体不限制（nil）。
+	// 并集是逐维度聚合，跨维度组合可能仍无处可去，仅作提示性展示（同 400 提示口径）。
+	capUnionMap := make(map[string]*dispatch.ChannelCapabilities, len(channelRows))
+	capUnrestricted := make(map[string]bool) // 存在未声明渠道的模型 → 并集整体不限制
 	for _, r := range channelRows {
 		channelMap[r.ModelName] = append(channelMap[r.ModelName], v1.ModelChannelInfo{
 			ChannelID:   r.ChannelID,
 			ChannelName: r.ChannelName,
 			Type:        r.Type,
 		})
+		if capUnrestricted[r.ModelName] {
+			continue
+		}
+		caps, capErr := dispatch.UnmarshalCapabilities(r.Capabilities)
+		if capErr != nil {
+			// 损坏 JSON 不阻塞列表，按未声明处理（目录快照同口径容错）
+			g.Log().Warningf(ctx, "模型 %s 渠道 %d 的 capabilities JSON 解析失败，并集按未声明处理: %v",
+				r.ModelName, r.ChannelID, capErr)
+		}
+		if caps == nil {
+			capUnrestricted[r.ModelName] = true
+			capUnionMap[r.ModelName] = nil
+			continue
+		}
+		capUnionMap[r.ModelName] = dispatch.UnionChannelCapabilities(capUnionMap[r.ModelName], caps)
 	}
 
 	list := make([]v1.ModelItem, 0, len(models))
@@ -282,9 +303,12 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 				}
 			}
 		}
-		// 填充可用渠道
+		// 填充可用渠道与能力并集
 		if chs, ok := channelMap[m.ModelId]; ok {
 			item.Channels = chs
+		}
+		if caps, ok := capUnionMap[m.ModelId]; ok && caps != nil {
+			item.CapabilityUnion = caps
 		}
 		list = append(list, item)
 	}

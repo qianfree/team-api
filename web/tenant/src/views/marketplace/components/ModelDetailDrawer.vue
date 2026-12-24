@@ -71,6 +71,8 @@ const perSecondRows = computed(() => {
 
 const capabilities = computed(() => getCapabilityList(props.model ?? ({} as MarketplaceModel), Number.MAX_SAFE_INTEGER))
 const tags = computed(() => props.model?.tags || [])
+// 规格支持提示（渠道能力声明并集，后端 FormatCapabilitiesUnion 文案；空=各渠道未声明不限制）
+const specSupport = computed(() => (props.model as any)?.spec_support || '')
 
 // 快速接入：当前部署地址 + /v1，model_id 自动填充
 const snippetTab = ref<'curl' | 'python'>('curl')
@@ -234,6 +236,10 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 						</span>
 						<span v-if="capabilities.length === 0" class="text-xs text-[var(--mp-text-mute)]">标准 API 接入</span>
 					</div>
+					<!-- 规格支持：渠道能力声明并集（分辨率/时长/宽高比），生成类模型展示 -->
+					<p v-if="specSupport" class="mt-2 text-xs leading-relaxed text-[var(--mp-text-mute)]">
+						规格支持：{{ specSupport }}（各维度组合可能进一步受限）
+					</p>
 				</section>
 
 				<!-- 模型标签 -->

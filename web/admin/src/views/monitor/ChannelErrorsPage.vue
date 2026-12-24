@@ -82,7 +82,19 @@ const columns: TableColumnData[] = [
     dataIndex: 'error_category',
     width: 100,
     render({ record }: { record: any }) {
-      return h(Tag, { color: categoryColorMap[record.error_category] || 'gray', size: 'small' }, () => categoryLabelMap[record.error_category] || record.error_category)
+      const tag = h(Tag, { color: categoryColorMap[record.error_category] || 'gray', size: 'small' }, () => categoryLabelMap[record.error_category] || record.error_category)
+      // 疑似能力缺失（4xx + 规格/参数关键词，查询时派生）：提示去渠道「规格限制」补配声明
+      if (record.suspected_capability_mismatch) {
+        return h('span', { style: 'display: inline-flex; gap: 4px; align-items: center' }, [
+          tag,
+          h(Tag, {
+            color: 'orange',
+            size: 'small',
+            title: '疑似渠道能力缺失：请求规格超出该渠道实际支持范围，建议在渠道详情「模型能力 → 规格限制」补配 capabilities 声明',
+          }, () => '疑似能力缺失'),
+        ])
+      }
+      return tag
     },
   },
   {

@@ -73,6 +73,12 @@ type Channel struct {
 	// chat 入站偏好原生 chat 渠道（ChatViaResponses 桥接渠道降权但仍可用）。
 	SupportsResponses bool // 模型在该渠道支持 /v1/responses 原生协议
 	ChatViaResponses  bool // 上游仅有 Responses 协议，chat 需经桥接发送
+
+	// Capabilities 规格能力声明（chn_abilities.capabilities，渠道×模型级）。
+	// nil = 未声明 = 不限制；由目录适配层在快照重建时解析填充。参与
+	// buildCandidates 硬过滤：请求规格（RequestProfile.Caps）超出声明即排除，
+	// 不参与 tier 扩组兜底、不计健康衰减（规格不兼容不是渠道故障）。
+	Capabilities *ChannelCapabilities
 }
 
 // ProtoPreference 入站端点协议偏好（软偏好，只降权不排除）。
@@ -111,8 +117,15 @@ type RequestProfile struct {
 	APIKeyID  int64
 	Model     string
 	Scope     []int64 // 租户渠道范围（空 = 不限制），由适配层填充
-	Replay    Replayability
-	Signals   SessionSignals
+	// Caps 请求规格能力需求（分辨率/时长/宽高比/音频/参考素材）。
+	// nil 或空 = 不按能力过滤（存量行为）。由任务入口从归一化请求体提取。
+	Caps *RequestCapabilities
+	// NoSessionBinding 跳过会话绑定读写。异步任务提交是瞬时动作且规格可变，
+	// 持久绑定会被偶发的高规格请求污染（把会话黏到支持高规格的渠道），
+	// 任务路径仅依赖 HRW 确定性选路（同身份同模型同候选集 → 稳定命中）。
+	NoSessionBinding bool
+	Replay           Replayability
+	Signals          SessionSignals
 	// Proto 入站端点协议偏好（ProtoAny=无偏好）。responses 入站软偏好
 	// SupportsResponses 渠道、chat 入站软偏好原生 chat 渠道，只降权不排除。
 	Proto ProtoPreference
@@ -134,9 +147,10 @@ const (
 
 // ExclusionStats 本次选择的排除统计。
 type ExclusionStats struct {
-	Breaker int `json:"breaker"` // 熔断 OPEN 排除
-	Lease   int `json:"lease"`   // 容量租约获取失败排除
-	Request int `json:"request"` // 本请求已失败排除
+	Breaker    int `json:"breaker"`    // 熔断 OPEN 排除
+	Lease      int `json:"lease"`      // 容量租约获取失败排除
+	Request    int `json:"request"`    // 本请求已失败排除
+	Capability int `json:"capability"` // 能力不匹配硬排除（规格超出渠道声明，不计健康）
 }
 
 // Decision 一次应尝试的调度决定。

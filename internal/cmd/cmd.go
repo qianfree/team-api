@@ -487,6 +487,12 @@ func registerCronJobs(cs *common.CronScheduler) {
 	cs.Register("ops_alert_detector", "告警检测", "* * * * *", func(ctx context.Context) error {
 		return monitor.RunAlertDetection(ctx)
 	})
+	// 能力漂移检测（设计方案 §10.3）：渠道错误事件中的疑似参数不支持信号聚合达标后
+	// in-app 提醒管理员补配 capabilities 声明。@every 而非 */30：触发时刻相对进程
+	// 启动错开，多实例不会同分钟扎堆扫描
+	cs.Register("capability_drift_detect", "能力漂移检测", "@every 30m", func(ctx context.Context) error {
+		return monitor.DetectCapabilityDrift(ctx)
+	})
 	cs.Register("ops_metrics_cleanup", "指标数据清理", "0 3 * * *", func(ctx context.Context) error {
 		return monitor.CleanupOldMetrics(ctx)
 	})

@@ -94,6 +94,11 @@ type NoChannelDiag struct {
 	LeaseFull       int // 容量租约满（渠道并发已达 softLimit / max_concurrency）
 	RequestExcluded int // 本请求内先前已失败而被排除的渠道
 	CredUnavailable int // 渠道全部 Key 处于冷却/已排除
+	// CapabilityMismatch 能力不匹配硬排除的渠道数（请求规格超出渠道声明）。
+	// 与其他计数相互独立（一个渠道只计入首个命中的排除原因）。
+	CapabilityMismatch int
+	// MismatchDims 各不匹配维度计数（如 resolution=2, duration=1），供 400 提示与观测。
+	MismatchDims map[MismatchDim]int
 	// CredCooledKeys 上述渠道中不可用的 Key ID（去重、升序）。凭证冷却只存在于 Redis
 	// 且只靠 TTL 自愈，没有 keyID 就无从判断该等 TTL 还是该去解除，故直接打进日志。
 	CredCooledKeys []int64
@@ -128,11 +133,32 @@ func (d NoChannelDiag) Summary() string {
 	if d.RequestExcluded > 0 {
 		parts = append(parts, fmt.Sprintf("本请求已排除×%d", d.RequestExcluded))
 	}
+	if d.CapabilityMismatch > 0 {
+		part := fmt.Sprintf("能力不匹配×%d", d.CapabilityMismatch)
+		if dims := formatMismatchDims(d.MismatchDims); dims != "" {
+			part += "(" + dims + ")"
+		}
+		parts = append(parts, part)
+	}
 	if len(parts) == 0 {
 		// 快照非空且无任何排除计数：候选全部打分为非正权重（PickHRW 无可选）
 		return "候选渠道权重均为 0（健康/余量/层级因子坍缩）"
 	}
 	return strings.Join(parts, "，")
+}
+
+// IsOnlyCapabilityMismatch 返回是否「目录非空、存在能力不匹配排除、且其余排除
+// 计数全为零」。保守规则（评审决议）：只有此时才可断言 400 unsupported_parameters；
+// 只要存在状态未知的熔断/满载/凭证冷却渠道（它们可能支持本次规格），一律按
+// 无可用渠道处理（503），避免误报「不支持」导致客户端放弃重试。
+func (d NoChannelDiag) IsOnlyCapabilityMismatch() bool {
+	return d.Snapshot > 0 &&
+		d.CapabilityMismatch > 0 &&
+		d.BreakerOpen == 0 &&
+		d.ProbeDenied == 0 &&
+		d.LeaseFull == 0 &&
+		d.CredUnavailable == 0 &&
+		d.RequestExcluded == 0
 }
 
 // SessionKey 返回本次请求解析出的会话键（供日志/指标）。
@@ -232,7 +258,9 @@ func (s *RouteSession) Finish(ctx context.Context, success bool, latencyMs float
 	s.releaseLease(ctx)
 	if success && s.current != nil {
 		pol := s.pol
-		s.co.state.TouchBinding(ctx, s.sessionKey.Key, time.Duration(pol.Binding.TTLSeconds)*time.Second)
+		if !s.profile.NoSessionBinding {
+			s.co.state.TouchBinding(ctx, s.sessionKey.Key, time.Duration(pol.Binding.TTLSeconds)*time.Second)
+		}
 		s.co.state.ReportOutcome(Outcome{
 			ChannelID: s.current.Channel.ID,
 			KeyID:     s.current.KeyID,
@@ -275,7 +303,7 @@ func (s *RouteSession) selectChannel(ctx context.Context) *Decision {
 	var credCooledKeys []int64
 
 	for range len(snapshot) + 3 { // 每轮至少排除一个渠道，防御性上限
-		scored, halfOpen, exclRound := s.buildCandidates(snapshot, roundExcluded, pol)
+		scored, halfOpen, exclRound, mismatchDims := s.buildCandidates(snapshot, roundExcluded, pol)
 		excl := ExclusionStats{
 			Breaker: exclRound.Breaker + probeDenied,
 			Lease:   leaseDenied,
@@ -283,13 +311,15 @@ func (s *RouteSession) selectChannel(ctx context.Context) *Decision {
 		}
 		// 每轮刷新诊断明细（各原因独立计数）：返回 nil 时调用方通过 NoChannelDiagnosis 定位原因
 		s.lastNoChannelDiag = NoChannelDiag{
-			Snapshot:        len(snapshot),
-			BreakerOpen:     exclRound.Breaker,
-			ProbeDenied:     probeDenied,
-			LeaseFull:       leaseDenied,
-			RequestExcluded: exclRound.Request,
-			CredUnavailable: credDenied,
-			CredCooledKeys:  credCooledKeys,
+			Snapshot:           len(snapshot),
+			BreakerOpen:        exclRound.Breaker,
+			ProbeDenied:        probeDenied,
+			LeaseFull:          leaseDenied,
+			RequestExcluded:    exclRound.Request,
+			CredUnavailable:    credDenied,
+			CredCooledKeys:     credCooledKeys,
+			CapabilityMismatch: exclRound.Capability,
+			MismatchDims:       mismatchDims,
 		}
 
 		if len(scored) == 0 {
@@ -355,9 +385,10 @@ func (s *RouteSession) selectChannel(ctx context.Context) *Decision {
 //
 // 注意：Channel.Breaker / ModelBreaker 由目录适配层提供，已做过冷却期的
 // 惰性 OPEN→HALF_OPEN 判定（EffectiveBreakerState）。
-func (s *RouteSession) buildCandidates(snapshot []Channel, roundExcluded map[int64]struct{}, pol *RoutingPolicy) ([]ScoredChannel, map[int64][2]bool, ExclusionStats) {
+func (s *RouteSession) buildCandidates(snapshot []Channel, roundExcluded map[int64]struct{}, pol *RoutingPolicy) ([]ScoredChannel, map[int64][2]bool, ExclusionStats, map[MismatchDim]int) {
 	halfOpen := make(map[int64][2]bool)
 	excl := ExclusionStats{}
+	mismatchDims := make(map[MismatchDim]int)
 	var scored []ScoredChannel
 	var zeroTier []Channel // 因 tierFactor=0 被排除的渠道，供扩组兜底
 
@@ -371,6 +402,14 @@ func (s *RouteSession) buildCandidates(snapshot []Channel, roundExcluded map[int
 		}
 		if ch.Breaker == BreakerOpen || ch.ModelBreaker == BreakerOpen {
 			excl.Breaker++
+			continue
+		}
+		// 能力硬过滤：请求规格超出渠道能力声明（位于 zeroTier 收集之前，
+		// 被排除渠道不参与扩组兜底——不能因为兜底把必败请求发给不支持的渠道）。
+		// 规格不兼容不是渠道故障：不计健康衰减、不触发熔断。
+		if ok, dim := MatchCapabilities(ch.Capabilities, s.profile.Caps); !ok {
+			excl.Capability++
+			mismatchDims[dim]++
 			continue
 		}
 		if ch.Breaker == BreakerHalfOpen || ch.ModelBreaker == BreakerHalfOpen {
@@ -409,25 +448,29 @@ func (s *RouteSession) buildCandidates(snapshot []Channel, roundExcluded map[int
 			}
 		}
 	}
-	return scored, halfOpen, excl
+	return scored, halfOpen, excl, mismatchDims
 }
 
 // chooseFrom 绑定守卫 + HRW。
 // 守卫判据是被绑渠道自身状态（健康因子、原始余量），与 tier/cost 解耦——
 // 溢出到 secondary 的绑定在守卫下保持稳定。
 func (s *RouteSession) chooseFrom(ctx context.Context, scored []ScoredChannel, pol *RoutingPolicy) (*ScoredChannel, DecisionReason) {
-	if boundID, ok := s.co.state.GetBinding(ctx, s.sessionKey.Key); ok {
-		for i := range scored {
-			sc := &scored[i]
-			if sc.ID != boundID {
-				continue
+	// NoSessionBinding（异步任务）：跳过绑定守卫读取——不读不写持久绑定，
+	// 规格可变的任务请求每次按当前候选集走 HRW 确定性选路。
+	if !s.profile.NoSessionBinding {
+		if boundID, ok := s.co.state.GetBinding(ctx, s.sessionKey.Key); ok {
+			for i := range scored {
+				sc := &scored[i]
+				if sc.ID != boundID {
+					continue
+				}
+				if sc.Weight > 0 &&
+					sc.Breakdown.Health >= pol.Binding.KeepHealthMin &&
+					rawHeadroom(sc.Channel) >= pol.Binding.KeepHeadroomMin {
+					return sc, ReasonBind
+				}
+				break // 被绑渠道不合格 → 重跑 HRW 重绑
 			}
-			if sc.Weight > 0 &&
-				sc.Breakdown.Health >= pol.Binding.KeepHealthMin &&
-				rawHeadroom(sc.Channel) >= pol.Binding.KeepHeadroomMin {
-				return sc, ReasonBind
-			}
-			break // 被绑渠道不合格 → 重跑 HRW 重绑
 		}
 	}
 
@@ -435,7 +478,9 @@ func (s *RouteSession) chooseFrom(ctx context.Context, scored []ScoredChannel, p
 	if pick == nil {
 		return nil, ReasonHRW
 	}
-	s.co.state.SetBinding(ctx, s.sessionKey.Key, pick.ID, time.Duration(pol.Binding.TTLSeconds)*time.Second)
+	if !s.profile.NoSessionBinding {
+		s.co.state.SetBinding(ctx, s.sessionKey.Key, pick.ID, time.Duration(pol.Binding.TTLSeconds)*time.Second)
+	}
 
 	reason := ReasonHRW
 	if best := bestAvailableTier(scored); best != "" && pick.Tier != best {

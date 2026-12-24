@@ -33,6 +33,10 @@ type dispatchTracker struct {
 	sessionSources map[string]int64 // 会话键来源 → 次数
 	breakerOpens   int64            // 熔断打开次数
 	noCandidate    int64            // 无可用渠道次数
+	// 能力调度（规格硬过滤 / 本地校验换选）指标，label=model（基数=平台模型数）
+	localValidateFailovers map[string]int64 // 本地 ValidateRequest 拒绝触发换渠道的次数（防漏配兜底命中）
+	capabilityExcluded     map[string]int64 // 候选因能力声明不匹配被硬排除的次数
+	capabilityNoMatch      map[string]int64 // 全候选因能力不匹配返 400 的次数（key=model|dim）
 }
 
 var dispatchT *dispatchTracker
@@ -40,10 +44,13 @@ var dispatchT *dispatchTracker
 // InitDispatchTracker 初始化调度指标计数器（cmd 启动流程调用，与 InitRelaykitTracker 一起）。
 func InitDispatchTracker() {
 	dispatchT = &dispatchTracker{
-		selections:     make(map[string]int64),
-		retries:        make(map[string]int64),
-		overflowByTier: make(map[string]int64),
-		sessionSources: make(map[string]int64),
+		selections:             make(map[string]int64),
+		retries:                make(map[string]int64),
+		overflowByTier:         make(map[string]int64),
+		sessionSources:         make(map[string]int64),
+		localValidateFailovers: make(map[string]int64),
+		capabilityExcluded:     make(map[string]int64),
+		capabilityNoMatch:      make(map[string]int64),
 	}
 }
 
@@ -91,14 +98,47 @@ func TrackDispatchBreakerOpen() {
 	dispatchT.breakerOpens++
 }
 
+// TrackDispatchLocalValidateFailover 记录一次本地校验拒绝触发的换渠道（防漏配兜底命中）。
+func TrackDispatchLocalValidateFailover(model string) {
+	if dispatchT == nil {
+		return
+	}
+	dispatchT.mu.Lock()
+	defer dispatchT.mu.Unlock()
+	dispatchT.localValidateFailovers[model]++
+}
+
+// TrackDispatchCapabilityExcluded 记录本候选集因能力声明不匹配被硬排除的渠道数。
+func TrackDispatchCapabilityExcluded(model string, n int) {
+	if dispatchT == nil || n <= 0 {
+		return
+	}
+	dispatchT.mu.Lock()
+	defer dispatchT.mu.Unlock()
+	dispatchT.capabilityExcluded[model] += int64(n)
+}
+
+// TrackDispatchCapabilityNoMatch 记录一次「全候选因能力不匹配返 400」（dim 为首个不匹配维度）。
+func TrackDispatchCapabilityNoMatch(model, dim string) {
+	if dispatchT == nil {
+		return
+	}
+	dispatchT.mu.Lock()
+	defer dispatchT.mu.Unlock()
+	dispatchT.capabilityNoMatch[model+"|"+dim]++
+}
+
 // DispatchMetricsSnapshot 调度指标累计快照。
 type DispatchMetricsSnapshot struct {
-	Selections     map[string]int64 `json:"selections"`
-	Retries        map[string]int64 `json:"retries"`
-	OverflowByTier map[string]int64 `json:"overflow_by_tier"`
-	SessionSources map[string]int64 `json:"session_sources"`
-	BreakerOpens   int64            `json:"breaker_opens"`
-	NoCandidate    int64            `json:"no_candidate"`
+	Selections             map[string]int64 `json:"selections"`
+	Retries                map[string]int64 `json:"retries"`
+	OverflowByTier         map[string]int64 `json:"overflow_by_tier"`
+	SessionSources         map[string]int64 `json:"session_sources"`
+	BreakerOpens           int64            `json:"breaker_opens"`
+	NoCandidate            int64            `json:"no_candidate"`
+	LocalValidateFailovers map[string]int64 `json:"local_validate_failovers"` // model → 次数
+	CapabilityExcluded     map[string]int64 `json:"capability_excluded"`      // model → 次数
+	CapabilityNoMatch      map[string]int64 `json:"capability_no_match"`      // model|dim → 次数
 }
 
 // GetDispatchMetrics 返回累计指标快照（dashboard 展示与定时落库用）。无活动时返回 nil。
@@ -108,16 +148,20 @@ func GetDispatchMetrics() *DispatchMetricsSnapshot {
 	}
 	dispatchT.mu.Lock()
 	defer dispatchT.mu.Unlock()
-	if len(dispatchT.selections) == 0 && dispatchT.noCandidate == 0 && dispatchT.breakerOpens == 0 {
+	if len(dispatchT.selections) == 0 && dispatchT.noCandidate == 0 && dispatchT.breakerOpens == 0 &&
+		len(dispatchT.localValidateFailovers) == 0 && len(dispatchT.capabilityExcluded) == 0 && len(dispatchT.capabilityNoMatch) == 0 {
 		return nil
 	}
 	return &DispatchMetricsSnapshot{
-		Selections:     copyCounter(dispatchT.selections),
-		Retries:        copyCounter(dispatchT.retries),
-		OverflowByTier: copyCounter(dispatchT.overflowByTier),
-		SessionSources: copyCounter(dispatchT.sessionSources),
-		BreakerOpens:   dispatchT.breakerOpens,
-		NoCandidate:    dispatchT.noCandidate,
+		Selections:             copyCounter(dispatchT.selections),
+		Retries:                copyCounter(dispatchT.retries),
+		OverflowByTier:         copyCounter(dispatchT.overflowByTier),
+		SessionSources:         copyCounter(dispatchT.sessionSources),
+		BreakerOpens:           dispatchT.breakerOpens,
+		NoCandidate:            dispatchT.noCandidate,
+		LocalValidateFailovers: copyCounter(dispatchT.localValidateFailovers),
+		CapabilityExcluded:     copyCounter(dispatchT.capabilityExcluded),
+		CapabilityNoMatch:      copyCounter(dispatchT.capabilityNoMatch),
 	}
 }
 
@@ -188,14 +232,18 @@ func GetDispatchMetricsRange(ctx context.Context, minutes int) (latest, window *
 }
 
 // diffDispatchSnapshot 累计快照做差得窗口增量（进程重启导致计数回绕时钳制为 0）。
+// 旧快照缺失新增键（能力指标为后加字段）时按 0 处理，向后兼容。
 func diffDispatchSnapshot(newer, older *DispatchMetricsSnapshot) *DispatchMetricsSnapshot {
 	return &DispatchMetricsSnapshot{
-		Selections:     diffCounter(newer.Selections, older.Selections),
-		Retries:        diffCounter(newer.Retries, older.Retries),
-		OverflowByTier: diffCounter(newer.OverflowByTier, older.OverflowByTier),
-		SessionSources: diffCounter(newer.SessionSources, older.SessionSources),
-		BreakerOpens:   clampNonNegative(newer.BreakerOpens - older.BreakerOpens),
-		NoCandidate:    clampNonNegative(newer.NoCandidate - older.NoCandidate),
+		Selections:             diffCounter(newer.Selections, older.Selections),
+		Retries:                diffCounter(newer.Retries, older.Retries),
+		OverflowByTier:         diffCounter(newer.OverflowByTier, older.OverflowByTier),
+		SessionSources:         diffCounter(newer.SessionSources, older.SessionSources),
+		BreakerOpens:           clampNonNegative(newer.BreakerOpens - older.BreakerOpens),
+		NoCandidate:            clampNonNegative(newer.NoCandidate - older.NoCandidate),
+		LocalValidateFailovers: diffCounter(newer.LocalValidateFailovers, older.LocalValidateFailovers),
+		CapabilityExcluded:     diffCounter(newer.CapabilityExcluded, older.CapabilityExcluded),
+		CapabilityNoMatch:      diffCounter(newer.CapabilityNoMatch, older.CapabilityNoMatch),
 	}
 }
 

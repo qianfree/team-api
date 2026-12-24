@@ -62,9 +62,12 @@ type MarketplaceModelItem struct {
 	TimePrices         []TimePriceItem    `json:"time_prices"`                 // 时段价目（平台基础价 × 时段乘数，无配置=空）
 	Tags               []string           `json:"tags"`                        // 标签
 	Capabilities       g.Map              `json:"capabilities"`                // 能力标签
-	IsRecommended      bool               `json:"is_recommended"`              // 推荐位（运营手动勾选）
-	IsNew              bool               `json:"is_new"`                      // 上新位（运营手动勾选，不按时间窗自动判定）
-	CreatedAt          string             `json:"created_at"`                  // 上架日期（YYYY-MM-DD，新上线条排序与详情展示用）
+	// SpecSupport 规格支持提示（渠道能力声明并集，如 "resolutions=[480P, 2K], duration=5-30s"）。
+	// 空=各渠道未声明（不限制）。逐维度并集，维度组合可能进一步受限。
+	SpecSupport   string `json:"spec_support,omitempty" dc:"规格支持提示（分辨率/时长/宽高比并集文案），空=不限制"`
+	IsRecommended bool   `json:"is_recommended"`                                             // 推荐位（运营手动勾选）
+	IsNew         bool   `json:"is_new"`                                                     // 上新位（运营手动勾选，不按时间窗自动判定）
+	CreatedAt     string `json:"created_at"`                                                 // 上架日期（YYYY-MM-DD，新上线条排序与详情展示用）
 }
 
 type MarketplaceDetailReq struct {

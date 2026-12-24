@@ -24,6 +24,7 @@ import (
 	uc "github.com/qianfree/team-api/internal/utility/crypto"
 	"github.com/qianfree/team-api/internal/utility/export"
 	relay_constant "github.com/qianfree/team-api/relay/constant"
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 // providerTypeNames 供应商类型名称映射
@@ -318,29 +319,34 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 	}
 
 	// 克隆 abilities（协议能力已上收为渠道级 upstream_protocol，随 settings 整体复制，
-	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝）
+	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝；
+	// 规格能力声明 capabilities 随行复制）
 	var abilities []struct {
 		ModelName     string  `json:"model_name"`
 		UpstreamModel string  `json:"upstream_model"`
 		Enabled       bool    `json:"enabled"`
 		CostRatio     float64 `json:"cost_ratio"`
+		Capabilities  string  `json:"capabilities"`
 	}
 	err = dao.ChnAbilities.Ctx(ctx).
-		Fields("model_name, upstream_model, enabled, cost_ratio").
+		Fields("model_name, upstream_model, enabled, cost_ratio, capabilities").
 		Where("channel_id", req.ID).
 		Scan(&abilities)
 	if err != nil {
 		return nil, err
 	}
 	for _, ab := range abilities {
-		_, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-			ChannelId:     newID,
-			ModelName:     ab.ModelName,
-			UpstreamModel: ab.UpstreamModel,
-			Enabled:       ab.Enabled,
-			CostRatio:     ab.CostRatio,
-		})
-		if err != nil {
+		data := g.Map{
+			"channel_id":     newID,
+			"model_name":     ab.ModelName,
+			"upstream_model": ab.UpstreamModel,
+			"enabled":        ab.Enabled,
+			"cost_ratio":     ab.CostRatio,
+		}
+		if ab.Capabilities != "" {
+			data["capabilities"] = ab.Capabilities
+		}
+		if _, err := dao.ChnAbilities.Ctx(ctx).Insert(data); err != nil {
 			g.Log().Warningf(ctx, "clone ability %s for channel %d failed: %v", ab.ModelName, newID, err)
 		}
 	}
@@ -845,13 +851,30 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 			if costRatio <= 0 {
 				costRatio = 1.0
 			}
-			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-				ChannelId:     req.ChannelID,
-				ModelName:     ab.ModelName,
-				UpstreamModel: ab.UpstreamModel,
-				Enabled:       ab.Enabled,
-				CostRatio:     costRatio,
-			}); err != nil {
+			// 规格能力声明：写库前强校验（归一 + 拒绝非法配置，防止脏 JSON 进入调度目录快照）；
+			// 空声明落 NULL（不限制）。map 形态写入：capabilities 列为 JSONB，空值不落键。
+			var capJSON string
+			if ab.Capabilities != nil {
+				if err := dispatch.ValidateCapabilities(ab.Capabilities); err != nil {
+					return gerror.Newf("模型 %s 的规格能力声明非法：%s", ab.ModelName, err.Error())
+				}
+				s, err := dispatch.MarshalCapabilities(ab.Capabilities)
+				if err != nil {
+					return gerror.Wrap(err, "规格能力声明序列化失败")
+				}
+				capJSON = s
+			}
+			data := g.Map{
+				"channel_id":     req.ChannelID,
+				"model_name":     ab.ModelName,
+				"upstream_model": ab.UpstreamModel,
+				"enabled":        ab.Enabled,
+				"cost_ratio":     costRatio,
+			}
+			if capJSON != "" {
+				data["capabilities"] = capJSON
+			}
+			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(data); err != nil {
 				return err
 			}
 		}
@@ -991,6 +1014,7 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 		UpstreamModel string  `json:"upstream_model" orm:"upstream_model"`
 		Enabled       bool    `json:"enabled" orm:"enabled"`
 		CostRatio     float64 `json:"cost_ratio" orm:"cost_ratio"`
+		Capabilities  string  `json:"capabilities" orm:"capabilities"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -1024,6 +1048,15 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 			UpstreamModel: a.UpstreamModel,
 			Enabled:       a.Enabled,
 			CostRatio:     a.CostRatio,
+		}
+		// 能力声明反序列化（空串 = 不限制）；损坏 JSON 不阻塞列表，告警并按未配置展示
+		if a.Capabilities != "" {
+			if caps, err := dispatch.UnmarshalCapabilities(a.Capabilities); err == nil {
+				item.Capabilities = caps
+			} else {
+				g.Log().Warningf(ctx, "渠道 %d 模型 %s 的 capabilities JSON 解析失败，按未配置展示: %v",
+					req.ChannelID, a.ModelName, err)
+			}
 		}
 
 		// 填充健康数据
