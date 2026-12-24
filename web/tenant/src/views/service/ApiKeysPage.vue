@@ -19,6 +19,7 @@ interface ApiKey {
 	id: number
 	name: string
 	key_prefix: string
+	key_masked: string
 	scope: string
 	model_count: number
 	status: string
@@ -204,12 +205,12 @@ function formatDate(d: string | null): string {
 const columns = computed<DataTableColumns<ApiKey>>(() => [
 	{ title: '名称', key: 'name', width: 130, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
 	{
-		title: 'Key 前缀',
-		key: 'key_prefix',
+		title: 'API Key',
+		key: 'key_masked',
 		width: 170,
 		render: (row) =>
 			h('div', { class: 'inline-flex items-center gap-1.5' }, [
-				h('span', { class: 'code' }, `${row.key_prefix}...`),
+				h('span', { class: 'code' }, row.key_masked || `${row.key_prefix}...`),
 				h(
 					'button',
 					{
@@ -352,7 +353,7 @@ onMounted(() => {
 				card-title-key="name"
 				card-badge-key="status"
 				card-subtitle-key="created_at"
-				:card-fields="[{ key: 'key_prefix', full: true }, 'model_count', 'expires_at', { key: 'limits', full: true }]"
+				:card-fields="[{ key: 'key_masked', full: true }, 'model_count', 'expires_at', { key: 'limits', full: true }]"
 				card-actions-key="actions"
 				@update:page="fetchKeys"
 				@update:page-size="handlePageSizeChange"

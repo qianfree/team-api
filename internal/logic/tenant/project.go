@@ -34,6 +34,7 @@ type apiKeyRow struct {
 	Id                   int64       `json:"id"`
 	Name                 string      `json:"name"`
 	KeyPrefix            string      `json:"key_prefix"`
+	EncryptedKey         string      `json:"encrypted_key"`
 	Scope                string      `json:"scope"`
 	Status               string      `json:"status"`
 	RateLimitQps         *int        `json:"rate_limit_qps"`
@@ -512,7 +513,7 @@ func (s *sTenant) ProjectApiKeyList(ctx context.Context, req *v1.TenantProjectAp
 	// 按有效性过滤（valid=仅可用 / invalid=仅失效），默认 all 不过滤，与个人密钥列表同口径
 	query = applyValidityFilter(query, req.Validity)
 	err = query.
-		Fields("id, name, key_prefix, scope, status, rate_limit_qps, rate_limit_concurrency, ip_whitelist, total_quota, used_quota, created_at, expires_at").
+		Fields("id, name, key_prefix, encrypted_key, scope, status, rate_limit_qps, rate_limit_concurrency, ip_whitelist, total_quota, used_quota, created_at, expires_at").
 		OrderDesc("id").
 		Page(page, pageSize).
 		ScanAndCount(&keys, &total, false)
@@ -836,6 +837,7 @@ func convertApiKeyRowsToMaps(ctx context.Context, rows any) []map[string]any {
 				"id":                     r.Id,
 				"name":                   r.Name,
 				"key_prefix":             r.KeyPrefix,
+				"key_masked":             apiKeyMaskedDisplay(ctx, r.Id, r.EncryptedKey, r.KeyPrefix),
 				"scope":                  r.Scope,
 				"status":                 r.Status,
 				"rate_limit_qps":         r.RateLimitQps,
