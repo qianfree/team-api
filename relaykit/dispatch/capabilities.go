@@ -20,12 +20,29 @@ import (
 
 // ChannelCapabilities 渠道×模型级规格能力声明。
 type ChannelCapabilities struct {
-	// Resolutions 分辨率档位白名单（统一大写归一：480P / 720P / 768P / 1080P / 2K / 4K）
+	// Resolutions 分辨率档位白名单（统一大写归一：480P / 720P / 768P / 1080P / 2K / 4K）。
+	// 像素尺寸请求（如 1792x1024）经短边归一落入档位；横竖版差异用 AspectRatios 表达。
 	Resolutions []string `json:"resolutions,omitempty"`
 
-	// 时长约束：统一闭区间（单位秒），不引入离散档位白名单
-	MinDuration   int   `json:"min_duration,omitempty"` // >0 时生效，0=不限制下界
-	MaxDuration   int   `json:"max_duration,omitempty"` // >0 时生效，0=不限制上界
+	// Qualities 质量/画质白名单（小写归一：standard / hd / ...；kling 的 mode std/pro
+	// 同维度）。分辨率档位词（1K/2K/NNNP）不进此维度——请求侧归 resolution。
+	Qualities []string `json:"qualities,omitempty"`
+
+	// MaxCount 单请求生成数量上限（图片 n 等），0=不限制
+	MaxCount int `json:"max_count,omitempty"`
+
+	// Formats 输出格式白名单（小写归一，jpg 统一归一为 jpeg：png / jpeg / webp / ...）。
+	// 声明后请求 output_format 须命中其一。注意与 response_format（url/b64_json
+	// 传输编码）无关，后者不参与本维度。
+	Formats []string `json:"formats,omitempty"`
+
+	// SupportTransparent 透明背景功能开关：nil=不限制, false=明确不支持透明背景
+	//（background="transparent" 的请求被排除），true 无需显式配置。
+	SupportTransparent *bool `json:"support_transparent,omitempty"`
+
+	// 时长约束：统一闭区间（单位秒），不引入离散档位白名单（评审决议）
+	MinDuration   int   `json:"min_duration,omitempty"`   // >0 时生效，0=不限制下界
+	MaxDuration   int   `json:"max_duration,omitempty"`   // >0 时生效，0=不限制上界
 	SmartDuration *bool `json:"smart_duration,omitempty"` // nil=不限制, true=支持 duration=-1, false=明确不支持
 
 	// AspectRatios 宽高比白名单（如 "16:9", "9:16", "1:1"）
@@ -50,16 +67,20 @@ type ChannelCapabilities struct {
 
 // CapabilityProfile 单条组合约束规则（规则内各非空维度为 AND，多条规则之间为 OR）。
 type CapabilityProfile struct {
-	Resolutions      []string `json:"resolutions,omitempty"`
-	MinDuration      int      `json:"min_duration,omitempty"`
-	MaxDuration      int      `json:"max_duration,omitempty"`
-	SmartDuration    *bool    `json:"smart_duration,omitempty"`
-	AspectRatios     []string `json:"aspect_ratios,omitempty"`
-	SupportAudio     *bool    `json:"support_audio,omitempty"`
-	ReferenceRoles   []string `json:"reference_roles,omitempty"`
-	MaxRefImages     int      `json:"max_ref_images,omitempty"`
-	MaxRefVideos     int      `json:"max_ref_videos,omitempty"`
-	MaxRefAudios     int      `json:"max_ref_audios,omitempty"`
+	Resolutions        []string `json:"resolutions,omitempty"`
+	Qualities          []string `json:"qualities,omitempty"`
+	MaxCount           int      `json:"max_count,omitempty"`
+	Formats            []string `json:"formats,omitempty"`
+	SupportTransparent *bool    `json:"support_transparent,omitempty"`
+	MinDuration        int      `json:"min_duration,omitempty"`
+	MaxDuration        int      `json:"max_duration,omitempty"`
+	SmartDuration      *bool    `json:"smart_duration,omitempty"`
+	AspectRatios       []string `json:"aspect_ratios,omitempty"`
+	SupportAudio       *bool    `json:"support_audio,omitempty"`
+	ReferenceRoles     []string `json:"reference_roles,omitempty"`
+	MaxRefImages       int      `json:"max_ref_images,omitempty"`
+	MaxRefVideos       int      `json:"max_ref_videos,omitempty"`
+	MaxRefAudios       int      `json:"max_ref_audios,omitempty"`
 }
 
 // knownReferenceRoles 参考素材角色枚举（与 relay/handler/videos_references.go 的角色词汇对齐）。
@@ -84,9 +105,13 @@ const maxProfiles = 32
 // 零值字段表示客户端未指定该参数，不触发对应维度的过滤。
 type RequestCapabilities struct {
 	Resolution  string // 归一后的档位大写（如 "720P" / "2K"）；空=未指定
+	Quality     string // 质量/画质（小写，如 "hd"）；空=未指定。档位词已归入 Resolution
+	Count       int    // 生成数量（图片 n 等）；0=未指定
+	Format      string // 输出格式（小写，jpg 归一为 jpeg）；空=未指定
 	Duration    int    // 请求时长（秒）；0=未指定；-1=智能时长
 	AspectRatio string // 宽高比（如 "16:9"）；空=未指定
 	NeedAudio   bool   // 明确请求生成音频（sound="on" / audio=true）
+	Transparent bool   // 明确请求透明背景（background="transparent"）
 
 	RefRoles      []string // 请求中出现的所有去重参考素材角色
 	RefImageCount int      // 参考图数量（first_frame / last_frame / reference_image）
@@ -97,9 +122,13 @@ type RequestCapabilities struct {
 // IsEmpty 请求未携带任何需要能力过滤的规格约束。
 func (r *RequestCapabilities) IsEmpty() bool {
 	return r == nil || (r.Resolution == "" &&
+		r.Quality == "" &&
+		r.Count == 0 &&
+		r.Format == "" &&
 		r.Duration == 0 &&
 		r.AspectRatio == "" &&
 		!r.NeedAudio &&
+		!r.Transparent &&
 		len(r.RefRoles) == 0 &&
 		r.RefImageCount == 0 &&
 		r.RefVideoCount == 0 &&
@@ -115,10 +144,14 @@ type MismatchDim string
 
 const (
 	DimResolution    MismatchDim = "resolution"
+	DimQuality       MismatchDim = "quality"
+	DimCount         MismatchDim = "count"
+	DimFormat        MismatchDim = "format"
 	DimDuration      MismatchDim = "duration"
 	DimSmartDuration MismatchDim = "smart_duration"
 	DimAspectRatio   MismatchDim = "aspect_ratio"
 	DimAudio         MismatchDim = "audio"
+	DimTransparent   MismatchDim = "transparent"
 	DimReferenceRole MismatchDim = "reference_role"
 	DimRefCount      MismatchDim = "reference_count"
 	DimProfile       MismatchDim = "profile"
@@ -134,6 +167,15 @@ func MatchCapabilities(cap *ChannelCapabilities, req *RequestCapabilities) (bool
 	if req.Resolution != "" && len(cap.Resolutions) > 0 && !containsFold(cap.Resolutions, req.Resolution) {
 		return false, DimResolution
 	}
+	if req.Quality != "" && len(cap.Qualities) > 0 && !containsFold(cap.Qualities, req.Quality) {
+		return false, DimQuality
+	}
+	if cap.MaxCount > 0 && req.Count > cap.MaxCount {
+		return false, DimCount
+	}
+	if req.Format != "" && len(cap.Formats) > 0 && !containsFold(cap.Formats, req.Format) {
+		return false, DimFormat
+	}
 	if ok, dim := matchDuration(req.Duration, cap.MinDuration, cap.MaxDuration, cap.SmartDuration); !ok {
 		return false, dim
 	}
@@ -142,6 +184,9 @@ func MatchCapabilities(cap *ChannelCapabilities, req *RequestCapabilities) (bool
 	}
 	if req.NeedAudio && cap.SupportAudio != nil && !*cap.SupportAudio {
 		return false, DimAudio
+	}
+	if req.Transparent && cap.SupportTransparent != nil && !*cap.SupportTransparent {
+		return false, DimTransparent
 	}
 	if cap.SupportReferences != nil && !*cap.SupportReferences && hasAnyReference(req) {
 		return false, DimReferenceRole
@@ -206,6 +251,15 @@ func matchProfile(p *CapabilityProfile, req *RequestCapabilities) bool {
 	if req.Resolution != "" && len(p.Resolutions) > 0 && !containsFold(p.Resolutions, req.Resolution) {
 		return false
 	}
+	if req.Quality != "" && len(p.Qualities) > 0 && !containsFold(p.Qualities, req.Quality) {
+		return false
+	}
+	if p.MaxCount > 0 && req.Count > p.MaxCount {
+		return false
+	}
+	if req.Format != "" && len(p.Formats) > 0 && !containsFold(p.Formats, req.Format) {
+		return false
+	}
 	if ok, _ := matchDuration(req.Duration, p.MinDuration, p.MaxDuration, p.SmartDuration); !ok {
 		return false
 	}
@@ -213,6 +267,9 @@ func matchProfile(p *CapabilityProfile, req *RequestCapabilities) bool {
 		return false
 	}
 	if req.NeedAudio && p.SupportAudio != nil && !*p.SupportAudio {
+		return false
+	}
+	if req.Transparent && p.SupportTransparent != nil && !*p.SupportTransparent {
 		return false
 	}
 	if len(p.ReferenceRoles) > 0 && len(req.RefRoles) > 0 {
@@ -248,7 +305,9 @@ func containsFold(list []string, s string) bool {
 // 写库前校验与归一（管理端 PUT abilities 时调用，防止非法 JSON 进入目录快照）
 // ---------------------------------------------------------------------------
 
-var aspectRatioPattern = regexp.MustCompile(`^([1-9]\d*):([1-9]\d*)$`)
+var (
+	aspectRatioPattern = regexp.MustCompile(`^([1-9]\d*):([1-9]\d*)$`)
+)
 
 // ValidateCapabilities 校验并就地归一能力声明（分辨率/宽高比去空白、大写、去重）。
 // nil 或空声明合法（= 不限制）。返回中文错误供管理端 4xx 提示。
@@ -266,6 +325,18 @@ func ValidateCapabilities(cap *ChannelCapabilities) error {
 	for _, r := range cap.Resolutions {
 		if r == "" {
 			return fmt.Errorf("分辨率档位不能为空")
+		}
+	}
+	// 质量白名单：小写归一（standard/hd/std/pro...）
+	cap.Qualities = normalizeList(cap.Qualities, strings.ToLower)
+	if cap.MaxCount < 0 {
+		return fmt.Errorf("生成数量上限不能为负数")
+	}
+	// 输出格式白名单：小写归一 + jpg→jpeg 别名统一（声明与请求两侧同口径）
+	cap.Formats = normalizeList(cap.Formats, normalizeFormat)
+	for _, f := range cap.Formats {
+		if f == "" {
+			return fmt.Errorf("输出格式不能为空")
 		}
 	}
 	cap.AspectRatios = normalizeTokenList(cap.AspectRatios)
@@ -289,6 +360,11 @@ func ValidateCapabilities(cap *ChannelCapabilities) error {
 			return fmt.Errorf("profiles[%d]：%w", i, err)
 		}
 		p.Resolutions = normalizeTokenList(p.Resolutions)
+		p.Qualities = normalizeList(p.Qualities, strings.ToLower)
+		if p.MaxCount < 0 {
+			return fmt.Errorf("profiles[%d]：生成数量上限不能为负数", i)
+		}
+		p.Formats = normalizeList(p.Formats, normalizeFormat)
 		p.AspectRatios = normalizeTokenList(p.AspectRatios)
 		p.ReferenceRoles = normalizeRoleList(p.ReferenceRoles)
 		if p.MaxRefImages < 0 || p.MaxRefVideos < 0 || p.MaxRefAudios < 0 {
@@ -312,10 +388,22 @@ func validateDurationRange(min, max int) error {
 }
 
 func profileEmpty(p *CapabilityProfile) bool {
-	return len(p.Resolutions) == 0 && p.MinDuration == 0 && p.MaxDuration == 0 &&
+	return len(p.Resolutions) == 0 && len(p.Qualities) == 0 && p.MaxCount == 0 &&
+		len(p.Formats) == 0 && p.SupportTransparent == nil &&
+		p.MinDuration == 0 && p.MaxDuration == 0 &&
 		p.SmartDuration == nil && len(p.AspectRatios) == 0 && p.SupportAudio == nil &&
 		len(p.ReferenceRoles) == 0 &&
 		p.MaxRefImages == 0 && p.MaxRefVideos == 0 && p.MaxRefAudios == 0
+}
+
+// normalizeFormat 输出格式归一：去空白、转小写、jpg 统一为 jpeg（别名两侧同口径，
+// 避免声明 jpg / 请求 jpeg 的假性不匹配）。
+func normalizeFormat(s string) string {
+	v := strings.ToLower(s)
+	if v == "jpg" {
+		return "jpeg"
+	}
+	return v
 }
 
 // normalizeTokenList 去空白、转大写、去重（保持首次出现顺序）。
@@ -375,17 +463,21 @@ func UnionChannelCapabilities(a, b *ChannelCapabilities) *ChannelCapabilities {
 		return a
 	}
 	u := &ChannelCapabilities{
-		Resolutions:      unionTokenLists(a.Resolutions, b.Resolutions),
-		MinDuration:      unionMin(a.MinDuration, b.MinDuration),
-		MaxDuration:      unionMax(a.MaxDuration, b.MaxDuration),
-		SmartDuration:    unionBoolPtr(a.SmartDuration, b.SmartDuration),
-		AspectRatios:     unionTokenLists(a.AspectRatios, b.AspectRatios),
-		SupportAudio:     unionBoolPtr(a.SupportAudio, b.SupportAudio),
-		SupportReferences: unionBoolPtr(a.SupportReferences, b.SupportReferences),
-		ReferenceRoles:   unionTokenLists(a.ReferenceRoles, b.ReferenceRoles),
-		MaxRefImages:     unionMax(a.MaxRefImages, b.MaxRefImages),
-		MaxRefVideos:     unionMax(a.MaxRefVideos, b.MaxRefVideos),
-		MaxRefAudios:     unionMax(a.MaxRefAudios, b.MaxRefAudios),
+		Resolutions:        unionTokenLists(a.Resolutions, b.Resolutions),
+		Qualities:          unionTokenLists(a.Qualities, b.Qualities),
+		MaxCount:           unionMax(a.MaxCount, b.MaxCount),
+		Formats:            unionTokenLists(a.Formats, b.Formats),
+		SupportTransparent: unionBoolPtr(a.SupportTransparent, b.SupportTransparent),
+		MinDuration:        unionMin(a.MinDuration, b.MinDuration),
+		MaxDuration:        unionMax(a.MaxDuration, b.MaxDuration),
+		SmartDuration:      unionBoolPtr(a.SmartDuration, b.SmartDuration),
+		AspectRatios:       unionTokenLists(a.AspectRatios, b.AspectRatios),
+		SupportAudio:       unionBoolPtr(a.SupportAudio, b.SupportAudio),
+		SupportReferences:  unionBoolPtr(a.SupportReferences, b.SupportReferences),
+		ReferenceRoles:     unionTokenLists(a.ReferenceRoles, b.ReferenceRoles),
+		MaxRefImages:       unionMax(a.MaxRefImages, b.MaxRefImages),
+		MaxRefVideos:       unionMax(a.MaxRefVideos, b.MaxRefVideos),
+		MaxRefAudios:       unionMax(a.MaxRefAudios, b.MaxRefAudios),
 	}
 	u.Profiles = append(append([]CapabilityProfile{}, a.Profiles...), b.Profiles...)
 	return u
@@ -449,6 +541,18 @@ func FormatCapabilitiesUnion(u *ChannelCapabilities) string {
 	if len(u.Resolutions) > 0 {
 		parts = append(parts, "resolutions=["+strings.Join(u.Resolutions, ", ")+"]")
 	}
+	if len(u.Qualities) > 0 {
+		parts = append(parts, "qualities=["+strings.Join(u.Qualities, ", ")+"]")
+	}
+	if u.MaxCount > 0 {
+		parts = append(parts, fmt.Sprintf("count<=%d", u.MaxCount))
+	}
+	if len(u.Formats) > 0 {
+		parts = append(parts, "formats=["+strings.Join(u.Formats, ", ")+"]")
+	}
+	if u.SupportTransparent != nil && !*u.SupportTransparent {
+		parts = append(parts, "transparent=unsupported")
+	}
 	switch {
 	case u.MinDuration > 0 && u.MaxDuration > 0:
 		parts = append(parts, fmt.Sprintf("duration=%d-%ds", u.MinDuration, u.MaxDuration))
@@ -496,16 +600,20 @@ func UnmarshalCapabilities(s string) (*ChannelCapabilities, error) {
 
 func capabilitiesEmpty(cap *ChannelCapabilities) bool {
 	return profileEmpty(&CapabilityProfile{
-		Resolutions:    cap.Resolutions,
-		MinDuration:    cap.MinDuration,
-		MaxDuration:    cap.MaxDuration,
-		SmartDuration:  cap.SmartDuration,
-		AspectRatios:   cap.AspectRatios,
-		SupportAudio:   cap.SupportAudio,
-		ReferenceRoles: cap.ReferenceRoles,
-		MaxRefImages:   cap.MaxRefImages,
-		MaxRefVideos:   cap.MaxRefVideos,
-		MaxRefAudios:   cap.MaxRefAudios,
+		Resolutions:        cap.Resolutions,
+		Qualities:          cap.Qualities,
+		MaxCount:           cap.MaxCount,
+		Formats:            cap.Formats,
+		SupportTransparent: cap.SupportTransparent,
+		MinDuration:        cap.MinDuration,
+		MaxDuration:        cap.MaxDuration,
+		SmartDuration:      cap.SmartDuration,
+		AspectRatios:       cap.AspectRatios,
+		SupportAudio:       cap.SupportAudio,
+		ReferenceRoles:     cap.ReferenceRoles,
+		MaxRefImages:       cap.MaxRefImages,
+		MaxRefVideos:       cap.MaxRefVideos,
+		MaxRefAudios:       cap.MaxRefAudios,
 	}) && len(cap.Profiles) == 0 && cap.SupportReferences == nil
 }
 
@@ -514,7 +622,7 @@ func formatMismatchDims(dims map[MismatchDim]int) string {
 	if len(dims) == 0 {
 		return ""
 	}
-	order := []MismatchDim{DimResolution, DimDuration, DimSmartDuration, DimAspectRatio, DimAudio, DimReferenceRole, DimRefCount, DimProfile}
+	order := []MismatchDim{DimResolution, DimQuality, DimCount, DimFormat, DimDuration, DimSmartDuration, DimAspectRatio, DimAudio, DimTransparent, DimReferenceRole, DimRefCount, DimProfile}
 	var parts []string
 	for _, dim := range order {
 		if n, ok := dims[dim]; ok && n > 0 {

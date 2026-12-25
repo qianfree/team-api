@@ -842,6 +842,12 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	if err := validateJSChannelAbilities(ctx, req.ChannelID, req.Abilities); err != nil {
 		return nil, err
 	}
+	// 规格能力声明的模型类别门控：仅 video / image 类模型开放配置（其他类别的
+	// 渠道差异不属于「请求规格 → 渠道筛选」模型，配置面也不展示入口）；
+	// 未收录模型无法判定类别，一并拒绝（与「未收录不能定价/上架」同口径）
+	if err := validateCapabilitiesModelCategory(ctx, req.Abilities); err != nil {
+		return nil, err
+	}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 			return err
@@ -891,6 +897,50 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 // validateJSChannelAbilities JS 插件渠道（type=43）保存能力的前置校验：
 // 绑定插件在当前 generation 时校验能力行；插件未激活/未绑定/渠道非 JS 类型时跳过
 // ——插件不在 generation 的渠道本身已被调度目录剔除，不应阻止管理员清理能力行。
+// validateCapabilitiesModelCategory 规格能力声明的模型类别门控（批量、非 N+1）：
+// 携带 capabilities 的能力行，其平台模型必须是 video / image 类；未收录模型拒绝。
+func validateCapabilitiesModelCategory(ctx context.Context, abilities []v1.AbilityItem) error {
+	seen := make(map[string]struct{})
+	var withCaps []string
+	for _, ab := range abilities {
+		if ab.Capabilities == nil {
+			continue
+		}
+		if _, ok := seen[ab.ModelName]; ok {
+			continue
+		}
+		seen[ab.ModelName] = struct{}{}
+		withCaps = append(withCaps, ab.ModelName)
+	}
+	if len(withCaps) == 0 {
+		return nil
+	}
+	var rows []struct {
+		ModelId  string `json:"model_id"`
+		Category string `json:"category"`
+	}
+	if err := dao.MdlModels.Ctx(ctx).
+		Fields("model_id, category").
+		Where("model_id IN (?)", withCaps).
+		Scan(&rows); err != nil {
+		return gerror.Wrap(err, "查询模型类别失败")
+	}
+	catByModel := make(map[string]string, len(rows))
+	for _, r := range rows {
+		catByModel[r.ModelId] = r.Category
+	}
+	for _, name := range withCaps {
+		cat, ok := catByModel[name]
+		if !ok {
+			return gerror.Newf("模型 %s 未收录平台模型库，请先在「模型管理」收录并归类后再配置规格", name)
+		}
+		if cat != "video" && cat != "image" {
+			return gerror.Newf("仅视频/图片类模型支持规格配置（模型 %s 为 %s 类）", name, cat)
+		}
+	}
+	return nil
+}
+
 func validateJSChannelAbilities(ctx context.Context, channelID int64, abilities []v1.AbilityItem) error {
 	var ch struct {
 		Type     int    `json:"type"`

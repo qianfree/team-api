@@ -21,13 +21,17 @@ export function capabilitySummary(caps: any): string {
   if (!caps) return ''
   const parts: string[] = []
   if (caps.resolutions?.length) parts.push(caps.resolutions.join('/'))
+  if (caps.qualities?.length) parts.push(caps.qualities.join('/'))
+  if (caps.formats?.length) parts.push(`${caps.formats.slice(0, 3).join('/')}${caps.formats.length > 3 ? ` 等${caps.formats.length}种` : ''}`)
+  if (caps.support_transparent === false) parts.push('不支持透明背景')
+  if (caps.max_count > 0) parts.push(`≤${caps.max_count}张`)
   if (caps.min_duration > 0 && caps.max_duration > 0) parts.push(`${caps.min_duration}-${caps.max_duration}s`)
   else if (caps.min_duration > 0) parts.push(`≥${caps.min_duration}s`)
   else if (caps.max_duration > 0) parts.push(`≤${caps.max_duration}s`)
   if (caps.smart_duration === true) parts.push('智能时长')
   if (caps.aspect_ratios?.length) parts.push(caps.aspect_ratios.join('/'))
   if (caps.support_audio === false) parts.push('无声')
-  if (caps.support_references === false) parts.push('仅文生视频')
+  if (caps.support_references === false) parts.push('仅文生')
   else if (caps.reference_roles?.length) {
     parts.push(caps.reference_roles.map((r: string) => refRoleLabels[r] || r).join('/'))
   }

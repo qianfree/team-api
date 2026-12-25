@@ -12,13 +12,15 @@ import (
 const maxRequestMetaStrRunes = 32
 
 // RequestMeta 跨日志表（bil_usage_logs / tsk_model_tasks / aud_request_logs）统一的请求规格元数据。
-// 仅保留最常用的 8 个纯标量字段，不含 prompt/URL/base64，管理端与租户端均可直接展示。
+// 仅保留纯标量字段（不含 prompt/URL/base64），管理端与租户端均可直接展示。
 type RequestMeta struct {
 	Resolution  string  `json:"resolution,omitempty"`    // 清晰度档位（统一大写：480P / 720P / 1080P / 1K / 2K / 4K）
 	Size        string  `json:"size,omitempty"`          // 像素尺寸（1024x1024 / 1536x1024 / auto；* 规整为 x）
 	AspectRatio string  `json:"aspect_ratio,omitempty"`  // 宽高比（1:1 / 16:9 / 9:16 / 3:2）
 	Quality     string  `json:"quality,omitempty"`       // 质量/画质（low / medium / high / standard / hd / auto / std / pro）
 	Count       int     `json:"count,omitempty"`         // 生成数量（>0 时写入）
+	Format      string  `json:"format,omitempty"`        // 输出格式（png / jpeg / webp；jpg 归一为 jpeg；response_format 传输编码不采集）
+	Transparent bool    `json:"transparent,omitempty"`   // 明确请求透明背景（background="transparent"）
 	Duration    float64 `json:"duration,omitempty"`      // 视频时长（秒，>0 时写入）
 	HasRefImage bool    `json:"has_ref_image,omitempty"` // 是否有参考图（含图生图、首尾帧、参考图）
 	HasRefVideo bool    `json:"has_ref_video,omitempty"` // 是否有参考视频
@@ -34,6 +36,8 @@ func (m *RequestMeta) IsEmpty() bool {
 		m.AspectRatio == "" &&
 		m.Quality == "" &&
 		m.Count <= 0 &&
+		m.Format == "" &&
+		!m.Transparent &&
 		m.Duration <= 0 &&
 		!m.HasRefImage &&
 		!m.HasRefVideo
@@ -174,6 +178,15 @@ func ExtractRelayRequestMeta(relayMode constant.RelayMode, rawRequest map[string
 		}
 		assignQuality(m, rawJSONString(rawRequest["quality"]))
 
+		// 输出格式：output_format（gpt-image-1 等官方字段）优先，兼容通用 format；
+		// response_format（url/b64_json）是传输编码不是图片格式，不采集
+		assignFormat(m, rawJSONString(rawRequest["output_format"]))
+		assignFormat(m, rawJSONString(rawRequest["format"]))
+		// 透明背景：background=transparent（opaque/auto 不构成规格约束）
+		if strings.EqualFold(rawJSONString(rawRequest["background"]), "transparent") {
+			m.Transparent = true
+		}
+
 		if n := rawJSONPositiveInt(rawRequest["n"]); n > 0 {
 			m.Count = n
 		} else {
@@ -270,6 +283,10 @@ func ExtractRelayRequestMeta(relayMode constant.RelayMode, rawRequest map[string
 					}
 					assignSizeOrResolution(m, rawJSONString(t["size"]), false, false)
 					assignQuality(m, rawJSONString(t["quality"]))
+					assignFormat(m, rawJSONString(t["output_format"]))
+					if strings.EqualFold(rawJSONString(t["background"]), "transparent") {
+						m.Transparent = true
+					}
 					if responsesInputHasImage(rawRequest["input"]) {
 						m.HasRefImage = true
 					}
@@ -369,6 +386,21 @@ func ExtractTaskRequestMeta(relayMode constant.RelayMode, body []byte, ratios ma
 	}
 	if m.Count == 0 && (relayMode == constant.RelayModeImagesGenerations || relayMode == constant.RelayModeImagesEdits) {
 		m.Count = 1
+	}
+
+	// 5b. 输出格式与透明背景（output_format 优先于通用 format；
+	// background=transparent / transparent_background 真值均视为请求透明背景）
+	assignFormat(m, mapString(req, "output_format"))
+	assignFormat(m, mapString(req, "format"))
+	assignFormat(m, mapString(md, "output_format"))
+	assignFormat(m, mapString(md, "format"))
+	assignFormat(m, mapString(params, "output_format"))
+	assignFormat(m, mapString(params, "format"))
+	if strings.EqualFold(mapString(req, "background"), "transparent") ||
+		strings.EqualFold(mapString(md, "background"), "transparent") ||
+		anyToBool(mapVal(req, "transparent_background")) ||
+		anyToBool(mapVal(params, "transparent_background")) {
+		m.Transparent = true
 	}
 
 	// 6. 视频时长（秒）：跳过 <= 0（如 -1 智能时长，待终态由 MaterialUsage 回填）
@@ -529,6 +561,18 @@ func assignQuality(m *RequestMeta, raw string) {
 	if m.Quality == "" {
 		m.Quality = strings.ToLower(val)
 	}
+}
+
+// assignFormat 输出格式归一：小写 + jpg→jpeg 别名（与渠道能力声明侧同口径）。
+func assignFormat(m *RequestMeta, raw string) {
+	val := strings.ToLower(cleanMetaStr(raw))
+	if val == "" || m.Format != "" {
+		return
+	}
+	if val == "jpg" {
+		val = "jpeg"
+	}
+	m.Format = val
 }
 
 // isResolutionTier 判断是否为清晰度档位词汇：如 480P/720P/768P/1080P/2160P/1K/2K/4K/8K。

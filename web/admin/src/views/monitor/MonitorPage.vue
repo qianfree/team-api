@@ -214,8 +214,9 @@ const dispatchSourceLabels: Record<string, string> = {
 }
 const dispatchTierLabels: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
 const capabilityDimLabels: Record<string, string> = {
-  resolution: '分辨率', duration: '时长', smart_duration: '智能时长', aspect_ratio: '宽高比',
-  audio: '音频', reference_role: '参考素材角色', reference_count: '参考数量', profile: '组合约束',
+  resolution: '分辨率', quality: '画质', count: '生成数量', format: '输出格式',
+  duration: '时长', smart_duration: '智能时长', aspect_ratio: '宽高比',
+  audio: '音频', transparent: '透明背景', reference_role: '参考素材角色', reference_count: '参考数量', profile: '组合约束',
 }
 // no-match 键为 model|dim：拆开渲染为「模型 · 维度」
 function noMatchLabel(key: string) {

@@ -435,6 +435,7 @@ func processSyncImageJob(job *SyncImageJob) {
 	}
 	// 异步图片任务有任务级结算补偿，沿用历史「失败换渠道重试」语义；
 	// R2 的 ReplayUnsafe+MaybeSent 保护针对同步端点的自动重放，故此处标 ReplayCostly。
+	// 规格能力需求：提交侧已提取 RequestMeta（含 size/quality/n/参考图），纯映射注入
 	sess := dispatchadapter.Coordinator(ctx).Route(ctx, dispatch.RequestProfile{
 		RequestID: job.RequestID,
 		TenantID:  job.TenantID,
@@ -442,6 +443,7 @@ func processSyncImageJob(job *SyncImageJob) {
 		APIKeyID:  job.ApiKeyID,
 		Model:     job.Model,
 		Scope:     channelScope,
+		Caps:      common.CapsFromRequestMeta(job.RequestMeta),
 		Replay:    dispatch.ReplayCostly,
 		Policy:    dispatchadapter.TenantRoutingPolicy(ctx, job.TenantID),
 	})

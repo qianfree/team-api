@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 func TestExtractTaskCapabilities_NormalizedVideoBody(t *testing.T) {
@@ -120,3 +122,89 @@ func TestCapabilityMismatchErrorMessage(t *testing.T) {
 	assert.Contains(t, msg, "combinations may be further restricted")
 	assert.NotContains(t, msg, "channel", "不得暴露渠道内部信息")
 }
+
+func TestExtractTaskCapabilities_ImageDimensions(t *testing.T) {
+	// OpenAI 风格图片体：size 短边归档 / n / quality 全提取
+	caps := ExtractTaskCapabilities([]byte(`{
+		"model": "gpt-image", "prompt": "a cat",
+		"size": "1792x1024", "quality": "HD", "n": 4
+	}`))
+	assert.Equal(t, "1024P", caps.Resolution, "像素尺寸经短边归一入档位")
+	assert.Equal(t, "hd", caps.Quality)
+	assert.Equal(t, 4, caps.Count)
+
+	// Gemini 风格 quality=2K：进 resolution 不进 quality
+	caps = ExtractTaskCapabilities([]byte(`{"quality": "2k"}`))
+	assert.Equal(t, "2K", caps.Resolution)
+	assert.Equal(t, "", caps.Quality, "档位词不进质量维度")
+
+	// "auto" 尺寸经归一原样大写（档位白名单可显式声明）；n 缺省 0
+	caps = ExtractTaskCapabilities([]byte(`{"size": "auto"}`))
+	assert.Equal(t, "AUTO", caps.Resolution)
+	assert.Equal(t, 0, caps.Count)
+
+	// parameters 层级 + 星号分隔符（短边归档同样生效）
+	caps = ExtractTaskCapabilities([]byte(`{"parameters": {"size": "1024*1024", "sample_count": 6}}`))
+	assert.Equal(t, "1024P", caps.Resolution)
+	assert.Equal(t, 6, caps.Count)
+}
+
+func TestExtractTaskCapabilities_FormatTransparent(t *testing.T) {
+	// output_format 优先 + jpg→jpeg 归一 + 透明背景
+	caps := ExtractTaskCapabilities([]byte(`{
+		"output_format": "JPG", "format": "png", "background": "Transparent"
+	}`))
+	assert.Equal(t, "jpeg", caps.Format, "output_format 优先，jpg 归一为 jpeg")
+	assert.True(t, caps.Transparent)
+
+	// 通用 format 兜底（output_format 缺失）+ transparent_background 真值
+	caps = ExtractTaskCapabilities([]byte(`{"parameters": {"format": "WebP", "transparent_background": true}}`))
+	assert.Equal(t, "webp", caps.Format)
+	assert.True(t, caps.Transparent)
+
+	// background=opaque 不构成透明约束
+	caps = ExtractTaskCapabilities([]byte(`{"background": "opaque"}`))
+	assert.False(t, caps.Transparent)
+	assert.True(t, caps.IsEmpty())
+}
+
+func TestCapsFromRequestMeta(t *testing.T) {
+	// nil 安全
+	assert.True(t, CapsFromRequestMeta(nil).IsEmpty())
+
+	// 常规映射 + 参考图存在性 → 数量与角色
+	meta := &RequestMeta{
+		Resolution: "1024P", AspectRatio: "16:9",
+		Quality: "hd", Count: 2, HasRefImage: true,
+		Format: "png", Transparent: true,
+	}
+	caps := CapsFromRequestMeta(meta)
+	assert.Equal(t, "1024P", caps.Resolution)
+	assert.Equal(t, "16:9", caps.AspectRatio)
+	assert.Equal(t, "hd", caps.Quality)
+	assert.Equal(t, 2, caps.Count)
+	assert.Equal(t, "png", caps.Format)
+	assert.True(t, caps.Transparent)
+	assert.Equal(t, 1, caps.RefImageCount)
+	assert.Equal(t, []string{"reference_image"}, caps.RefRoles)
+
+	// 新维度与渠道声明联动：formats 白名单 / support_transparent=false 均可拦截
+	ok2, dim2 := dispatch.MatchCapabilities(
+		&dispatch.ChannelCapabilities{Formats: []string{"jpeg"}},
+		CapsFromRequestMeta(&RequestMeta{Format: "png"}))
+	assert.False(t, ok2)
+	assert.Equal(t, dispatch.DimFormat, dim2)
+	ok2, dim2 = dispatch.MatchCapabilities(
+		&dispatch.ChannelCapabilities{SupportTransparent: boolPtr(false)},
+		CapsFromRequestMeta(&RequestMeta{Transparent: true}))
+	assert.False(t, ok2)
+	assert.Equal(t, dispatch.DimTransparent, dim2)
+
+	// support_references=false 可拦截图生图请求
+	ok, _ := dispatch.MatchCapabilities(
+		&dispatch.ChannelCapabilities{SupportReferences: boolPtr(false)},
+		CapsFromRequestMeta(&RequestMeta{HasRefImage: true}))
+	assert.False(t, ok, "仅文生渠道应拦图生图请求")
+}
+
+func boolPtr(b bool) *bool { return &b }

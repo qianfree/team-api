@@ -52,6 +52,62 @@ func ExtractTaskCapabilities(body []byte) *dispatch.RequestCapabilities {
 		}
 	}
 
+	// 1.6 质量/画质（图片 quality、kling mode std/pro）：档位词（1K/2K/NNNP）归
+	// resolution 维度（与 RequestMeta.assignQuality 同口径，Gemini 生图用 quality 传档位），
+	// 其余小写归入质量
+	for _, cand := range []string{
+		mapString(req, "quality"), mapString(md, "quality"), mapString(params, "quality"),
+		mapString(md, "mode"), mapString(req, "mode"),
+	} {
+		v := cleanMetaStr(cand)
+		if v == "" {
+			continue
+		}
+		if isResolutionTier(v) {
+			if caps.Resolution == "" {
+				caps.Resolution = strings.ToUpper(v)
+			}
+			continue
+		}
+		caps.Quality = strings.ToLower(v)
+		break
+	}
+
+	// 1.7 生成数量（图片 n 等）：未传 = 0 = 不过滤（max_count 是上界，0/1 永不违反）
+	for _, v := range []any{
+		mapVal(req, "n"),
+		mapVal(params, "n"),
+		mapVal(params, "sampleCount"),
+		mapVal(params, "sample_count"),
+	} {
+		if n := int(anyToFloat(v)); n > 0 {
+			caps.Count = n
+			break
+		}
+	}
+
+	// 1.8 输出格式与透明背景：output_format 优先于通用 format（jpg→jpeg 归一，
+	// 与渠道声明侧同口径）；background=transparent / transparent_background 真值
+	for _, cand := range []string{
+		mapString(req, "output_format"), mapString(req, "format"),
+		mapString(md, "output_format"), mapString(md, "format"),
+		mapString(params, "output_format"), mapString(params, "format"),
+	} {
+		if v := strings.ToLower(cleanMetaStr(cand)); v != "" {
+			if v == "jpg" {
+				v = "jpeg"
+			}
+			caps.Format = v
+			break
+		}
+	}
+	if strings.EqualFold(mapString(req, "background"), "transparent") ||
+		strings.EqualFold(mapString(md, "background"), "transparent") ||
+		anyToBool(mapVal(req, "transparent_background")) ||
+		anyToBool(mapVal(params, "transparent_background")) {
+		caps.Transparent = true
+	}
+
 	// 2. 时长：-1 智能时长显式识别（ExtractTaskRequestMeta 跳过 <=0，此处必须单判）
 	for _, v := range []any{
 		mapVal(req, "duration"), mapVal(req, "seconds"),
@@ -91,6 +147,34 @@ func ExtractTaskCapabilities(body []byte) *dispatch.RequestCapabilities {
 
 	// 5. 参考素材
 	collectReferenceCaps(caps, req, md, input)
+	return caps
+}
+
+// CapsFromRequestMeta 同步管线（/v1/images/* 等通用 RelayHandler、同步异步化 worker）
+// 的规格转换：RequestMeta 由成熟提取器产出（multipart 白名单字段、Gemini quality→
+// resolution 归一、OpenAI image_config 均已处理），此处只做纯内存映射，零解析开销。
+// 视频维度（时长/音频/参考角色）在同步图片路径天然为零值。
+func CapsFromRequestMeta(m *RequestMeta) *dispatch.RequestCapabilities {
+	caps := &dispatch.RequestCapabilities{}
+	if m == nil {
+		return caps
+	}
+	caps.Resolution = m.Resolution
+	caps.AspectRatio = m.AspectRatio
+	caps.Quality = strings.ToLower(strings.TrimSpace(m.Quality))
+	caps.Count = m.Count
+	caps.Format = m.Format // 提取侧已归一（小写 + jpg→jpeg）
+	caps.Transparent = m.Transparent
+	// 参考图/视频存在性 → 数量 1 + 对应角色（support_references=false / max_ref_* /
+	// reference_roles 白名单可拦图生图与编辑请求）
+	if m.HasRefImage {
+		caps.RefImageCount = 1
+		caps.RefRoles = append(caps.RefRoles, RefRoleReferenceImage)
+	}
+	if m.HasRefVideo {
+		caps.RefVideoCount = 1
+		caps.RefRoles = append(caps.RefRoles, RefRoleReferenceVideo)
+	}
 	return caps
 }
 

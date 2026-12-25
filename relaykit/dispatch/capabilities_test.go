@@ -237,3 +237,141 @@ func TestFormatCapabilitiesUnion(t *testing.T) {
 	assert.Equal(t, "duration>=5s", FormatCapabilitiesUnion(&ChannelCapabilities{MinDuration: 5}))
 	assert.Equal(t, "duration<=15s", FormatCapabilitiesUnion(&ChannelCapabilities{MaxDuration: 15}))
 }
+
+// ---------------------------------------------------------------------------
+// 图片维度：qualities 质量 / max_count 数量上限
+// ---------------------------------------------------------------------------
+
+func TestMatchCapabilities_ImageDimensions(t *testing.T) {
+	// qualities：大小写不敏感；档位词不进此维度（请求侧归 resolution）
+	cap := &ChannelCapabilities{Qualities: []string{"standard", "hd"}}
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Quality: "HD"}))
+	ok, dim := MatchCapabilities(cap, &RequestCapabilities{Quality: "pro"})
+	assert.False(t, ok)
+	assert.Equal(t, DimQuality, dim)
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Resolution: "2K"}), "未指定质量不过滤")
+
+	// max_count：上界语义，0/未指定永不违反；边界值命中
+	cap = &ChannelCapabilities{MaxCount: 4}
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Count: 4}), "边界值命中")
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Count: 0}), "未指定数量不过滤")
+	ok, dim = MatchCapabilities(cap, &RequestCapabilities{Count: 8})
+	assert.False(t, ok)
+	assert.Equal(t, DimCount, dim)
+
+	// profiles 组合约束内的图片维度
+	cap = &ChannelCapabilities{Profiles: []CapabilityProfile{
+		{Qualities: []string{"hd"}, MaxCount: 1},
+		{Qualities: []string{"standard"}, MaxCount: 4},
+	}}
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Quality: "hd", Count: 1}))
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Quality: "standard", Count: 4}))
+	ok, dim = MatchCapabilities(cap, &RequestCapabilities{Quality: "hd", Count: 4})
+	assert.False(t, ok, "高清档只允许 1 张的规则应拒绝 4 张")
+	assert.Equal(t, DimProfile, dim)
+}
+
+func TestValidateCapabilities_ImageDimensions(t *testing.T) {
+	// qualities 小写归一去重
+	cap := &ChannelCapabilities{Qualities: []string{"HD", "hd", " Standard "}}
+	require.NoError(t, ValidateCapabilities(cap))
+	assert.Equal(t, []string{"hd", "standard"}, cap.Qualities)
+
+	// max_count 非负
+	assert.Error(t, ValidateCapabilities(&ChannelCapabilities{MaxCount: -1}))
+
+	// 空声明语义保持：仅 qualities/max_count 均可独立成声明
+	s, err := MarshalCapabilities(&ChannelCapabilities{MaxCount: 4})
+	require.NoError(t, err)
+	assert.NotEmpty(t, s, "仅数量上限也是有效声明")
+	got, err := UnmarshalCapabilities(s)
+	require.NoError(t, err)
+	assert.Equal(t, 4, got.MaxCount)
+}
+
+func TestUnionAndFormat_ImageDimensions(t *testing.T) {
+	a := &ChannelCapabilities{Qualities: []string{"standard"}, MaxCount: 4}
+	b := &ChannelCapabilities{Qualities: []string{"hd"}, MaxCount: 10}
+	u := UnionChannelCapabilities(a, b)
+	assert.Equal(t, []string{"standard", "hd"}, u.Qualities)
+	assert.Equal(t, 10, u.MaxCount, "数量上限并集取 max")
+
+	s := FormatCapabilitiesUnion(a)
+	assert.Contains(t, s, "qualities=[standard]")
+	assert.Contains(t, s, "count<=4")
+}
+
+func TestMatchCapabilities_FormatAndTransparent(t *testing.T) {
+	noTransparent := false
+	cap := &ChannelCapabilities{Formats: []string{"png", "jpeg"}, SupportTransparent: &noTransparent}
+	// 输出格式命中（大小写不敏感）
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Format: "png"}))
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Format: "JPEG"}))
+	ok, dim := MatchCapabilities(cap, &RequestCapabilities{Format: "webp"})
+	assert.False(t, ok)
+	assert.Equal(t, DimFormat, dim)
+	// 未指定格式不过滤该维度
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Count: 2}))
+
+	// 透明背景：未声明（nil）/ 声明 true 放行；声明 false 时 transparent 请求被排除
+	assert.True(t, mustMatch(t, &ChannelCapabilities{}, &RequestCapabilities{Transparent: true}))
+	yesTransparent := true
+	assert.True(t, mustMatch(t, &ChannelCapabilities{SupportTransparent: &yesTransparent}, &RequestCapabilities{Transparent: true}))
+	ok, dim = MatchCapabilities(cap, &RequestCapabilities{Transparent: true})
+	assert.False(t, ok)
+	assert.Equal(t, DimTransparent, dim)
+	// 未请求透明背景时 false 声明无影响
+	assert.True(t, mustMatch(t, cap, &RequestCapabilities{Format: "png"}))
+
+	// profiles 内同样生效
+	pcap := &ChannelCapabilities{Profiles: []CapabilityProfile{{Formats: []string{"webp"}}}}
+	assert.True(t, mustMatch(t, pcap, &RequestCapabilities{Format: "webp"}))
+	assert.False(t, mustMatch(t, pcap, &RequestCapabilities{Format: "png"}))
+}
+
+func TestValidateCapabilities_FormatNormalization(t *testing.T) {
+	// formats 小写归一 + jpg→jpeg 别名统一 + 去重
+	cap := &ChannelCapabilities{Formats: []string{"PNG", "jpg", "jpeg"}}
+	require.NoError(t, ValidateCapabilities(cap))
+	assert.Equal(t, []string{"png", "jpeg"}, cap.Formats)
+
+	// 空串剔除后全空：formats 维度视为未声明
+	cap = &ChannelCapabilities{Formats: []string{"  "}}
+	require.NoError(t, ValidateCapabilities(cap))
+	assert.Empty(t, cap.Formats)
+}
+
+func TestUnionAndFormat_FormatTransparent(t *testing.T) {
+	// formats 并集（case-fold 去重）；support_transparent 走 unionBoolPtr 三态
+	f, tr := false, true
+	a := &ChannelCapabilities{Formats: []string{"png"}, SupportTransparent: &f}
+	b := &ChannelCapabilities{Formats: []string{"jpeg", "PNG"}, SupportTransparent: &tr}
+	u := UnionChannelCapabilities(a, b)
+	assert.Equal(t, []string{"png", "jpeg"}, u.Formats)
+	require.NotNil(t, u.SupportTransparent)
+	assert.True(t, *u.SupportTransparent, "任一 true → true")
+
+	// 任一未声明 transparent → 不限制
+	u = UnionChannelCapabilities(a, &ChannelCapabilities{Formats: []string{"webp"}})
+	assert.Nil(t, u.SupportTransparent)
+
+	// 提示文案
+	s := FormatCapabilitiesUnion(&ChannelCapabilities{Formats: []string{"png", "jpeg"}, SupportTransparent: &f})
+	assert.Contains(t, s, "formats=[png, jpeg]")
+	assert.Contains(t, s, "transparent=unsupported")
+
+	// 空判定：仅 formats / 仅 support_transparent 均可独立成声明
+	s1, err := MarshalCapabilities(&ChannelCapabilities{Formats: []string{"png"}})
+	require.NoError(t, err)
+	assert.NotEmpty(t, s1)
+	got, err := UnmarshalCapabilities(s1)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"png"}, got.Formats)
+	s2, err := MarshalCapabilities(&ChannelCapabilities{SupportTransparent: &f})
+	require.NoError(t, err)
+	assert.NotEmpty(t, s2)
+	got, err = UnmarshalCapabilities(s2)
+	require.NoError(t, err)
+	require.NotNil(t, got.SupportTransparent)
+	assert.False(t, *got.SupportTransparent)
+}

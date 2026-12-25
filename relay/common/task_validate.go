@@ -4,6 +4,10 @@ package common
 // 「渠道能力类」错误换下一候选可能翻转结果（不同渠道能力子集不同）；请求级错误
 // （模型缺失/参数形态非法）换渠道结果相同，直接失败不遍历。
 
+// ErrCodeUnsupportedParameters 全候选渠道因规格能力不匹配被排除的错误码
+// （400 invalid_request_error，同步与异步任务路径共用）。
+const ErrCodeUnsupportedParameters = "unsupported_parameters"
+
 // IsCapabilityClassTaskError 判定本地校验错误是否「渠道能力类」。
 // P1 保守口径：
 //   - reference_not_supported：统一词汇（ErrCodeReferenceNotSupported，由

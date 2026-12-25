@@ -877,6 +877,15 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 	sig := v.sessionSignals
 	sig.HeaderSessionID = headers.Get("X-Session-Id")
 	co := dispatchadapter.Coordinator(ctx)
+	// 图片生成/编辑端点注入规格能力需求（quality/n/sizes/分辨率/参考图）：
+	// RequestMeta 已按端点形态提取（multipart 白名单含 n/size/quality、Gemini 档位归一），
+	// CapsFromRequestMeta 为纯内存映射零开销；chat 等其他模式不注入（行为不变）。
+	// 同步路径不设 NoSessionBinding（保持既有绑定语义）。
+	var imageCaps *dispatch.RequestCapabilities
+	switch constant.RelayMode(v.relayMode) {
+	case constant.RelayModeImagesGenerations, constant.RelayModeImagesEdits:
+		imageCaps = common.CapsFromRequestMeta(rc.RequestMeta)
+	}
 	sess := co.Route(ctx, dispatch.RequestProfile{
 		RequestID: rc.RequestID,
 		TenantID:  rc.TenantID,
@@ -884,6 +893,7 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 		APIKeyID:  rc.ApiKeyID,
 		Model:     v.lookupModel,
 		Scope:     channelScope,
+		Caps:      imageCaps,
 		Replay:    co.Policy().Replay.ReplayabilityForMode(v.relayModeStr),
 		Signals:   sig,
 		Proto:     protoPreference(constant.RelayMode(v.relayMode)),
@@ -915,6 +925,26 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 				}
 				return nil, v.billingResult, constant.NewRequestError(
 					constant.StatefulResponsesSwitchEndpointHint, nil)
+			}
+			// 纯能力不匹配（图片规格等硬过滤全部排除）：400 invalid_request_error +
+			// unsupported_parameters，附模型能力并集提示（与异步任务路径同口径）；
+			// 其余原因维持 503（详见设计方案 §6.2 保守判定规则）
+			if diag := sess.NoChannelDiagnosis(); diag.IsOnlyCapabilityMismatch() {
+				if billing != nil && preDeductAmount > 0 {
+					_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, preDeductAmount)
+				}
+				for dim, n := range diag.MismatchDims {
+					for range n {
+						monitor.TrackDispatchCapabilityNoMatch(v.lookupModel, string(dim))
+					}
+				}
+				capErr := &common.CapabilityMismatchError{
+					Model:     v.lookupModel,
+					Supported: dispatch.FormatCapabilitiesUnion(dispatchadapter.ModelCapabilitiesUnion(v.lookupModel)),
+				}
+				relayErr := constant.NewRequestError(capErr.Error(), capErr)
+				relayErr.ErrCode = common.ErrCodeUnsupportedParameters
+				return nil, v.billingResult, relayErr
 			}
 			result := handleChannelUnavailable(ctx, billing, provider, rc, v, preDeductAmount, channelErrors, common.ErrChannelUnavailable, sess.NoChannelDiagnosis().Summary(), last)
 			return result.usage, result.billingResult, result.err
