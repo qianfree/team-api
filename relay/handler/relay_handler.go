@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	billinglogic "github.com/qianfree/team-api/internal/logic/billing"
 	commonlogic "github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	relaylogic "github.com/qianfree/team-api/internal/logic/relay"
@@ -722,7 +723,8 @@ func settleSuccessfulRequest(
 	if settleResult != nil {
 		usageRecord.TotalCost = settleResult.BaseCost
 		usageRecord.ActualCost = settleResult.ActualCost
-		usageRecord.Currency = "USD"
+		// bil_ 层金额一律本位币（billing_currency），禁止硬编码币种
+		usageRecord.Currency = billinglogic.Currency(postCtx)
 		usageRecord.PreDeductAmount = settleResult.PreDeductAmount
 		usageRecord.RefundAmount = settleResult.RefundAmount
 		usageRecord.SupplementAmount = settleResult.SupplementAmount

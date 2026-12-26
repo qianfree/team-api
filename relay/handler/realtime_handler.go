@@ -15,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	billinglogic "github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	"github.com/qianfree/team-api/relay/channel"
 	"github.com/qianfree/team-api/relay/channel/openai"
@@ -444,7 +445,9 @@ func recordRealtimeUsage(
 	if settleResult != nil {
 		record.TotalCost = settleResult.BaseCost
 		record.ActualCost = settleResult.ActualCost
-		record.Currency = "USD"
+		// bil_ 层金额一律本位币（billing_currency），禁止硬编码币种；
+		// WebSocket 升级后请求 ctx 已不可靠，与 RecordUsage 一致用 Background
+		record.Currency = billinglogic.Currency(context.Background())
 		record.PreDeductAmount = settleResult.PreDeductAmount
 		record.RefundAmount = settleResult.RefundAmount
 		record.SupplementAmount = settleResult.SupplementAmount
