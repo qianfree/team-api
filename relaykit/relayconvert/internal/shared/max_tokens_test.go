@@ -63,3 +63,32 @@ func TestSetChatMaxTokens(t *testing.T) {
 	}
 	SetChatMaxTokens(nil, 10) // nil 请求不得 panic
 }
+
+func TestGetChatMaxTokens(t *testing.T) {
+	mt, mct := 700, 1234
+	cases := []struct {
+		name string
+		req  *dto.GeneralOpenAIRequest
+		want int
+	}{
+		{"nil 请求", nil, 0},
+		{"都未传", &dto.GeneralOpenAIRequest{}, 0},
+		{"仅 max_tokens", &dto.GeneralOpenAIRequest{MaxTokens: &mt}, 700},
+		{"仅 max_completion_tokens", &dto.GeneralOpenAIRequest{MaxCompletionTokens: &mct}, 1234},
+		{"两者同传取较大", &dto.GeneralOpenAIRequest{MaxTokens: &mt, MaxCompletionTokens: &mct}, 1234},
+	}
+	// 非正值必须被忽略（负值转 uint 会回绕成巨大数，0 等同未传）
+	neg, zero := -5, 0
+	cases = append(cases,
+		struct {
+			name string
+			req  *dto.GeneralOpenAIRequest
+			want int
+		}{"负值忽略", &dto.GeneralOpenAIRequest{MaxTokens: &neg, MaxCompletionTokens: &zero}, 0},
+	)
+	for _, c := range cases {
+		if got := GetChatMaxTokens(c.req); got != c.want {
+			t.Errorf("%s: GetChatMaxTokens() = %d, want %d", c.name, got, c.want)
+		}
+	}
+}

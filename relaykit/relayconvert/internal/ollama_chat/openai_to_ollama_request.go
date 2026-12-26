@@ -13,6 +13,7 @@ import (
 	"github.com/qianfree/team-api/relaykit/dto"
 	"github.com/qianfree/team-api/relaykit/relayconvert"
 	"github.com/qianfree/team-api/relaykit/relayconvert/convmeta"
+	"github.com/qianfree/team-api/relaykit/relayconvert/internal/shared"
 	"github.com/qianfree/team-api/relaykit/types"
 )
 
@@ -229,11 +230,9 @@ func buildOllamaOptions(req *dto.GeneralOpenAIRequest) map[string]any {
 		options["top_p"] = *req.TopP
 	}
 
-	// max_tokens / max_completion_tokens → num_predict
-	if req.MaxTokens != nil {
-		options["num_predict"] = *req.MaxTokens
-	} else if req.MaxCompletionTokens != nil {
-		options["num_predict"] = *req.MaxCompletionTokens
+	// max_tokens / max_completion_tokens → num_predict（经 shared 统一读取，仅正值）
+	if maxTokens := shared.GetChatMaxTokens(req); maxTokens > 0 {
+		options["num_predict"] = maxTokens
 	}
 
 	// stop：原样透传（string 或 []string）

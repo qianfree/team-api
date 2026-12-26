@@ -69,7 +69,7 @@ func (c *OpenAIToResponsesRequestConverter) ConvertRequest(
 	// presence/frequency penalty 不属于官方 Responses API，透传会被严格上游
 	// （如 api.openai.com）以未知参数拒绝，chat 入站时不注入、静默丢弃。
 	respReq.PromptCacheKey = req.PromptCacheKey
-	if maxTokens := c2rGetMaxTokens(req); maxTokens > 0 {
+	if maxTokens := shared.GetChatMaxTokens(req); maxTokens > 0 {
 		mt := uint(maxTokens)
 		respReq.MaxOutputTokens = &mt
 	}
@@ -351,17 +351,6 @@ func c2rContentToString(content any) string {
 	}
 	b, _ := json.Marshal(content)
 	return string(b)
-}
-
-func c2rGetMaxTokens(req *dto.GeneralOpenAIRequest) int {
-	max := 0
-	if req.MaxTokens != nil && *req.MaxTokens > 0 {
-		max = *req.MaxTokens
-	}
-	if req.MaxCompletionTokens != nil && *req.MaxCompletionTokens > max {
-		max = *req.MaxCompletionTokens
-	}
-	return max
 }
 
 // c2rBuildTextFormat 将 chat 的 response_format 转换为 Responses 的 text 配置。

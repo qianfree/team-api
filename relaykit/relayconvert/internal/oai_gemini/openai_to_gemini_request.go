@@ -55,14 +55,8 @@ func (c *OpenAIToGeminiRequestConverter) ConvertRequest(
 		geminiReq.GenerationConfig.TopK = &v
 	}
 
-	// MaxOutputTokens
-	maxTokens := 0
-	if openaiReq.MaxTokens != nil {
-		maxTokens = int(*openaiReq.MaxTokens)
-	} else if openaiReq.MaxCompletionTokens != nil {
-		maxTokens = int(*openaiReq.MaxCompletionTokens)
-	}
-	if maxTokens > 0 {
+	// MaxOutputTokens（max_tokens / max_completion_tokens 统一经 shared 读取）
+	if maxTokens := shared.GetChatMaxTokens(openaiReq); maxTokens > 0 {
 		v := uint(maxTokens)
 		geminiReq.GenerationConfig.MaxOutputTokens = &v
 	}
