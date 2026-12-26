@@ -79,6 +79,8 @@ func StreamHandler(ctx context.Context, resp *http.Response, info *common.RelayI
 		estimated := helper.EstimateStreamOutputTokens(info, responseTextBuf.String())
 		usage.CompletionTokens = estimated
 		usage.TotalTokens = usage.PromptTokens + estimated
+		// 归一层含估算成分：快照标 Estimated，对账跳过精确比对（防误报）
+		usage.Dialect.MarkEstimated()
 	}
 	// 流中断：输入 token 用请求侧估算值补齐，保证输入正常计费
 	helper.ApplyInterruptedUsageFallback(info, usage, responseTextBuf.String())
@@ -152,6 +154,8 @@ func StreamHandlerForCompletions(ctx context.Context, resp *http.Response, info 
 		estimated := helper.EstimateStreamOutputTokens(info, responseTextBuf.String())
 		usage.CompletionTokens = estimated
 		usage.TotalTokens = usage.PromptTokens + estimated
+		// 归一层含估算成分：快照标 Estimated，对账跳过精确比对（防误报）
+		usage.Dialect.MarkEstimated()
 	}
 	// 流中断：输入 token 用请求侧估算值补齐，保证输入正常计费
 	helper.ApplyInterruptedUsageFallback(info, usage, responseTextBuf.String())

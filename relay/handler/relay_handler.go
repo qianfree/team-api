@@ -625,56 +625,21 @@ func settleSuccessfulRequest(
 		firstTokenMs = int(info.FirstResponseTime.Sub(info.StartTime).Milliseconds())
 	}
 
-	// 构建用量记录。input_tokens 统一按「含缓存总输入」口径入库（Claude 口径未含缓存时补加），
-	// 保证跨渠道 SUM 聚合语义一致；total_tokens 同步按 totalInput+output 重算
-	totalInput := usage.TotalInputTokens()
-	totalTokens := totalInput + usage.CompletionTokens
-	if totalTokens == 0 {
-		totalTokens = usage.TotalTokens
-	}
+	// 构建用量记录。token 标量列由 fillUsageTokenColumns 统一填充（与 usage
+	// 文档同源，保证过渡期双写一致），此处只填上下文与请求规格
 	usageRecord := &common.UsageRecord{
-		TenantID:         rc.TenantID,
-		UserID:           rc.UserID,
-		ApiKeyID:         rc.ApiKeyID,
-		ProjectID:        rc.ProjectID,
-		ChannelID:        selection.ChannelID,
-		ModelName:        v.modelName,
-		RelayMode:        int(v.relayMode),
-		PromptTokens:     totalInput,
-		CompletionTokens: usage.CompletionTokens,
-		TotalTokens:      totalTokens,
-		CachedTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-		AudioTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }) +
-			tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		ImageTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.ImageTokens }),
-		ReasoningTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ReasoningTokens }),
-		LatencyMs:       info.TotalLatencyMs(),
-		IsStream:        v.isStream,
-		Success:         true,
-		RequestID:       rc.RequestID,
-		Status:          "success",
-
-		// Cache token 明细。cache_creation_tokens 列统一记录「写入缓存的 token」：
-		// Claude 为 cache_creation_input_tokens，OpenAI 为 cache_write_tokens（同一物理事件，
-		// 计费侧 resolveTokenCounts 合并桶按 CacheCreationPrice 计价）。
-		// 两条来源路径互斥填充、相加恒为单次值：原生 Claude 通道只填顶层
-		// CacheCreationTokens（details 不含 CacheWriteTokens）；relaykit 转换路径
-		// 由 bridge 只映射 details.CacheWriteTokens（不填顶层，防同源双计）——Claude 系
-		// 转换器 details 内 CachedCreationTokens 与 CacheWriteTokens 同值并存，本列只
-		// 读后者，计费侧取分桶/max 亦不叠加。
-		// 5m/1h 分桶列为 TTL 归一双桶（短桶含 GPT 30m、长桶含 GPT 12h，见 common.NormalizeCacheWriteTTL）
-		CacheCreationTokens: usage.CacheCreationTokens +
-			tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CacheWriteTokens }),
-		CacheCreation5mTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation5mTokens }),
-		CacheCreation1hTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation1hTokens }),
-		CacheReadTokens:       tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-
-		// 音频 token 分离
-		AudioInputTokens:  tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		AudioOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-
-		// 其他 token
-		ImageOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ImageTokens }),
+		TenantID:  rc.TenantID,
+		UserID:    rc.UserID,
+		ApiKeyID:  rc.ApiKeyID,
+		ProjectID: rc.ProjectID,
+		ChannelID: selection.ChannelID,
+		ModelName: v.modelName,
+		RelayMode: int(v.relayMode),
+		LatencyMs: info.TotalLatencyMs(),
+		IsStream:  v.isStream,
+		Success:   true,
+		RequestID: rc.RequestID,
+		Status:    "success",
 
 		// 请求元数据
 		RequestedModel:    v.modelName,
@@ -699,7 +664,8 @@ func settleSuccessfulRequest(
 		RequestMeta: v.requestMeta,
 	}
 
-	// 用量明细三明治文档（归一层 + 方言快照 + 原文），落 usage_detail JSONB
+	// token 标量列 + 统一精简用量明细文档（同源双写，落 usage JSONB）
+	fillUsageTokenColumns(usageRecord, usage)
 	usageRecord.UsageDetail = common.BuildUsageDetailDoc(usage)
 
 	if v.requestMeta != nil {
@@ -739,10 +705,6 @@ func settleSuccessfulRequest(
 		usageRecord.CacheReadCost = settleResult.CacheReadCost
 		usageRecord.ToolSurchargeCost = settleResult.ToolSurchargeCost
 	}
-
-	// 工具调用计数（联网搜索/云端工具按次附加费的采集侧数据）：
-	// 结算失败（settleResult nil）时仍落计数，供对账排查
-	usageRecord.ToolUsage = usage.ToolCalls
 
 	v.billingResult.FirstTokenMs = firstTokenMs
 	provider.RecordUsage(postCtx, usageRecord)
@@ -1578,10 +1540,10 @@ func recordFailedUsageWithTokens(provider common.DataProvider, rc *RelayContext,
 		record.UpstreamModel = selection.UpstreamModelName
 	}
 	if usage != nil {
-		record.PromptTokens = usage.PromptTokens
-		record.CompletionTokens = usage.CompletionTokens
-		record.TotalTokens = usage.TotalTokens
-		// 流中断等场景已有部分 usage：快照是终帧原生数值（中断估算只改归一层）
+		// 流中断等场景已有部分 usage：token 标量列与 usage 文档同源双写
+		// （口径与成功主路径一致，过渡期两套数据不漂移）；快照是终帧原生数值，
+		// 中断估算只改归一层（Dialect 已标 Estimated）
+		fillUsageTokenColumns(record, usage)
 		record.UsageDetail = common.BuildUsageDetailDoc(usage)
 	}
 	// 流中断结算成功时补充费用字段：中断已按已传输部分实际扣费，用量记录须与账本一致，
@@ -1697,6 +1659,58 @@ func tokenDetailField(details *common.TokenDetails, getter func(*common.TokenDet
 		return 0
 	}
 	return getter(details)
+}
+
+// fillUsageTokenColumns 从归一 Usage 填充用量记录的全部 token 标量列。
+// 成功主路径、流中断失败路径与 Realtime 会话路径共用本函数，保证标量列与
+// usage JSONB 文档（BuildUsageDetailDoc 同源）双写一致——过渡期两套
+// 数据并存，口径变更只改此处与 BuildUsageDetailDoc。
+//
+// input_tokens 统一按「含缓存总输入」口径入库（Claude 口径未含缓存时补加），
+// 保证跨渠道 SUM 聚合语义一致；total_tokens 同步按 totalInput+output 重算。
+func fillUsageTokenColumns(record *common.UsageRecord, usage *common.Usage) {
+	if usage == nil {
+		return
+	}
+	totalInput := usage.TotalInputTokens()
+	totalTokens := totalInput + usage.CompletionTokens
+	if totalTokens == 0 {
+		totalTokens = usage.TotalTokens
+	}
+	record.PromptTokens = totalInput
+	record.CompletionTokens = usage.CompletionTokens
+	record.TotalTokens = totalTokens
+	record.CachedTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens })
+	record.AudioTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }) +
+		tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+	record.ImageTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.ImageTokens })
+	record.ReasoningTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ReasoningTokens })
+
+	// Cache token 明细。cache_creation_tokens 列统一记录「写入缓存的 token」：
+	// Claude 为 cache_creation_input_tokens，OpenAI 为 cache_write_tokens（同一物理事件，
+	// 计费侧 resolveTokenCounts 合并桶按 CacheCreationPrice 计价）。
+	// 两条来源路径互斥填充、相加恒为单次值：原生 Claude 通道只填顶层
+	// CacheCreationTokens（details 不含 CacheWriteTokens）；relaykit 转换路径
+	// 由 bridge 只映射 details.CacheWriteTokens（不填顶层，防同源双计）——Claude 系
+	// 转换器 details 内 CachedCreationTokens 与 CacheWriteTokens 同值并存，本列只
+	// 读后者，计费侧取分桶/max 亦不叠加。
+	// 5m/1h 分桶列为 TTL 归一双桶（短桶含 GPT 30m、长桶含 GPT 12h，见 common.NormalizeCacheWriteTTL）
+	record.CacheCreationTokens = usage.CacheCreationTokens +
+		tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CacheWriteTokens })
+	record.CacheCreation5mTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation5mTokens })
+	record.CacheCreation1hTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation1hTokens })
+	record.CacheReadTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens })
+
+	// 音频 token 分离
+	record.AudioInputTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+	record.AudioOutputTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+
+	// 其他 token
+	record.ImageOutputTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ImageTokens })
+
+	// 工具调用计数（联网搜索/云端工具按次附加费的采集侧数据）：
+	// 结算失败（settleResult nil）时仍落计数，供对账排查
+	record.ToolUsage = usage.ToolCalls
 }
 
 // setPreResponseHeaders 在写入响应体之前设置限流和弃用 header

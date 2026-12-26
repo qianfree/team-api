@@ -395,32 +395,18 @@ func recordRealtimeUsage(
 		usage = &common.Usage{}
 	}
 
-	totalInput := usage.TotalInputTokens()
-	totalTokens := totalInput + usage.CompletionTokens
-	if totalTokens == 0 {
-		totalTokens = usage.TotalTokens
-	}
-
 	record := &common.UsageRecord{
-		TenantID:         rc.TenantID,
-		UserID:           rc.UserID,
-		ApiKeyID:         rc.ApiKeyID,
-		ProjectID:        rc.ProjectID,
-		ChannelID:        selection.ChannelID,
-		ChannelName:      selection.ChannelName,
-		ChannelType:      selection.ChannelType,
-		ModelName:        modelName,
-		RequestedModel:   modelName,
-		UpstreamModel:    selection.UpstreamModelName,
-		RelayMode:        int(constant.RelayModeRealtime),
-		PromptTokens:     totalInput,
-		CompletionTokens: usage.CompletionTokens,
-		TotalTokens:      totalTokens,
-		CachedTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-		AudioInputTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		AudioOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int {
-			return d.AudioTokens
-		}),
+		TenantID:        rc.TenantID,
+		UserID:          rc.UserID,
+		ApiKeyID:        rc.ApiKeyID,
+		ProjectID:       rc.ProjectID,
+		ChannelID:       selection.ChannelID,
+		ChannelName:     selection.ChannelName,
+		ChannelType:     selection.ChannelType,
+		ModelName:       modelName,
+		RequestedModel:  modelName,
+		UpstreamModel:   selection.UpstreamModelName,
+		RelayMode:       int(constant.RelayModeRealtime),
 		LatencyMs:       float64(latencyMs),
 		IsStream:        true,
 		RequestType:     2, // 流式（与 requestType 一致）
@@ -430,7 +416,8 @@ func recordRealtimeUsage(
 		ClientIP:        rc.ClientIP,
 	}
 
-	// 用量明细三明治文档（Realtime 为会话累计快照，Estimated=true）
+	// token 标量列 + 统一精简用量明细文档同源双写（Realtime 为会话累计快照，Estimated=true）
+	fillUsageTokenColumns(record, usage)
 	record.UsageDetail = common.BuildUsageDetailDoc(usage)
 
 	if proxyErr == nil {

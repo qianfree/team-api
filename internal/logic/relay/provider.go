@@ -449,14 +449,12 @@ func buildUsageLogDO(record *common.UsageRecord) do.BilUsageLogs {
 		BillingSummary:  sanitizeUTF8(record.BillingSummary),
 		TaskId:          sanitizeUTF8(record.TaskID),
 		RequestMeta:     jsonNullIfEmpty(sanitizeUTF8(record.RequestMeta.MarshalJSONString())),
-		// 用量明细三明治（normalized + snapshot + raw）：序列化失败/无明细落 NULL
-		UsageDetail: jsonNullIfEmpty(marshalUsageDetail(record.UsageDetail)),
+		// 统一精简用量明细 JSONB（bil_usage_logs.usage 列）：序列化失败/无明细落 NULL
+		Usage: jsonNullIfEmpty(marshalUsageDetail(record.UsageDetail)),
 	}
 }
 
-// marshalUsageDetail 用量明细文档序列化为 JSON（失败返回空串 → 落库 NULL）。
-// raw 层已在 DialectSnapshot.SetRaw 做过 UTF-8 原样留存，此处不再 sanitize
-// （sanitize 会破坏 JSON 转义结构）
+// marshalUsageDetail 用量明细文档序列化为 JSON（失败返回空串 → 落库 NULL）
 func marshalUsageDetail(doc *common.UsageDetailDoc) string {
 	if doc == nil {
 		return ""

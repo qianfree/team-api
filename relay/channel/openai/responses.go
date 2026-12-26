@@ -578,6 +578,8 @@ func (a *Adaptor) handleResponsesUpstreamStream(ctx context.Context, resp *http.
 		text := contentBuilder.String()
 		if len(text) > 0 {
 			usage.CompletionTokens = helper.EstimateStreamOutputTokens(info, text)
+			// 归一层含估算成分：快照标 Estimated，对账跳过精确比对（防误报）
+			usage.Dialect.MarkEstimated()
 		}
 	}
 	if usage.TotalTokens == 0 {

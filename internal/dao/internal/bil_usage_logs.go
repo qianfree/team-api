@@ -83,7 +83,7 @@ type BilUsageLogsColumns struct {
 	ToolUsage             string // 服务端/云端工具调用计数（工具名→次数，如 {"web_search": 3}）；无工具调用为 NULL
 	ToolSurchargeCost     string // 工具调用附加费合计（按次收费，固定单次计费不乘租户/时段乘数，已含在 total_cost 中）
 	RequestMeta           string // 请求规格元数据 JSONB（resolution/size/aspect_ratio/quality/count/duration/has_ref_image/has_ref_video）；无规格时为 NULL
-	UsageDetail           string // 用量明细三明治 JSONB：normalized 归一层（计费口径）+ snapshot 上游方言快照（对账真相）+ raw 原文（截断）；无可用用量明细时为 NULL
+	Usage                 string // 统一精简用量明细 JSONB：input{tokens,uncached,cache_read,cache_write,tool_loop,modalities} + output{tokens,reasoning,modalities} + tools + facts + meta；无可用用量明细时为 NULL
 }
 
 // bilUsageLogsColumns holds the columns for the table bil_usage_logs.
@@ -150,7 +150,7 @@ var bilUsageLogsColumns = BilUsageLogsColumns{
 	ToolUsage:             "tool_usage",
 	ToolSurchargeCost:     "tool_surcharge_cost",
 	RequestMeta:           "request_meta",
-	UsageDetail:           "usage_detail",
+	Usage:                 "usage",
 }
 
 // NewBilUsageLogsDao creates and returns a new DAO object for table data access.

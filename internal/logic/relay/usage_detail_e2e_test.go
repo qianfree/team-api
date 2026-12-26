@@ -15,9 +15,9 @@ import (
 	"github.com/qianfree/team-api/relay/dto"
 )
 
-// TestUsageDetailEndToEndWrite 用量明细三明治文档的真库端到端验证：
+// TestUsageDetailEndToEndWrite 统一精简用量明细文档的真库端到端验证：
 // UsageRecord（含方言快照）→ buildUsageLogDO → UsageLogWriter 批量写入 →
-// bil_usage_logs.usage_detail JSONB 落库 → 读回断言三层结构。
+// bil_usage_logs.usage JSONB 落库 → 读回断言统一结构。
 // 仅在 TEAMAPI_USAGE_E2E=1 时执行（写开发库并清理，常规 go test 跳过）：
 //
 //	TEAMAPI_USAGE_E2E=1 go test ./internal/logic/relay/ -run TestUsageDetailEndToEndWrite -v
@@ -98,7 +98,7 @@ func TestUsageDetailEndToEndWrite(t *testing.T) {
 	// 读回断言
 	ctx := gctx.New()
 	rows, err := g.DB().Ctx(ctx).GetAll(ctx,
-		`SELECT id, model_name, input_tokens, cache_read_tokens, usage_detail
+		`SELECT id, model_name, input_tokens, cache_read_tokens, usage
 		 FROM bil_usage_logs WHERE request_id IN ('e2e-usage-claude-001','e2e-usage-openai-001','e2e-usage-gemini-001')`)
 	if err != nil {
 		t.Fatalf("query: %v", err)
@@ -114,46 +114,41 @@ func TestUsageDetailEndToEndWrite(t *testing.T) {
 	for _, row := range rows {
 		model := row["model_name"].String()
 		var doc common.UsageDetailDoc
-		if err := json.Unmarshal(row["usage_detail"].Bytes(), &doc); err != nil {
-			t.Errorf("%s: usage_detail unmarshal: %v", model, err)
+		if err := json.Unmarshal(row["usage"].Bytes(), &doc); err != nil {
+			t.Errorf("%s: usage unmarshal: %v", model, err)
 			continue
 		}
 		if doc.V != common.UsageDetailVersion {
 			t.Errorf("%s: doc.V = %d", model, doc.V)
 		}
-		if doc.Normalized == nil {
-			t.Errorf("%s: normalized layer missing", model)
+		if doc.Input == nil || doc.Output == nil {
+			t.Errorf("%s: input/output layer missing", model)
 			continue
 		}
-		// normalized 层与标量列一致（input_tokens 为含缓存总输入）
-		total := doc.Normalized.PromptTokens
-		if !doc.Normalized.CacheIncludedInPrompt {
-			total += row["cache_read_tokens"].Int() + doc.Normalized.CacheCreationTokens
+		if doc.Input.Tokens != row["input_tokens"].Int() {
+			t.Errorf("%s: input.tokens = %d, want %d", model, doc.Input.Tokens, row["input_tokens"].Int())
 		}
-		// 快照层存在且方言正确
+		if doc.Input.CacheRead != row["cache_read_tokens"].Int() {
+			t.Errorf("%s: input.cache_read = %d, want %d", model, doc.Input.CacheRead, row["cache_read_tokens"].Int())
+		}
 		switch model {
 		case "claude-e2e-test":
-			if doc.Semantic != common.DialectSemanticAnthropic {
-				t.Errorf("claude: semantic = %s", doc.Semantic)
-			}
-			var snap common.DialectSnapshot
-			if err := json.Unmarshal(doc.Snapshot, &snap); err != nil || snap.Claude == nil {
-				t.Errorf("claude: snapshot = %s err=%v", doc.Snapshot, err)
+			if doc.Semantic != common.DialectSemanticAnthropic || doc.Input.UncachedTokens != 5000 ||
+				doc.Input.CacheWrite == nil || doc.Input.CacheWrite.TTL5m != 2000 || doc.Input.CacheWrite.TTL1h != 1000 {
+				t.Errorf("claude: doc = %+v input=%+v", doc, doc.Input)
 			}
 		case "gpt-e2e-test":
-			if doc.Semantic != common.DialectSemanticOpenAI || len(doc.Raw) == 0 {
-				t.Errorf("openai: semantic=%s rawLen=%d", doc.Semantic, len(doc.Raw))
+			if doc.Semantic != common.DialectSemanticOpenAI || doc.Input.UncachedTokens != 8000 {
+				t.Errorf("openai: doc = %+v input=%+v", doc, doc.Input)
 			}
 		case "gemini-e2e-test":
-			if doc.Semantic != common.DialectSemanticGemini {
-				t.Errorf("gemini: semantic = %s", doc.Semantic)
+			if doc.Semantic != common.DialectSemanticGemini || doc.Input.ToolLoop != 512 || doc.Input.UncachedTokens != 2512 {
+				t.Errorf("gemini: doc = %+v input=%+v", doc, doc.Input)
 			}
 		}
-		t.Logf("%s: id=%d input=%d cache_read=%d normalized{prompt=%d included=%v} semantic=%s source=%s snapshotLen=%d",
-			model, row["id"].Int64(), row["input_tokens"].Int(), row["cache_read_tokens"].Int(),
-			doc.Normalized.PromptTokens, doc.Normalized.CacheIncludedInPrompt,
-			doc.Semantic, doc.Source, len(doc.Snapshot))
-		_ = total
+		t.Logf("%s: id=%d input=%d uncached=%d cache_read=%d semantic=%s source=%s",
+			model, row["id"].Int64(), doc.Input.Tokens, doc.Input.UncachedTokens, doc.Input.CacheRead,
+			doc.Semantic, doc.Source)
 	}
 	time.Sleep(time.Second)
 }

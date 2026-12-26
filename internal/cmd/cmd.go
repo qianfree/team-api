@@ -557,9 +557,9 @@ func registerCronJobs(cs *common.CronScheduler) {
 		_, err := billing.RunDailyReconciliation(ctx)
 		return err
 	})
-	cs.Register("usage_reconcile", "用量快照对账", "40 5 * * *", func(ctx context.Context) error {
-		// 用量对账双轨（阶段 2）：从 bil_usage_logs.usage_detail 的方言快照独立解码计费桶，
-		// 与归一层标量列比对，发现「上游报了但归一链路丢失/变形」的用量差异。
+	cs.Register("usage_reconcile", "用量对账", "40 5 * * *", func(ctx context.Context) error {
+		// 用量对账（阶段 2）：校验 bil_usage_logs.usage 统一用量明细文档自身不变式
+		// 及与标量列（含 5m/1h 分桶）的一致性，发现「上游报了但归一链路丢失/变形」的用量差异。
 		// 灰度开关 usage_reconcile_enabled（默认关闭）；usage_reconcile_channel_types 限定渠道
 		_, err := usageaudit.RunUsageReconcile(ctx)
 		return err

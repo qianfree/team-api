@@ -2,6 +2,7 @@ package common
 
 import (
 	"encoding/json"
+	"unicode/utf8"
 
 	"github.com/qianfree/team-api/relay/dto"
 )
@@ -15,10 +16,10 @@ const (
 
 // 用量来源（Source）：标识快照抓取自哪个上游端点，供对账与排障区分路径
 const (
-	DialectSourceClaudeMessages = "claude_messages"       // Claude Messages API（流式/非流式）
-	DialectSourceOAIChat        = "oai_chat"              // OpenAI Chat Completions
-	DialectSourceOAIResponses   = "oai_responses"         // OpenAI Responses API
-	DialectSourceRealtime       = "realtime"              // OpenAI Realtime（单次 response.done）
+	DialectSourceClaudeMessages = "claude_messages"         // Claude Messages API（流式/非流式）
+	DialectSourceOAIChat        = "oai_chat"                // OpenAI Chat Completions
+	DialectSourceOAIResponses   = "oai_responses"           // OpenAI Responses API
+	DialectSourceRealtime       = "realtime"                // OpenAI Realtime（单次 response.done）
 	DialectSourceGemini         = "gemini_generate_content" // Gemini GenerateContent
 )
 
@@ -28,11 +29,12 @@ const RawUsageLimit = 8 * 1024
 
 // DialectSnapshot 上游原生用量方言快照（计费真相侧车）。
 //
-// 设计定位（usage_detail JSONB 改造，见《用量JSON字段改造开发计划》）：
+// 设计定位（usage JSONB 改造，见《用量JSON字段改造开发计划》）：
 //   - 快照 = 上游响应中原生 usage 的深拷贝，在协议归一发生**之前**捕获，
 //     随 common.Usage 携带至落库/结算层，跨协议转换桥原样透传不重算
-//   - 第一阶段（对账双轨）快照只写不读：落库进 bil_usage_logs.usage_detail 的
-//     snapshot 层，供 nightly 对账 cron 重算费用与归一计费结果比对
+//   - 快照只驻内存：随 common.Usage 携带至落库/结算层，供 BuildUsageDetailDoc
+//     补齐原生专属字段（Gemini tool_loop/模态数组、Claude thinking/TTL 等），
+//     不再整体落库（对账校验 usage 文档与标量列的一致性）
 //   - 三方言指针互斥（按 Semantic 二选一非空），Raw 为上游 usage JSON 原文
 //     （截断保护），兜住方言 DTO 未定义的字段
 type DialectSnapshot struct {
@@ -77,17 +79,49 @@ func (s *DialectSnapshot) HasTokens() bool {
 	return false
 }
 
+// truncatedRawPayload raw 层超限截断后的合法 JSON 包装体（保证 json.RawMessage
+// 在 BuildUsageDetailDoc / marshalUsageDetail 序列化时始终合法，避免整条
+// usage 因非法 JSON 静默落 NULL）
+type truncatedRawPayload struct {
+	Truncated bool   `json:"truncated"`
+	OrigBytes int    `json:"orig_bytes"`
+	Preview   string `json:"preview"`
+}
+
 // SetRaw 附着上游 usage 原文（超限截断）。截断只影响 raw 层排障留痕，
-// 不影响结构化快照（方言指针已携带完整数值）
+// 不影响结构化快照（方言指针已携带完整数值）。
+// 截断点回退到 UTF-8 rune 边界（避免 PG JSONB 拒绝非法编码），并以合法 JSON
+// 对象包装（避免 json.RawMessage 序列化失败导致整条 usage 静默落 NULL）
 func (s *DialectSnapshot) SetRaw(raw []byte) {
 	if s == nil || len(raw) == 0 {
 		return
 	}
 	if len(raw) > RawUsageLimit {
-		s.Raw = append(raw[:RawUsageLimit:RawUsageLimit], []byte(`...{"truncated":true}`)...)
+		cut := RawUsageLimit
+		for cut > 0 && !utf8.RuneStart(raw[cut]) {
+			cut-- // 最多回退 utf8.UTFMax-1 字节即到达 rune 边界
+		}
+		wrapped, err := json.Marshal(truncatedRawPayload{
+			Truncated: true,
+			OrigBytes: len(raw),
+			Preview:   string(raw[:cut]),
+		})
+		if err != nil {
+			s.Raw = nil
+			return
+		}
+		s.Raw = wrapped
 		return
 	}
-	s.Raw = raw
+	s.Raw = append(json.RawMessage{}, raw...)
+}
+
+// MarkEstimated 标记快照所属请求的归一层含估算成分（流中断补齐、文本分词估算等）。
+// 只改标志不动数值：快照本身仍是上游原生值，对账据此跳过精确比对防误报
+func (s *DialectSnapshot) MarkEstimated() {
+	if s != nil {
+		s.Estimated = true
+	}
 }
 
 // Clone 深拷贝（嵌套指针与 slice 一并复制，防快照与后续归一逻辑共享可变状态）

@@ -232,9 +232,7 @@ func (p *RealtimeProxy) Proxy(ctx context.Context) (*common.Usage, error) {
 	}
 	// 方言快照：Realtime 为多次 response.done 的会话累计值（非单报文原生），标 Estimated
 	usage.Dialect = common.NewOpenAIDialectSnapshot(realtimeSumToSnapshot(&sumUsage), common.DialectSourceRealtime)
-	if usage.Dialect != nil {
-		usage.Dialect.Estimated = true
-	}
+	usage.Dialect.MarkEstimated()
 	return usage, nil
 }
 

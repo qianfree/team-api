@@ -163,42 +163,42 @@ type AdminUsageLogListReq struct {
 // 纯关联 ID（user_id / project_id / channel_id）与排查大字段（billing_snapshot、
 // user_agent、error_message、request_id 等）不进列表，统一经详情接口按需获取。
 type AdminUsageLogListItem struct {
-	Id                    int64       `json:"id"`
-	TenantId              int64       `json:"tenant_id"`
-	TenantName            string      `json:"tenant_name"`
-	Username              string      `json:"username"`
-	ProjectName           string      `json:"project_name"`
-	ApiKeyId              int64       `json:"api_key_id"`
-	ApiKeyName            string      `json:"api_key_name"`
-	ChannelName           string      `json:"channel_name"`
-	ModelName             string      `json:"model_name"`
-	UpstreamModel         string      `json:"upstream_model"`
-	RequestType           int         `json:"request_type"`
+	Id                    int64                    `json:"id"`
+	TenantId              int64                    `json:"tenant_id"`
+	TenantName            string                   `json:"tenant_name"`
+	Username              string                   `json:"username"`
+	ProjectName           string                   `json:"project_name"`
+	ApiKeyId              int64                    `json:"api_key_id"`
+	ApiKeyName            string                   `json:"api_key_name"`
+	ChannelName           string                   `json:"channel_name"`
+	ModelName             string                   `json:"model_name"`
+	UpstreamModel         string                   `json:"upstream_model"`
+	RequestType           int                      `json:"request_type"`
 	BillingMode           string                   `json:"billing_mode"`
 	ReasoningEffort       string                   `json:"reasoning_effort"`
 	RequestMeta           *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
 	InputTokens           int                      `json:"input_tokens"`
-	OutputTokens          int         `json:"output_tokens"`
-	CacheCreationTokens   int         `json:"cache_creation_tokens"`
-	CacheReadTokens       int         `json:"cache_read_tokens"`
-	CacheCreation5mTokens int         `json:"cache_creation_5m_tokens"`
-	CacheCreation1hTokens int         `json:"cache_creation_1h_tokens"`
-	ReasoningTokens       int         `json:"reasoning_tokens"`
-	AudioInputTokens      int         `json:"audio_input_tokens"`
-	AudioOutputTokens     int         `json:"audio_output_tokens"`
-	ImageOutputTokens     int         `json:"image_output_tokens"`
-	InputCost             float64     `json:"input_cost"`
-	OutputCost            float64     `json:"output_cost"`
-	CacheCreationCost     float64     `json:"cache_creation_cost"`
-	CacheReadCost         float64     `json:"cache_read_cost"`
-	TotalCost             float64     `json:"total_cost"`
-	ActualCost            float64     `json:"actual_cost"`
-	RateMultiplier        float64     `json:"rate_multiplier"`
-	LatencyMs             int         `json:"latency_ms"`
-	FirstTokenMs          int         `json:"first_token_ms"`
-	Status                string      `json:"status"`
-	RetryIndex            int         `json:"retry_index"`
-	CreatedAt             *gtime.Time `json:"created_at"`
+	OutputTokens          int                      `json:"output_tokens"`
+	CacheCreationTokens   int                      `json:"cache_creation_tokens"`
+	CacheReadTokens       int                      `json:"cache_read_tokens"`
+	CacheCreation5mTokens int                      `json:"cache_creation_5m_tokens"`
+	CacheCreation1hTokens int                      `json:"cache_creation_1h_tokens"`
+	ReasoningTokens       int                      `json:"reasoning_tokens"`
+	AudioInputTokens      int                      `json:"audio_input_tokens"`
+	AudioOutputTokens     int                      `json:"audio_output_tokens"`
+	ImageOutputTokens     int                      `json:"image_output_tokens"`
+	InputCost             float64                  `json:"input_cost"`
+	OutputCost            float64                  `json:"output_cost"`
+	CacheCreationCost     float64                  `json:"cache_creation_cost"`
+	CacheReadCost         float64                  `json:"cache_read_cost"`
+	TotalCost             float64                  `json:"total_cost"`
+	ActualCost            float64                  `json:"actual_cost"`
+	RateMultiplier        float64                  `json:"rate_multiplier"`
+	LatencyMs             int                      `json:"latency_ms"`
+	FirstTokenMs          int                      `json:"first_token_ms"`
+	Status                string                   `json:"status"`
+	RetryIndex            int                      `json:"retry_index"`
+	CreatedAt             *gtime.Time              `json:"created_at"`
 }
 
 type AdminUsageLogListRes struct {
@@ -270,12 +270,13 @@ type AdminUsageLogItem struct {
 	UpstreamRequestId     string  `json:"upstream_request_id"`
 	// 工具调用计费（联网搜索/云端工具按次附加费）：计数 JSONB 原样字符串
 	//（如 {"web_search": 3}，无工具调用为空）与附加费合计（已含在 total_cost 中）
-	ToolUsage         string                   `json:"tool_usage"`
-	ToolSurchargeCost float64                  `json:"tool_surcharge_cost"`
-	// UsageDetail 用量明细三明治 JSONB 原样字符串（v/semantic/source/normalized/
-	// snapshot/raw）：normalized 为计费口径归一层，snapshot 为上游方言快照（对账
-	// 真相源），raw 为上游 usage 原文（截断）。仅管理端可见，租户端只透出 normalized
-	UsageDetail string                   `json:"usage_detail"`
+	ToolUsage         string  `json:"tool_usage"`
+	ToolSurchargeCost float64 `json:"tool_surcharge_cost"`
+	// Usage 统一精简用量明细 JSONB 原样字符串（v/semantic/source/estimated/
+	// input{tokens,uncached,cache_read,cache_write,tool_loop,modalities}/
+	// output{tokens,reasoning,modalities}/tools/facts/meta）。仅管理端全量可见；租户端经
+	// TenantView 只透出统一结构（v/input/output/tools/facts）
+	Usage       string                   `json:"usage"`
 	RequestMeta *relaycommon.RequestMeta `json:"request_meta,omitempty" orm:"-"`
 	CreatedAt   *gtime.Time              `json:"created_at"`
 }

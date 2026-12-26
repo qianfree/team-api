@@ -1,6 +1,6 @@
-// Package usageaudit 用量对账双轨（阶段 2）：从 bil_usage_logs.usage_detail 的
-// 方言快照（snapshot 层）独立解码计费桶，与归一层落库的标量列比对，
-// 发现「上游报了但归一链路丢失/变形」的用量差异。
+// Package usageaudit 用量对账（阶段 2）：扫描 bil_usage_logs.usage 统一用量明细文档，
+// 校验其自身不变式与标量列的一致性，发现「上游报了但归一链路丢失/变形」的用量差异。
+// canonical.go 保留从方言快照独立解码计费桶的能力，供后续对账轨切换复用。
 //
 // 设计约束（见《用量JSON字段改造开发计划》阶段 2）：
 //   - 解码规则与 billing.resolveTokenCounts **独立实现**：对账的意义在于交叉验证，
@@ -59,7 +59,8 @@ func decodeClaude(u *dto.ClaudeUsage) (CanonicalCounts, bool) {
 		CacheRead: u.CacheReadInputTokens,
 		Output:    u.OutputTokens,
 	}
-	if u.CacheCreation != nil {
+	if u.CacheCreation != nil &&
+		(u.CacheCreation.Ephemeral5mInputTokens > 0 || u.CacheCreation.Ephemeral1hInputTokens > 0) {
 		c.CC5m = u.CacheCreation.Ephemeral5mInputTokens
 		c.CC1h = u.CacheCreation.Ephemeral1hInputTokens
 		c.CCTotal = c.CC5m + c.CC1h
