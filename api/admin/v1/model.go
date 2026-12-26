@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 
 	"github.com/gogf/gf/v2/frame/g"
+
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 // ModelListReq 模型列表请求
@@ -65,6 +67,10 @@ type ModelItem struct {
 	PerRequestPrice float64            `json:"per_request_price"`           // $/request（按次计费模式）
 	// 可用渠道列表（来自 chn_abilities + chn_channels）
 	Channels []ModelChannelInfo `json:"channels"`
+	// CapabilityUnion 模型级规格能力并集（全部 active 渠道逐维度聚合；nil = 不限制）。
+	// 逐维度聚合不保证跨维度组合可用，仅作提示性展示（同 400 提示口径）；
+	// 渠道数=1 时前端应同时提示单点渠道风险。
+	CapabilityUnion *dispatch.ChannelCapabilities `json:"capability_union,omitempty" dc:"模型规格能力并集（resolutions/min_duration/max_duration/...），null=不限制"`
 }
 
 // ModelCreateReq 创建模型请求

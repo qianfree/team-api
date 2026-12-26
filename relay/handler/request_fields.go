@@ -41,6 +41,8 @@ var consumedMultipartFields = map[string]bool{
 	"aspect_ratio":          true, // 图片比例（request_meta 展示用）
 	"ratio":                 true, // 图片比例别名（request_meta 展示用）
 	"resolution":            true, // 分辨率档位（request_meta 展示用）
+	"output_format":         true, // 输出格式（gpt-image-1 multipart，request_meta 展示 + 能力调度）
+	"background":            true, // 透明背景请求标记（gpt-image-1 multipart，能力调度）
 	"metadata":              true,
 	"previous_response_id":  true,
 	"conversation_id":       true,

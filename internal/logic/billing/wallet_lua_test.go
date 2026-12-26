@@ -9,6 +9,7 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gogf/gf/v2/database/gredis"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/shopspring/decimal"
 
 	// 注册 GoFrame redis 适配器（生产代码在 main.go 空导入；单测需在此显式注册）
@@ -412,5 +413,29 @@ func TestSeedTotalConsumedIfMissing(t *testing.T) {
 	}
 	if _, _, _, hasConsumed, exists, err := readWalletHash(testCtx(), missing); err != nil || exists || hasConsumed {
 		t.Fatalf("seed must not create hash: exists=%v hasConsumed=%v err=%v", exists, hasConsumed, err)
+	}
+}
+
+// TestAvailableBalanceLight 信任旁路判定的轻量可用余额读取：
+// 正常返回 balance - frozen；hash 缺失返回 ok=false（不触发重建，fail-safe 走正常冻结）。
+func TestAvailableBalanceLight(t *testing.T) {
+	tenant := int64(16)
+	seedWallet(t, tenant, NewFromFloat(50))
+	if ok, _ := PreDeduct(testCtx(), tenant, 8, "req-abl-1", "gpt-4o"); !ok {
+		t.Fatal("prededuct failed")
+	}
+
+	avail, ok := availableBalanceLight(testCtx(), tenant)
+	if !ok {
+		t.Fatal("availableBalanceLight should succeed with existing hash")
+	}
+	assertDecimalEqual(t, avail, NewFromFloat(42), "available = balance - frozen")
+
+	// hash 缺失：ok=false（重建语义收敛在预扣/结算入口，此处不得引入 DB 依赖）
+	if _, err := g.Redis().Do(testCtx(), "DEL", walletHashKey(tenant)); err != nil {
+		t.Fatalf("del wallet hash: %v", err)
+	}
+	if _, ok := availableBalanceLight(testCtx(), tenant); ok {
+		t.Fatal("availableBalanceLight should report ok=false for missing hash")
 	}
 }

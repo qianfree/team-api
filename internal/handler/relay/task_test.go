@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -154,7 +155,7 @@ func TestSelectTaskChannelRejectsModelOutsideApiKeyScope(t *testing.T) {
 }
 
 func TestTaskChannelSelectionError_ApiKeyModelDenied(t *testing.T) {
-	statusCode, errType, message := taskChannelSelectionError(relay_common.ErrApiKeyModelNotAllowed)
+	statusCode, errType, code, message := taskChannelSelectionError(relay_common.ErrApiKeyModelNotAllowed)
 
 	if statusCode != 403 {
 		t.Fatalf("status code = %d, want 403", statusCode)
@@ -162,8 +163,36 @@ func TestTaskChannelSelectionError_ApiKeyModelDenied(t *testing.T) {
 	if errType != "permission_denied" {
 		t.Fatalf("error type = %q, want permission_denied", errType)
 	}
+	if code != "" {
+		t.Fatalf("error code = %q, want empty", code)
+	}
 	if message != "当前 API Key 无权使用该模型" {
 		t.Fatalf("message = %q, want API Key model denial message", message)
+	}
+}
+
+// TestTaskChannelSelectionError_CapabilityMismatch 纯能力不匹配 → 400
+// unsupported_parameters（区别于无可用渠道的 503），消息附能力并集与组合受限提示。
+func TestTaskChannelSelectionError_CapabilityMismatch(t *testing.T) {
+	err := &relay_common.CapabilityMismatchError{
+		Model:     "wan-video",
+		Supported: "resolutions=[480P, 2K], duration=5-30s",
+	}
+	statusCode, errType, code, message := taskChannelSelectionError(err)
+
+	if statusCode != 400 {
+		t.Fatalf("status code = %d, want 400", statusCode)
+	}
+	if errType != "invalid_request_error" {
+		t.Fatalf("error type = %q, want invalid_request_error", errType)
+	}
+	if code != "unsupported_parameters" {
+		t.Fatalf("error code = %q, want unsupported_parameters", code)
+	}
+	for _, want := range []string{"wan-video", "resolutions=[480P, 2K]", "further restricted"} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("message = %q, want contains %q", message, want)
+		}
 	}
 }
 

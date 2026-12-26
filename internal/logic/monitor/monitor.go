@@ -127,12 +127,15 @@ func (s *sMonitor) Dispatch(ctx context.Context, req *v1.MonitorDispatchReq) (*v
 // dispatchSnapshotToAPI 内部快照 → API 数据结构。
 func dispatchSnapshotToAPI(s *DispatchMetricsSnapshot) *v1.DispatchMetricsData {
 	return &v1.DispatchMetricsData{
-		Selections:     s.Selections,
-		Retries:        s.Retries,
-		OverflowByTier: s.OverflowByTier,
-		SessionSources: s.SessionSources,
-		BreakerOpens:   s.BreakerOpens,
-		NoCandidate:    s.NoCandidate,
+		Selections:             s.Selections,
+		Retries:                s.Retries,
+		OverflowByTier:         s.OverflowByTier,
+		SessionSources:         s.SessionSources,
+		BreakerOpens:           s.BreakerOpens,
+		NoCandidate:            s.NoCandidate,
+		LocalValidateFailovers: s.LocalValidateFailovers,
+		CapabilityExcluded:     s.CapabilityExcluded,
+		CapabilityNoMatch:      s.CapabilityNoMatch,
 	}
 }
 

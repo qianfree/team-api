@@ -1,6 +1,10 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+
+	"github.com/qianfree/team-api/relaykit/dispatch"
+)
 
 // ChannelListReq 渠道列表请求
 type ChannelListReq struct {
@@ -227,6 +231,10 @@ type AbilityItem struct {
 	UpstreamModel string  `json:"upstream_model" dc:"上游实际模型名"`
 	Enabled       bool    `json:"enabled" d:"true" dc:"是否启用"`
 	CostRatio     float64 `json:"cost_ratio" d:"1" v:"between:0,100" dc:"成本比例：上游实际价/平台基准价，1.0=等价（参与调度 costFactor）"`
+	// Capabilities 规格能力声明（渠道×模型级，迁移 000034）：分辨率档位 / 时长
+	// 区间 / 宽高比 / 音频 / 参考素材 / 组合约束 profiles。null 或缺省 = 不限制；
+	// 调度器按请求规格对候选渠道做硬过滤。结构复用 relaykit/dispatch 单一真相源。
+	Capabilities *dispatch.ChannelCapabilities `json:"capabilities" dc:"规格能力声明（resolutions/min_duration/max_duration/smart_duration/aspect_ratios/support_audio/support_references/reference_roles/max_ref_*/profiles），null=不限制"`
 	// 协议能力（supports_responses / chat_via_responses）已上收为渠道级
 	// upstream_protocol（v0.3，迁移 000034），由调度目录按渠道派生，能力项不再携带。
 	// 模型级健康状态（从 Redis 实时读取）

@@ -42,6 +42,9 @@ type RelayError struct {
 	// Detail 服务端诊断上下文（如上游请求 URL），仅出现在 Error() 输出即日志中。
 	// 客户端响应只取 Message 字段（见 WriteRelayError），故此字段不会泄露上游地址。
 	Detail string
+	// ErrCode 机器可读错误码（OpenAI 风格 error.code，如 "unsupported_parameters"）。
+	// 空串时错误体 code 输出 null（与既有契约一致）。
+	ErrCode string
 }
 
 func (e *RelayError) Error() string {

@@ -14,6 +14,7 @@ import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
 import { FilterItem } from '@/components/filter-grid'
 import ModelPricingModal from '@/components/ModelPricingModal.vue'
 import request from '@/utils/request'
+import { capabilitySummary } from '@/utils/capability'
 import { useExport } from '@/composables/useExport'
 import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -308,10 +309,11 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    // 渠道名逐个用普通 Tag 展示，默认 2 个，超出部分 +N，悬停显示全部
+    // 渠道名逐个用普通 Tag 展示，默认 2 个，超出部分 +N，悬停显示全部。
+    // 单渠道覆盖时标橙提示（渠道故障即模型不可用）；携带渠道能力声明并集摘要（悬停看全文）
     title: '可用渠道',
     dataIndex: 'channels',
-    width: 200,
+    width: 220,
     render({ record }) {
       const channels = record.channels
       if (!channels || channels.length === 0) {
@@ -322,9 +324,20 @@ const baseColumns: TableColumnData[] = [
       if (channels.length > 2) {
         tags.push(h(Tag, { size: 'small' }, () => `+${channels.length - 2}`))
       }
+      if (channels.length === 1) {
+        tags.push(h(Tag, { size: 'small', color: 'orange', title: '仅 1 个渠道承载：该渠道故障/熔断即模型不可用，建议增加备用渠道' }, () => '单点'))
+      }
+      const unionSummary = capabilitySummary(record.capability_union)
+      if (unionSummary) {
+        tags.push(h(Tag, {
+          size: 'small',
+          color: 'arcoblue',
+          title: `模型规格能力并集（各渠道声明逐维度聚合，维度组合可能进一步受限）：${unionSummary}`,
+        }, () => '规格'))
+      }
       const trigger = h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:4px' }, tags)
       if (channels.length <= 2) return trigger
-      const tooltip = h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;max-width:360px' },
+      const tooltip = h('div', { style: 'display:flex;flex-direction:column;gap:4px;max-width:360px' },
         channels.map((c: any) => h(Tag, { size: 'small' }, () => c.channel_name)))
       return h(Tooltip, null, { default: () => trigger, content: () => tooltip })
     },

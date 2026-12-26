@@ -3,12 +3,13 @@ package contract
 import (
 	"encoding/json"
 	"math"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
+
+	relay_common "github.com/qianfree/team-api/relay/common"
 )
 
 // 宿主固定用量词汇：插件只回答「用了多少」（estimateUsage 预扣估算、终态
@@ -201,47 +202,9 @@ func usageFloat(v any) (float64, bool) {
 	}
 }
 
-var (
-	resolutionWxH = regexp.MustCompile(`^(\d+)\s*[x*×]\s*(\d+)$`)
-	resolutionNum = regexp.MustCompile(`^(\d+)\s*[pP]?$`)
-)
-
 // NormalizeResolution 分辨率归一为 per_second 矩阵档位键：
-//   - "720p"/"720P"/"720" → "720P"；"2k"/"4K" → "2K"/"4K"
-//   - "1280x720" / "720*1280" → 按短边取档（720P）；短边 1440/2160 → 2K/4K
-//   - 无法识别的值原样大写返回（矩阵查价仍可大小写不敏感命中自定义档位）
+// 实现已下沉至 relay/common（规格能力调度提取链与计费矩阵共用同一词表），
+// 此处委托调用保持既有导出签名不变。
 func NormalizeResolution(raw string) string {
-	v := strings.TrimSpace(raw)
-	if v == "" {
-		return ""
-	}
-	upper := strings.ToUpper(v)
-	switch upper {
-	case "2K", "4K", "8K":
-		return upper
-	}
-	if m := resolutionWxH.FindStringSubmatch(v); m != nil {
-		w, _ := strconv.Atoi(m[1])
-		h, _ := strconv.Atoi(m[2])
-		short := w
-		if h < short {
-			short = h
-		}
-		return shortEdgeTier(short)
-	}
-	if m := resolutionNum.FindStringSubmatch(v); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return shortEdgeTier(n)
-	}
-	return upper
-}
-
-func shortEdgeTier(n int) string {
-	switch {
-	case n >= 2160:
-		return "4K"
-	case n >= 1440:
-		return "2K"
-	}
-	return strconv.Itoa(n) + "P"
+	return relay_common.NormalizeResolution(raw)
 }

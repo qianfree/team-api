@@ -7,7 +7,9 @@ import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { capabilitySummary, refRoleLabels } from '@/utils/capability'
 import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
+import CapabilityCell from '@/components/CapabilityCell.vue'
 import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import * as echarts from 'echarts'
@@ -312,11 +314,11 @@ const hasUnsavedAbilities = computed(() => {
 
 const abilityColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '平台模型名', dataIndex: 'model_name', width: 180 },
+  { title: '平台模型名', dataIndex: 'model_name', width: 160 },
 
   // 配置操作列
   {
-    title: '上游模型名', dataIndex: 'upstream_model', width: 220,
+    title: '上游模型名', dataIndex: 'upstream_model', width: 200,
     render({ record }) {
       const upstream = record.upstream_model || record.model_name
       const shared = (upstreamUsage.value.get(upstream) || []).filter((n: string) => n !== record.model_name)
@@ -352,7 +354,7 @@ const abilityColumns: TableColumnData[] = [
     },
   },
   {
-    title: '成本比例', dataIndex: 'cost_ratio', width: 130,
+    title: '成本比例', dataIndex: 'cost_ratio', width: 120,
     render({ record }) {
       return h(InputNumber, {
         modelValue: record.cost_ratio ?? 1,
@@ -361,6 +363,20 @@ const abilityColumns: TableColumnData[] = [
         step: 0.05,
         size: 'mini',
         onChange: (v: number) => handleCostRatioChange(record, v),
+      })
+    },
+  },
+  // 规格能力声明（迁移 000034）：调度按请求规格（分辨率/时长/宽高比/音频/参考素材）
+  // 对候选渠道硬过滤；未声明（不限制）的渠道不受影响。
+  // 单元格用 CapabilityCell：分类标签 + 悬停逐维度详情，长声明不再被列宽硬截断；
+  // 类别门控：仅 video/image 展示声明，其余显示「—」（与后端 PUT 拦截同口径）
+  {
+    title: '规格限制', dataIndex: 'capabilities', width: 260,
+    render({ record }) {
+      return h(CapabilityCell, {
+        capabilities: record.capabilities,
+        modelName: record.model_name,
+        category: modelCategory(record.model_name),
       })
     },
   },
@@ -400,12 +416,25 @@ const abilityColumns: TableColumnData[] = [
 
   // 操作列（固定在最右侧）
   {
-    title: '操作', dataIndex: 'actions', width: 210, fixed: 'right',
+    title: '操作', dataIndex: 'actions', width: 260, fixed: 'right',
     render({ record }) {
       const isOpeningTest = openingTestModel.value === record.model_name
       const isResetting = resettingHealthModel.value === record.model_name
       const isDeleting = deletingAbilityId.value === record.id
-      return h('div', { style: 'display: flex; gap: 8px' }, [
+      return h('div', { style: 'display: flex; align-items: center; gap: 8px' }, [
+        // 规格能力声明入口（原在「规格限制」单元格内，统一收进操作列）。
+        // 类别门控：仅 video/image 可配置；未收录禁用并提示（后端 PUT 同口径拦截）
+        h(Button, {
+          size: 'mini',
+          type: 'outline',
+          disabled: abilitySaving.value || !capabilityConfigurable(record.model_name),
+          title: capabilityConfigurable(record.model_name)
+            ? ''
+            : isUncataloged(record.model_name)
+              ? '平台模型库未收录，无法判定模型类别；请先在「模型管理」收录并归类'
+              : `仅视频/图片类模型支持规格配置（当前为 ${modelCategory(record.model_name)} 类）`,
+          onClick: () => openCapabilityModal(record),
+        }, () => '规格配置'),
         h(Button, {
           size: 'mini',
           type: 'outline',
@@ -486,7 +515,8 @@ async function submitAbilities(list: any[]): Promise<boolean> {
 }
 
 // abilityPayload 组装能力批量提交体（cost_ratio 必须随行提交，否则会被重置为默认值）。
-// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带。
+// 协议能力已上收为渠道级 upstream_protocol（编辑弹窗配置），能力项不再携带；
+// capabilities（规格能力声明）随行提交，null = 不限制。
 function abilityPayload(list: any[]) {
   return {
     channel_id: Number(channelId),
@@ -495,6 +525,7 @@ function abilityPayload(list: any[]) {
       upstream_model: a.upstream_model || '',
       enabled: a.enabled,
       cost_ratio: a.cost_ratio ?? 1,
+      capabilities: a.capabilities ?? null,
     })),
   }
 }
@@ -564,6 +595,252 @@ function handleCostRatioChange(record: any, value: number) {
 
 function handleUpstreamModelChange(record: any, value: string) {
   record.upstream_model = value
+}
+
+// === 规格能力声明（capabilities）配置弹窗 ===
+// 交互模型：留空/不勾选 = 该维度不限制；全部留空 = 兼容存量默认放行。
+// 调度器按请求规格（分辨率/时长/宽高比/音频/参考素材）对候选渠道做硬过滤，
+// 声明写错的直接后果是「请求被错误排除 → 400」，保存前后端都会强校验。
+const showCapabilityModal = ref(false)
+const capabilityTarget = ref<any>(null)
+// 编辑模式：form=常用表单（不编辑 profiles 但保留）；json=高级模式（完整声明含组合约束）
+const capabilityMode = ref<'form' | 'json'>('form')
+const capabilityJsonText = ref('')
+const capabilityForm = reactive({
+  resolutions: [] as string[],
+  extraResolutions: '',
+  qualities: [] as string[],
+  extraQualities: '',
+  formats: [] as string[],
+  extraFormats: '',
+  transparent: '' as '' | 'true' | 'false',
+  maxCount: undefined as number | undefined,
+  minDuration: undefined as number | undefined,
+  maxDuration: undefined as number | undefined,
+  smartDuration: '' as '' | 'true' | 'false',
+  aspectRatios: [] as string[],
+  extraAspectRatios: '',
+  audio: '' as '' | 'true' | 'false',
+  textOnly: false,
+  refRoles: [] as string[],
+  maxRefImages: undefined as number | undefined,
+  maxRefVideos: undefined as number | undefined,
+  maxRefAudios: undefined as number | undefined,
+})
+
+// 三态字段（不限制 / 支持 / 不支持）的分段选项：'' = 不声明该字段
+const triOptions: Array<{ label: string; value: '' | 'true' | 'false' }> = [
+  { label: '不限制', value: '' },
+  { label: '支持', value: 'true' },
+  { label: '不支持', value: 'false' },
+]
+// 分辨率/宽高比常用档位；自定义档位走下方输入框追加
+const resolutionOptions = ['1K', '2K', '4K', '8K'].map(v => ({ label: v, value: v }))
+const ratioOptions = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'].map(v => ({ label: v, value: v }))
+// 画质常用项；自定义走输入框追加（小写归一）
+const qualityOptions = [
+  { label: '标准', value: 'standard' },
+  { label: '高清', value: 'hd' },
+]
+// 输出格式常用项（图片专属维度；jpg 统一归一为 jpeg，与后端声明/请求两侧同口径）
+const formatOptions = [
+  { label: 'PNG', value: 'png' },
+  { label: 'JPEG', value: 'jpeg' },
+  { label: 'WebP', value: 'webp' },
+]
+// pill 只显示中文短名，原始角色 key 放 title 提示（字段与后端 reference_roles 同源）
+const refRoleOptions = Object.entries(refRoleLabels).map(([value, label]) => ({ label, value }))
+// profiles（组合约束）表单不可编辑但必须原样透传：独立缓冲，随打开与 JSON↔表单切换同步，
+// 避免「JSON 模式改了 profiles 再切回表单保存」时被旧值覆盖丢失
+const capabilityProfiles = ref<any[]>([])
+// 当前编辑行是否携带组合约束（表单模式只保留不编辑，提示切换 JSON 模式）
+const capabilityHasProfiles = computed(() => capabilityProfiles.value.length > 0)
+// 当前编辑行的模型类别：表单维度按类别分组（视频专属段对 image 隐藏；
+// 入口已按 video|image 门控，此处仅区分 image 与其余）
+const capabilityTargetCategory = computed(() => modelCategory(capabilityTarget.value?.model_name || ''))
+const capabilityIsImage = computed(() => capabilityTargetCategory.value === 'image')
+
+// fillCapabilityFormFromCaps 能力声明对象 → 表单编辑态（打开弹窗与 JSON→表单切换共用）
+function fillCapabilityFormFromCaps(raw: any) {
+  const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  capabilityForm.resolutions = [...(c.resolutions || [])]
+  capabilityForm.extraResolutions = ''
+  capabilityForm.qualities = [...(c.qualities || [])]
+  capabilityForm.extraQualities = ''
+  capabilityForm.formats = [...(c.formats || [])]
+  capabilityForm.extraFormats = ''
+  capabilityForm.transparent = c.support_transparent === undefined || c.support_transparent === null ? '' : String(c.support_transparent) as '' | 'true' | 'false'
+  capabilityForm.maxCount = c.max_count > 0 ? c.max_count : undefined
+  capabilityForm.minDuration = c.min_duration > 0 ? c.min_duration : undefined
+  capabilityForm.maxDuration = c.max_duration > 0 ? c.max_duration : undefined
+  capabilityForm.smartDuration = c.smart_duration === undefined || c.smart_duration === null ? '' : String(c.smart_duration) as '' | 'true' | 'false'
+  capabilityForm.aspectRatios = [...(c.aspect_ratios || [])]
+  capabilityForm.extraAspectRatios = ''
+  capabilityForm.audio = c.support_audio === undefined || c.support_audio === null ? '' : String(c.support_audio) as '' | 'true' | 'false'
+  capabilityForm.textOnly = c.support_references === false
+  capabilityForm.refRoles = [...(c.reference_roles || [])]
+  capabilityForm.maxRefImages = c.max_ref_images > 0 ? c.max_ref_images : undefined
+  capabilityForm.maxRefVideos = c.max_ref_videos > 0 ? c.max_ref_videos : undefined
+  capabilityForm.maxRefAudios = c.max_ref_audios > 0 ? c.max_ref_audios : undefined
+  capabilityProfiles.value = Array.isArray(c.profiles) ? [...c.profiles] : []
+}
+
+// 时长区间校验：下界不得大于上界（即时提示，不等到点确定）
+const capabilityDurationInvalid = computed(() => {
+  const { minDuration, maxDuration } = capabilityForm
+  return minDuration != null && maxDuration != null && minDuration > maxDuration
+})
+
+// JSON 模式实时解析：语法错误与结构错误（非对象）即时反馈，提交与切换共用同一判定
+const capabilityJsonState = computed<{ valid: boolean; value?: any; error?: string }>(() => {
+  const text = capabilityJsonText.value.trim()
+  if (!text) return { valid: true, value: null }
+  let parsed: any
+  try {
+    parsed = JSON.parse(text)
+  } catch (e: any) {
+    return { valid: false, error: `JSON 语法错误：${e?.message || e}` }
+  }
+  if (parsed === null || Array.isArray(parsed) || typeof parsed !== 'object') {
+    return { valid: false, error: '能力声明必须是 JSON 对象（如 {"resolutions":["1080P"]}），留空表示不限制' }
+  }
+  return { valid: true, value: parsed }
+})
+
+// 底部实时摘要：直接复用保存提交体口径（表单模式 = buildCapabilitiesFromForm，JSON 模式 = 已解析对象）
+const capabilityLiveSummary = computed(() => {
+  if (capabilityMode.value === 'json') return capabilitySummary(capabilityJsonState.value.value)
+  return capabilitySummary(buildCapabilitiesFromForm())
+})
+const capabilityHasInput = computed(() => {
+  if (capabilityMode.value === 'json') return capabilityJsonText.value.trim().length > 0
+  return !!capabilityLiveSummary.value
+})
+
+function toggleCapValue(list: string[], value: string) {
+  const idx = list.indexOf(value)
+  if (idx >= 0) list.splice(idx, 1)
+  else list.push(value)
+}
+
+// 清空表单所有维度（含表单不可见的 profiles），回到「不限制」
+function resetCapabilityForm() {
+  fillCapabilityFormFromCaps({})
+  if (capabilityMode.value === 'json') capabilityJsonText.value = ''
+}
+
+// 模式切换：切到 JSON 时以当前表单回写文本（避免带出打开弹窗时的旧快照），
+// 切回表单时解析 JSON 并回填（JSON 不合法则阻断切换并提示，不丢用户输入）
+function switchCapabilityMode(mode: 'form' | 'json') {
+  if (mode === capabilityMode.value) return
+  if (mode === 'json') {
+    if (capabilityDurationInvalid.value) {
+      Message.warning('时长区间下界不能大于上界')
+      return
+    }
+    const caps = buildCapabilitiesFromForm()
+    capabilityJsonText.value = caps ? JSON.stringify(caps, null, 2) : ''
+    capabilityMode.value = 'json'
+    return
+  }
+  const st = capabilityJsonState.value
+  if (!st.valid) {
+    Message.warning(st.error || 'JSON 格式错误')
+    return
+  }
+  fillCapabilityFormFromCaps(st.value || {})
+  capabilityMode.value = 'form'
+}
+
+// 格式化 JSON：语法不合法时不破坏用户输入，只提示错误
+function formatCapabilityJson() {
+  const st = capabilityJsonState.value
+  if (!st.valid) {
+    Message.warning(st.error || 'JSON 格式错误')
+    return
+  }
+  capabilityJsonText.value = st.value ? JSON.stringify(st.value, null, 2) : ''
+}
+
+async function openCapabilityModal(record: any) {
+  // 有内联编辑尚未落库（防抖等待中）时先刷写：整表 PUT 以本地数据为准，不刷写会丢待存修改
+  if (abilitySaveTimer && !(await flushAbilitySave())) return
+  capabilityTarget.value = record
+  capabilityMode.value = 'form'
+  capabilityJsonText.value = JSON.stringify(record.capabilities || {}, null, 2)
+  fillCapabilityFormFromCaps(record.capabilities || {})
+  showCapabilityModal.value = true
+}
+
+// buildCapabilitiesFromForm 表单 → capabilities 提交体；全空返回 null（不限制）。
+// 补充输入按逗号/空白切分合并，分辨率统一大写、去重（后端保存时同口径归一）。
+// profiles（组合约束）表单不可编辑：原样透传，防止表单保存整体覆盖丢失。
+function buildCapabilitiesFromForm(): any | null {
+  const extraResolutions = capabilityForm.extraResolutions
+    .split(/[,，\s]+/).map(v => v.trim().toUpperCase()).filter(Boolean)
+  const extraRatios = capabilityForm.extraAspectRatios
+    .split(/[,，\s]+/).map(v => v.trim()).filter(Boolean)
+  // 画质：小写归一（HD → hd）
+  const extraQualities = capabilityForm.extraQualities
+    .split(/[,，\s]+/).map(v => v.trim().toLowerCase()).filter(Boolean)
+  // 输出格式：小写归一 + jpg→jpeg 别名统一（与后端 ValidateCapabilities 同口径）
+  const normalizeFormat = (v: string) => (v === 'jpg' ? 'jpeg' : v)
+  const extraFormats = capabilityForm.extraFormats
+    .split(/[,，\s]+/).map(v => normalizeFormat(v.trim().toLowerCase())).filter(Boolean)
+  const caps: any = {}
+  const resolutions = [...new Set([...capabilityForm.resolutions, ...extraResolutions])]
+  if (resolutions.length) caps.resolutions = resolutions
+  const qualities = [...new Set([...capabilityForm.qualities, ...extraQualities])]
+  if (qualities.length) caps.qualities = qualities
+  const formats = [...new Set([...capabilityForm.formats.map(normalizeFormat), ...extraFormats])]
+  if (formats.length) caps.formats = formats
+  if (capabilityForm.transparent) caps.support_transparent = capabilityForm.transparent === 'true'
+  if (capabilityForm.maxCount != null) caps.max_count = capabilityForm.maxCount
+  if (capabilityForm.minDuration != null) caps.min_duration = capabilityForm.minDuration
+  if (capabilityForm.maxDuration != null) caps.max_duration = capabilityForm.maxDuration
+  if (capabilityForm.smartDuration) caps.smart_duration = capabilityForm.smartDuration === 'true'
+  const ratios = [...new Set([...capabilityForm.aspectRatios, ...extraRatios])]
+  if (ratios.length) caps.aspect_ratios = ratios
+  if (capabilityForm.audio) caps.support_audio = capabilityForm.audio === 'true'
+  if (capabilityForm.textOnly) {
+    // 仅文生（视频/图片）：只声明 support_references=false，不再携带参考角色与数量上限（避免自相矛盾）
+    caps.support_references = false
+  } else {
+    if (capabilityForm.refRoles.length) caps.reference_roles = capabilityForm.refRoles
+    if (capabilityForm.maxRefImages != null) caps.max_ref_images = capabilityForm.maxRefImages
+    if (capabilityForm.maxRefVideos != null) caps.max_ref_videos = capabilityForm.maxRefVideos
+    if (capabilityForm.maxRefAudios != null) caps.max_ref_audios = capabilityForm.maxRefAudios
+  }
+  // profiles 表单不编辑：取独立缓冲（随打开/JSON 切换同步），防止表单保存整体覆盖丢失
+  if (capabilityProfiles.value.length) caps.profiles = capabilityProfiles.value
+  return Object.keys(caps).length ? caps : null
+}
+
+async function handleCapabilitySubmit(done: (closed: boolean) => void) {
+  const target = capabilityTarget.value
+  if (!target) return false
+  let caps: any | null
+  if (capabilityMode.value === 'json') {
+    const st = capabilityJsonState.value
+    if (!st.valid) {
+      Message.warning(st.error || 'JSON 格式错误')
+      return false // 校验失败保持弹窗打开
+    }
+    caps = st.value && Object.keys(st.value).length ? st.value : null
+  } else {
+    if (capabilityDurationInvalid.value) {
+      Message.warning('时长区间下界不能大于上界')
+      return false
+    }
+    caps = buildCapabilitiesFromForm()
+  }
+  const newList = abilitiesData.value.map(a => a.id === target.id ? { ...a, capabilities: caps } : a)
+  if (await submitAbilities(newList)) {
+    abilitiesData.value = newList
+    Message.success(caps ? '规格限制已保存' : '已清除规格限制（不限制）')
+    done(true)
+  }
+  return false
 }
 
 async function handleDeleteAbility(id: number) {
@@ -692,6 +969,25 @@ const activeModelNames = computed(() => new Set(
 // 否则会把整屏模型误标成未收录。
 function isUncataloged(name: string): boolean {
   return modelsList.value.length > 0 && !platformModelNames.value.has(name)
+}
+
+// === 模型类别（mdl_models.category，/admin/models/options 响应已含）===
+// 规格配置按类别门控：仅 video / image 开放（后端 PUT 同口径拦截），其余类别与
+// 未收录模型不展示可配置入口。表单维度也按类别分组（视频专属段对 image 隐藏）。
+const modelCategoryMap = computed(() => {
+  const m = new Map<string, string>()
+  for (const item of modelsList.value) {
+    const id = item.model_id as string
+    if (id && !m.has(id)) m.set(id, (item.category as string) || '')
+  }
+  return m
+})
+function modelCategory(modelName: string): string {
+  return modelCategoryMap.value.get(modelName) || ''
+}
+function capabilityConfigurable(modelName: string): boolean {
+  const cat = modelCategory(modelName)
+  return cat === 'video' || cat === 'image'
 }
 
 function isDeprecatedModel(name: string): boolean {
@@ -1501,6 +1797,9 @@ function onTabChange(key: string) {
   // 切走能力 Tab 时把防抖中的修改立即落库，避免用户以为已保存
   if (activeTab.value === 'abilities' && key !== 'abilities' && abilitySaveTimer) flushAbilitySave()
   if (key === 'abilities' && abilitiesData.value.length === 0) fetchAbilities()
+  // 模型类别随能力表加载（/admin/models/options 响应已含 category）：
+  // 「规格配置」入口按类别门控（仅 video/image），未收录禁用
+  if (key === 'abilities' && modelsList.value.length === 0) fetchModels()
   if (key === 'health_trend' && trendData.value.length === 0) fetchHealthTrend()
   if (key === 'debug_logs') {
     if (debugLogs.value.length === 0) fetchDebugLogs()
@@ -1745,6 +2044,9 @@ function formatHeaders(headers: Record<string, string>): string {
               <div class="mt-3 text-xs" style="color: var(--color-text-3); line-height: 1.7;">
                 <div class="mb-1"><strong>字段说明</strong></div>
                 <div class="flex flex-wrap gap-x-6 gap-y-1">
+                  <div>
+                    <span style="font-weight: 500;">规格限制：</span>声明本渠道支持的分辨率档位 / 时长 / 宽高比 / 音频 / 参考素材；留空维度不限制，全部留空 = 不限制。请求规格超出声明时不会调度到本渠道（同模型其它渠道可继续承接），在操作列点击「规格配置」编辑，悬停标签可看完整声明。
+                  </div>
                   <div>
                     <span style="font-weight: 500;">上游模型名：</span>该渠道转发请求时实际调用的上游模型名称。仅当上游名称与平台标准模型名不同时填写（如平台名 gpt-4、上游名 gpt-4-0314）；留空表示与平台模型名相同。
                   </div>
@@ -2247,6 +2549,395 @@ function formatHeaders(headers: Record<string, string>): string {
       </div>
     </AModal>
 
+    <!-- 规格能力声明配置弹窗：留空/不勾选 = 该维度不限制；全部留空 = 兼容存量默认放行。
+         调度器按请求规格对候选渠道做硬过滤，声明写错会让请求被错误排除（400），后端保存时同口径校验 -->
+    <AModal
+      v-model:visible="showCapabilityModal"
+      :width="'min(900px, calc(100vw - 32px))'"
+      :mask-closable="false"
+      :on-before-ok="handleCapabilitySubmit"
+      unmount-on-close
+    >
+      <template #title>
+        <div class="cap-title">
+          <span class="cap-title-main">规格限制</span>
+          <span v-if="capabilityTarget?.model_name" class="cap-title-model" :title="capabilityTarget.model_name">{{ capabilityTarget.model_name }}</span>
+        </div>
+      </template>
+      <div class="cap-body">
+        <!-- 配置方式切换：自制分段控件（Arco RadioGroup 走蓝色 token，与品牌青绿不一致） -->
+        <div class="cap-topbar">
+          <div class="cap-seg" role="tablist" aria-label="配置方式">
+            <button
+              type="button"
+              role="tab"
+              class="cap-seg-btn"
+              :class="{ 'is-active': capabilityMode === 'form' }"
+              :aria-selected="capabilityMode === 'form'"
+              @click="switchCapabilityMode('form')"
+            >表单配置</button>
+            <button
+              type="button"
+              role="tab"
+              class="cap-seg-btn"
+              :class="{ 'is-active': capabilityMode === 'json' }"
+              :aria-selected="capabilityMode === 'json'"
+              @click="switchCapabilityMode('json')"
+            >JSON 高级</button>
+          </div>
+          <span class="cap-topbar-tip">留空 / 不勾选 = 该维度不限制；全部留空时本渠道不受规格过滤（存量兼容）。</span>
+        </div>
+
+        <!-- JSON 高级模式：完整声明（含组合约束 profiles） -->
+        <template v-if="capabilityMode === 'json'">
+          <div class="cap-json-toolbar">
+            <span class="cap-json-tip">字段与后端 ChannelCapabilities 同源，可编辑组合约束 profiles 等完整结构；保存时后端做字段级校验与归一（分辨率大写、时长区间合法、profiles ≤ 32 条）。</span>
+            <AButton size="mini" :disabled="!capabilityJsonState.valid" @click="formatCapabilityJson">格式化</AButton>
+          </div>
+          <ATextarea
+            v-model="capabilityJsonText"
+            :auto-size="{ minRows: 14, maxRows: 24 }"
+            spellcheck="false"
+            class="cap-json-editor"
+            :class="{ 'is-invalid': !capabilityJsonState.valid }"
+            placeholder='留空 = 不限制；示例：{"resolutions":["1080P"],"min_duration":5,"max_duration":15,"profiles":[{"resolutions":["1080P"],"max_duration":15}]}'
+          />
+          <div v-if="!capabilityJsonState.valid" class="cap-error">{{ capabilityJsonState.error }}</div>
+          <div v-else class="cap-json-ok">{{ capabilityJsonText.trim() ? 'JSON 格式正确' : '留空 = 不限制' }}</div>
+        </template>
+
+        <!-- 表单模式：按维度分卡，控件统一为 pill / 分段 / 紧凑输入 -->
+        <template v-else>
+          <div v-if="capabilityHasProfiles" class="cap-notice is-warn">
+            当前声明含 {{ capabilityProfiles.length }} 条组合约束（profiles，如「1080P 仅支持 15s 内」）：表单模式原样保留但不可编辑，需调整请切到 JSON 高级。
+          </div>
+
+          <!-- 图片模型专属布局：画面规格整宽双列字段 + 下排「输出约束 / 图生图」双卡对齐，消除右半大片留白 -->
+          <div v-if="capabilityIsImage" class="cap-image-layout">
+            <section class="cap-card">
+              <div class="cap-card-head">
+                <span class="cap-card-title">画面规格</span>
+                <span class="cap-card-desc">不选 = 不限该维度</span>
+              </div>
+              <div class="cap-image-fields">
+                <div class="cap-field">
+                  <div class="cap-field-label">分辨率档位</div>
+                  <div class="cap-chips" role="group" aria-label="分辨率档位">
+                    <button
+                      v-for="o in resolutionOptions"
+                      :key="o.value"
+                      type="button"
+                      class="cap-chip"
+                      :class="{ 'is-on': capabilityForm.resolutions.includes(o.value) }"
+                      :aria-pressed="capabilityForm.resolutions.includes(o.value)"
+                      @click="toggleCapValue(capabilityForm.resolutions, o.value)"
+                    >{{ o.label }}</button>
+                  </div>
+                  <AInput v-model="capabilityForm.extraResolutions" size="small" allow-clear placeholder="补充自定义档位，逗号分隔，如 1K">
+                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  </AInput>
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">宽高比</div>
+                  <div class="cap-chips" role="group" aria-label="宽高比">
+                    <button
+                      v-for="o in ratioOptions"
+                      :key="o.value"
+                      type="button"
+                      class="cap-chip"
+                      :class="{ 'is-on': capabilityForm.aspectRatios.includes(o.value) }"
+                      :aria-pressed="capabilityForm.aspectRatios.includes(o.value)"
+                      @click="toggleCapValue(capabilityForm.aspectRatios, o.value)"
+                    >{{ o.label }}</button>
+                  </div>
+                  <AInput v-model="capabilityForm.extraAspectRatios" size="small" allow-clear placeholder="补充自定义比例，逗号分隔，如 2.35:1">
+                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  </AInput>
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">画质</div>
+                  <div class="cap-chips" role="group" aria-label="画质">
+                    <button
+                      v-for="o in qualityOptions"
+                      :key="o.value"
+                      type="button"
+                      class="cap-chip"
+                      :class="{ 'is-on': capabilityForm.qualities.includes(o.value) }"
+                      :aria-pressed="capabilityForm.qualities.includes(o.value)"
+                      @click="toggleCapValue(capabilityForm.qualities, o.value)"
+                    >{{ o.label }}</button>
+                  </div>
+                  <AInput v-model="capabilityForm.extraQualities" size="small" allow-clear placeholder="补充自定义画质，逗号分隔，如 pro / std">
+                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  </AInput>
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">输出格式 <span class="cap-field-hint">jpg 统一按 jpeg 处理</span></div>
+                  <div class="cap-chips" role="group" aria-label="输出格式">
+                    <button
+                      v-for="o in formatOptions"
+                      :key="o.value"
+                      type="button"
+                      class="cap-chip"
+                      :class="{ 'is-on': capabilityForm.formats.includes(o.value) }"
+                      :aria-pressed="capabilityForm.formats.includes(o.value)"
+                      @click="toggleCapValue(capabilityForm.formats, o.value)"
+                    >{{ o.label }}</button>
+                  </div>
+                  <AInput v-model="capabilityForm.extraFormats" size="small" allow-clear placeholder="补充自定义格式，逗号分隔，如 gif">
+                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  </AInput>
+                  <div class="cap-field-note">声明后请求 output_format 须命中其一（response_format 传输编码不算格式）</div>
+                </div>
+              </div>
+            </section>
+
+            <div class="cap-image-bottom">
+              <!-- 输出约束 -->
+              <section class="cap-card">
+                <div class="cap-card-head">
+                  <span class="cap-card-title">输出约束</span>
+                  <span class="cap-card-desc">留空 = 不限</span>
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">透明背景</div>
+                  <div class="cap-seg cap-seg-block" role="group" aria-label="透明背景">
+                    <button
+                      v-for="o in triOptions"
+                      :key="o.value"
+                      type="button"
+                      class="cap-seg-btn"
+                      :class="{ 'is-active': capabilityForm.transparent === o.value }"
+                      :aria-pressed="capabilityForm.transparent === o.value"
+                      @click="capabilityForm.transparent = o.value"
+                    >{{ o.label }}</button>
+                  </div>
+                  <div class="cap-field-note">声明「不支持」后，background=transparent 的请求不会调度到本渠道</div>
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">单次生成数量上限 <span class="cap-field-hint">张</span></div>
+                  <AInputNumber v-model="capabilityForm.maxCount" :min="1" :max="10" :precision="0" placeholder="不限" aria-label="单次生成数量上限" />
+                  <div class="cap-field-note">请求 n 超过上限时不会调度到本渠道</div>
+                </div>
+              </section>
+
+              <!-- 图生图（图片专属：精简自视频「参考素材」，仅保留对图片有意义的开关与参考图上限） -->
+              <section class="cap-card">
+                <div class="cap-card-head">
+                  <span class="cap-card-title">图生图</span>
+                  <span class="cap-card-desc">留空 = 不限</span>
+                </div>
+                <div class="cap-ref-switch">
+                  <ASwitch v-model="capabilityForm.textOnly" aria-label="仅文生图（不支持图生图与编辑）" />
+                  <div class="cap-ref-switch-text">
+                    <div class="cap-ref-switch-title">{{ capabilityForm.textOnly ? '仅文生图（不支持图生图 / 编辑）' : '支持图生图' }}</div>
+                    <div class="cap-ref-switch-desc">
+                      {{ capabilityForm.textOnly
+                        ? '携带参考图 / 蒙版的编辑请求不会调度到本渠道'
+                        : '可限定单次请求的参考图数量上限；留空 = 不限制' }}
+                    </div>
+                  </div>
+                </div>
+                <div v-if="!capabilityForm.textOnly" class="cap-field">
+                  <div class="cap-field-label">参考图上限 <span class="cap-field-hint">张</span></div>
+                  <AInputNumber v-model="capabilityForm.maxRefImages" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考图数量上限" />
+                  <div class="cap-field-note">请求携带参考图超过上限时不会调度到本渠道</div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- 视频模型：两列布局：左「画面 + 时长音频」/ 右「参考素材」，整屏可见无需滚动 -->
+          <div v-else class="cap-grid-main">
+            <div class="cap-col">
+          <!-- 画面规格 -->
+          <section class="cap-card">
+            <div class="cap-card-head">
+              <span class="cap-card-title">画面规格</span>
+              <span class="cap-card-desc">不选 = 不限该维度</span>
+            </div>
+            <div class="cap-field">
+              <div class="cap-field-label">分辨率档位</div>
+              <div class="cap-chips" role="group" aria-label="分辨率档位">
+                <button
+                  v-for="o in resolutionOptions"
+                  :key="o.value"
+                  type="button"
+                  class="cap-chip"
+                  :class="{ 'is-on': capabilityForm.resolutions.includes(o.value) }"
+                  :aria-pressed="capabilityForm.resolutions.includes(o.value)"
+                  @click="toggleCapValue(capabilityForm.resolutions, o.value)"
+                >{{ o.label }}</button>
+              </div>
+              <AInput v-model="capabilityForm.extraResolutions" size="small" allow-clear placeholder="补充自定义档位，逗号分隔，如 1K">
+                <template #prefix><span class="cap-prefix">自定义</span></template>
+              </AInput>
+            </div>
+            <div class="cap-field">
+              <div class="cap-field-label">宽高比</div>
+              <div class="cap-chips" role="group" aria-label="宽高比">
+                <button
+                  v-for="o in ratioOptions"
+                  :key="o.value"
+                  type="button"
+                  class="cap-chip"
+                  :class="{ 'is-on': capabilityForm.aspectRatios.includes(o.value) }"
+                  :aria-pressed="capabilityForm.aspectRatios.includes(o.value)"
+                  @click="toggleCapValue(capabilityForm.aspectRatios, o.value)"
+                >{{ o.label }}</button>
+              </div>
+              <AInput v-model="capabilityForm.extraAspectRatios" size="small" allow-clear placeholder="补充自定义比例，逗号分隔，如 2.35:1">
+                <template #prefix><span class="cap-prefix">自定义</span></template>
+              </AInput>
+            </div>
+            <div class="cap-field">
+              <div class="cap-field-label">画质</div>
+              <div class="cap-chips" role="group" aria-label="画质">
+                <button
+                  v-for="o in qualityOptions"
+                  :key="o.value"
+                  type="button"
+                  class="cap-chip"
+                  :class="{ 'is-on': capabilityForm.qualities.includes(o.value) }"
+                  :aria-pressed="capabilityForm.qualities.includes(o.value)"
+                  @click="toggleCapValue(capabilityForm.qualities, o.value)"
+                >{{ o.label }}</button>
+              </div>
+              <AInput v-model="capabilityForm.extraQualities" size="small" allow-clear placeholder="补充自定义画质，逗号分隔，如 pro / std">
+                <template #prefix><span class="cap-prefix">自定义</span></template>
+              </AInput>
+            </div>
+          </section>
+
+          <!-- 时长与音频（视频专属：图片模型不展示） -->
+          <section v-if="!capabilityIsImage" class="cap-card">
+            <div class="cap-card-head">
+              <span class="cap-card-title">时长与音频</span>
+              <span class="cap-card-desc">留空 = 不限</span>
+            </div>
+            <div class="cap-field">
+              <div class="cap-field-label">视频时长区间</div>
+              <div class="cap-duration-row">
+                <AInputNumber
+                  v-model="capabilityForm.minDuration"
+                  :min="1"
+                  :max="600"
+                  :precision="0"
+                  placeholder="最短"
+                  :status="capabilityDurationInvalid ? 'error' : undefined"
+                  aria-label="最短时长（秒）"
+                />
+                <span class="cap-duration-sep">至</span>
+                <AInputNumber
+                  v-model="capabilityForm.maxDuration"
+                  :min="1"
+                  :max="600"
+                  :precision="0"
+                  placeholder="最长"
+                  :status="capabilityDurationInvalid ? 'error' : undefined"
+                  aria-label="最长时长（秒）"
+                />
+                <span class="cap-duration-unit">秒</span>
+              </div>
+              <div v-if="capabilityDurationInvalid" class="cap-error">最短时长不能大于最长时长</div>
+            </div>
+            <div class="cap-grid-2">
+              <div class="cap-field">
+                <div class="cap-field-label">智能时长 <span class="cap-field-hint">duration = -1</span></div>
+                <div class="cap-seg cap-seg-block" role="group" aria-label="智能时长">
+                  <button
+                    v-for="o in triOptions"
+                    :key="o.value"
+                    type="button"
+                    class="cap-seg-btn"
+                    :class="{ 'is-active': capabilityForm.smartDuration === o.value }"
+                    :aria-pressed="capabilityForm.smartDuration === o.value"
+                    @click="capabilityForm.smartDuration = o.value"
+                  >{{ o.label }}</button>
+                </div>
+              </div>
+              <div class="cap-field">
+                <div class="cap-field-label">音频生成</div>
+                <div class="cap-seg cap-seg-block" role="group" aria-label="音频生成">
+                  <button
+                    v-for="o in triOptions"
+                    :key="o.value"
+                    type="button"
+                    class="cap-seg-btn"
+                    :class="{ 'is-active': capabilityForm.audio === o.value }"
+                    :aria-pressed="capabilityForm.audio === o.value"
+                    @click="capabilityForm.audio = o.value"
+                  >{{ o.label }}</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+            </div>
+            <div class="cap-col">
+          <!-- 参考素材（视频专属） -->
+          <section class="cap-card">
+            <div class="cap-card-head">
+              <span class="cap-card-title">参考素材</span>
+              <span class="cap-card-desc">不声明角色 / 上限 = 不限</span>
+            </div>
+            <div class="cap-ref-switch">
+              <ASwitch v-model="capabilityForm.textOnly" aria-label="仅文生视频（禁止一切参考素材）" />
+              <div class="cap-ref-switch-text">
+                <div class="cap-ref-switch-title">{{ capabilityForm.textOnly ? '仅文生视频（禁止一切参考素材）' : '允许参考素材' }}</div>
+                <div class="cap-ref-switch-desc">
+                  {{ capabilityForm.textOnly
+                    ? '携带参考图 / 视频 / 音频 / 文档 / 链接的请求不会调度到本渠道'
+                    : '可进一步限定支持的角色与各自数量上限；留空 = 不限制' }}
+                </div>
+              </div>
+            </div>
+            <template v-if="!capabilityForm.textOnly">
+              <div class="cap-field">
+                <div class="cap-field-label">支持的角色</div>
+                <div class="cap-chips" role="group" aria-label="参考素材角色">
+                  <button
+                    v-for="o in refRoleOptions"
+                    :key="o.value"
+                    type="button"
+                    class="cap-chip"
+                    :class="{ 'is-on': capabilityForm.refRoles.includes(o.value) }"
+                    :aria-pressed="capabilityForm.refRoles.includes(o.value)"
+                    :title="o.value"
+                    @click="toggleCapValue(capabilityForm.refRoles, o.value)"
+                  >{{ o.label }}</button>
+                </div>
+                <div class="cap-field-note">勾选角色后，携带未勾选角色的请求不会调度到本渠道</div>
+              </div>
+              <div class="cap-grid-3">
+                <div class="cap-field">
+                  <div class="cap-field-label">参考图上限 <span class="cap-field-hint">张</span></div>
+                  <AInputNumber v-model="capabilityForm.maxRefImages" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考图数量上限" />
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">参考视频上限 <span class="cap-field-hint">段</span></div>
+                  <AInputNumber v-model="capabilityForm.maxRefVideos" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考视频数量上限" />
+                </div>
+                <div class="cap-field">
+                  <div class="cap-field-label">参考音频上限 <span class="cap-field-hint">段</span></div>
+                  <AInputNumber v-model="capabilityForm.maxRefAudios" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考音频数量上限" />
+                </div>
+              </div>
+            </template>
+          </section>
+            </div>
+          </div>
+        </template>
+
+        <!-- 实时摘要：按保存提交口径预览最终生效的声明，便于保存前复核 -->
+        <div class="cap-summary" :class="{ 'is-empty': !capabilityLiveSummary }">
+          <span class="cap-summary-label">当前声明</span>
+          <span class="cap-summary-value">{{ capabilityLiveSummary || '不限制（全部留空）' }}</span>
+          <AButton v-if="capabilityHasInput" type="text" size="mini" class="cap-summary-clear" @click="resetCapabilityForm">清空</AButton>
+        </div>
+      </div>
+    </AModal>
+
     <!-- 模型能力行快捷测试弹窗（行「测试」按钮入口，打开即自动测试对应模型） -->
     <ChannelModelTestModal
       v-model:visible="showModelTestModal"
@@ -2473,6 +3164,194 @@ function formatHeaders(headers: Record<string, string>): string {
   padding: 12px;
   text-align: center;
 }
+
+/* === 规格能力声明配置弹窗（cap-*） ===
+   局部主题变量：亮色选中文字用深一档青绿（#0f766e on 淡底 4.5+ 对比度），
+   暗色切亮青（#2dd4bf），不靠 Arco 默认蓝 token。 */
+.cap-body {
+  --cap-accent: #0f766e;
+  --cap-accent-border: #0d9488;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+body[data-theme='dark'] .cap-body {
+  --cap-accent: #2dd4bf;
+  --cap-accent-border: #14b8a6;
+}
+.cap-title { display: flex; align-items: center; gap: 8px; min-width: 0; --cap-accent: #0f766e; }
+body[data-theme='dark'] .cap-title { --cap-accent: #2dd4bf; }
+.cap-title-main { font-size: 16px; font-weight: 600; color: var(--ta-text-primary); flex-shrink: 0; }
+.cap-title-model {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cap-accent, #0f766e);
+  background: var(--ta-primary-light);
+  border-radius: 6px;
+  padding: 1px 8px;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 顶栏：模式分段 + 一句话说明 */
+.cap-topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cap-topbar-tip { font-size: 12px; color: var(--color-text-3); line-height: 1.5; }
+
+/* 分段控件（自制，避免 Arco RadioGroup 的蓝色圆点与品牌青绿打架） */
+.cap-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--color-fill-2);
+  flex-shrink: 0;
+}
+.cap-seg-block { display: flex; width: 100%; }
+.cap-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 22px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  color: var(--color-text-2);
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.cap-seg-btn:hover { color: var(--cap-accent, #0f766e); }
+.cap-seg-btn.is-active {
+  background: var(--color-bg-1);
+  color: var(--cap-accent, #0f766e);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+.cap-seg-block .cap-seg-btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+
+/* 两列主区（视频）：左列画面/时长音频，右列参考素材；窄屏收敛为单列 */
+.cap-grid-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.cap-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* 图片模型专属：画面规格整宽双列字段 + 下排「输出约束 / 图生图」等高双卡 */
+.cap-image-layout { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cap-image-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.cap-image-bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+@media (max-width: 860px) {
+  .cap-grid-main,
+  .cap-image-fields,
+  .cap-image-bottom { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 分卡容器：一卡一组维度 */
+.cap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 12px;
+  background: var(--color-bg-1);
+  min-width: 0;
+}
+.cap-card-head { display: flex; align-items: baseline; gap: 8px; }
+.cap-card-title { font-size: 13px; font-weight: 600; color: var(--ta-text-primary); flex-shrink: 0; }
+.cap-card-desc { font-size: 12px; color: var(--color-text-3); }
+
+.cap-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cap-field-label { font-size: 12px; font-weight: 500; color: var(--ta-text-secondary); line-height: 18px; }
+.cap-field-hint { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--color-text-3); }
+.cap-field-note { font-size: 12px; color: var(--color-text-3); line-height: 1.5; }
+.cap-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cap-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+/* 多选 pill（分辨率 / 宽高比 / 参考角色） */
+.cap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cap-chip {
+  appearance: none;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-2);
+  background: var(--color-bg-1);
+  color: var(--color-text-2);
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.cap-chip:hover { border-color: var(--cap-accent-border, #0d9488); color: var(--cap-accent, #0f766e); }
+.cap-chip.is-on {
+  border-color: var(--cap-accent-border, #0d9488);
+  background: var(--ta-primary-light);
+  color: var(--cap-accent, #0f766e);
+  font-weight: 600;
+}
+
+/* 输入控件：圆角对齐 pill，前缀「自定义」灰色弱化 */
+.cap-field :deep(.arco-input-wrapper),
+.cap-field :deep(.arco-input-number),
+.cap-field :deep(.arco-textarea-wrapper) { border-radius: 8px; }
+.cap-field :deep(.arco-input-number) { width: 100%; }
+.cap-prefix { font-size: 12px; color: var(--color-text-3); }
+
+/* 时长区间 */
+.cap-duration-row { display: flex; align-items: center; gap: 8px; max-width: 420px; }
+.cap-duration-row :deep(.arco-input-number) { flex: 1; min-width: 0; width: auto; }
+.cap-duration-sep,
+.cap-duration-unit { font-size: 12px; color: var(--color-text-3); flex-shrink: 0; }
+
+/* 参考素材开关行 */
+.cap-ref-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--color-fill-1);
+}
+.cap-ref-switch :deep(.arco-switch) { flex-shrink: 0; margin-top: 1px; }
+.cap-ref-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cap-ref-switch-title { font-size: 13px; font-weight: 500; color: var(--ta-text-primary); line-height: 20px; }
+.cap-ref-switch-desc { font-size: 12px; color: var(--color-text-3); line-height: 1.5; }
+
+/* 提示 / 校验 */
+.cap-notice { font-size: 12px; line-height: 1.6; border-radius: 8px; padding: 8px 12px; }
+.cap-notice.is-warn {
+  color: rgb(var(--orange-6));
+  background: rgba(var(--orange-1), 0.6);
+  border: 1px solid rgba(var(--orange-3), 0.5);
+}
+.cap-error { font-size: 12px; color: rgb(var(--red-6)); line-height: 1.5; }
+
+/* JSON 高级模式 */
+.cap-json-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cap-json-tip { font-size: 12px; color: var(--color-text-3); line-height: 1.5; }
+.cap-json-editor :deep(textarea) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cap-json-editor.is-invalid { border-color: rgb(var(--red-6)); }
+.cap-json-ok { font-size: 12px; color: var(--color-text-3); line-height: 1.5; }
+
+/* 底部实时摘要：按提交口径预览最终生效声明 */
+.cap-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ta-primary-light);
+  border: 1px solid rgba(13, 148, 136, 0.24);
+  font-size: 12px;
+}
+.cap-summary.is-empty { background: var(--color-fill-1); border-color: var(--color-border-2); }
+.cap-summary-label { flex-shrink: 0; font-weight: 600; color: var(--ta-text-primary); }
+.cap-summary-value { flex: 1; min-width: 0; color: var(--ta-text-secondary); line-height: 1.5; word-break: break-word; }
+.cap-summary-clear { flex-shrink: 0; }
 /* 标签输入区：外观对齐 Arco 输入框（同样的边框/圆角/内边距），内部是标签 + 原生 input */
 .tag-field {
   flex: 1;

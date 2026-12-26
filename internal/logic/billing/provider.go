@@ -7,6 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"github.com/qianfree/team-api/internal/consts"
+	lcommon "github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/relay/common"
 )
 
@@ -37,6 +39,60 @@ func (b *BillingProviderImpl) PreDeduct(ctx context.Context, tenantID int64, mod
 		tenantID, modelName, requestID, inputTokens, maxTokens, count, isStream, amount)
 
 	return amount, nil
+}
+
+// PreDeductWithTrust 文本路径预扣（带信任旁路），见 relay/common.BillingProvider 接口注释。
+// 双金额消费约定：估算额供额度预检（CheckApiKeyQuota/CheckMemberQuota），冻结额供
+// 结算与退款（Settle/SettleFailed 的 preDeductAmount 参数语义即冻结额）——旁路放行时
+// 冻结额为 0，结算走 settleClaimLua 无余额门槛的全额扣款（允许负余额，坏账上限由阈值控制）。
+func (b *BillingProviderImpl) PreDeductWithTrust(ctx context.Context, tenantID int64, modelName string, count, inputTokens, maxTokens int, requestID string, headers http.Header, body []byte, trustEligible bool) (float64, float64, error) {
+	estimated, err := EstimatePreDeductAmount(ctx, tenantID, modelName, count, inputTokens, maxTokens, false, headers, body)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	if trustEligible && shouldTrustBypass(ctx, tenantID, modelName, estimated) {
+		g.Log().Debugf(ctx,
+			"[PRE-DEDUCT TRUST BYPASS] tenant=%d model=%s request_id=%s estimated=%.6f frozen=0: available balance above trust threshold, settlement will charge in full",
+			tenantID, modelName, requestID, estimated)
+		return estimated, 0, nil
+	}
+
+	ok, err := PreDeduct(ctx, tenantID, estimated, requestID, modelName)
+	if !ok {
+		return 0, 0, err
+	}
+	return estimated, estimated, nil
+}
+
+// shouldTrustBypass 信任旁路判定（全部满足才放行）：
+//  1. 估算额为正（0/负值无意义）
+//  2. 阈值开启（sys_options billing_trust_balance_threshold，<=0 = 显式禁用）
+//  3. token/tiered 计费——formula（整体系数可能含按次高价组件）、per_request（按次定价
+//     本就精确全额）、per_second/special（媒体任务）不旁路
+//  4. 可用余额（余额-冻结）> 阈值（轻量读，失败/缺失不旁路，走正常冻结 fail-safe）
+func shouldTrustBypass(ctx context.Context, tenantID int64, modelName string, estimated float64) bool {
+	if estimated <= 0 {
+		return false
+	}
+	threshold := lcommon.Config().GetFloat(ctx, consts.OptionKeyTrustBalanceThreshold)
+	if threshold <= 0 {
+		return false
+	}
+	pricing, err := GetModelPrice(ctx, tenantID, modelName) // 600s 定价缓存，二次读取开销可忽略
+	if err != nil {
+		return false
+	}
+	switch pricing.BillingMode {
+	case "token", "tiered":
+	default:
+		return false
+	}
+	avail, ok := availableBalanceLight(ctx, tenantID)
+	if !ok {
+		return false
+	}
+	return avail.GreaterThan(NewFromFloat(threshold))
 }
 
 func (b *BillingProviderImpl) Settle(ctx context.Context, tenantID, userID, apiKeyID, channelID int64, modelName, requestID, relayMode string, usage *common.Usage, preDeductAmount float64, projectID int64, billAt time.Time) (*common.SettlementResult, error) {

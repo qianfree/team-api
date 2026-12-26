@@ -106,6 +106,50 @@ func TestExtractRelayRequestMeta(t *testing.T) {
 				HasRefImage: true,
 			},
 		},
+		{
+			name: "images output_format with transparent background",
+			mode: constant.RelayModeImagesGenerations,
+			body: `{"model":"gpt-image-1","prompt":"logo","output_format":"PNG","background":"transparent"}`,
+			want: &RequestMeta{
+				Format:      "png",
+				Transparent: true,
+				Count:       1,
+			},
+		},
+		{
+			name: "images jpg alias and opaque background ignored",
+			mode: constant.RelayModeImagesGenerations,
+			body: `{"model":"gpt-image-1","output_format":"JPG","background":"opaque"}`,
+			want: &RequestMeta{
+				Format: "jpeg",
+				Count:  1,
+			},
+		},
+		{
+			name: "response_format is transport encoding not collected",
+			mode: constant.RelayModeImagesGenerations,
+			body: `{"model":"dall-e-3","response_format":"b64_json"}`,
+			want: &RequestMeta{Count: 1},
+		},
+		{
+			name: "generic format fallback when output_format absent",
+			mode: constant.RelayModeImagesEdits,
+			body: `{"model":"x","format":"WebP"}`,
+			want: &RequestMeta{
+				Format:      "webp",
+				Count:       1,
+				HasRefImage: true,
+			},
+		},
+		{
+			name: "responses tool output_format and transparent",
+			mode: constant.RelayModeResponses,
+			body: `{"model":"gpt-4.1","tools":[{"type":"image_generation","output_format":"webp","background":"transparent"}]}`,
+			want: &RequestMeta{
+				Format:      "webp",
+				Transparent: true,
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -179,6 +223,19 @@ func TestExtractTaskRequestMeta(t *testing.T) {
 			Size:        "1024x1024",
 			Count:       1,
 			HasRefImage: true,
+		}
+		if got == nil || *got != want {
+			t.Fatalf("got %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("async image body format and transparent background", func(t *testing.T) {
+		body := []byte(`{"model":"x","parameters":{"output_format":"jpg","transparent_background":true}}`)
+		got := ExtractTaskRequestMeta(constant.RelayModeImagesGenerations, body, nil)
+		want := RequestMeta{
+			Format:      "jpeg",
+			Transparent: true,
+			Count:       1,
 		}
 		if got == nil || *got != want {
 			t.Fatalf("got %+v, want %+v", got, want)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/dao"
@@ -62,6 +63,12 @@ func (s *sAdmin) ChannelErrorEventList(ctx context.Context, req *v1.ChannelError
 	}
 	if items == nil {
 		items = []map[string]any{}
+	}
+	// 疑似能力缺失打标（查询时派生，无表结构变更）：400 类 + 规格关键词命中，
+	// 提示运营在渠道「规格限制」中补配 capabilities 声明（P2 能力漂移闭环的列表侧入口）
+	for _, item := range items {
+		item["suspected_capability_mismatch"] = common.LooksLikeCapabilityMismatch(
+			gconv.Int(item["status_code"]), gconv.String(item["error_message"]))
 	}
 
 	return &v1.ChannelErrorEventListRes{
