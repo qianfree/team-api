@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, h } from 'vue'
+import { ref, reactive, computed, onMounted, onActivated, h } from 'vue'
 import {
   Tag, Button, Space, Message, Modal,
 } from '@arco-design/web-vue'
@@ -132,6 +132,20 @@ function deleteLevel(row: any) {
     },
   })
 }
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminTenantLevels' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchLevels()
+})
 
 onMounted(fetchLevels)
 </script>

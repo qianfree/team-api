@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, h } from 'vue'
+import { ref, reactive, computed, onMounted, onActivated, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Button, Space, Switch, Dropdown, Doption, Modal, Message, Radio, InputNumber, Select, Tooltip } from '@arco-design/web-vue'
 import { IconInfoCircle, IconRefresh, IconDelete, IconSearch, IconDownload } from '@arco-design/web-vue/es/icon'
@@ -519,6 +519,20 @@ async function saveTier(record: any, val: string) {
 
 // 统计是全量计数（不随筛选/翻页变化），只在挂载与增删改渠道后刷新，
 // 不跟随列表拉取——翻页/筛选反复重发统计请求无意义
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminChannels' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchData()
+})
+
 onMounted(() => {
   fetchData()
   fetchChannelStats()

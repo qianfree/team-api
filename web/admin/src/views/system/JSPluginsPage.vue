@@ -6,7 +6,7 @@
 //
 // 布局：PageHeader(操作) → 工具栏(状态分段 + 搜索 + 来源 + 视图) → 卡片/表格内容区。
 // 卡片、上传、详情、指标各自抽成 components/jsplugin/* 子组件，本页只留数据与编排。
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, onActivated, ref } from 'vue'
 import { Button, Input, Message, Popconfirm, Select, Space, Tag } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import {
@@ -317,6 +317,20 @@ const columns: TableColumnData[] = [
     },
   },
 ]
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminJSPlugins' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchData()
+})
 
 onMounted(fetchData)
 </script>
