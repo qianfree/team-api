@@ -22,6 +22,9 @@ import (
 type aiChatRequest struct {
 	Messages []aiassistant.ChatMessage `json:"messages" v:"required"`
 	Skills   []string                  `json:"skills" dc:"激活的技能 key 列表（billing_formula / js_plugin）"`
+	// 自动续轮（agent 工具轮 / 分段续写 / 自动修复），由前端状态机标记：与用户主动发起的
+	// 请求分开限流。标记由客户端给出，仅影响按管理员计数的档位，不触达平台数据
+	Automatic bool `json:"automatic" dc:"是否为自动续轮（分开限流）"`
 }
 
 // HandleAiAssistantChat AI 助手对话端点（SSE 流式）。
@@ -39,7 +42,7 @@ type aiChatRequest struct {
 //	data: {"type":"tool_end","index":0,"id":"...","name":"...","arguments":"{...}"} 工具调用聚合完成（以此为准解析执行）
 //	data: {"type":"truncated","reason":"max_tokens","limit":N} 输出被输出上限截断
 //	data: {"type":"validate", ...}                技能校验报告（流末，提取到代码且有激活技能时）
-//	data: {"type":"notice","message":"..."}       非致命提示（如 max_tokens 回退重试 / 工具降级）
+//	data: {"type":"notice","message":"..."}       非致命提示（如 max_tokens 回退重试 / reasoning_content 剥离重试 / 工具降级）
 //	data: {"type":"usage","model":"...","prompt_tokens":N,...}
 //	data: {"type":"error","message":"..."}        流中错误（此后紧跟 [DONE]）
 //	data: [DONE]
@@ -74,7 +77,14 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 	}
 
 	adminID := common.GetCtxUserID(ctx)
-	if !allowChatRate(ctx, adminID, cfg.RateLimitPerMin) {
+	// 限流分两档：用户主动发起的请求按 RateLimitPerMin；前端状态机的自动续轮（agent 工具轮 /
+	// 分段续写 / 自动修复，一轮一次请求）按 AgentRateLimitPerMin 单独计数——多轮 agent 一次
+	// 生成就有二三十轮，与用户请求共用一个计数会把正常的生成流程限死
+	rateKey, rateLimit := aiassistant.RateLimitKey(adminID), cfg.RateLimitPerMin
+	if req.Automatic {
+		rateKey, rateLimit = aiassistant.AgentRateLimitKey(adminID), cfg.AgentRateLimitPerMin
+	}
+	if !allowChatRate(ctx, rateKey, rateLimit) {
 		response.ErrorMsg(r, http.StatusTooManyRequests, "AI 助手调用过于频繁，请稍后再试")
 		return
 	}
@@ -180,6 +190,11 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 		}
 	}
 
+	// 该端点+模型已确认拒收 reasoning_content（进程内粘性标记）：首次请求就直接剥离，省掉一次必败请求
+	if aiassistant.ReasoningRejected(aiassistant.RejectKey(cfg)) {
+		msgs = aiassistant.StripReasoningContent(msgs)
+	}
+
 	res, err := runStream(maxTokens, temperature, tools)
 	// 回退一：上游不接受抬高后的 max_tokens（小上限模型/上下文窗口不足）——回退配置值
 	// 重试（保留工具模式）。前置条件是还没写出任何增量，否则重试会把内容重复推给前端。
@@ -192,9 +207,25 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 		maxTokens = cfg.MaxTokens
 		res, err = runStream(cfg.MaxTokens, temperature, tools)
 	}
-	// 回退二：端点不接受工具调用（未写出任何增量即失败）——降级为无工具重试本轮，
-	// 围栏文本协议兜底。仅 js_plugin 技能受影响；billing_formula 本就无工具
-	if err != nil && tools != nil && !wroteAny && !aiassistant.IsMaxTokensRejected(err) {
+	// 回退三：端点拒收 reasoning_content 字段（部分严格端点不接受未知消息字段；同样是未写出
+	// 任何增量即失败）——剥离思考内容后带原工具集重试。成功即记入粘性标记，同端点+模型
+	// 的后续请求直接预剥离。只在请求确实带了思考内容时才有意义（没带就无物可剥）
+	if err != nil && !wroteAny && aiassistant.HasReasoningContent(msgs) && aiassistant.IsReasoningRejected(err) {
+		g.Log().Warningf(ctx, "[AiAssistant] reasoning_content rejected by endpoint, retry without it: %v", err)
+		writeSSE(r, map[string]any{
+			"type":    "notice",
+			"message": "上游不接受思考内容回传，本轮已剥离 reasoning_content 重试",
+		})
+		msgs = aiassistant.StripReasoningContent(msgs)
+		res, err = runStream(maxTokens, temperature, tools)
+		if err == nil {
+			aiassistant.MarkReasoningRejected(aiassistant.RejectKey(cfg))
+		}
+	}
+	// 回退二：端点不接受工具调用（HTTP 400 且错误体明确指向 tool/function；未写出任何增量即
+	// 失败）——降级为无工具重试本轮，围栏文本协议兜底。429/5xx/超时/鉴权失败不算，否则会把
+	// 抖动误判成不支持工具而静默降级。仅 js_plugin 技能受影响；billing_formula 本就无工具
+	if err != nil && tools != nil && !wroteAny && aiassistant.IsToolsRejected(err) {
 		g.Log().Warningf(ctx, "[AiAssistant] tools rejected by endpoint, fallback to fence protocol: %v", err)
 		writeSSE(r, map[string]any{
 			"type":    "notice",
@@ -260,18 +291,17 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 		adminID, cfg.Model, activeSkills, res.Usage.TotalTokens)
 }
 
-// allowChatRate 每管理员固定窗口限流（Redis INCR + EXPIRE）。
+// allowChatRate 固定窗口限流（Redis INCR + EXPIRE），key 由调用方给出（用户请求 / 自动续轮分档）。
 // 上游调用花的是平台自己的钱，属必要防护；Redis 不可用时放行（软防护，
 // 端点本身已有 JWT 认证兜底），限流为 0 表示不限制。
-func allowChatRate(ctx context.Context, adminID int64, limit int) bool {
-	if limit <= 0 || adminID <= 0 {
+func allowChatRate(ctx context.Context, key string, limit int) bool {
+	if limit <= 0 || key == "" {
 		return true
 	}
 	redis := rcommon.RedisClientOrNil()
 	if redis == nil {
 		return true
 	}
-	key := aiassistant.RateLimitKey(adminID)
 	v, err := redis.Do(ctx, "INCR", key)
 	if err != nil {
 		return true // Redis 故障不阻断对话（认证已兜底）

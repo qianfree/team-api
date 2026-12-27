@@ -375,13 +375,16 @@ var Registry = []SettingDef{
 		Description: "0 更确定性，越高越发散"},
 	{Key: "ai_assistant_timeout_ms", Type: SettingTypeInt, Default: "120000", Category: "ai_assistant",
 		Label: "调用超时（毫秒）", Validation: "min:1000,max:600000",
-		Description: "单次对话调用的总超时"},
-	{Key: "ai_assistant_history_limit", Type: SettingTypeInt, Default: "20", Category: "ai_assistant",
+		Description: "空闲超时：流式响应连续这么久没有收到上游新内容即中断（等待响应头同样受此限制）"},
+	{Key: "ai_assistant_history_limit", Type: SettingTypeInt, Default: "40", Category: "ai_assistant",
 		Label: "历史消息上限", Validation: "min:2,max:200",
-		Description: "每次请求携带的历史消息条数上限（超出按最近保留，后端截断）"},
+		Description: "每次请求携带的历史消息条数上限（按轮次组裁剪：始终保留首条需求，不拆散工具调用与结果的配对）"},
 	{Key: "ai_assistant_rate_limit_per_min", Type: SettingTypeInt, Default: "30", Category: "ai_assistant",
 		Label: "每分钟调用上限", Validation: "min:0,max:1000",
-		Description: "每管理员每分钟对话次数上限，0 表示不限制"},
+		Description: "每管理员每分钟由本人主动发起的对话次数上限，0 表示不限制"},
+	{Key: "ai_assistant_agent_rate_limit_per_min", Type: SettingTypeInt, Default: "120", Category: "ai_assistant",
+		Label: "自动续轮每分钟上限", Validation: "min:0,max:3000",
+		Description: "插件生成等自动续轮（每轮工具调用一次请求）每分钟次数上限，与「每分钟调用上限」分开计数；0 表示不限制"},
 }
 
 // registryMap is a lookup index for fast access by key.

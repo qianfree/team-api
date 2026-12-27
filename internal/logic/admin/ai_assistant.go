@@ -61,3 +61,21 @@ func (s *sAdmin) AiAssistantTest(ctx context.Context, _ *v1.AiAssistantTestReq) 
 		Error:      result.Error,
 	}, nil
 }
+
+// AiAssistantReferenceFiles 插件生成工作台的只读参考文件（内置真实厂商插件源码）：
+// 模型经 read_file / search_text 按需读取。现有模板与源码端点挂的是 plugin:upload（仅超管），
+// 只有 ai_assistant:use 的运营员也要能生成插件，故单独暴露。
+func (s *sAdmin) AiAssistantReferenceFiles(_ context.Context, _ *v1.AiAssistantReferenceFilesReq) (*v1.AiAssistantReferenceFilesRes, error) {
+	files := aiassistant.ReferenceFiles()
+	list := make([]v1.AiAssistantReferenceFile, 0, len(files))
+	for _, f := range files {
+		list = append(list, v1.AiAssistantReferenceFile{
+			Path:    f.Path,
+			Purpose: f.Purpose,
+			Lines:   f.Lines,
+			Bytes:   f.Bytes,
+			Content: f.Content,
+		})
+	}
+	return &v1.AiAssistantReferenceFilesRes{List: list}, nil
+}

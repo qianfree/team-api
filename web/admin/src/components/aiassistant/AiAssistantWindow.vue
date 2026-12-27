@@ -476,6 +476,7 @@ interface AssistantConfigForm {
   ai_assistant_timeout_ms: number
   ai_assistant_history_limit: number
   ai_assistant_rate_limit_per_min: number
+  ai_assistant_agent_rate_limit_per_min: number
 }
 
 const configLoading = ref(false)
@@ -494,8 +495,9 @@ function defaultConfig(): AssistantConfigForm {
     ai_assistant_max_tokens: 4096,
     ai_assistant_temperature: 0.7,
     ai_assistant_timeout_ms: 120000,
-    ai_assistant_history_limit: 20,
+    ai_assistant_history_limit: 40,
     ai_assistant_rate_limit_per_min: 30,
+    ai_assistant_agent_rate_limit_per_min: 120,
   }
 }
 
@@ -682,8 +684,8 @@ watch(activeView, (v) => {
                 </div>
               </div>
               <p class="cfg-hint">
-                激活技能生成代码时，输出上限自动抬到 32,768、温度降到 0.2（你的配置更严格时以你的为准，上游不接受时自动回退）；
-                单次输出被截断时，可在工作台点「续写剩余部分」接着写，续写会合并进同一版本。
+                激活技能生成代码时，输出上限自动抬到 10,240、温度降到 0.2（你的配置更严格时以你的为准，上游不接受时自动回退）；
+                单次输出被截断时已到达的源码会保留，模型从断点续写。
               </p>
             </section>
 
@@ -696,11 +698,18 @@ watch(activeView, (v) => {
                   <AInputNumber v-model="configForm.ai_assistant_history_limit" :min="2" :max="200" hide-button />
                 </div>
                 <div class="cfg-cell">
-                  <span class="cfg-label">限流 <em>次/分</em></span>
+                  <span class="cfg-label">主动对话限流 <em>次/分</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_rate_limit_per_min" :min="0" :max="1000" hide-button />
                 </div>
+                <div class="cfg-cell">
+                  <span class="cfg-label">自动续轮限流 <em>次/分</em></span>
+                  <AInputNumber v-model="configForm.ai_assistant_agent_rate_limit_per_min" :min="0" :max="3000" hide-button />
+                </div>
               </div>
-              <p class="cfg-hint">历史上限决定每轮带入的对话条数；限流按管理员计，0 表示不限。</p>
+              <p class="cfg-hint">
+                历史上限决定每轮带入的对话条数。限流按管理员计，0 表示不限；主动对话与自动续轮分开计数——
+                插件生成的多轮工具调用（每轮一次请求）走自动续轮档位，不会占掉主动对话的额度。
+              </p>
             </section>
 
             <!-- 系统提示词 -->

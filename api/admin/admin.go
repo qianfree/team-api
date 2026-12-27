@@ -40,6 +40,7 @@ type IAdminV1 interface {
 	AiAssistantConfigGet(ctx context.Context, req *v1.AiAssistantConfigGetReq) (res *v1.AiAssistantConfigGetRes, err error)
 	AiAssistantConfigUpdate(ctx context.Context, req *v1.AiAssistantConfigUpdateReq) (res *v1.AiAssistantConfigUpdateRes, err error)
 	AiAssistantTest(ctx context.Context, req *v1.AiAssistantTestReq) (res *v1.AiAssistantTestRes, err error)
+	AiAssistantReferenceFiles(ctx context.Context, req *v1.AiAssistantReferenceFilesReq) (res *v1.AiAssistantReferenceFilesRes, err error)
 	AuditConfigGet(ctx context.Context, req *v1.AuditConfigGetReq) (res *v1.AuditConfigGetRes, err error)
 	AuditConfigUpdate(ctx context.Context, req *v1.AuditConfigUpdateReq) (res *v1.AuditConfigUpdateRes, err error)
 	OperationLogList(ctx context.Context, req *v1.OperationLogListReq) (res *v1.OperationLogListRes, err error)

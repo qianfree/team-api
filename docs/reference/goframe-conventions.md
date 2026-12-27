@@ -1064,3 +1064,23 @@ pgsql 驱动的 `TableFields` 要实时查 `pg_attribute` 系统表（`'表名':
 
 排查信号：`go build` 报 `undefined: decimal`；`for f in internal/model/do/*.go; do grep -q "decimal\.Decimal" $f && ! grep -q shopspring $f && echo $f; done` 非空。
 
+### 2026-12-27：gf gen service 无幂等导入形态，每次都会向 admin/monitor 接口文件追加重复导入，编译报 `v1 redeclared`
+
+**问题**：新增 logic 方法后按规范执行 `make service`（`gf gen service`），`go build` 报 `internal/service/admin.go: v1 redeclared in this block` / `imported and not used`，同时未被改动的 `internal/service/monitor.go` 也一并报错。
+
+**原因（经两轮实证修正）**：生成器按引用收集到 `v1.Xxx` 类型后，会向 import 块**追加**一行它认为缺失的导入，而它对既有导入的识别是坏的：
+- 既有 `v1 "github.com/qianfree/team-api/api/admin/v1"`（别名形态）→ 追加未命名的 `"github.com/qianfree/team-api/api/admin/v1"`；
+- 既有未命名形态 → 又反过来追加别名形态 `v1 "..."`。
+
+即**不存在能让它满意的导入形态**，每跑一次就追加一行、必然编译失败。早先记录的「改成未命名导入即可根治」经复测被推翻（改后生成器追加了别名行），故本条已按实测结论改写。
+
+**修复方式**：每次 `gf gen service` 后，删除生成器追加的那一行重复导入（保留先存在的一行即可，两种形态对编译等价），再 `go build ./...` 验证。只要 `internal/service/admin.go` / `monitor.go` 还在引用集里，这条手工步骤就不可避免。
+
+**正确做法**：
+- 每次执行 `gf gen service` 后必须 `go build ./...` 再继续（与 `gf gen dao` 同样的纪律）；
+- 报 `X redeclared in this block` 且 import 块里同一包路径出现两次时，删除后追加的那一行；
+- **Windows 文件锁会让生成中途失败并产生大面积损坏**：`gf gen service` 报 `os.OpenFile ... user-mapped section open` 时是部分写入的中间态（实测一次波及 internal/service/ 下 11 个文件，还出现 import cycle），此时必须 `git checkout -- internal/service/` 全量回退后重跑，不要在损坏态上继续修。
+
+排查信号：`go build` 报 `v1 redeclared in this block`，且 import 块里同一包路径出现两次；或 `gf gen service` 输出里出现 `os.OpenFile failed`。
+
+

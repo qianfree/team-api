@@ -45,21 +45,66 @@ func TestBillingFormulaValidate(t *testing.T) {
 	}
 }
 
-// TestJSPluginReferenceTemplate js_plugin 参考注入含完整 golden 模板，
-// 且标准视频端点契约（standardVideos/decodeVideos）在提示词中有说明——
-// 缺失会导致 AI 生成的视频插件不支持 /v1/videos 等标准端点。
-// 同时锁定与宿主运行期行为对齐的要点：按文案写出的插件不得在上线后才暴露
-// （fetch 鉴权、query 路由形态、multipart 文件处理、错误消息透出口径）。
-func TestJSPluginReferenceTemplate(t *testing.T) {
+// TestJSPluginReferenceBundlesReferences js_plugin 的系统提示词参考 = 工作流 + 工具清单 + 硬规则 +
+// 内置插件索引 + 随附的完整契约与 golden 模板。契约与模板每次生成必用，随附可省掉模型
+// 「先读再写」的轮次；内置真实厂商插件体积大且只在接入对应厂商时才需要，留在文件空间按需读取。
+func TestJSPluginReferenceBundlesReferences(t *testing.T) {
 	ref := JSPluginSkill{}.Reference()
-	if !strings.Contains(ref, "export const meta") {
-		t.Fatal("应包含 golden 模板全文")
+	for _, want := range []string{
+		// 工具清单
+		"list_files", "read_file", "search_text", "outline_code", "update_plan",
+		"write_code", "append_code", "edit_code", "replace_lines", "validate_code",
+		// 最少轮次工作流的三个机制：同轮并行 / 修改后自动校验 / 附件自带目录
+		"同一条回复里一起发起", "自动校验", "附件说明里的目录",
+		// 内置插件索引（按需读取的那部分）
+		"reference/alibaba/plugin.js", "reference/doubao/plugin.js", "reference/hailuo/plugin.js", "reference/teamapi/plugin.js",
+		// 硬规则要点
+		"禁止在模块作用域", "默认支持扩展/自定义模型", "extra_models", "宽容",
+		"standardVideos", "validateRequest", "升级已有插件", "补丁位",
+		"严禁铺垫", "思考从简", "不要在正文里粘贴代码",
+	} {
+		if !strings.Contains(ref, want) {
+			t.Fatalf("参考缺少 %q", want)
+		}
+	}
+	// 随附：契约全文与 golden 模板全文都在提示词里（模型不必再花一轮去读）
+	if !strings.Contains(ref, ContractSource()) {
+		t.Fatal("完整契约应随附在参考里")
 	}
 	if !strings.Contains(ref, jsplugin.TemplateSource()) {
-		t.Fatal("golden 模板应全量注入")
+		t.Fatal("golden 模板全文应随附在参考里")
+	}
+	if !strings.Contains(ref, "export const meta = {") {
+		t.Fatal("golden 模板源码缺失")
+	}
+	// 内置真实厂商插件不随附（体积大、按需读取），只给索引
+	for _, key := range jsplugin.BuiltinKeys() {
+		src, err := jsplugin.BuiltinSource(key)
+		if err != nil {
+			t.Fatalf("读取内置插件 %s 失败: %v", key, err)
+		}
+		if strings.Contains(ref, src) {
+			t.Fatalf("内置插件 %s 全文不应随附在提示词里", key)
+		}
+	}
+	// 旧说法与实现不符（fetch 从不无条件注入渠道密钥），不得回潮
+	if strings.Contains(ref, "由平台注入渠道密钥，插件设置无效") {
+		t.Fatal("utils.fetch 鉴权说明应区分同源 / 跨域，不得声称无条件注入渠道密钥")
+	}
+}
+
+// TestContractSourceCoversRuntimeFacts 契约参考文件（js_plugin_contract.md）承载全部细则，
+// 并锁定与宿主运行期行为对齐的要点：标准视频端点契约（standardVideos/decodeVideos，
+// 缺失会导致 AI 生成的视频插件不支持 /v1/videos 等标准端点）、fetch 鉴权、query 路由形态、
+// multipart 文件处理、错误消息透出口径——按文案写出的插件不得在上线后才暴露问题。
+func TestContractSourceCoversRuntimeFacts(t *testing.T) {
+	contract := ContractSource()
+	if contract == "" {
+		t.Fatal("契约参考文件不应为空")
 	}
 	for _, want := range []string{
-		"standardVideos", "decodeVideos", "referenceRoles", "upstreamModel", "平台模型名", "failReason", "tasks[].state",
+		"export const meta", "standardVideos", "decodeVideos", "referenceRoles", "upstreamModel", "平台模型名",
+		"failReason", "tasks[].state",
 		// utils.fetch 鉴权：仅同源注入渠道密钥，跨域不带鉴权
 		"同源", "不带任何鉴权",
 		// query 路由只认路径参数、读库不调上游
@@ -69,25 +114,28 @@ func TestJSPluginReferenceTemplate(t *testing.T) {
 		// 其余运行期事实
 		"renderTasks", // dynamic 批量查询的缺省渲染钩子
 		"JSON.parse",  // fetch 的 json 解析依赖响应 Content-Type
-		"artifact_storage",
-		// 工具模式：代码一律经 write_code/append_code/edit_code/validate_code 工具产出
-		//（与后端 PluginCodeTools 定义、前端 agent loop 共用同一套工具名）
-		"write_code", "append_code", "edit_code", "validate_code", "read_code",
-		// 升级已有插件：先读现状再定点改，版本号递增（详情抽屉「AI 升级」的会话指引）
-		"升级已有插件", "补丁位",
-		// 严禁铺垫 + 思考从简：推理模型的 reasoning 不回传历史，每轮在思考里起草完整
-		// 代码会形成「单轮数万 token 思考」的空转（agent loop 的成本失控源头）
-		"严禁铺垫", "思考从简",
-		// 默认支持扩展/自定义模型：modelsFromConfig + extra_models 配置项 + 未收录型号宽容放行
-		"默认支持扩展/自定义模型", "extra_models", "宽容",
+		"artifact_storage", "utils.crypto.hmacSHA256", "output_seconds",
 	} {
-		if !strings.Contains(ref, want) {
-			t.Fatalf("参考缺少 %q 的契约说明", want)
+		if !strings.Contains(contract, want) {
+			t.Fatalf("契约参考缺少 %q 的说明", want)
 		}
 	}
-	// 旧说法与实现不符（fetch 从不无条件注入渠道密钥），不得回潮
-	if strings.Contains(ref, "由平台注入渠道密钥，插件设置无效") {
+	if strings.Contains(contract, "由平台注入渠道密钥，插件设置无效") {
 		t.Fatal("utils.fetch 鉴权说明应区分同源 / 跨域，不得声称无条件注入渠道密钥")
+	}
+	// 契约文件不得残留 Go 字符串拼接语法（由 raw string 抽取而来）
+	if strings.Contains(contract, "` + \"") {
+		t.Fatal("契约文件残留 Go 字符串拼接痕迹")
+	}
+}
+
+// TestTemplateSourceAvailable golden 模板作为参考文件独立提供（内容与模板下载端点同源）。
+func TestTemplateSourceAvailable(t *testing.T) {
+	if jsplugin.TemplateSource() == "" {
+		t.Fatal("golden 模板源码为空")
+	}
+	if !strings.Contains(jsplugin.TemplateSource(), "export const meta") {
+		t.Fatal("golden 模板应包含 export const meta")
 	}
 }
 

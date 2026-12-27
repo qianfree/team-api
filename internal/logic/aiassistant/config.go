@@ -33,37 +33,42 @@ const (
 
 // Config 运行配置（类型化视图，密钥已解密）。
 type Config struct {
-	Enabled         bool
-	BaseURL         string  // OpenAI 兼容端点（含版本路径）；full 模式下为完整请求地址
-	EndpointMode    string  // 端点模式：base / full
-	APIKey          string  // 端点密钥（明文，仅内存驻留）
-	Model           string  // 对话模型名
-	SystemPrompt    string  // 自定义系统提示词（空=内置默认）
-	MaxTokens       int     // 单次回复 max_tokens
-	Temperature     float64 // 采样温度
-	TimeoutMs       int     // 单次调用总超时
-	HistoryLimit    int     // 每次请求携带的历史消息条数上限（后端截断）
-	RateLimitPerMin int     // 每管理员每分钟调用上限（0=不限制）
+	Enabled              bool
+	BaseURL              string  // OpenAI 兼容端点（含版本路径）；full 模式下为完整请求地址
+	EndpointMode         string  // 端点模式：base / full
+	APIKey               string  // 端点密钥（明文，仅内存驻留）
+	Model                string  // 对话模型名
+	SystemPrompt         string  // 自定义系统提示词（空=内置默认）
+	MaxTokens            int     // 单次回复 max_tokens
+	Temperature          float64 // 采样温度
+	TimeoutMs            int     // 流式空闲超时（毫秒）：连续这么久没有上游新内容即中断，等待响应头同受此限
+	HistoryLimit         int     // 每次请求携带的历史消息条数上限（后端按轮次组裁剪：保留首条需求，不拆散 tool_calls/tool 配对）
+	RateLimitPerMin      int     // 每管理员每分钟调用上限（用户主动发起的请求；0=不限制）
+	AgentRateLimitPerMin int     // 自动续轮（agent 工具轮 / 分段续写 / 自动修复）每分钟上限，与用户请求分开计数（0=不限制）
 }
 
 // defaultConfig 与设置注册表的 Default 一致的兜底值。
 func defaultConfig() *Config {
 	return &Config{
-		EndpointMode:    EndpointModeBase,
-		MaxTokens:       4096,
-		Temperature:     0.7,
-		TimeoutMs:       120000,
-		HistoryLimit:    20,
-		RateLimitPerMin: 30,
+		EndpointMode:         EndpointModeBase,
+		MaxTokens:            4096,
+		Temperature:          0.7,
+		TimeoutMs:            120000,
+		HistoryLimit:         40,
+		RateLimitPerMin:      30,
+		AgentRateLimitPerMin: 120,
 	}
 }
 
-// 代码生成场景的输出预算。真实内置插件（400 行 / 21KB ≈ 6–8k tokens）在默认
-// max_tokens=4096 下必然被截断，因此技能激活时按以下下限/上限收紧参数。
-// 32768：覆盖几百行插件单轮一次写完（减少 agent 续轮——每轮续轮推理模型都要
-// 重新思考）；上游不接受时由 handler 的 max_tokens 回退机制降回配置值重试。
+// 代码生成场景的输出预算。默认 max_tokens=4096 写不完一段带契约的源码，因此技能激活时
+// 按以下下限/上限收紧参数。
+// 10240：max_tokens 是「思考 + 输出」的总预算，分段写入后单轮只需产出一个 80–150 行的
+// 片段（约 3k token），不再需要为"一次写完整个插件"留 32k——那等于给推理模型的思考
+// 也开了 32k 的跑道。10k 之外由前端 agent loop 续轮承接：write/append 被截断时已到达的
+// 源码会被抢救保存并指示从断点续写。上游不接受时由 handler 的 max_tokens 回退机制降回
+// 配置值重试；管理员配得更大则沿用。
 const (
-	CodeGenMaxTokens   = 32768 // 代码模式 max_tokens 下限（管理员配得更大则沿用）
+	CodeGenMaxTokens   = 10240 // 代码模式 max_tokens 下限（管理员配得更大则沿用）
 	CodeGenTemperature = 0.2   // 代码模式温度上限（管理员配得更低则沿用）
 )
 
@@ -88,17 +93,18 @@ func GenerationParams(cfgMaxTokens int, cfgTemperature float64, codeMode bool) (
 func LoadConfig(ctx context.Context) *Config {
 	cfg := common.Config()
 	m := g.Map{
-		"ai_assistant_enabled":            cfg.GetString(ctx, "ai_assistant_enabled"),
-		"ai_assistant_base_url":           cfg.GetString(ctx, "ai_assistant_base_url"),
-		"ai_assistant_endpoint_mode":      cfg.GetString(ctx, "ai_assistant_endpoint_mode"),
-		"ai_assistant_api_key":            cfg.GetSecret(ctx, "ai_assistant_api_key"),
-		"ai_assistant_model":              cfg.GetString(ctx, "ai_assistant_model"),
-		"ai_assistant_system_prompt":      cfg.GetString(ctx, "ai_assistant_system_prompt"),
-		"ai_assistant_max_tokens":         cfg.GetString(ctx, "ai_assistant_max_tokens"),
-		"ai_assistant_temperature":        cfg.GetString(ctx, "ai_assistant_temperature"),
-		"ai_assistant_timeout_ms":         cfg.GetString(ctx, "ai_assistant_timeout_ms"),
-		"ai_assistant_history_limit":      cfg.GetString(ctx, "ai_assistant_history_limit"),
-		"ai_assistant_rate_limit_per_min": cfg.GetString(ctx, "ai_assistant_rate_limit_per_min"),
+		"ai_assistant_enabled":                  cfg.GetString(ctx, "ai_assistant_enabled"),
+		"ai_assistant_base_url":                 cfg.GetString(ctx, "ai_assistant_base_url"),
+		"ai_assistant_endpoint_mode":            cfg.GetString(ctx, "ai_assistant_endpoint_mode"),
+		"ai_assistant_api_key":                  cfg.GetSecret(ctx, "ai_assistant_api_key"),
+		"ai_assistant_model":                    cfg.GetString(ctx, "ai_assistant_model"),
+		"ai_assistant_system_prompt":            cfg.GetString(ctx, "ai_assistant_system_prompt"),
+		"ai_assistant_max_tokens":               cfg.GetString(ctx, "ai_assistant_max_tokens"),
+		"ai_assistant_temperature":              cfg.GetString(ctx, "ai_assistant_temperature"),
+		"ai_assistant_timeout_ms":               cfg.GetString(ctx, "ai_assistant_timeout_ms"),
+		"ai_assistant_history_limit":            cfg.GetString(ctx, "ai_assistant_history_limit"),
+		"ai_assistant_rate_limit_per_min":       cfg.GetString(ctx, "ai_assistant_rate_limit_per_min"),
+		"ai_assistant_agent_rate_limit_per_min": cfg.GetString(ctx, "ai_assistant_agent_rate_limit_per_min"),
 	}
 	return configFromMap(m)
 }
@@ -131,6 +137,11 @@ func configFromMap(m g.Map) *Config {
 	cfg.TimeoutMs = intWithMin(gconv.Int(m["ai_assistant_timeout_ms"]), cfg.TimeoutMs, 1000)
 	cfg.HistoryLimit = intWithMin(gconv.Int(m["ai_assistant_history_limit"]), cfg.HistoryLimit, 2)
 	cfg.RateLimitPerMin = intWithMin(gconv.Int(m["ai_assistant_rate_limit_per_min"]), 0, 0)
+	// 限流类字段 0 是合法值（不限制），不能走 intWithMin(v, 0, 0)：那会把负数这种非法输入
+	// 也变成 0 = 不限制，等于一个误配置关掉了防护。缺失/负数一律回落默认
+	if v := gconv.Int(m["ai_assistant_agent_rate_limit_per_min"]); v > 0 || m["ai_assistant_agent_rate_limit_per_min"] == "0" {
+		cfg.AgentRateLimitPerMin = v
+	}
 	return cfg
 }
 

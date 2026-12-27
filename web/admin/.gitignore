@@ -12,6 +12,8 @@ dist
 dist-ssr
 *.local
 .vite-preview
+# tsc 增量构建信息（tsconfig.node.json composite 产生）
+*.tsbuildinfo
 
 # Editor directories and files
 .vscode/*

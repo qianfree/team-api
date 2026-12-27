@@ -3,6 +3,7 @@ package jsplugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -55,9 +56,11 @@ type DryRunReport struct {
 
 // DryRunCheck 单项检查结果。
 type DryRunCheck struct {
-	Name   string `json:"name"`   // 检查项名，见文件头清单
-	Status string `json:"status"` // pass=通过 / warn=提示（不阻断上传） / fail=缺陷（不建议上传）
-	Detail string `json:"detail"` // 中文说明
+	Name   string `json:"name"`             // 检查项名，见文件头清单
+	Status string `json:"status"`           // pass=通过 / warn=提示（不阻断上传） / fail=缺陷（不建议上传）
+	Detail string `json:"detail"`           // 中文说明
+	Line   int    `json:"line,omitempty"`   // 定位行号（编译错误 / 静态检查首个命中处，1 起始；无法定位时为 0）
+	Column int    `json:"column,omitempty"` // 定位列（编译错误，1 起始；无法定位时为 0）
 }
 
 // HasFail 报告是否存在 fail 项（true = 存在上传/激活后必然出错的缺陷）。
@@ -77,11 +80,16 @@ func DryRun(source string) *DryRunReport {
 	engine := NewGojaEngine()
 	compiled, err := engine.Compile(source)
 	if err != nil {
-		report.Checks = append(report.Checks, DryRunCheck{
-			Name:   "compile",
-			Status: dryRunFail,
-			Detail: "编译或 manifest 校验失败：" + err.Error(),
-		})
+		chk := DryRunCheck{Name: "compile", Status: dryRunFail, Detail: "编译或 manifest 校验失败：" + err.Error()}
+		// esbuild 的错误带行/列：透传给报告（detail 与结构化字段都给），模型据此 read_file 附近代码定点修
+		var ce *CompileError
+		if errors.As(err, &ce) {
+			chk.Line, chk.Column = ce.Line, ce.Column
+			if ce.Line > 0 {
+				chk.Detail += fmt.Sprintf("（第 %d 行）", ce.Line)
+			}
+		}
+		report.Checks = append(report.Checks, chk)
 		return report
 	}
 	report.Manifest = compiled.Manifest

@@ -93,6 +93,16 @@ type GojaEngine struct {
 // NewGojaEngine 创建引擎实例。无状态（除超时配置），可全局复用。
 func NewGojaEngine() *GojaEngine { return &GojaEngine{probeTimeout: DefaultCallTimeout} }
 
+// CompileError 源码编译失败且带位置（供试运行报告按行号定位；esbuild 未给出位置时 Line/Column 为 0）。
+type CompileError struct {
+	Err    error
+	Line   int // 1 起始
+	Column int // 1 起始
+}
+
+func (e *CompileError) Error() string { return e.Err.Error() }
+func (e *CompileError) Unwrap() error { return e.Err }
+
 // Compile 编译插件源码。
 func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 	if strings.TrimSpace(source) == "" {
@@ -117,10 +127,23 @@ func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 	})
 	if len(result.Errors) > 0 {
 		msgs := make([]string, 0, len(result.Errors))
-		for _, es := range result.Errors {
-			msgs = append(msgs, es.Text)
+		var first *api.Message
+		for i := range result.Errors {
+			msgs = append(msgs, result.Errors[i].Text)
+			if first == nil {
+				first = &result.Errors[i]
+			}
 		}
-		return nil, gerror.Newf("esbuild 编译失败：%s", strings.Join(msgs, "; "))
+		err := gerror.Newf("esbuild 编译失败：%s", strings.Join(msgs, "; "))
+		// esbuild 的 Text 不含位置，行/列在 Location 里：带上它，试运行报告才能按行号定位
+		if first != nil && first.Location != nil {
+			return nil, &CompileError{
+				Err:    err,
+				Line:   first.Location.Line,
+				Column: first.Location.Column + 1, // esbuild 列号 0 起始，对外统一 1 起始
+			}
+		}
+		return nil, err
 	}
 	if len(result.OutputFiles) == 0 || len(result.OutputFiles[0].Contents) == 0 {
 		return nil, gerror.New("esbuild 编译产物为空")

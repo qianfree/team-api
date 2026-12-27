@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
@@ -43,7 +43,12 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:18888',
         changeOrigin: true,
-      }
-    }
-  }
+      },
+    },
+  },
+  // 单元测试（纯函数模块，不起组件）：happy-dom 只为兜底 DOM 类型，不依赖组件挂载
+  test: {
+    environment: 'happy-dom',
+    include: ['src/**/*.test.ts'],
+  },
 })

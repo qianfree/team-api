@@ -23,6 +23,7 @@ import {
   useAiAssistantChat,
   type ChatMsg,
   type MessagePart,
+  type PlanStep,
   type ToolCallInfo,
   type ValidateReport,
 } from '@/components/aiassistant/useAiAssistantChat'
@@ -31,7 +32,7 @@ import { parsePartialArgs } from './streamToolArgs'
 const props = defineProps<{
   visible: boolean
   /** 详情抽屉「AI 升级」载入的现有插件：打开时以此为基线开新会话（右栏显示现有源码，
-   *  聊天描述升级需求，AI 经 read_code/edit_code 定点修改） */
+   *  聊天描述升级需求，AI 经 outline_code / read_file 读取，edit_code / replace_lines 定点修改） */
   inject?: { key: string; version: string; source: string } | null
 }>()
 const emit = defineEmits<{
@@ -226,6 +227,8 @@ watch(
 paintHighlight()
 onBeforeUnmount(() => {
   if (hlRaf) cancelAnimationFrame(hlRaf)
+  // 组件被卸载时 agent 循环可能仍在跑（流结束后执行工具 / 续轮），不停止会在后台继续消耗
+  if (busy.value) stop()
 })
 
 /** 流式 / 执行工具期间均为忙碌态（流结束后宿主还要执行本轮工具调用） */
@@ -347,14 +350,19 @@ function renderMarkdown(text: string): string {
   return sanitizeHtml(marked.parse(text) as string)
 }
 
-/** 工具调用的展示名（agent 循环里的 write/append/edit/validate） */
+/** 工具调用的展示名（agent 循环里的读取 / 规划 / 写入 / 校验四类工具） */
 function toolLabel(name: string): string {
   switch (name) {
     case 'write_code': return '写入代码'
     case 'append_code': return '追加代码'
     case 'edit_code': return '修改代码'
+    case 'replace_lines': return '按行替换'
     case 'validate_code': return '校验'
-    case 'read_code': return '读取代码'
+    case 'list_files': return '列出文件'
+    case 'read_file': return '读取文件'
+    case 'search_text': return '检索'
+    case 'outline_code': return '查看结构'
+    case 'update_plan': return '更新计划'
     default: return name || '工具调用'
   }
 }
@@ -396,10 +404,44 @@ function toolLiveText(name: string): string {
     case 'write_code': return '写入中…'
     case 'append_code': return '追加中…'
     case 'edit_code': return '修改中…'
+    case 'replace_lines': return '替换中…'
     case 'validate_code': return '校验中…'
+    case 'read_file': return '读取中…'
+    case 'search_text': return '检索中…'
+    case 'update_plan': return '规划中…'
     default: return '生成中…'
   }
 }
+
+/** 工具芯片的补充信息：执行后优先显示一句话摘要（如「追加 96 行」），否则显示已到达的参数量 */
+function toolCallMeta(tc: ToolCallInfo): string {
+  if (tc.summary) return tc.summary
+  return `${toolCallChars(tc).toLocaleString()} 字符`
+}
+
+// ── 计划进度卡（update_plan 工具登记的步骤清单）────────────────
+
+const planOpen = ref(true)
+
+/** 当前计划：取最后一条带 plan 的助手消息（update_plan 整体替换语义） */
+const currentPlan = computed<{ steps: PlanStep[]; live: boolean } | null>(() => {
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const m = messages.value[i]
+    if (m.role === 'assistant' && m.plan?.length) {
+      return { steps: m.plan, live: i === messages.value.length - 1 && (streaming.value || executingTools.value) }
+    }
+  }
+  return null
+})
+
+const planStats = computed(() => {
+  const steps = currentPlan.value?.steps || []
+  return {
+    done: steps.filter((s) => s.status === 'done').length,
+    failed: steps.filter((s) => s.status === 'failed').length,
+    total: steps.length,
+  }
+})
 
 /** 助手等待首个 token：气泡位置显示打字指示器 */
 const typingMsgId = computed(() => {
@@ -603,7 +645,9 @@ function onComposerDrop(ev: DragEvent) {
 }
 
 function close() {
-  if (streaming.value) stop()
+  // 流式中或正在执行工具（如 validate_code 的 dry-run 请求）都算忙碌：只看 streaming
+  // 会漏掉 executingTools 阶段，关窗后 driveRounds 仍会继续发起下一轮
+  if (busy.value) stop()
   emit('update:visible', false)
 }
 
@@ -722,14 +766,33 @@ watch(
                 >{{ msg.thinking }}</div>
               </div>
 
+              <!-- 计划进度卡：update_plan 登记的步骤清单（挂在最新一条带 plan 的消息上，整体替换语义） -->
+              <div v-if="msg.role === 'assistant' && msg.plan?.length" class="pgen-plan" :class="{ 'is-live': currentPlan?.live }">
+                <button type="button" class="pgen-plan__head" @click="planOpen = !planOpen">
+                  <i class="pgen-plan__dot" />
+                  <span class="pgen-plan__label">{{ currentPlan?.live ? '执行计划' : '计划' }}</span>
+                  <span class="pgen-plan__meta">{{ planStats.done }}/{{ planStats.total }} 步<template v-if="planStats.failed"> · {{ planStats.failed }} 失败</template></span>
+                  <span class="pgen-plan__chev">{{ planOpen ? '收起' : '展开' }}</span>
+                </button>
+                <ol v-if="planOpen" class="pgen-plan__steps">
+                  <li v-for="(s, si) in msg.plan" :key="si" class="pgen-plan__step" :class="`is-${s.status}`">
+                    <i class="pgen-plan__mark">
+                      <IconCheckCircle v-if="s.status === 'done'" />
+                      <IconCloseCircle v-else-if="s.status === 'failed'" />
+                    </i>
+                    <span>{{ s.title }}</span>
+                  </li>
+                </ol>
+              </div>
+
               <template v-for="(part, idx) in msg.parts" :key="idx">
                 <!-- 用户正文：纯文本插值（不过 marked，防 * / # 被当语法） -->
                 <div v-if="part.type === 'text' && part.content" class="pgen-bubble" :class="{ 'md-body': msg.role === 'assistant' }">
                   <template v-if="msg.role === 'user'">{{ part.content }}</template>
                   <div v-else v-html="renderMarkdown(part.content)" />
                 </div>
-                <!-- 用户附件：紧凑卡片（全文已随消息注入对话） -->
-                <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="`${part.file?.name}（全文已注入对话）`">
+                <!-- 用户附件：紧凑卡片（工具模式下挂载为虚拟文件 attachments/<name>，AI 经 read_file / search_text 按需读取） -->
+                <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="`${part.file?.name}（已挂载为虚拟文件，AI 按需读取）`">
                   <span class="pgen-attcard__icon"><IconAttachment /></span>
                   <span class="pgen-attcard__name">{{ part.file?.name }}</span>
                   <span class="pgen-attcard__size">{{ prettySize(part.file?.size || 0) }}<em v-if="part.file?.truncated"> · 已截断</em></span>
@@ -751,7 +814,7 @@ watch(
                 </button>
               </template>
 
-              <!-- 工具调用行（agent 模式）：模型经 write/append/edit/validate 工具读写代码，宿主执行 -->
+              <!-- 工具调用行（agent 模式）：模型经读取 / 规划 / 写入 / 校验工具推进，宿主执行 -->
               <div v-if="msg.role === 'assistant' && msg.toolCalls?.length" class="pgen-tools">
                 <span
                   v-for="(tc, ti) in msg.toolCalls"
@@ -762,7 +825,7 @@ watch(
                   <i class="pgen-toolcall__dot" />
                   <b>{{ toolLabel(tc.name) }}</b>
                   <em v-if="isToolCallActive(msg, ti)" class="pgen-toolcall__state">{{ toolLiveText(tc.name) }}</em>
-                  <em>{{ toolCallChars(tc).toLocaleString() }} 字符</em>
+                  <em v-else>{{ toolCallMeta(tc) }}</em>
                 </span>
               </div>
 
@@ -1012,6 +1075,7 @@ watch(
                 <IconExclamationCircle v-else-if="c.status === 'warn'" />
                 <IconCloseCircle v-else />
                 <b>{{ c.name }}</b>
+                <em v-if="c.line && !c.detail.includes(`第 ${c.line} 行`)" class="pgen-report__line">第 {{ c.line }} 行</em>
                 <span :title="c.detail">{{ c.detail }}</span>
               </li>
             </ul>
@@ -1615,6 +1679,100 @@ watch(
 }
 .pgen-toolcall.is-live .pgen-toolcall__state {
   font-weight: 500;
+}
+
+/* 计划进度卡（update_plan） */
+.pgen-plan {
+  margin: 0 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ta-primary) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ta-primary) 3%, var(--ta-bg-card));
+  overflow: hidden;
+}
+.pgen-plan__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 11px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+  color: var(--ta-text-primary);
+}
+.pgen-plan__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ta-primary);
+}
+.pgen-plan.is-live .pgen-plan__dot {
+  animation: pgen-pulse 1.4s infinite ease-in-out;
+}
+.pgen-plan__label {
+  font-weight: 600;
+}
+.pgen-plan__meta,
+.pgen-plan__chev {
+  color: var(--ta-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.pgen-plan__chev {
+  margin-left: auto;
+}
+.pgen-plan__steps {
+  margin: 0;
+  padding: 2px 11px 8px 14px;
+  list-style: none;
+  font-size: 12px;
+  color: var(--ta-text-secondary);
+}
+.pgen-plan__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 3px 0;
+  line-height: 1.45;
+}
+.pgen-plan__mark {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ta-border, color-mix(in srgb, var(--ta-text-tertiary) 45%, transparent));
+  border-radius: 50%;
+  font-size: 11px;
+  flex: none;
+}
+.pgen-plan__step.is-in_progress .pgen-plan__mark {
+  border-color: var(--ta-primary);
+  background: color-mix(in srgb, var(--ta-primary) 25%, transparent);
+}
+.pgen-plan__step.is-in_progress {
+  color: var(--ta-text-primary);
+  font-weight: 500;
+}
+.pgen-plan__step.is-done {
+  color: var(--ta-text-tertiary);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ta-text-tertiary) 50%, transparent);
+}
+.pgen-plan__step.is-done .pgen-plan__mark,
+.pgen-plan__step.is-failed .pgen-plan__mark {
+  border-color: transparent;
+}
+.pgen-plan__step.is-done .pgen-plan__mark {
+  color: var(--ta-primary);
+}
+.pgen-plan__step.is-failed {
+  color: rgb(var(--danger-6));
+}
+.pgen-plan__step.is-failed .pgen-plan__mark {
+  color: rgb(var(--danger-6));
 }
 
 /* 打字指示器 */
@@ -2255,6 +2413,13 @@ watch(
   font-weight: 500;
   color: var(--ta-text-primary);
   white-space: nowrap;
+}
+/* 定位行号徽标（编译错误 / 静态检查命中处） */
+.pgen-report__line {
+  flex: none;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--ta-text-tertiary);
 }
 .pgen-report__check span {
   overflow: hidden;
