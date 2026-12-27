@@ -166,6 +166,9 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
   const authStore = useAuthStore()
   const messages = ref<ChatMsg[]>([])
   const streaming = ref(false)
+  /** 流已结束、宿主正在执行本轮工具调用（如 validate_code 的 dry-run 网络请求）：
+   *  与 streaming 分开——streaming 为 false 才能发起下一轮 sendCore，UI 可据此继续显示忙碌态 */
+  const executingTools = ref(false)
   const input = ref('')
   const activeSkills = ref<string[]>([...(opts.defaultSkills || [])])
   const pendingFiles = ref<PendingAttachment[]>([])
@@ -514,18 +517,23 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         lastRoundHadValidate = false
         lastRoundToolFailures = 0
         lastRoundMutated = false
-        for (const tc of assistantMsg.toolCalls) {
-          const result = await execTool(tc, assistantMsg)
-          messages.value.push(
-            reactive<ChatMsg>({
-              id: ++msgSeq,
-              role: 'tool',
-              parts: [{ type: 'text', content: result }],
-              toolCallId: tc.id,
-              hidden: true,
-              ts: Date.now(),
-            }) as ChatMsg,
-          )
+        executingTools.value = true
+        try {
+          for (const tc of assistantMsg.toolCalls) {
+            const result = await execTool(tc, assistantMsg)
+            messages.value.push(
+              reactive<ChatMsg>({
+                id: ++msgSeq,
+                role: 'tool',
+                parts: [{ type: 'text', content: result }],
+                toolCallId: tc.id,
+                hidden: true,
+                ts: Date.now(),
+              }) as ChatMsg,
+            )
+          }
+        } finally {
+          executingTools.value = false
         }
       }
       // 续写时正文与代码都并回了原片段，本轮助手消息可能是空壳：去掉，避免留一行空白
@@ -1015,6 +1023,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
   return {
     messages,
     streaming,
+    executingTools,
     input,
     activeSkills,
     pendingFiles,

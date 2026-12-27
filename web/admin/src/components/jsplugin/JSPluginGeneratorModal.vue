@@ -5,7 +5,7 @@
 // + 半自动修复），并可「用此源码上传」直接预填上传弹窗形成闭环。
 // 复用全局助手同款链路：useAiAssistantChat（SSE/持久化/修复环）+ 后端
 // /admin/ai-assistant/chat，会话以独立 storageKey 与全局助手隔离。
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, shallowRef, onBeforeUnmount } from 'vue'
 import { Message, Modal, Select } from '@arco-design/web-vue'
 import {
   IconAttachment, IconBulb, IconCheckCircle, IconClose, IconCloseCircle,
@@ -23,8 +23,10 @@ import {
   useAiAssistantChat,
   type ChatMsg,
   type MessagePart,
+  type ToolCallInfo,
   type ValidateReport,
 } from '@/components/aiassistant/useAiAssistantChat'
+import { parsePartialArgs } from './streamToolArgs'
 
 const props = defineProps<{
   visible: boolean
@@ -43,6 +45,7 @@ const { settings: publicSettings, fetchSettings } = usePublicSettings()
 const {
   messages,
   streaming,
+  executingTools,
   input,
   activeSkills,
   pendingFiles,
@@ -131,13 +134,111 @@ const lineCount = computed(() =>
 
 /** 右栏源码高亮：ignoreIllegals 容忍流式/截断的不完整片段；
  *  hljs 输出中的代码文本已转义（& < >），v-html 安全 */
-const highlightedSource = computed(() => {
-  if (!currentSource.value) return ''
+function highlightJs(src: string): string {
+  if (!src) return ''
   try {
-    return hljs.highlight(currentSource.value, { language: 'javascript', ignoreIllegals: true }).value
+    return hljs.highlight(src, { language: 'javascript', ignoreIllegals: true }).value
   } catch {
-    return currentSource.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   }
+}
+
+// ── 流式工具调用实时预览 ─────────────────────────────────
+// 工具模式下源码经 write_code/append_code/edit_code 的 arguments（JSON 原文分片）到达，
+// 流结束才执行落盘。不做实时预览的话，整段写入期间右栏只能停在「AI 正在思考…」——
+// 明明已经在写代码。这里从半成品 JSON 里实时提取 code/new_text，边写边渲染草稿。
+interface LiveToolDraft {
+  /** `${msgId}:${toolCallIndex}`，同一轮工具调用期间稳定 */
+  key: string
+  kind: 'write' | 'append' | 'edit'
+  label: string
+  /** 右栏预览用的完整源码：write=已到达的源码；append=基线+增量；edit=基线套用替换 */
+  source: string
+  /** 已到达的新增/修改字符数 */
+  added: number
+}
+
+/** 已提交的最后一个代码段（append/edit 的基线；跨消息回找） */
+function latestCommittedCode(): MessagePart | null {
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const parts = messages.value[i].parts
+    for (let j = parts.length - 1; j >= 0; j--) {
+      if (parts[j].type === 'code') return parts[j]
+    }
+  }
+  return null
+}
+
+const liveToolDraft = computed<LiveToolDraft | null>(() => {
+  if (!streaming.value) return null
+  const last = messages.value[messages.value.length - 1]
+  if (!last || last.role !== 'assistant' || !last.toolCalls?.length) return null
+  const ti = last.toolCalls.length - 1
+  const tc = last.toolCalls[ti]
+  if (!tc.name) return null
+  const args = parsePartialArgs(tc.arguments)
+  const key = `${last.id}:${ti}`
+  if (tc.name === 'write_code') {
+    return { key, kind: 'write', label: '正在写入代码…', source: args.code, added: args.code.length }
+  }
+  if (tc.name === 'append_code') {
+    return {
+      key,
+      kind: 'append',
+      label: '正在追加代码…',
+      source: (latestCommittedCode()?.content || '') + args.code,
+      added: args.code.length,
+    }
+  }
+  if (tc.name === 'edit_code') {
+    const base = latestCommittedCode()?.content || ''
+    let source = base
+    // old_text 收全且唯一匹配时才预览替换（与 execTool 的匹配规则一致）；
+    // new_text 仍在流式到达时先显示已到达的部分——像在编辑器里逐字输入替换内容
+    if (args.old_text && args.closed.old_text && base.split(args.old_text).length === 2) {
+      source = base.replace(args.old_text, args.new_text)
+    }
+    return { key, kind: 'edit', label: '正在修改代码…', source, added: args.new_text.length }
+  }
+  return null
+})
+
+const liveLines = computed(() => {
+  const s = liveToolDraft.value?.source || ''
+  return s ? s.split(/\r?\n/).length : 0
+})
+
+// 高亮结果走 rAF 合帧：工具参数与代码按 token 到达，逐片全量 hljs 会把主线程打满
+const highlightedSource = shallowRef('')
+const highlightedLive = shallowRef('')
+let hlRaf = 0
+function paintHighlight() {
+  hlRaf = 0
+  highlightedSource.value = highlightJs(currentSource.value)
+  highlightedLive.value = highlightJs(liveToolDraft.value?.source || '')
+}
+watch(
+  () => [currentSource.value, liveToolDraft.value?.source || ''] as const,
+  () => {
+    if (!hlRaf) hlRaf = requestAnimationFrame(paintHighlight)
+  },
+)
+paintHighlight()
+onBeforeUnmount(() => {
+  if (hlRaf) cancelAnimationFrame(hlRaf)
+})
+
+/** 流式 / 执行工具期间均为忙碌态（流结束后宿主还要执行本轮工具调用） */
+const busy = computed(() => streaming.value || executingTools.value)
+
+/** 正在执行的工具名（validate_code 的 dry-run 是网络请求，耗时可见） */
+const runningToolName = computed(() => {
+  if (!executingTools.value) return ''
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const m = messages.value[i]
+    if (m.role === 'assistant' && m.toolCalls?.length) return m.toolCalls[m.toolCalls.length - 1].name
+  }
+  return ''
 })
 
 /** 校验统计：报告标题右侧的 通过/警告/未通过 计数 */
@@ -164,6 +265,19 @@ watch(
 // 轻量场景（改版本号/小修）不引入编辑器依赖；textarea 无法内嵌高亮，代价是编辑态无高亮
 const editing = ref(false)
 
+/** 右栏展示流式草稿（而不是已提交版本）：草稿有内容且用户正看最新版、未在编辑 */
+const showLive = computed(
+  () => Boolean(liveToolDraft.value?.source) && isLatestSelected.value && !editing.value,
+)
+
+/** 工具调用一开始流式到达（写/追加/修改）就回到最新版：草稿只代表最新版本 */
+watch(
+  () => liveToolDraft.value?.key,
+  (k) => {
+    if (k) selectedIdx.value = 0
+  },
+)
+
 /** 生成中/版本切换时强制退出编辑（内容正在被替换，就地编辑会写错对象） */
 watch(streaming, (s) => {
   if (s) editing.value = false
@@ -181,7 +295,7 @@ watch(editing, (now, was) => {
 
 function startEdit() {
   const v = currentVersion.value
-  if (!v || streaming.value) return
+  if (!v || busy.value) return
   // 内容即将变化：旧校验报告不再可信，进入编辑即作废
   v.part.report = undefined
   editing.value = true
@@ -240,7 +354,50 @@ function toolLabel(name: string): string {
     case 'append_code': return '追加代码'
     case 'edit_code': return '修改代码'
     case 'validate_code': return '校验'
+    case 'read_code': return '读取代码'
     default: return name || '工具调用'
+  }
+}
+
+/** 最后一个助手消息（工具芯片实时态判定：只看最新一轮，不误标历史调用） */
+const lastAssistantMsg = computed<ChatMsg | undefined>(() => {
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    if (messages.value[i].role === 'assistant') return messages.value[i]
+  }
+  return undefined
+})
+
+/** 当前处于「活动态」的工具调用：参数流式到达中 / 宿主执行中（如 validate_code 的 dry-run） */
+const activeToolCall = computed<{ msgId: number; idx: number } | null>(() => {
+  if (!streaming.value && !executingTools.value) return null
+  const m = lastAssistantMsg.value
+  if (!m?.toolCalls?.length) return null
+  return { msgId: m.id, idx: m.toolCalls.length - 1 }
+})
+
+function isToolCallActive(msg: ChatMsg, idx: number): boolean {
+  const a = activeToolCall.value
+  return !!a && a.msgId === msg.id && a.idx === idx
+}
+
+/** 工具芯片的字符数：写/追加/修改按已到达的代码字符算（比 arguments JSON 原文直观） */
+function toolCallChars(tc: ToolCallInfo): number {
+  if (tc.name === 'write_code' || tc.name === 'append_code') {
+    return parsePartialArgs(tc.arguments).code.length
+  }
+  if (tc.name === 'edit_code') return parsePartialArgs(tc.arguments).new_text.length
+  return tc.arguments.length
+}
+
+/** 活动态工具芯片的状态文案 */
+function toolLiveText(name: string): string {
+  if (!streaming.value && executingTools.value) return '执行中…'
+  switch (name) {
+    case 'write_code': return '写入中…'
+    case 'append_code': return '追加中…'
+    case 'edit_code': return '修改中…'
+    case 'validate_code': return '校验中…'
+    default: return '生成中…'
   }
 }
 
@@ -253,12 +410,39 @@ const typingMsgId = computed(() => {
 })
 
 // ── 思考过程（推理型模型的 reasoning）────────────────────
-// 正文/代码一旦开始输出，思考块自动收起；用户手动点开则以手动状态为准。
+// 正文/代码一旦开始输出、或已转入工具调用（写代码/校验），思考块自动收起；
+// 用户手动点开则以手动状态为准。
 const thinkingLiveId = computed(() => {
   if (!streaming.value) return 0
   const last = messages.value[messages.value.length - 1]
   if (!last || last.role !== 'assistant' || !last.thinking) return 0
+  if (last.toolCalls?.length) return 0 // 已进入工具调用阶段：推理结束，不再显示「正在思考」
   return last.parts.some((p) => p.content.length > 0) ? 0 : last.id
+})
+
+/** 右栏空态文案：区分 思考中 / 写入中 / 调用工具 / 等待代码 */
+const emptyState = computed<{ title: string; desc: string }>(() => {
+  const live = liveToolDraft.value
+  if (live) {
+    return {
+      title: `AI ${live.label}`,
+      desc: live.kind === 'write'
+        ? '源码正在流式到达，写入完成后自动进入同口径校验。'
+        : '改动正在流式到达，将实时反映在完整源码上。',
+    }
+  }
+  const last = messages.value[messages.value.length - 1]
+  const prelude = last?.role === 'assistant' && !last.thinking && !last.parts.length && !last.toolCalls?.length
+  if (thinkingLiveId.value || prelude) {
+    return {
+      title: 'AI 正在思考…',
+      desc: '思考过程显示在左侧对话里；开始写入代码后，源码会实时流到这里。',
+    }
+  }
+  if (last?.role === 'assistant' && last.toolCalls?.length) {
+    return { title: 'AI 正在调用工具…', desc: '工具参数正在流式到达，结果会实时同步到这里。' }
+  }
+  return { title: '正在等待代码输出…', desc: 'AI 开始写入源码后，代码会实时显示在这里。' }
 })
 
 const thinkOpen = ref<Record<number, boolean>>({})
@@ -303,7 +487,7 @@ function downloadCode() {
 
 /** 用当前选中版本的源码预填上传弹窗（生成器保持打开，上传弹窗叠加在上层） */
 function applySource() {
-  if (!currentSource.value.trim()) return
+  if (busy.value || !currentSource.value.trim()) return
   emit('apply', currentSource.value)
   Message.success('已带入上传弹窗，可直接试运行或上传')
 }
@@ -316,13 +500,14 @@ function reportNeedsRepair(report?: ValidateReport): boolean {
 /** 续写被截断的代码：增量并回当前版本，结束后自动重新校验合并结果 */
 async function onContinue() {
   const v = currentVersion.value
-  if (!v || streaming.value) return
+  if (!v || busy.value) return
   await continueCode(v.part)
   await scrollChatToBottom()
   await scrollSrcToBottom()
 }
 
 async function onRepair(report: ValidateReport) {
+  if (busy.value) return
   selectedIdx.value = 0
   await repair(report)
   await scrollChatToBottom()
@@ -350,12 +535,13 @@ watch(
   () => messages.value[messages.value.length - 1]?.parts.length,
   () => scrollChatToBottom(),
 )
-/** 流式进度计数：所有 part 正文 + 思考过程的总字符数（比逐 token 拼字符串便宜） */
+/** 流式进度计数：正文 + 思考过程 + 工具调用参数（arguments 流式增长）的总字符数 */
 const streamTick = computed(() => {
   let n = 0
   for (const m of messages.value) {
     n += m.thinking?.length || 0
     for (const p of m.parts) n += p.content.length
+    for (const tc of m.toolCalls || []) n += tc.arguments.length
   }
   return n
 })
@@ -396,7 +582,7 @@ function quickAsk(text: string) {
 }
 
 async function onSend() {
-  if (!canSend.value) return
+  if (!canSend.value || busy.value) return
   await send()
 }
 
@@ -479,7 +665,7 @@ watch(
             type="button"
             class="pgen-ghostbtn"
             title="清空会话，重新开始"
-            :disabled="streaming"
+            :disabled="busy"
             @click="clearAll"
           >
             <IconRefresh />新对话
@@ -567,10 +753,16 @@ watch(
 
               <!-- 工具调用行（agent 模式）：模型经 write/append/edit/validate 工具读写代码，宿主执行 -->
               <div v-if="msg.role === 'assistant' && msg.toolCalls?.length" class="pgen-tools">
-                <span v-for="(tc, ti) in msg.toolCalls" :key="tc.id || ti" class="pgen-toolcall">
+                <span
+                  v-for="(tc, ti) in msg.toolCalls"
+                  :key="tc.id || ti"
+                  class="pgen-toolcall"
+                  :class="{ 'is-live': isToolCallActive(msg, ti) }"
+                >
                   <i class="pgen-toolcall__dot" />
                   <b>{{ toolLabel(tc.name) }}</b>
-                  <em>{{ tc.arguments.length.toLocaleString() }} 字符</em>
+                  <em v-if="isToolCallActive(msg, ti)" class="pgen-toolcall__state">{{ toolLiveText(tc.name) }}</em>
+                  <em>{{ toolCallChars(tc).toLocaleString() }} 字符</em>
                 </span>
               </div>
 
@@ -618,7 +810,7 @@ watch(
                 type="button"
                 class="pgen-tool"
                 title="上传文本类附件（md / txt / json / yaml / csv / js 等，≤ 200KB）"
-                :disabled="streaming"
+                :disabled="busy"
                 @click="pickFiles"
               >
                 <IconAttachment />附件
@@ -635,7 +827,7 @@ watch(
               <button v-if="streaming" type="button" class="pgen-send is-stop" title="停止生成" @click="stop">
                 <IconPause />
               </button>
-              <button v-else type="button" class="pgen-send" :disabled="!canSend" title="发送 (Enter)" @click="onSend">
+              <button v-else type="button" class="pgen-send" :disabled="!canSend || busy" title="发送 (Enter)" @click="onSend">
                 <IconSend />
               </button>
             </div>
@@ -657,14 +849,20 @@ watch(
             />
             <span v-else-if="codeVersions.length === 1" class="pgen-ver">第 1 版</span>
           </div>
-          <div v-if="currentSource" class="pgen-code__actions">
+          <div v-if="currentSource && !showLive" class="pgen-code__actions">
             <button type="button" class="pgen-ghostbtn" title="下载为 plugin.js" @click="downloadCode">
               <IconDownload />下载
             </button>
             <button type="button" class="pgen-ghostbtn" @click="copyText(currentSource)">
               <IconCopy />复制
             </button>
-            <button type="button" class="pgen-apply" title="带入上传弹窗：试运行 / 上传入库" @click="applySource">
+            <button
+              type="button"
+              class="pgen-apply"
+              :disabled="busy"
+              title="带入上传弹窗：试运行 / 上传入库"
+              @click="applySource"
+            >
               <IconUpload />
               <span class="pgen-apply__full">用此源码上传</span>
               <span class="pgen-apply__short">上传</span>
@@ -674,20 +872,45 @@ watch(
 
         <div class="pgen-code__body">
           <!-- 截断 / 分段未完提示条：自动续写超限后转为手动一键续写（续写会合并进同一版本） -->
-          <div v-if="currentVersion?.part.truncated || currentVersion?.part.pendingMore" class="pgen-trunc">
+          <div v-if="!showLive && (currentVersion?.part.truncated || currentVersion?.part.pendingMore)" class="pgen-trunc">
             <IconExclamationCircle />
             <span class="pgen-trunc__text">
               {{ currentVersion.part.truncated
                 ? `输出达到长度上限，源码不完整（${lineCount} 行）`
                 : '已达自动续写上限，还有后续段落未输出' }}
             </span>
-            <button type="button" class="pgen-trunc__btn" :disabled="streaming" @click="onContinue">
-              {{ streaming ? '续写中…' : '续写剩余部分' }}
+            <button type="button" class="pgen-trunc__btn" :disabled="busy" @click="onContinue">
+              {{ busy ? '续写中…' : '续写剩余部分' }}
             </button>
           </div>
 
-          <!-- 源码主体：流式跟随 / 版本切换 -->
-          <div v-if="currentVersion" class="pgen-src" :class="{ 'is-streaming': streaming && isLatestSelected }">
+          <!-- 源码主体：工具参数实时草稿 / 已提交版本（流式跟随、版本切换） -->
+          <div v-if="showLive && liveToolDraft" class="pgen-src is-streaming">
+            <div class="pgen-src__bar">
+              <span class="pgen-src__filegroup">
+                <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
+                <span
+                  class="pgen-src__meta"
+                  :title="`${liveLines} 行 · ${liveToolDraft.source.length.toLocaleString()} 字符`"
+                >
+                  {{ liveLines }} 行 · {{ liveToolDraft.source.length.toLocaleString() }} 字符
+                </span>
+              </span>
+              <span class="pgen-src__stategroup">
+                <span class="pgen-src__state is-live">
+                  <i class="pgen-src__pulse" />{{ liveToolDraft.label }}
+                </span>
+              </span>
+            </div>
+            <div ref="srcEl" class="pgen-src__scroll">
+              <pre><code class="hljs language-javascript" v-html="highlightedLive"></code></pre>
+            </div>
+          </div>
+          <div
+            v-else-if="currentVersion"
+            class="pgen-src"
+            :class="{ 'is-streaming': streaming && isLatestSelected }"
+          >
             <div class="pgen-src__bar">
               <span class="pgen-src__filegroup">
                 <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
@@ -704,11 +927,16 @@ watch(
                 </template>
                 <template v-else>
                   <span class="pgen-src__state">
-                    <template v-if="streaming && isLatestSelected"><i class="pgen-src__pulse" />生成中…</template>
+                    <template v-if="streaming && isLatestSelected">
+                      <i class="pgen-src__pulse" />{{ liveToolDraft?.label || '生成中…' }}
+                    </template>
+                    <template v-else-if="executingTools && isLatestSelected">
+                      <i class="pgen-src__pulse" />{{ runningToolName === 'validate_code' ? '正在校验…' : '正在执行工具…' }}
+                    </template>
                     <template v-else>只读预览</template>
                   </span>
                   <button
-                    v-if="currentSource && !streaming"
+                    v-if="currentSource && !busy"
                     type="button"
                     class="pgen-src__edit"
                     title="手动修改当前版本（如版本号）"
@@ -735,12 +963,8 @@ watch(
           <div v-else class="pgen-src pgen-src--empty">
             <span class="pgen-src__icon"><IconCode :size="24" /></span>
             <template v-if="streaming">
-              <p class="pgen-src__title">{{ thinkingLiveId ? 'AI 正在思考…' : '正在等待代码输出…' }}</p>
-              <p class="pgen-src__desc">
-                {{ thinkingLiveId
-                  ? '思考过程显示在左侧对话里；正文开始输出后，代码会实时流到这里。'
-                  : 'AI 的回复中出现代码围栏时，源码将实时流式显示在这里。' }}
-              </p>
+              <p class="pgen-src__title">{{ emptyState.title }}</p>
+              <p class="pgen-src__desc">{{ emptyState.desc }}</p>
             </template>
             <template v-else>
               <p class="pgen-src__title">还没有生成代码</p>
@@ -752,7 +976,7 @@ watch(
           </div>
 
           <!-- 校验报告（跟随当前选中版本） -->
-          <footer v-if="currentVersion?.part.report" class="pgen-report" :class="currentVersion.part.report.ok ? 'is-ok' : 'is-fail'">
+          <footer v-if="!showLive && currentVersion?.part.report" class="pgen-report" :class="currentVersion.part.report.ok ? 'is-ok' : 'is-fail'">
             <div class="pgen-report__head">
               <span class="pgen-report__icon">
                 <IconCheckCircle v-if="currentVersion.part.report.ok" />
@@ -766,7 +990,7 @@ watch(
                 <i v-if="reportStats.fail" class="is-fail">{{ reportStats.fail }} 未通过</i>
               </span>
               <button
-                v-if="!streaming && isLatestSelected && !currentVersion.part.truncated && reportNeedsRepair(currentVersion.part.report)"
+                v-if="!busy && isLatestSelected && !currentVersion.part.truncated && reportNeedsRepair(currentVersion.part.report)"
                 type="button"
                 class="pgen-report__repair"
                 @click="onRepair(currentVersion.part.report!)"
@@ -1375,6 +1599,23 @@ watch(
   color: var(--ta-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
+/* 活动态（参数流式到达 / 宿主执行中）：品牌色描边 + 呼吸点，和已完成的历史调用区分开 */
+.pgen-toolcall.is-live {
+  border-color: color-mix(in srgb, var(--ta-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ta-primary) 9%, var(--ta-bg-card));
+}
+.pgen-toolcall.is-live .pgen-toolcall__dot {
+  animation: pgen-pulse 1.4s infinite ease-in-out;
+}
+.pgen-toolcall.is-live b {
+  color: var(--ta-primary);
+}
+.pgen-toolcall__state {
+  color: var(--ta-primary) !important;
+}
+.pgen-toolcall.is-live .pgen-toolcall__state {
+  font-weight: 500;
+}
 
 /* 打字指示器 */
 .pgen-typing {
@@ -1630,8 +1871,13 @@ watch(
   transition: opacity var(--ta-duration-fast) var(--ta-ease), transform var(--ta-duration-fast) var(--ta-ease);
   white-space: nowrap;
 }
-.pgen-apply:hover {
+.pgen-apply:hover:not(:disabled) {
   transform: translateY(-1px);
+}
+.pgen-apply:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 /* 主按钮长文案（窄屏收缩为「上传」） */
 .pgen-apply__short {
@@ -1710,6 +1956,10 @@ watch(
 }
 .pgen-src__state.is-editing {
   color: rgb(var(--orange-5));
+}
+.pgen-src__state.is-live {
+  color: var(--ta-primary);
+  font-weight: 500;
 }
 .pgen-src__stategroup {
   display: inline-flex;
