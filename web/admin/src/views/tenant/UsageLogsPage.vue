@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, watch, h } from 'vue'
+import { ref, reactive, computed, onMounted, onActivated, onDeactivated, onUnmounted, watch, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
@@ -914,6 +914,21 @@ function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
 	filterUpstreamRequestId.value = s.upstreamRequestId
 }
 
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminUsageLogs' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+	if (skipFirstActivate) {
+		skipFirstActivate = false
+		return
+	}
+	fetchData()
+	ensureAsyncPoll()
+})
+
 onMounted(() => {
 	const route = useRoute()
 	if (route.query.user_id) {
@@ -1202,6 +1217,10 @@ watch(exportModalVisible, (visible) => {
 onUnmounted(() => {
 	stopAsyncPoll()
 })
+
+// keep-alive 失活：停掉导出任务轮询（模态窗可能还开着），避免缓存在后台空跑；
+// 激活时由 onActivated 里的 ensureAsyncPoll 按条件恢复
+onDeactivated(stopAsyncPoll)
 
 const { exporting, exportFile } = useExport({
 	url: '/admin/usage-logs/export',

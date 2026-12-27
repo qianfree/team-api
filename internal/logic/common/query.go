@@ -17,3 +17,11 @@ func EscapeLikePattern(s string) string {
 	s = strings.ReplaceAll(s, `_`, `\_`)
 	return s
 }
+
+// IlikePattern 构造 PostgreSQL ILIKE 不区分大小写模糊匹配模式（%keyword%）。
+// 通配符经 EscapeLikePattern 转义，用户输入的 \ % _ 作为字面量参与匹配；
+// PostgreSQL 默认 ESCAPE 字符即反斜杠，无需显式 ESCAPE 子句。
+// 用法：query.Where("username ILIKE ?", common.IlikePattern(kw))
+func IlikePattern(s string) string {
+	return "%" + EscapeLikePattern(s) + "%"
+}

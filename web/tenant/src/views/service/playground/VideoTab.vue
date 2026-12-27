@@ -560,7 +560,7 @@ onUnmounted(() => {
 								<label class="text-xs font-semibold text-ink-3">模型</label>
 								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
-							<BaseSelect v-model="selectedModel" :options="modelOptions" />
+							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
 
 						<!-- 输出规格 -->

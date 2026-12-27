@@ -177,6 +177,8 @@ type GeminiUsageMetadata struct {
 	CandidatesTokensDetails    []GeminiModalityTokenCount `json:"candidatesTokensDetails,omitempty"`
 	ToolUsePromptTokensDetails []GeminiModalityTokenCount `json:"toolUsePromptTokensDetails,omitempty"`
 	CacheTokensDetails         []GeminiModalityTokenCount `json:"cacheTokensDetails,omitempty"`
+	// ServiceTier 本次请求的服务档位（unspecified/standard/flex/priority），官方 usageMetadata 第 11 个字段
+	ServiceTier string `json:"serviceTier,omitempty"`
 }
 
 // GeminiModalityTokenCount 按模态的 Token 计数

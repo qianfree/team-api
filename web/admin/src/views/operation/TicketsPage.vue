@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h, computed } from 'vue'
+import { ref, reactive, onMounted, onActivated, h, computed } from 'vue'
 import {
   Tag, Button, Space, Message, Modal, Textarea,
 } from '@arco-design/web-vue'
@@ -272,6 +272,20 @@ async function handleDetailChangeStatus(status: string) {
 const adminOptions = computed(() =>
   adminList.value.map((a: any) => ({ label: a.username || a.email, value: a.id }))
 )
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminTickets' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchTickets()
+})
 
 onMounted(fetchTickets)
 </script>

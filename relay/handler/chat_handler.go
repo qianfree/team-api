@@ -161,6 +161,7 @@ func WriteRelayError(w http.ResponseWriter, err error) {
 	statusCode := http.StatusInternalServerError
 	errMsg := helper.SafeUpstreamErrorMessage(err)
 	errType := "internal_error"
+	var errCode string
 
 	if errors.As(err, &rateLimitErr) {
 		statusCode = rateLimitErr.StatusCode
@@ -180,6 +181,7 @@ func WriteRelayError(w http.ResponseWriter, err error) {
 			errMsg = errMsg + ": " + helper.SafeUpstreamErrorMessage(relayErr.Cause)
 		}
 		errType = relayErr.Type
+		errCode = relayErr.ErrCode
 	}
 
 	if statusCode < 100 || statusCode > 599 {
@@ -201,10 +203,18 @@ func WriteRelayError(w http.ResponseWriter, err error) {
 			"message": errMsg,
 			"type":    errType,
 			"param":   nil,
-			"code":    nil,
+			"code":    errCodeOrNil(errCode),
 		},
 	})
 	_, _ = w.Write(errBody)
+}
+
+// errCodeOrNil 空错误码保持 null（与既有客户端契约一致），非空输出字符串
+func errCodeOrNil(code string) any {
+	if code == "" {
+		return nil
+	}
+	return code
 }
 
 type responseCommitter interface {

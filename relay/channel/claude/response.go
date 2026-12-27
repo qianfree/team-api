@@ -293,7 +293,8 @@ func (a *Adaptor) handleClaudeNativeStream(ctx context.Context, resp *http.Respo
 }
 
 // buildUsageFromClaude 从已累积的 ClaudeUsage 构建 common.Usage，保留 cache 字段。
-// 服务端内置工具调用次数（web_search 等）一并透出到 ToolCalls 供结算层按次计费
+// 服务端内置工具调用次数（web_search 等）一并透出到 ToolCalls 供结算层按次计费。
+// 同时挂 Claude 方言快照（计费真相侧车，第一阶段对账用）
 func buildUsageFromClaude(u *dto.ClaudeUsage) *common.Usage {
 	usage := &common.Usage{
 		PromptTokens:        u.InputTokens,
@@ -301,6 +302,7 @@ func buildUsageFromClaude(u *dto.ClaudeUsage) *common.Usage {
 		TotalTokens:         u.InputTokens + u.OutputTokens,
 		CacheCreationTokens: u.CacheCreationInputTokens,
 		PromptTokensDetails: claudeUsageToTokenDetails(u),
+		Dialect:             common.NewClaudeDialectSnapshot(u),
 	}
 	applyClaudeServerToolUsage(usage, u)
 	return usage

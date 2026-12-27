@@ -19,6 +19,8 @@ type Check struct {
 	Name   string `json:"name"`
 	Status string `json:"status"` // pass=通过 | warn=提示 | fail=缺陷
 	Detail string `json:"detail"`
+	Line   int    `json:"line,omitempty"`   // 定位行号（编译错误 / 静态检查命中处，1 起始；无法定位时省略）
+	Column int    `json:"column,omitempty"` // 定位列（编译错误，1 起始）
 }
 
 // EvalPreview 一组烟测向量的试算结果（billing_formula 技能）。

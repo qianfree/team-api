@@ -32,6 +32,45 @@ func testUsageTask() *common.AsyncTask {
 	}
 }
 
+// TestBuildTaskUsageRecord_UsageDetailDoc usage doc 与 token 标量列同源：
+// token 三元组落 input/output（任务无缓存，uncached=tokens）；失败任务不带素材。
+// 单测注入 material 预设值（生产路径由 recoverTerminalFacts 重解析）
+func TestBuildTaskUsageRecord_UsageDetailDoc(t *testing.T) {
+	// 成功任务 + 注入素材计量（channel=nil 时 recoverTerminalFacts 返回零值，
+	// material 参数兜底生效）
+	rec := buildTaskUsageRecord(testUsageTask(), nil, true, "", nil, &common.TaskMaterialUsage{
+		InputVideoSeconds: 5.5,
+		OutputSeconds:     6,
+	})
+	doc := rec.UsageDetail
+	if doc == nil || doc.Input == nil || doc.Output == nil {
+		t.Fatalf("doc = %+v, want non-nil input/output", doc)
+	}
+	if doc.Input.Tokens != rec.PromptTokens || doc.Output.Tokens != rec.CompletionTokens {
+		t.Errorf("doc/列分叉: input=%d/%d output=%d/%d",
+			doc.Input.Tokens, rec.PromptTokens, doc.Output.Tokens, rec.CompletionTokens)
+	}
+	if doc.Input.UncachedTokens != doc.Input.Tokens {
+		t.Errorf("任务无缓存: uncached = %d, want = tokens %d", doc.Input.UncachedTokens, doc.Input.Tokens)
+	}
+	if doc.Facts["input_video_seconds"] != 5.5 || doc.Facts["output_seconds"] != 6 {
+		t.Errorf("doc facts = %+v", doc.Facts)
+	}
+
+	// 失败任务：无素材、token 保留（列照记），doc 仍带 token
+	failRec := buildTaskUsageRecord(testUsageTask(), nil, false, "boom", nil, &common.TaskMaterialUsage{OutputSeconds: 6})
+	if failRec.UsageDetail == nil || failRec.UsageDetail.Facts != nil {
+		t.Errorf("failed doc = %+v, want facts 为空且 doc 保留 token", failRec.UsageDetail)
+	}
+
+	// token 全零且无素材（多数任务上游不报 token、channel 缺失无法重解析）→ doc nil 落 NULL
+	zeroTask := testUsageTask()
+	zeroTask.PromptTokens, zeroTask.CompletionTokens, zeroTask.TotalTokens = 0, 0, 0
+	if rec := buildTaskUsageRecord(zeroTask, nil, false, "timeout", nil, nil); rec.UsageDetail != nil {
+		t.Errorf("all-zero failed task doc = %+v, want nil", rec.UsageDetail)
+	}
+}
+
 // TestBuildTaskUsageRecord_CostColumnSemantics 费用列口径与同步链路（relay_handler）严格一致：
 //   - total_cost  = settleResult.BaseCost（不含租户/时段折扣的基础费用，任务行
 //     仍含请求级附加乘数，见 billing.preMultiplierCost）；
@@ -54,7 +93,7 @@ func TestBuildTaskUsageRecord_CostColumnSemantics(t *testing.T) {
 		BillingSnapshot: `{"pricing":{"billing_mode":"per_second"}}`,
 		BillingSummary:  "按秒计费",
 	}
-	rec := buildTaskUsageRecord(task, nil, true, "", settle)
+	rec := buildTaskUsageRecord(task, nil, true, "", settle, nil)
 
 	if rec.TotalCost != 2.0 {
 		t.Errorf("TotalCost = %v, want 2.0 (BaseCost 折扣前，与同步链路口径一致)", rec.TotalCost)
@@ -97,7 +136,7 @@ func TestBuildTaskUsageRecord_FailureZeroCost(t *testing.T) {
 	task := testUsageTask()
 	task.ActualCost = billing.Zero
 
-	rec := buildTaskUsageRecord(task, nil, false, "upstream failed, see http://upstream.invalid/x from 10.0.0.8", nil)
+	rec := buildTaskUsageRecord(task, nil, false, "upstream failed, see http://upstream.invalid/x from 10.0.0.8", nil, nil)
 
 	if rec.TotalCost != 0 || rec.ActualCost != 0 {
 		t.Errorf("failed task costs = %v/%v, want 0/0", rec.TotalCost, rec.ActualCost)
@@ -130,35 +169,35 @@ func TestBuildTaskUsageRecord_RelayMode(t *testing.T) {
 
 	// 1. 显式持久化 /v1/videos 模式 → 还原 Videos（而非硬编码 VideoGenerations）
 	task.PrivateData = []byte(fmt.Sprintf(`{"relay_mode": %d, "billing_context": {"ratios": {}}}`, int(constant.RelayModeVideos)))
-	rec := buildTaskUsageRecord(task, nil, true, "", settle)
+	rec := buildTaskUsageRecord(task, nil, true, "", settle, nil)
 	if rec.RelayMode != int(constant.RelayModeVideos) {
 		t.Errorf("RelayMode = %d, want %d (persisted /v1/videos)", rec.RelayMode, int(constant.RelayModeVideos))
 	}
 
 	// 2. 存量视频任务（无 relay_mode）→ 回退 VideoGenerations（既有行为）
 	task.PrivateData = []byte(`{"billing_context": {"ratios": {}}}`)
-	rec = buildTaskUsageRecord(task, nil, true, "", settle)
+	rec = buildTaskUsageRecord(task, nil, true, "", settle, nil)
 	if rec.RelayMode != int(constant.RelayModeVideoGenerations) {
 		t.Errorf("RelayMode = %d, want %d (legacy video fallback)", rec.RelayMode, int(constant.RelayModeVideoGenerations))
 	}
 
 	// 3. 存量 sync_image 任务（无 relay_mode）→ 回退图片模式（此前误记视频模式）
 	task.PrivateData = []byte(`{"task_type": "sync_image", "billing_context": {"ratios": {}}}`)
-	rec = buildTaskUsageRecord(task, nil, true, "", settle)
+	rec = buildTaskUsageRecord(task, nil, true, "", settle, nil)
 	if rec.RelayMode != int(constant.RelayModeImagesGenerations) {
 		t.Errorf("RelayMode = %d, want %d (sync_image image fallback)", rec.RelayMode, int(constant.RelayModeImagesGenerations))
 	}
 
 	// 4. sync_image 任务显式持久化了非图片模式 → 持久化值优先于类型回退
 	task.PrivateData = []byte(fmt.Sprintf(`{"task_type": "sync_image", "relay_mode": %d, "billing_context": {"ratios": {}}}`, int(constant.RelayModeSunoSubmit)))
-	rec = buildTaskUsageRecord(task, nil, true, "", settle)
+	rec = buildTaskUsageRecord(task, nil, true, "", settle, nil)
 	if rec.RelayMode != int(constant.RelayModeSunoSubmit) {
 		t.Errorf("RelayMode = %d, want %d (persisted value wins over type fallback)", rec.RelayMode, int(constant.RelayModeSunoSubmit))
 	}
 
 	// 5. 无 private_data → 视频回退
 	task.PrivateData = nil
-	rec = buildTaskUsageRecord(task, nil, true, "", settle)
+	rec = buildTaskUsageRecord(task, nil, true, "", settle, nil)
 	if rec.RelayMode != int(constant.RelayModeVideoGenerations) {
 		t.Errorf("RelayMode = %d, want %d (no private_data fallback)", rec.RelayMode, int(constant.RelayModeVideoGenerations))
 	}
@@ -174,7 +213,7 @@ func TestBuildTaskUsageRecord_DurationAndUpstreamID(t *testing.T) {
 		"billing_context": {"ratios": {"spec.duration": 4.5, "duration": 99, "spec.resolution": "720p"}}
 	}`)
 
-	rec := buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 1.0, ActualCost: 1.0})
+	rec := buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 1.0, ActualCost: 1.0}, nil)
 
 	if rec.DurationSeconds != 4 {
 		t.Errorf("DurationSeconds = %d, want 4 (spec.duration 4.5 截断，忽略乘数语义的 duration=99)", rec.DurationSeconds)
@@ -189,7 +228,7 @@ func TestBuildTaskUsageRecord_DurationAndUpstreamID(t *testing.T) {
 		"upstream_request_id": "req-up-777",
 		"billing_context": {"ratios": {}}
 	}`)
-	rec = buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 1.0, ActualCost: 1.0})
+	rec = buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 1.0, ActualCost: 1.0}, nil)
 	if rec.UpstreamRequestID != "req-up-777" {
 		t.Errorf("UpstreamRequestID = %q, want req-up-777 (追踪 ID 优先)", rec.UpstreamRequestID)
 	}
@@ -204,7 +243,7 @@ func TestBuildTaskUsageRecord_ChannelAndLatency(t *testing.T) {
 	task.ActualCost = billing.NewFromFloat(0.5)
 
 	ch := &common.ChannelBasicInfo{ID: 4, Name: "ali-wan", Type: 42}
-	rec := buildTaskUsageRecord(task, ch, true, "", &common.SettlementResult{BaseCost: 0.5, ActualCost: 0.5})
+	rec := buildTaskUsageRecord(task, ch, true, "", &common.SettlementResult{BaseCost: 0.5, ActualCost: 0.5}, nil)
 
 	if rec.ChannelName != "ali-wan" || rec.ChannelType != 42 || rec.ChannelID != 4 {
 		t.Errorf("channel fields = %q/%d/%d", rec.ChannelName, rec.ChannelType, rec.ChannelID)
@@ -231,7 +270,7 @@ func TestBuildTaskUsageRecord_RequestMeta(t *testing.T) {
 		HasRefImage: true,
 	}
 
-	rec := buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 0.2, ActualCost: 0.2})
+	rec := buildTaskUsageRecord(task, nil, true, "", &common.SettlementResult{BaseCost: 0.2, ActualCost: 0.2}, nil)
 	if rec.RequestMeta == nil || *rec.RequestMeta != *task.RequestMeta {
 		t.Fatalf("RequestMeta = %+v, want %+v", rec.RequestMeta, task.RequestMeta)
 	}
@@ -239,4 +278,3 @@ func TestBuildTaskUsageRecord_RequestMeta(t *testing.T) {
 		t.Errorf("ImageCount/ImageSize = %d/%q, want 2/4K", rec.ImageCount, rec.ImageSize)
 	}
 }
-

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, onUnmounted, h } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onActivated, onDeactivated, onUnmounted, h } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Tag, Button, Space, Popconfirm, Message,
@@ -505,17 +505,38 @@ async function copyText(text: string) {
   }
 }
 
+// 秒表启停统一入口：抽屉可见且任务进行中才跑。除 watch 外，
+// keep-alive 激活时也用它重估（失活期间表已停，watch 不会因激活重触发）
+function syncHeroTicker() {
+  const running = showDetail.value && ['NOT_START', 'SUBMITTED', 'IN_PROGRESS'].includes(String(detailData.value?.status || ''))
+  if (running) startHeroTicker()
+  else stopHeroTicker()
+}
+
 watch(
   [showDetail, () => detailData.value?.status],
-  ([visible, status]) => {
-    const running = visible && ['NOT_START', 'SUBMITTED', 'IN_PROGRESS'].includes(String(status || ''))
-    if (running) startHeroTicker()
-    else stopHeroTicker()
-  },
+  syncHeroTicker,
   { immediate: true },
 )
 
 onUnmounted(stopHeroTicker)
+// keep-alive 失活：停掉秒表，避免缓存在后台空转；激活时由 onActivated 里的 syncHeroTicker 重启
+onDeactivated(stopHeroTicker)
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminTaskLogs' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchData()
+  syncHeroTicker()
+})
 
 onMounted(() => {
   const route = useRoute()

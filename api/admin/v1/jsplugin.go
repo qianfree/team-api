@@ -70,9 +70,11 @@ type JSPluginDryRunReq struct {
 
 // JSPluginDryRunCheck 试运行单项检查结果
 type JSPluginDryRunCheck struct {
-	Name   string `json:"name"`   // compile | lint-host-api | lint-module-state | hooks | standard-endpoint | sample-standard-endpoint | sample-decode | sample-validate | sample-build | sample-estimate | sample-parse-submit | sample-query | sample-render
-	Status string `json:"status"` // pass=通过 | warn=提示 | fail=缺陷
-	Detail string `json:"detail"` // 中文说明
+	Name   string `json:"name"`             // compile | lint-host-api | lint-module-state | hooks | standard-endpoint | sample-standard-endpoint | sample-decode | sample-validate | sample-build | sample-estimate | sample-parse-submit | sample-query | sample-render
+	Status string `json:"status"`           // pass=通过 | warn=提示 | fail=缺陷
+	Detail string `json:"detail"`           // 中文说明
+	Line   int    `json:"line,omitempty"`   // 定位行号（编译错误 / 静态检查首个命中处，1 起始；无法定位时省略）
+	Column int    `json:"column,omitempty"` // 定位列（编译错误，1 起始）
 }
 
 // JSPluginDryRunRes 试运行报告（manifest 摘要 + 检查项平铺；编译失败时仅 checks）

@@ -79,6 +79,9 @@ type Usage struct {
 	// 按需填充，公式计费经 u("key") 消费；key 注册表见 billing/formula.KnownFactKeys。
 	// 新增填充点必须同步注册 key（保存烟测强校验），值单位随 key 语义固定
 	Facts map[string]float64 `json:"-"`
+	// Dialect 上游原生用量方言快照（计费真相侧车）：adaptor 在协议归一前捕获、
+	// 转换桥原样透传；第一阶段只写不读（对账双轨），见 usage_dialect.go
+	Dialect *DialectSnapshot `json:"-"`
 	// ToolCalls 服务端/云端工具调用次数（工具名 → 次数），渠道 adaptor 从响应证据中
 	// 填充（Claude usage.server_tool_use / Gemini grounding 查询数 / Responses
 	// web_search_call 项等），结算层按全局工具价格表（billing/tool_pricing.go）
@@ -132,6 +135,23 @@ func (u *Usage) TotalInputTokens() int {
 		total += u.PromptTokensDetails.CachedTokens + u.PromptTokensDetails.CachedCreationTokens
 	}
 	return total
+}
+
+// ApplyPromptCacheHitFallback DeepSeek 兼容回填：上游未报 prompt_tokens_details.cached_tokens
+// 但在 usage 顶层报了 prompt_cache_hit_tokens（DeepSeek 旧版/部分部署）时，以 hit 值回填
+// 缓存读桶。官方口径 hit + miss = prompt_tokens（子集法），与 cached_tokens 同语义，
+// 不影响 CacheIncludedInPrompt 判断。官方字段已存在时不覆盖（双报防御）。
+func ApplyPromptCacheHitFallback(usage *Usage, hitTokens int) {
+	if usage == nil || hitTokens <= 0 {
+		return
+	}
+	if usage.PromptTokensDetails != nil && usage.PromptTokensDetails.CachedTokens > 0 {
+		return
+	}
+	if usage.PromptTokensDetails == nil {
+		usage.PromptTokensDetails = &TokenDetails{}
+	}
+	usage.PromptTokensDetails.CachedTokens = hitTokens
 }
 
 // DtoTokenDetailsToCommon 将 dto.TokenDetails 转换为 common.TokenDetails。

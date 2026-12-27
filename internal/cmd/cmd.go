@@ -27,6 +27,7 @@ import (
 	"github.com/qianfree/team-api/internal/logic/admin"
 	"github.com/qianfree/team-api/internal/logic/aianalysis"
 	"github.com/qianfree/team-api/internal/logic/billing"
+	"github.com/qianfree/team-api/internal/logic/billing/usageaudit"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	relayLogic "github.com/qianfree/team-api/internal/logic/relay"
@@ -487,6 +488,12 @@ func registerCronJobs(cs *common.CronScheduler) {
 	cs.Register("ops_alert_detector", "告警检测", "* * * * *", func(ctx context.Context) error {
 		return monitor.RunAlertDetection(ctx)
 	})
+	// 能力漂移检测（设计方案 §10.3）：渠道错误事件中的疑似参数不支持信号聚合达标后
+	// in-app 提醒管理员补配 capabilities 声明。@every 而非 */30：触发时刻相对进程
+	// 启动错开，多实例不会同分钟扎堆扫描
+	cs.Register("capability_drift_detect", "能力漂移检测", "@every 30m", func(ctx context.Context) error {
+		return monitor.DetectCapabilityDrift(ctx)
+	})
 	cs.Register("ops_metrics_cleanup", "指标数据清理", "0 3 * * *", func(ctx context.Context) error {
 		return monitor.CleanupOldMetrics(ctx)
 	})
@@ -554,6 +561,13 @@ func registerCronJobs(cs *common.CronScheduler) {
 		// 日对账：聚合对账（bil_records vs bil_transactions）+ 交叉对账（usage_logs 反连接
 		// 发现漏结算免单请求）+ 冻结余额一致性校验，结果经日志告警
 		_, err := billing.RunDailyReconciliation(ctx)
+		return err
+	})
+	cs.Register("usage_reconcile", "用量对账", "40 5 * * *", func(ctx context.Context) error {
+		// 用量对账（阶段 2）：校验 bil_usage_logs.usage 统一用量明细文档自身不变式
+		// 及与标量列（含 5m/1h 分桶）的一致性，发现「上游报了但归一链路丢失/变形」的用量差异。
+		// 灰度开关 usage_reconcile_enabled（默认关闭）；usage_reconcile_channel_types 限定渠道
+		_, err := usageaudit.RunUsageReconcile(ctx)
 		return err
 	})
 	cs.Register("update_check", "系统更新检查", "0 */6 * * *", func(ctx context.Context) error {

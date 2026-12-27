@@ -307,6 +307,39 @@ func TestOpenAIToClaudeRequestConverter_MaxTokensDefault(t *testing.T) {
 	})
 }
 
+func TestOpenAIToClaudeRequestConverter_MaxCompletionTokensFallback(t *testing.T) {
+	converter := &OpenAIToClaudeRequestConverter{}
+	ctx := context.Background()
+
+	mct := 1234
+	openaiReq := &dto.GeneralOpenAIRequest{
+		Model:               "gpt-5",
+		MaxTokens:           nil, // 只带 max_completion_tokens（OpenAI 推理模型族标准形态）
+		MaxCompletionTokens: &mct,
+		Messages: []dto.Message{
+			{Role: "user", Content: "Test"},
+		},
+	}
+	info := &mockMeta{
+		upstreamModel: "claude-sonnet-4-5",
+		opts: &convmeta.Options{
+			Claude: convmeta.ClaudeOptions{
+				DefaultMaxTokens: func(string) int { return 4096 },
+			},
+		},
+	}
+
+	result, err := converter.ConvertRequest(ctx, info, openaiReq)
+	if err != nil {
+		t.Fatalf("ConvertRequest failed: %v", err)
+	}
+
+	claudeReq := result.(*dto.ClaudeRequest)
+	if claudeReq.MaxTokens == nil || *claudeReq.MaxTokens != 1234 {
+		t.Errorf("MaxTokens = %v, want 1234（max_completion_tokens 不得被默认值顶替）", claudeReq.MaxTokens)
+	}
+}
+
 func TestOpenAIToClaudeRequestConverter_ToolChoiceVariants(t *testing.T) {
 	converter := &OpenAIToClaudeRequestConverter{}
 	ctx := context.Background()

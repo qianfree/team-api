@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h } from 'vue'
+import { ref, reactive, onMounted, onActivated, h } from 'vue'
 import {
   Tag, Button, Space, Message, Modal,
 } from '@arco-design/web-vue'
@@ -51,7 +51,10 @@ const orderTypeLabel: Record<string, string> = {
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   { title: '订单号', dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
-  { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
+  {
+    title: '租户', dataIndex: 'tenant_name', width: 150, ellipsis: true, tooltip: true,
+    render({ record }) { return `[${record.tenant_id}]${record.tenant_name}` },
+  },
   {
     title: '类型', dataIndex: 'order_type', width: 80,
     render({ record }) { return h(Tag, { size: 'small' }, () => orderTypeLabel[record.order_type] || record.order_type) },
@@ -162,6 +165,20 @@ function handleReset() {
   resetAndFetch()
 }
 
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminOrders' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchOrders()
+})
+
 onMounted(() => {
   fetchTenantOptions()
   fetchOrders()
@@ -232,7 +249,7 @@ const { exporting, exportFile } = useExport({
         :data="orders"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1020 }"
+        :scroll="{ x: 1050 }"
         card-title-key="order_no"
         card-badge-key="status"
         card-subtitle-key="created_at"

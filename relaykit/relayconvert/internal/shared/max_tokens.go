@@ -32,6 +32,25 @@ func IsOpenAIReasoningModel(model string) bool {
 	return false
 }
 
+// GetChatMaxTokens 从 chat 请求读取客户端指定的输出上限：
+// max_tokens / max_completion_tokens 仅取正值的较大者，都未传返回 0。
+// 协议上两字段互斥（推理模型族只接受后者），同时传属客户端畸形请求，
+// 取大者与宿主计费预扣（relay_handler 三字段取最大）同口径，最保守。
+// 外格式转 chat 的各转换器读取输出上限一律走这里，避免漏读某个字段。
+func GetChatMaxTokens(req *dto.GeneralOpenAIRequest) int {
+	if req == nil {
+		return 0
+	}
+	max := 0
+	if req.MaxTokens != nil && *req.MaxTokens > 0 {
+		max = *req.MaxTokens
+	}
+	if req.MaxCompletionTokens != nil && *req.MaxCompletionTokens > max {
+		max = *req.MaxCompletionTokens
+	}
+	return max
+}
+
 // SetChatMaxTokens 按目标模型把输出上限写进 chat 请求的正确字段：
 // OpenAI 推理模型族写 max_completion_tokens（并清空 max_tokens），其余写 max_tokens。
 //

@@ -93,7 +93,9 @@ func (s *sAdmin) JSPluginDryRun(_ context.Context, req *v1.JSPluginDryRunReq) (*
 		}
 	}
 	for _, c := range report.Checks {
-		res.Checks = append(res.Checks, v1.JSPluginDryRunCheck{Name: c.Name, Status: c.Status, Detail: c.Detail})
+		res.Checks = append(res.Checks, v1.JSPluginDryRunCheck{
+			Name: c.Name, Status: c.Status, Detail: c.Detail, Line: c.Line, Column: c.Column,
+		})
 	}
 	return res, nil
 }

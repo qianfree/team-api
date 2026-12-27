@@ -924,10 +924,12 @@ func pollBatchTasks(ctx context.Context, batcher common.BatchTaskPoller, channel
 	}
 }
 
-// recordTaskUsage 异步记录视频/音乐等异步任务的用量日志
+// recordTaskUsage 异步记录视频/音乐等异步任务的用量日志。
+// usage doc 的素材计量与重试网同源：统一走 recoverTerminalFacts 从持久化的终态
+// 响应体重解析（任务行不存素材计量），保证首写与补写的 doc/列一致
 func recordTaskUsage(task *common.AsyncTask, channel *common.ChannelBasicInfo, success bool, errMsg string, settleResult *common.SettlementResult) {
 	relay.NewDataProvider().RecordUsage(context.Background(),
-		buildTaskUsageRecord(task, channel, success, errMsg, settleResult))
+		buildTaskUsageRecord(task, channel, success, errMsg, settleResult, nil))
 }
 
 // buildTaskUsageRecord 构造异步任务的用量记录（纯函数，便于单测）。
@@ -938,7 +940,33 @@ func recordTaskUsage(task *common.AsyncTask, channel *common.ChannelBasicInfo, s
 //
 // 此前任务路径把 actual 同时写进两列，与同步路径的 BaseCost 语义分叉，
 // 折扣租户下 SUM(total_cost) 类趋势统计（同步行折前、任务行折后）口径混杂。
-func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicInfo, success bool, errMsg string, settleResult *common.SettlementResult) *common.UsageRecord {
+//
+// buildTaskUsageRecord 构造异步任务的用量记录（纯函数，便于单测）。
+// 费用列口径与同步链路（relay_handler）严格一致：
+//   - total_cost  = BaseCost，不含租户/时段折扣的基础费用（任务路径仍含请求级
+//     附加乘数——video_input 折扣等属请求定价结构，见 billing.preMultiplierCost）；
+//   - actual_cost = ActualCost，折扣后的实际扣款。
+//
+// 此前任务路径把 actual 同时写进两列，与同步路径的 BaseCost 语义分叉，
+// 折扣租户下 SUM(total_cost) 类趋势统计（同步行折前、任务行折后）口径混杂。
+//
+// material 为已解析的素材计量：生产路径统一传 nil 由内部 recoverTerminalFacts
+// 重解析兜底（与重试结算同一函数同一输入，幂等），仅供单测注入预设值
+func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicInfo, success bool, errMsg string, settleResult *common.SettlementResult, material *common.TaskMaterialUsage) *common.UsageRecord {
+	// token 列兜底：任务行已持久化 token 三元组（轮询终态回收/重试网重解析均会写回），
+	// 但存在解析失败为零值的窗口；成功任务从终态响应体重解析补齐，与结算口径一致。
+	// 素材计量任务行不落库，成功任务同步重解析一次供 usage doc 使用（channel 缺失
+	// 或解析失败返回零值，仅损失 doc 保真度，费用列不受影响——金额来自 ActualCost）
+	promptTokens, completionTokens := task.PromptTokens, task.CompletionTokens
+	if success {
+		p, c, total, mu := recoverTerminalFacts(channel, task.Data)
+		if material == nil && mu != nil {
+			material = mu
+		}
+		if task.TotalTokens <= 0 && total > 0 {
+			promptTokens, completionTokens = p, c
+		}
+	}
 	latencyMs := 0
 	if task.SubmitTime != nil && task.FinishTime != nil {
 		latencyMs = int(task.FinishTime.Sub(*task.SubmitTime).Milliseconds())
@@ -1017,8 +1045,8 @@ func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicIn
 		UpstreamModel:  task.UpstreamModel,
 		// errMsg 可能来自上游 FailReason 原文，租户端用量日志可见，抹除其中的 URL/IP
 		ErrorMessage:     helper.RedactMessage(errMsg),
-		PromptTokens:     task.PromptTokens,
-		CompletionTokens: task.CompletionTokens,
+		PromptTokens:     promptTokens,
+		CompletionTokens: completionTokens,
 		TotalTokens:      task.TotalTokens,
 		TotalCost:        billing.InexactFloat64(task.ActualCost),
 		ActualCost:       billing.InexactFloat64(task.ActualCost),
@@ -1047,6 +1075,15 @@ func buildTaskUsageRecord(task *common.AsyncTask, channel *common.ChannelBasicIn
 			}
 		}
 	}
+
+	// 统一精简用量明细文档（与对话族同构）：token 三元组落 input/output，素材计量
+	// 落 facts。素材统一来自 recoverTerminalFacts（与重试结算同源），首写与补写的
+	// doc 恒一致。失败/超时任务无素材事实不组 facts；token 全零时
+	// BuildTaskUsageDetailDoc 返回 nil → usage 列 NULL（不落空文档）
+	if !success {
+		material = nil
+	}
+	record.UsageDetail = common.BuildTaskUsageDetailDoc(promptTokens, completionTokens, material, nil)
 
 	// 从结算结果填充计费快照
 	if settleResult != nil {

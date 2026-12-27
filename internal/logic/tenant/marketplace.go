@@ -12,9 +12,11 @@ import (
 
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/dispatchadapter"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/model/entity"
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 // marketplacePricingRow 模型定价行（每模型一行）：billing_mode + pricing JSONB 为计费真相，
@@ -138,8 +140,8 @@ func (s *sTenant) GetModelList(ctx context.Context, req *v1.MarketplaceListReq) 
 			Where("mdl_group_models.group_id", defaultGroup.Id).
 			Where("mdl_models.status", "active")
 		if req.Keyword != "" {
-			keyword := "%" + common.EscapeLikePattern(req.Keyword) + "%"
-			q = q.Where("(mdl_models.model_id LIKE ? OR mdl_models.model_name LIKE ? OR mdl_models.description LIKE ?)", keyword, keyword, keyword)
+			keyword := common.IlikePattern(req.Keyword)
+			q = q.Where("(mdl_models.model_id ILIKE ? OR mdl_models.model_name ILIKE ? OR mdl_models.description ILIKE ?)", keyword, keyword, keyword)
 		}
 		return q
 	}
@@ -361,8 +363,14 @@ func (s *sTenant) GetModelDetail(ctx context.Context, req *v1.MarketplaceDetailR
 		return nil, err
 	}
 
+	item := s.convertToMarketplaceItem(ctx, model, pricing)
+	// 规格支持提示（渠道能力声明并集）：公共端点只读目录快照、无调度引擎装配副作用；
+	// 进程刚启动且目录未组装（无 relay 流量）时留空不展示
+	if union := dispatchadapter.ModelCapabilitiesUnion(model.ModelId); union != nil {
+		item.SpecSupport = dispatch.FormatCapabilitiesUnion(union)
+	}
 	return &v1.MarketplaceDetailRes{
-		MarketplaceModelItem: s.convertToMarketplaceItem(ctx, model, pricing),
+		MarketplaceModelItem: item,
 	}, nil
 }
 

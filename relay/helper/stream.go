@@ -256,15 +256,24 @@ func modelNameOf(info *common.RelayInfo) string {
 //  2. 输入：上游未返回输入 token 时，用请求侧估算值（与预扣同源）补齐，保证输入正常计费。
 //
 // 已有真实 usage（如 Claude message_delta 的累计值）时不覆盖，仅重算 TotalTokens。
+// 发生估算补齐时标记方言快照 Estimated（快照数值保持原生）：对账跳过该行精确比对，
+// 防「归一层估算值 vs 快照原生值」误报 mismatch（如 Claude 流中断：message_start 已带
+// input、output 被估算补齐，快照 output=0 而归一层非零）。
 func ApplyInterruptedUsageFallback(info *common.RelayInfo, usage *common.Usage, transferredText string) {
 	if info == nil || usage == nil || info.StreamStatus == nil || !info.StreamStatus.IsPartialStreamEnd() {
 		return
 	}
+	estimated := false
 	if usage.CompletionTokens == 0 && transferredText != "" {
 		usage.CompletionTokens = EstimateStreamOutputTokens(info, transferredText)
+		estimated = true
 	}
 	if usage.PromptTokens == 0 {
 		usage.PromptTokens = info.GetEstimatePromptTokens()
+		estimated = true
+	}
+	if estimated {
+		usage.Dialect.MarkEstimated()
 	}
 	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 }

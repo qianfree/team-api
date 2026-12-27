@@ -584,7 +584,7 @@ function closeZoom() {
 								<label class="text-xs font-semibold text-ink-3">模型</label>
 									<span class="text-[11px] text-ink-3">共 {{ syncModels.length }} 个可用</span>
 							</div>
-							<BaseSelect v-model="selectedModel" :options="modelOptions" />
+							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
 
 						<!-- 标准 OpenAI 字段：尺寸 / 质量 / 输出格式，留空不发送 -->

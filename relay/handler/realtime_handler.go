@@ -15,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	billinglogic "github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	"github.com/qianfree/team-api/relay/channel"
 	"github.com/qianfree/team-api/relay/channel/openai"
@@ -283,7 +284,8 @@ func HandleRealtime(w http.ResponseWriter, r *http.Request, rc *RealtimeContext,
 				return nil, nil, constant.NewRequestError(common.ErrBillingFormulaEval.Error()+": "+modelName, billErr)
 			}
 			// 钱包余额不足 → 402；其余（DB/Redis/定价查询故障）为内部错误 → 500，
-			// 与 RelayHandler 同口径（见 relay_handler.go 预扣段注释）
+			// 与 RelayHandler 同口径（见 relay_handler.go 预扣段注释）；
+			// 诊断信息（预估费用/可用额度）不透出接口，仅由 wallet 层落 Warning 日志
 			if errors.Is(billErr, common.ErrInsufficientBalance) {
 				return nil, nil, constant.NewQuotaError("insufficient balance", nil)
 			}
@@ -393,32 +395,18 @@ func recordRealtimeUsage(
 		usage = &common.Usage{}
 	}
 
-	totalInput := usage.TotalInputTokens()
-	totalTokens := totalInput + usage.CompletionTokens
-	if totalTokens == 0 {
-		totalTokens = usage.TotalTokens
-	}
-
 	record := &common.UsageRecord{
-		TenantID:         rc.TenantID,
-		UserID:           rc.UserID,
-		ApiKeyID:         rc.ApiKeyID,
-		ProjectID:        rc.ProjectID,
-		ChannelID:        selection.ChannelID,
-		ChannelName:      selection.ChannelName,
-		ChannelType:      selection.ChannelType,
-		ModelName:        modelName,
-		RequestedModel:   modelName,
-		UpstreamModel:    selection.UpstreamModelName,
-		RelayMode:        int(constant.RelayModeRealtime),
-		PromptTokens:     totalInput,
-		CompletionTokens: usage.CompletionTokens,
-		TotalTokens:      totalTokens,
-		CachedTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-		AudioInputTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		AudioOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int {
-			return d.AudioTokens
-		}),
+		TenantID:        rc.TenantID,
+		UserID:          rc.UserID,
+		ApiKeyID:        rc.ApiKeyID,
+		ProjectID:       rc.ProjectID,
+		ChannelID:       selection.ChannelID,
+		ChannelName:     selection.ChannelName,
+		ChannelType:     selection.ChannelType,
+		ModelName:       modelName,
+		RequestedModel:  modelName,
+		UpstreamModel:   selection.UpstreamModelName,
+		RelayMode:       int(constant.RelayModeRealtime),
 		LatencyMs:       float64(latencyMs),
 		IsStream:        true,
 		RequestType:     2, // 流式（与 requestType 一致）
@@ -427,6 +415,10 @@ func recordRealtimeUsage(
 		UserAgent:       r.Header.Get("User-Agent"),
 		ClientIP:        rc.ClientIP,
 	}
+
+	// token 标量列 + 统一精简用量明细文档同源双写（Realtime 为会话累计快照，Estimated=true）
+	fillUsageTokenColumns(record, usage)
+	record.UsageDetail = common.BuildUsageDetailDoc(usage)
 
 	if proxyErr == nil {
 		record.Success = true
@@ -440,7 +432,9 @@ func recordRealtimeUsage(
 	if settleResult != nil {
 		record.TotalCost = settleResult.BaseCost
 		record.ActualCost = settleResult.ActualCost
-		record.Currency = "USD"
+		// bil_ 层金额一律本位币（billing_currency），禁止硬编码币种；
+		// WebSocket 升级后请求 ctx 已不可靠，与 RecordUsage 一致用 Background
+		record.Currency = billinglogic.Currency(context.Background())
 		record.PreDeductAmount = settleResult.PreDeductAmount
 		record.RefundAmount = settleResult.RefundAmount
 		record.SupplementAmount = settleResult.SupplementAmount

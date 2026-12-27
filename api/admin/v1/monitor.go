@@ -166,6 +166,10 @@ type DispatchMetricsData struct {
 	SessionSources map[string]int64 `json:"session_sources" dc:"会话键来源分布（hdr/anthropic/openai/ident）"`
 	BreakerOpens   int64            `json:"breaker_opens" dc:"熔断打开次数"`
 	NoCandidate    int64            `json:"no_candidate" dc:"无可用渠道次数"`
+	// 能力调度指标（label=模型；capability_no_match 键为 model|dim）
+	LocalValidateFailovers map[string]int64 `json:"local_validate_failovers" dc:"本地校验拒绝触发换渠道次数按模型（防漏配兜底命中）"`
+	CapabilityExcluded     map[string]int64 `json:"capability_excluded" dc:"候选因能力声明不匹配被硬排除次数按模型"`
+	CapabilityNoMatch      map[string]int64 `json:"capability_no_match" dc:"全候选能力不匹配返 400 次数按模型|维度"`
 }
 
 type MonitorDBPoolReq struct {

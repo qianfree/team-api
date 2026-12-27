@@ -449,7 +449,21 @@ func buildUsageLogDO(record *common.UsageRecord) do.BilUsageLogs {
 		BillingSummary:  sanitizeUTF8(record.BillingSummary),
 		TaskId:          sanitizeUTF8(record.TaskID),
 		RequestMeta:     jsonNullIfEmpty(sanitizeUTF8(record.RequestMeta.MarshalJSONString())),
+		// 统一精简用量明细 JSONB（bil_usage_logs.usage 列）：序列化失败/无明细落 NULL
+		Usage: jsonNullIfEmpty(marshalUsageDetail(record.UsageDetail)),
 	}
+}
+
+// marshalUsageDetail 用量明细文档序列化为 JSON（失败返回空串 → 落库 NULL）
+func marshalUsageDetail(doc *common.UsageDetailDoc) string {
+	if doc == nil {
+		return ""
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }
 
 // marshalToolUsage 工具调用计数序列化为 JSON（失败返回空串 → 落库 NULL）

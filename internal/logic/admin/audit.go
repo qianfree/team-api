@@ -192,8 +192,8 @@ func (s *sAdmin) ListOperationLogs(ctx context.Context, req *v1.OperationLogList
 		args = append(args, req.UserType)
 	}
 	if req.Action != "" {
-		conditions = append(conditions, "action LIKE ?")
-		args = append(args, "%"+req.Action+"%")
+		conditions = append(conditions, "action ILIKE ?")
+		args = append(args, common.IlikePattern(req.Action))
 	}
 	if req.StartDate != "" {
 		conditions = append(conditions, "created_at >= ?")
@@ -306,7 +306,7 @@ func (s *sAdmin) ListRequestAuditLogs(ctx context.Context, req *v1.RequestAuditL
 		}
 		var users []userRow
 		err := g.DB().Ctx(ctx).Model("tnt_users").
-			Where("username LIKE ?", "%"+req.Username+"%").
+			Where("username ILIKE ?", common.IlikePattern(req.Username)).
 			Fields("id, tenant_id").
 			Scan(&users)
 		if err != nil {
@@ -337,12 +337,13 @@ func (s *sAdmin) ListRequestAuditLogs(ctx context.Context, req *v1.RequestAuditL
 		args = append(args, req.Method)
 	}
 	if req.Path != "" {
-		conditions = append(conditions, "path LIKE ?")
-		args = append(args, "%"+req.Path+"%")
+		conditions = append(conditions, "path ILIKE ?")
+		args = append(args, common.IlikePattern(req.Path))
 	}
 	if req.Model != "" {
-		conditions = append(conditions, "model_name = ?")
-		args = append(args, req.Model)
+		// 与同页 path/username 一致采用模糊匹配（前端为手输文本框，精确匹配大小写敏感体验差）
+		conditions = append(conditions, "model_name ILIKE ?")
+		args = append(args, common.IlikePattern(req.Model))
 	}
 	if req.StatusCode > 0 {
 		conditions = append(conditions, "status_code = ?")
@@ -493,8 +494,8 @@ func (s *sAdmin) ExportOperationLogs(ctx context.Context, req *v1.OperationLogEx
 			args = append(args, req.UserType)
 		}
 		if req.Action != "" {
-			conditions = append(conditions, "action LIKE ?")
-			args = append(args, "%"+req.Action+"%")
+			conditions = append(conditions, "action ILIKE ?")
+			args = append(args, common.IlikePattern(req.Action))
 		}
 		if req.StartDate != "" {
 			conditions = append(conditions, "created_at >= ?")

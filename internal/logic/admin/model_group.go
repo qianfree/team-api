@@ -28,7 +28,8 @@ func (s *sAdmin) ListModelGroups(ctx context.Context, req *v1.ModelGroupListReq)
 		query = query.Where("mg.status", req.Status)
 	}
 	if req.Search != "" {
-		query = query.Where("mg.name LIKE ? OR mg.code LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		kw := common.IlikePattern(req.Search)
+		query = query.Where("(mg.name ILIKE ? OR mg.code ILIKE ?)", kw, kw)
 	}
 
 	countQuery := g.DB().Model("mdl_model_groups mg").Ctx(ctx)
@@ -36,7 +37,8 @@ func (s *sAdmin) ListModelGroups(ctx context.Context, req *v1.ModelGroupListReq)
 		countQuery = countQuery.Where("mg.status", req.Status)
 	}
 	if req.Search != "" {
-		countQuery = countQuery.Where("mg.name LIKE ? OR mg.code LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		kw := common.IlikePattern(req.Search)
+		countQuery = countQuery.Where("(mg.name ILIKE ? OR mg.code ILIKE ?)", kw, kw)
 	}
 	total, _ := countQuery.Count()
 

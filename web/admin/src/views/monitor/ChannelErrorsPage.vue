@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, h, computed } from 'vue'
+import { ref, reactive, onMounted, onActivated, h, computed } from 'vue'
 import { Message, Modal, Tag, Button, Select, Input } from '@arco-design/web-vue'
 import { IconDelete, IconSearch } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
@@ -82,7 +82,19 @@ const columns: TableColumnData[] = [
     dataIndex: 'error_category',
     width: 100,
     render({ record }: { record: any }) {
-      return h(Tag, { color: categoryColorMap[record.error_category] || 'gray', size: 'small' }, () => categoryLabelMap[record.error_category] || record.error_category)
+      const tag = h(Tag, { color: categoryColorMap[record.error_category] || 'gray', size: 'small' }, () => categoryLabelMap[record.error_category] || record.error_category)
+      // 疑似能力缺失（4xx + 规格/参数关键词，查询时派生）：提示去渠道「规格限制」补配声明
+      if (record.suspected_capability_mismatch) {
+        return h('span', { style: 'display: inline-flex; gap: 4px; align-items: center' }, [
+          tag,
+          h(Tag, {
+            color: 'orange',
+            size: 'small',
+            title: '疑似渠道能力缺失：请求规格超出该渠道实际支持范围，建议在渠道详情「模型能力 → 规格限制」补配 capabilities 声明',
+          }, () => '疑似能力缺失'),
+        ])
+      }
+      return tag
     },
   },
   {
@@ -239,6 +251,21 @@ const statsCards = computed(() => {
     { label: '服务端错误', value: serverErrorCount, color: '#f53f3f' },
     { label: '最严重渠道', value: topChannel, color: '#722ed1' },
   ]
+})
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminChannelErrors' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchData()
+  fetchStats()
 })
 
 onMounted(() => {

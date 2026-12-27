@@ -367,10 +367,10 @@ func geminiToOpenAIResponse(geminiResp *dto.GeminiChatResponse, info *common.Rel
 	resp.Choices = append(resp.Choices, choice)
 
 	if geminiResp.UsageMetadata != nil {
-		// OpenAI 口径：prompt 含 cached（子集），completion 含 thoughts（子集），
-		// 与计费用量 geminiUsageToCommon 保持同一换算
+		// OpenAI 口径：prompt 含 cached（子集）与 toolUse（工具轮回灌输入），completion 含
+		// thoughts（子集），与计费用量 geminiUsageToCommon 保持同一换算
 		resp.Usage = dto.UsageWithDetails{
-			PromptTokens:     geminiResp.UsageMetadata.PromptTokenCount,
+			PromptTokens:     geminiResp.UsageMetadata.PromptTokenCount + geminiResp.UsageMetadata.ToolUsePromptTokenCount,
 			CompletionTokens: geminiResp.UsageMetadata.CandidatesTokenCount + geminiResp.UsageMetadata.ThoughtsTokenCount,
 			TotalTokens:      geminiResp.UsageMetadata.TotalTokenCount,
 			PromptTokensDetails: &dto.TokenDetails{
@@ -397,12 +397,17 @@ func geminiUsageToCommon(um *dto.GeminiUsageMetadata) *common.Usage {
 		return &common.Usage{}
 	}
 	usage := &common.Usage{
-		PromptTokens: um.PromptTokenCount,
+		// 计费输入 = promptTokenCount + toolUsePromptTokenCount（官方口径两者并列，
+		// toolUse 是工具调用轮次回灌模型的输入，按输入价计费——官方 totalTokenCount
+		// = prompt + toolUse + thoughts + candidates；漏加 toolUse 会导致 function
+		// calling 多轮 / agentic video 场景漏计费）。cachedContentTokenCount 只 ⊆
+		// promptTokenCount，toolUse 为独立桶，扣减逻辑不受影响
+		PromptTokens: um.PromptTokenCount + um.ToolUsePromptTokenCount,
 		// Gemini 的 candidatesTokenCount 不含思考 token，thoughtsTokenCount 是输出侧
 		// 独立字段（按输出价计费）。OpenAI 口径的 completion 含 reasoning（子集语义），
 		// 计费用量必须 candidates+thoughts 合计，否则思考 token 漏计费
 		CompletionTokens: um.CandidatesTokenCount + um.ThoughtsTokenCount,
-		TotalTokens:      um.TotalTokenCount,
+		TotalTokens: um.TotalTokenCount,
 		// Gemini 的 promptTokenCount 已含 cachedContentTokenCount（cached 为其子集），
 		// 置 true 让计费先扣减缓存部分，避免「input 全价 + cache 价」双重计费
 		CacheIncludedInPrompt: true,
@@ -412,6 +417,8 @@ func geminiUsageToCommon(um *dto.GeminiUsageMetadata) *common.Usage {
 		CompletionTokenDetails: &common.TokenDetails{
 			ReasoningTokens: um.ThoughtsTokenCount,
 		},
+		// Gemini 方言快照（计费真相侧车，含模态细分/serviceTier 完整保留）
+		Dialect: common.NewGeminiDialectSnapshot(um),
 	}
 
 	// 转换模态 Token 明细

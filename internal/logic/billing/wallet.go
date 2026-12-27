@@ -160,6 +160,18 @@ func readWalletHash(ctx context.Context, tenantID int64) (balanceMicro, frozenMi
 	return balanceMicro, frozenMicro, consumedMicro, hasConsumed, true, nil
 }
 
+// availableBalanceLight 轻量读取可用余额（balance - frozen，decimal 本位币）。
+// 供信任旁路判定（shouldTrustBypass）：hash 缺失或读取失败返回 ok=false，调用方据此
+// 走正常预扣路径（冻结 Lua 自带缺失重建与原子判定），此处刻意不做灾难恢复——
+// 高频路径少一次 DB 依赖，重建语义收敛在预扣/结算两个既有入口。
+func availableBalanceLight(ctx context.Context, tenantID int64) (decimal.Decimal, bool) {
+	balanceMicro, frozenMicro, _, _, exists, err := readWalletHash(ctx, tenantID)
+	if err != nil || !exists {
+		return decimal.Zero, false
+	}
+	return FromMicro(balanceMicro).Sub(FromMicro(frozenMicro)), true
+}
+
 // rebuildWalletFromDB 灾难恢复：钱包 hash 缺失时从 DB 物化值重建。
 // frozen 不取 DB 值，而是按该租户【幸存的预扣 hash】重算——Redis 全丢时在途预扣已不可考，
 // frozen 归零（接受窗口期超扣风险）；部分丢失（如 hash 被误删）时幸存明细仍能提供精确冻结。
@@ -361,13 +373,38 @@ func PreDeduct(ctx context.Context, tenantID int64, amount float64, requestID st
 
 	switch code {
 	case 0:
-		// 哨兵错误：handler 层 errors.Is 识别后返回 402（其余预扣错误一律 500）
+		// 哨兵错误：handler 层 errors.Is 识别后返回 402（其余预扣错误一律 500）。
+		// 诊断信息（预估费用/可用额度）不透出接口——余额与计费口径属内部信息，
+		// 仅在此落 Warning 供服务端排查。此处是全部预扣路径（relay/realtime/task/
+		// 同步图片）的公共汇点，relay 与 realtime 的 402 出口不记日志，这里是唯一的拒绝留痕。
+		// 额度读取失败只影响日志完整度（available=unknown），不影响闸门语义
+		if avail, availErr := walletAvailableForHint(ctx, tenantID); availErr == nil {
+			g.Log().Warningf(ctx, "[PreDeduct] rejected: tenant=%d model=%s request=%s required=%.6f available=%.6f",
+				tenantID, modelName, requestID, amount, avail)
+		} else {
+			g.Log().Warningf(ctx, "[PreDeduct] rejected: tenant=%d model=%s request=%s required=%.6f available=unknown (read wallet failed)",
+				tenantID, modelName, requestID, amount)
+		}
 		return false, common.ErrInsufficientBalance
 	case 2:
 		// 幂等：同一 request_id 已预扣过
 		return true, nil
 	}
 	return true, nil
+}
+
+// walletAvailableForHint 读取当前可用额度（balance - frozen，本位币），仅用于余额不足的
+// 客户端提示。与预扣 Lua 判定非同一原子操作，并发流量窗口内数值可能略有偏差——提示为
+// advisory，闸门语义以 Lua 判定为准；仅余额不足失败路径调用，不在热路径上。
+func walletAvailableForHint(ctx context.Context, tenantID int64) (float64, error) {
+	balanceMicro, frozenMicro, _, _, exists, err := readWalletHash(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	if !exists {
+		return 0, gerror.Newf("wallet hash missing for tenant %d", tenantID)
+	}
+	return InexactFloat64(FromMicro(balanceMicro - frozenMicro)), nil
 }
 
 // evalPreDeduct 执行预扣 Lua，返回脚本结果码

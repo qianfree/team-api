@@ -53,7 +53,8 @@ func GetTenantAvailableModels(ctx context.Context, tenantID int64, category, ven
 		explicitQuery = explicitQuery.Where("m.vendor", vendor)
 	}
 	if search != "" {
-		explicitQuery = explicitQuery.Where("m.model_id LIKE ? OR m.model_name LIKE ?", "%"+EscapeLikePattern(search)+"%", "%"+EscapeLikePattern(search)+"%")
+		kw := IlikePattern(search)
+		explicitQuery = explicitQuery.Where("(m.model_id ILIKE ? OR m.model_name ILIKE ?)", kw, kw)
 	}
 
 	err := explicitQuery.
@@ -121,7 +122,8 @@ func GetTenantAvailableModels(ctx context.Context, tenantID int64, category, ven
 		groupQuery = groupQuery.Where("m.vendor", vendor)
 	}
 	if search != "" {
-		groupQuery = groupQuery.Where("m.model_id LIKE ? OR m.model_name LIKE ?", "%"+EscapeLikePattern(search)+"%", "%"+EscapeLikePattern(search)+"%")
+		kw := IlikePattern(search)
+		groupQuery = groupQuery.Where("(m.model_id ILIKE ? OR m.model_name ILIKE ?)", kw, kw)
 	}
 
 	_ = groupQuery.

@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	billinglogic "github.com/qianfree/team-api/internal/logic/billing"
 	commonlogic "github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/logic/monitor"
 	relaylogic "github.com/qianfree/team-api/internal/logic/relay"
@@ -590,7 +591,9 @@ func settleSuccessfulRequest(
 	}
 
 	var settleResult *common.SettlementResult
-	if billing != nil && preDeductAmount > 0 {
+	// 结算守卫不得依赖冻结额：信任旁路放行的请求冻结额为 0 但必须结算（否则免费放行）。
+	// 估算额下限 0.001 保证任何计费请求都满足结算条件，守卫收敛为 billing != nil。
+	if billing != nil {
 		settleResult = billing.SettleWithUsage(postCtx, rc.TenantID, rc.UserID, rc.ApiKeyID, selection.ChannelID,
 			v.modelName, rc.RequestID, v.relayModeStr,
 			usage, preDeductAmount, info)
@@ -624,56 +627,21 @@ func settleSuccessfulRequest(
 		firstTokenMs = int(info.FirstResponseTime.Sub(info.StartTime).Milliseconds())
 	}
 
-	// 构建用量记录。input_tokens 统一按「含缓存总输入」口径入库（Claude 口径未含缓存时补加），
-	// 保证跨渠道 SUM 聚合语义一致；total_tokens 同步按 totalInput+output 重算
-	totalInput := usage.TotalInputTokens()
-	totalTokens := totalInput + usage.CompletionTokens
-	if totalTokens == 0 {
-		totalTokens = usage.TotalTokens
-	}
+	// 构建用量记录。token 标量列由 fillUsageTokenColumns 统一填充（与 usage
+	// 文档同源，保证过渡期双写一致），此处只填上下文与请求规格
 	usageRecord := &common.UsageRecord{
-		TenantID:         rc.TenantID,
-		UserID:           rc.UserID,
-		ApiKeyID:         rc.ApiKeyID,
-		ProjectID:        rc.ProjectID,
-		ChannelID:        selection.ChannelID,
-		ModelName:        v.modelName,
-		RelayMode:        int(v.relayMode),
-		PromptTokens:     totalInput,
-		CompletionTokens: usage.CompletionTokens,
-		TotalTokens:      totalTokens,
-		CachedTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-		AudioTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }) +
-			tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		ImageTokens:     tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.ImageTokens }),
-		ReasoningTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ReasoningTokens }),
-		LatencyMs:       info.TotalLatencyMs(),
-		IsStream:        v.isStream,
-		Success:         true,
-		RequestID:       rc.RequestID,
-		Status:          "success",
-
-		// Cache token 明细。cache_creation_tokens 列统一记录「写入缓存的 token」：
-		// Claude 为 cache_creation_input_tokens，OpenAI 为 cache_write_tokens（同一物理事件，
-		// 计费侧 resolveTokenCounts 合并桶按 CacheCreationPrice 计价）。
-		// 两条来源路径互斥填充、相加恒为单次值：原生 Claude 通道只填顶层
-		// CacheCreationTokens（details 不含 CacheWriteTokens）；relaykit 转换路径
-		// 由 bridge 只映射 details.CacheWriteTokens（不填顶层，防同源双计）——Claude 系
-		// 转换器 details 内 CachedCreationTokens 与 CacheWriteTokens 同值并存，本列只
-		// 读后者，计费侧取分桶/max 亦不叠加。
-		// 5m/1h 分桶列为 TTL 归一双桶（短桶含 GPT 30m、长桶含 GPT 12h，见 common.NormalizeCacheWriteTTL）
-		CacheCreationTokens: usage.CacheCreationTokens +
-			tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CacheWriteTokens }),
-		CacheCreation5mTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation5mTokens }),
-		CacheCreation1hTokens: tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation1hTokens }),
-		CacheReadTokens:       tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens }),
-
-		// 音频 token 分离
-		AudioInputTokens:  tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-		AudioOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens }),
-
-		// 其他 token
-		ImageOutputTokens: tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ImageTokens }),
+		TenantID:  rc.TenantID,
+		UserID:    rc.UserID,
+		ApiKeyID:  rc.ApiKeyID,
+		ProjectID: rc.ProjectID,
+		ChannelID: selection.ChannelID,
+		ModelName: v.modelName,
+		RelayMode: int(v.relayMode),
+		LatencyMs: info.TotalLatencyMs(),
+		IsStream:  v.isStream,
+		Success:   true,
+		RequestID: rc.RequestID,
+		Status:    "success",
 
 		// 请求元数据
 		RequestedModel:    v.modelName,
@@ -697,6 +665,11 @@ func settleSuccessfulRequest(
 		// 请求规格元数据
 		RequestMeta: v.requestMeta,
 	}
+
+	// token 标量列 + 统一精简用量明细文档（同源双写，落 usage JSONB）
+	fillUsageTokenColumns(usageRecord, usage)
+	usageRecord.UsageDetail = common.BuildUsageDetailDoc(usage)
+
 	if v.requestMeta != nil {
 		if v.requestMeta.Count > 0 {
 			usageRecord.ImageCount = v.requestMeta.Count
@@ -718,7 +691,8 @@ func settleSuccessfulRequest(
 	if settleResult != nil {
 		usageRecord.TotalCost = settleResult.BaseCost
 		usageRecord.ActualCost = settleResult.ActualCost
-		usageRecord.Currency = "USD"
+		// bil_ 层金额一律本位币（billing_currency），禁止硬编码币种
+		usageRecord.Currency = billinglogic.Currency(postCtx)
 		usageRecord.PreDeductAmount = settleResult.PreDeductAmount
 		usageRecord.RefundAmount = settleResult.RefundAmount
 		usageRecord.SupplementAmount = settleResult.SupplementAmount
@@ -733,10 +707,6 @@ func settleSuccessfulRequest(
 		usageRecord.CacheReadCost = settleResult.CacheReadCost
 		usageRecord.ToolSurchargeCost = settleResult.ToolSurchargeCost
 	}
-
-	// 工具调用计数（联网搜索/云端工具按次附加费的采集侧数据）：
-	// 结算失败（settleResult nil）时仍落计数，供对账排查
-	usageRecord.ToolUsage = usage.ToolCalls
 
 	v.billingResult.FirstTokenMs = firstTokenMs
 	provider.RecordUsage(postCtx, usageRecord)
@@ -797,9 +767,12 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 	})
 	defer monitor.UnregisterRequest(rc.RequestID)
 
-	var preDeductAmount float64
+	var preDeductAmount float64 // 实际冻结额（结算/退款口径；信任旁路放行时为 0）
 	if billing != nil {
-		amt, err := billing.PreDeduct(ctx, rc.TenantID, v.modelName, v.imageCount, v.estimatedTokens, v.maxTokens, v.isStream, rc.RequestID, headers, body)
+		// 估算额与冻结额分离（PreDeductWithTrust）：额度是"控制线"计数器，按估算额预检；
+		// 资金侧只有冻结额参与结算与退款。文本对话族（isTextRelayMode）且可用余额超过
+		// 信任阈值时不冻结直接放行，结算按实际用量全额扣款（允许负余额）。
+		estimated, frozen, err := billing.PreDeductWithTrust(ctx, rc.TenantID, v.modelName, v.imageCount, v.estimatedTokens, v.maxTokens, rc.RequestID, headers, body, isTextRelayMode(v.relayMode))
 		if err != nil {
 			// 未配价模型 fail-closed：返回明确的请求错误，而非误导性的"余额不足"
 			if errors.Is(err, common.ErrModelPricingNotConfigured) {
@@ -811,24 +784,25 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 			}
 			// 钱包余额不足（Lua 返回码 0 哨兵）：402；其余（DB/Redis/定价查询故障）是
 			// 内部错误，冒充 402 会误导排障方向且向客户端泄露内部细节，一律 500。
-			// 402 不带 Cause：客户端只见干净文案，完整错误链留在写出器 5xx 日志中。
+			// 402 不带 Cause：客户端只见干净文案，完整错误链留在写出器 5xx 日志中；
+			// 预估费用/可用额度等诊断信息不透出接口，仅由 wallet 层落 Warning 日志。
 			if errors.Is(err, common.ErrInsufficientBalance) {
 				return nil, nil, constant.NewQuotaError("insufficient balance", nil)
 			}
 			return nil, nil, constant.NewInternalError("billing temporarily unavailable", err)
 		}
-		preDeductAmount = amt
-		v.billingResult.PreDeductAmount = amt
-		// 成员/Key 额度检查只做这一次（带实际预扣额）：额度是"控制线"计数器而非资源冻结，
-		// 预扣前后检查的竞态语义相同。原先预扣前额外的 Check(0) 快速闸门对全量请求
+		preDeductAmount = frozen
+		v.billingResult.PreDeductAmount = frozen
+		// 成员/Key 额度检查只做这一次（带估算额）：额度是"控制线"计数器而非资源冻结，
+		// 检查前后竞态语义相同。原先预扣前额外的 Check(0) 快速闸门对全量请求
 		// 各多付一次 Redis 往返，只为让"额度已耗尽"的请求少走一步预扣+退款，得不偿失
 		//（该场景已被上游 QPS 限流兜底），故移除。
-		if err := billing.CheckApiKeyQuota(ctx, rc.ApiKeyID, amt); err != nil {
-			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, amt)
+		if err := billing.CheckApiKeyQuota(ctx, rc.ApiKeyID, estimated); err != nil {
+			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, frozen)
 			return nil, nil, constant.NewQuotaError("API key quota exceeded", nil)
 		}
-		if err := billing.CheckMemberQuota(ctx, rc.TenantID, rc.UserID, amt); err != nil {
-			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, amt)
+		if err := billing.CheckMemberQuota(ctx, rc.TenantID, rc.UserID, estimated); err != nil {
+			_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, frozen)
 			return nil, nil, constant.NewQuotaError("member quota exceeded", nil)
 		}
 	}
@@ -872,6 +846,15 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 	sig := v.sessionSignals
 	sig.HeaderSessionID = headers.Get("X-Session-Id")
 	co := dispatchadapter.Coordinator(ctx)
+	// 图片生成/编辑端点注入规格能力需求（quality/n/sizes/分辨率/参考图）：
+	// RequestMeta 已按端点形态提取（multipart 白名单含 n/size/quality、Gemini 档位归一），
+	// CapsFromRequestMeta 为纯内存映射零开销；chat 等其他模式不注入（行为不变）。
+	// 同步路径不设 NoSessionBinding（保持既有绑定语义）。
+	var imageCaps *dispatch.RequestCapabilities
+	switch constant.RelayMode(v.relayMode) {
+	case constant.RelayModeImagesGenerations, constant.RelayModeImagesEdits:
+		imageCaps = common.CapsFromRequestMeta(rc.RequestMeta)
+	}
 	sess := co.Route(ctx, dispatch.RequestProfile{
 		RequestID: rc.RequestID,
 		TenantID:  rc.TenantID,
@@ -879,6 +862,7 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 		APIKeyID:  rc.ApiKeyID,
 		Model:     v.lookupModel,
 		Scope:     channelScope,
+		Caps:      imageCaps,
 		Replay:    co.Policy().Replay.ReplayabilityForMode(v.relayModeStr),
 		Signals:   sig,
 		Proto:     protoPreference(constant.RelayMode(v.relayMode)),
@@ -910,6 +894,26 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 				}
 				return nil, v.billingResult, constant.NewRequestError(
 					constant.StatefulResponsesSwitchEndpointHint, nil)
+			}
+			// 纯能力不匹配（图片规格等硬过滤全部排除）：400 invalid_request_error +
+			// unsupported_parameters，附模型能力并集提示（与异步任务路径同口径）；
+			// 其余原因维持 503（详见设计方案 §6.2 保守判定规则）
+			if diag := sess.NoChannelDiagnosis(); diag.IsOnlyCapabilityMismatch() {
+				if billing != nil && preDeductAmount > 0 {
+					_ = billing.SettleFailed(ctx, rc.TenantID, rc.RequestID, preDeductAmount)
+				}
+				for dim, n := range diag.MismatchDims {
+					for range n {
+						monitor.TrackDispatchCapabilityNoMatch(v.lookupModel, string(dim))
+					}
+				}
+				capErr := &common.CapabilityMismatchError{
+					Model:     v.lookupModel,
+					Supported: dispatch.FormatCapabilitiesUnion(dispatchadapter.ModelCapabilitiesUnion(v.lookupModel)),
+				}
+				relayErr := constant.NewRequestError(capErr.Error(), capErr)
+				relayErr.ErrCode = common.ErrCodeUnsupportedParameters
+				return nil, v.billingResult, relayErr
 			}
 			result := handleChannelUnavailable(ctx, billing, provider, rc, v, preDeductAmount, channelErrors, common.ErrChannelUnavailable, sess.NoChannelDiagnosis().Summary(), last)
 			return result.usage, result.billingResult, result.err
@@ -1106,7 +1110,8 @@ func RelayHandler(ctx context.Context, body []byte, path string, headers http.He
 					streamUsage = &common.Usage{}
 				}
 				var interruptSettle *common.SettlementResult
-				if billing != nil && preDeductAmount > 0 {
+				// 守卫不依赖冻结额（信任旁路放行的请求冻结额为 0 但须按已消费部分结算）
+				if billing != nil {
 					settleResult, err := billing.SettleStreamInterrupted(settleCtx, rc.TenantID, rc.UserID, rc.ApiKeyID, selection.ChannelID,
 						v.modelName, rc.RequestID, v.relayModeStr, streamUsage, preDeductAmount, rc.ProjectID, info.ImageCount, info.StartTime, headers, body)
 					if err != nil {
@@ -1571,9 +1576,11 @@ func recordFailedUsageWithTokens(provider common.DataProvider, rc *RelayContext,
 		record.UpstreamModel = selection.UpstreamModelName
 	}
 	if usage != nil {
-		record.PromptTokens = usage.PromptTokens
-		record.CompletionTokens = usage.CompletionTokens
-		record.TotalTokens = usage.TotalTokens
+		// 流中断等场景已有部分 usage：token 标量列与 usage 文档同源双写
+		// （口径与成功主路径一致，过渡期两套数据不漂移）；快照是终帧原生数值，
+		// 中断估算只改归一层（Dialect 已标 Estimated）
+		fillUsageTokenColumns(record, usage)
+		record.UsageDetail = common.BuildUsageDetailDoc(usage)
 	}
 	// 流中断结算成功时补充费用字段：中断已按已传输部分实际扣费，用量记录须与账本一致，
 	// 否则后台看到的中断请求永远是 0 费用（结算与用量记录是两条独立写入链路）
@@ -1661,6 +1668,26 @@ func applyMissingUsageFallback(usage *common.Usage, v *relayValidation) bool {
 	return true
 }
 
+// isTextRelayMode 判断是否为可参与预扣信任旁路的文本对话族模式（token 计费、
+// 输出侧成本可由结算多退少补）。排除项及理由：图片生成/编辑（per_request 按次定价，
+// 单笔可高价且张数已知，须足额冻结）、音频（时长不可知，费用敞口大）、realtime
+// （独立预扣管线，会话按分钟累积）、任务类（独立 TaskBillingProvider）。
+func isTextRelayMode(mode constant.RelayMode) bool {
+	switch mode {
+	case constant.RelayModeChatCompletions,
+		constant.RelayModeCompletions,
+		constant.RelayModeResponses,
+		constant.RelayModeResponsesCompact,
+		constant.RelayModeClaudeMessages,
+		constant.RelayModeGeminiChat,
+		constant.RelayModeModerations,
+		constant.RelayModeEmbeddings,
+		constant.RelayModeRerank:
+		return true
+	}
+	return false
+}
+
 // estimateInputTokens 估算输入 token 数（仅用于预扣，结算以上游 usage 为准）。
 //
 // 文本部分用内嵌 tiktoken 分词计数（按模型选编码：OpenAI 系精确，其余 cl100k
@@ -1688,6 +1715,58 @@ func tokenDetailField(details *common.TokenDetails, getter func(*common.TokenDet
 		return 0
 	}
 	return getter(details)
+}
+
+// fillUsageTokenColumns 从归一 Usage 填充用量记录的全部 token 标量列。
+// 成功主路径、流中断失败路径与 Realtime 会话路径共用本函数，保证标量列与
+// usage JSONB 文档（BuildUsageDetailDoc 同源）双写一致——过渡期两套
+// 数据并存，口径变更只改此处与 BuildUsageDetailDoc。
+//
+// input_tokens 统一按「含缓存总输入」口径入库（Claude 口径未含缓存时补加），
+// 保证跨渠道 SUM 聚合语义一致；total_tokens 同步按 totalInput+output 重算。
+func fillUsageTokenColumns(record *common.UsageRecord, usage *common.Usage) {
+	if usage == nil {
+		return
+	}
+	totalInput := usage.TotalInputTokens()
+	totalTokens := totalInput + usage.CompletionTokens
+	if totalTokens == 0 {
+		totalTokens = usage.TotalTokens
+	}
+	record.PromptTokens = totalInput
+	record.CompletionTokens = usage.CompletionTokens
+	record.TotalTokens = totalTokens
+	record.CachedTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens })
+	record.AudioTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens }) +
+		tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+	record.ImageTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.ImageTokens })
+	record.ReasoningTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ReasoningTokens })
+
+	// Cache token 明细。cache_creation_tokens 列统一记录「写入缓存的 token」：
+	// Claude 为 cache_creation_input_tokens，OpenAI 为 cache_write_tokens（同一物理事件，
+	// 计费侧 resolveTokenCounts 合并桶按 CacheCreationPrice 计价）。
+	// 两条来源路径互斥填充、相加恒为单次值：原生 Claude 通道只填顶层
+	// CacheCreationTokens（details 不含 CacheWriteTokens）；relaykit 转换路径
+	// 由 bridge 只映射 details.CacheWriteTokens（不填顶层，防同源双计）——Claude 系
+	// 转换器 details 内 CachedCreationTokens 与 CacheWriteTokens 同值并存，本列只
+	// 读后者，计费侧取分桶/max 亦不叠加。
+	// 5m/1h 分桶列为 TTL 归一双桶（短桶含 GPT 30m、长桶含 GPT 12h，见 common.NormalizeCacheWriteTTL）
+	record.CacheCreationTokens = usage.CacheCreationTokens +
+		tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CacheWriteTokens })
+	record.CacheCreation5mTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation5mTokens })
+	record.CacheCreation1hTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedCreation1hTokens })
+	record.CacheReadTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.CachedTokens })
+
+	// 音频 token 分离
+	record.AudioInputTokens = tokenDetailField(usage.PromptTokensDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+	record.AudioOutputTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.AudioTokens })
+
+	// 其他 token
+	record.ImageOutputTokens = tokenDetailField(usage.CompletionTokenDetails, func(d *common.TokenDetails) int { return d.ImageTokens })
+
+	// 工具调用计数（联网搜索/云端工具按次附加费的采集侧数据）：
+	// 结算失败（settleResult nil）时仍落计数，供对账排查
+	record.ToolUsage = usage.ToolCalls
 }
 
 // setPreResponseHeaders 在写入响应体之前设置限流和弃用 header

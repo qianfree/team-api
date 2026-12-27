@@ -24,6 +24,7 @@ import (
 	uc "github.com/qianfree/team-api/internal/utility/crypto"
 	"github.com/qianfree/team-api/internal/utility/export"
 	relay_constant "github.com/qianfree/team-api/relay/constant"
+	"github.com/qianfree/team-api/relaykit/dispatch"
 )
 
 // providerTypeNames 供应商类型名称映射
@@ -147,18 +148,20 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		query = query.Where("chn_channels.status", req.Status)
 	}
 	if req.Search != "" {
-		query = query.Where("chn_channels.name LIKE ? OR chn_channels.remark LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		kw := common.IlikePattern(req.Search)
+		query = query.Where("(chn_channels.name ILIKE ? OR chn_channels.remark ILIKE ?)", kw, kw)
 	}
 	if req.ID > 0 {
 		query = query.Where("chn_channels.id", req.ID)
 	}
 	if req.BaseURL != "" {
-		query = query.Where("chn_channels.base_url LIKE ?", "%"+req.BaseURL+"%")
+		query = query.Where("chn_channels.base_url ILIKE ?", common.IlikePattern(req.BaseURL))
 	}
 	if req.Model != "" {
 		// 按支持的模型名筛选：渠道需具备匹配的模型能力（chn_abilities）。
 		// 用 EXISTS 相关子查询而非 JOIN，避免一个渠道命中多个模型时产生重复行、破坏分页与总数。
-		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
+		kw := common.IlikePattern(req.Model)
+		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name ILIKE ? OR chn_abilities.upstream_model ILIKE ?))", kw, kw)
 	}
 	if req.DebugLogEnabled != nil {
 		// debug_log_enabled 存于 settings JSONB（无独立列），与统计口径（settings->>'debug_log_enabled' = 'true'）保持一致；
@@ -318,29 +321,34 @@ func (s *sAdmin) CloneChannel(ctx context.Context, req *v1.ChannelCloneReq) (*v1
 	}
 
 	// 克隆 abilities（协议能力已上收为渠道级 upstream_protocol，随 settings 整体复制，
-	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝）
+	// supports_responses / chat_via_responses 两列已弃用、不再随行拷贝；
+	// 规格能力声明 capabilities 随行复制）
 	var abilities []struct {
 		ModelName     string  `json:"model_name"`
 		UpstreamModel string  `json:"upstream_model"`
 		Enabled       bool    `json:"enabled"`
 		CostRatio     float64 `json:"cost_ratio"`
+		Capabilities  string  `json:"capabilities"`
 	}
 	err = dao.ChnAbilities.Ctx(ctx).
-		Fields("model_name, upstream_model, enabled, cost_ratio").
+		Fields("model_name, upstream_model, enabled, cost_ratio, capabilities").
 		Where("channel_id", req.ID).
 		Scan(&abilities)
 	if err != nil {
 		return nil, err
 	}
 	for _, ab := range abilities {
-		_, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-			ChannelId:     newID,
-			ModelName:     ab.ModelName,
-			UpstreamModel: ab.UpstreamModel,
-			Enabled:       ab.Enabled,
-			CostRatio:     ab.CostRatio,
-		})
-		if err != nil {
+		data := g.Map{
+			"channel_id":     newID,
+			"model_name":     ab.ModelName,
+			"upstream_model": ab.UpstreamModel,
+			"enabled":        ab.Enabled,
+			"cost_ratio":     ab.CostRatio,
+		}
+		if ab.Capabilities != "" {
+			data["capabilities"] = ab.Capabilities
+		}
+		if _, err := dao.ChnAbilities.Ctx(ctx).Insert(data); err != nil {
 			g.Log().Warningf(ctx, "clone ability %s for channel %d failed: %v", ab.ModelName, newID, err)
 		}
 	}
@@ -836,6 +844,12 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 	if err := validateJSChannelAbilities(ctx, req.ChannelID, req.Abilities); err != nil {
 		return nil, err
 	}
+	// 规格能力声明的模型类别门控：仅 video / image 类模型开放配置（其他类别的
+	// 渠道差异不属于「请求规格 → 渠道筛选」模型，配置面也不展示入口）；
+	// 未收录模型无法判定类别，一并拒绝（与「未收录不能定价/上架」同口径）
+	if err := validateCapabilitiesModelCategory(ctx, req.Abilities); err != nil {
+		return nil, err
+	}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.ChnAbilities.Ctx(ctx).Where("channel_id", req.ChannelID).Delete(); err != nil {
 			return err
@@ -845,13 +859,30 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 			if costRatio <= 0 {
 				costRatio = 1.0
 			}
-			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(do.ChnAbilities{
-				ChannelId:     req.ChannelID,
-				ModelName:     ab.ModelName,
-				UpstreamModel: ab.UpstreamModel,
-				Enabled:       ab.Enabled,
-				CostRatio:     costRatio,
-			}); err != nil {
+			// 规格能力声明：写库前强校验（归一 + 拒绝非法配置，防止脏 JSON 进入调度目录快照）；
+			// 空声明落 NULL（不限制）。map 形态写入：capabilities 列为 JSONB，空值不落键。
+			var capJSON string
+			if ab.Capabilities != nil {
+				if err := dispatch.ValidateCapabilities(ab.Capabilities); err != nil {
+					return gerror.Newf("模型 %s 的规格能力声明非法：%s", ab.ModelName, err.Error())
+				}
+				s, err := dispatch.MarshalCapabilities(ab.Capabilities)
+				if err != nil {
+					return gerror.Wrap(err, "规格能力声明序列化失败")
+				}
+				capJSON = s
+			}
+			data := g.Map{
+				"channel_id":     req.ChannelID,
+				"model_name":     ab.ModelName,
+				"upstream_model": ab.UpstreamModel,
+				"enabled":        ab.Enabled,
+				"cost_ratio":     costRatio,
+			}
+			if capJSON != "" {
+				data["capabilities"] = capJSON
+			}
+			if _, err := dao.ChnAbilities.Ctx(ctx).Insert(data); err != nil {
 				return err
 			}
 		}
@@ -868,6 +899,50 @@ func (s *sAdmin) SetChannelAbilities(ctx context.Context, req *v1.ChannelAbility
 // validateJSChannelAbilities JS 插件渠道（type=43）保存能力的前置校验：
 // 绑定插件在当前 generation 时校验能力行；插件未激活/未绑定/渠道非 JS 类型时跳过
 // ——插件不在 generation 的渠道本身已被调度目录剔除，不应阻止管理员清理能力行。
+// validateCapabilitiesModelCategory 规格能力声明的模型类别门控（批量、非 N+1）：
+// 携带 capabilities 的能力行，其平台模型必须是 video / image 类；未收录模型拒绝。
+func validateCapabilitiesModelCategory(ctx context.Context, abilities []v1.AbilityItem) error {
+	seen := make(map[string]struct{})
+	var withCaps []string
+	for _, ab := range abilities {
+		if ab.Capabilities == nil {
+			continue
+		}
+		if _, ok := seen[ab.ModelName]; ok {
+			continue
+		}
+		seen[ab.ModelName] = struct{}{}
+		withCaps = append(withCaps, ab.ModelName)
+	}
+	if len(withCaps) == 0 {
+		return nil
+	}
+	var rows []struct {
+		ModelId  string `json:"model_id"`
+		Category string `json:"category"`
+	}
+	if err := dao.MdlModels.Ctx(ctx).
+		Fields("model_id, category").
+		Where("model_id IN (?)", withCaps).
+		Scan(&rows); err != nil {
+		return gerror.Wrap(err, "查询模型类别失败")
+	}
+	catByModel := make(map[string]string, len(rows))
+	for _, r := range rows {
+		catByModel[r.ModelId] = r.Category
+	}
+	for _, name := range withCaps {
+		cat, ok := catByModel[name]
+		if !ok {
+			return gerror.Newf("模型 %s 未收录平台模型库，请先在「模型管理」收录并归类后再配置规格", name)
+		}
+		if cat != "video" && cat != "image" {
+			return gerror.Newf("仅视频/图片类模型支持规格配置（模型 %s 为 %s 类）", name, cat)
+		}
+	}
+	return nil
+}
+
 func validateJSChannelAbilities(ctx context.Context, channelID int64, abilities []v1.AbilityItem) error {
 	var ch struct {
 		Type     int    `json:"type"`
@@ -991,6 +1066,7 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 		UpstreamModel string  `json:"upstream_model" orm:"upstream_model"`
 		Enabled       bool    `json:"enabled" orm:"enabled"`
 		CostRatio     float64 `json:"cost_ratio" orm:"cost_ratio"`
+		Capabilities  string  `json:"capabilities" orm:"capabilities"`
 	}
 
 	err := dao.ChnAbilities.Ctx(ctx).
@@ -1024,6 +1100,15 @@ func (s *sAdmin) GetChannelAbilities(ctx context.Context, req *v1.ChannelAbiliti
 			UpstreamModel: a.UpstreamModel,
 			Enabled:       a.Enabled,
 			CostRatio:     a.CostRatio,
+		}
+		// 能力声明反序列化（空串 = 不限制）；损坏 JSON 不阻塞列表，告警并按未配置展示
+		if a.Capabilities != "" {
+			if caps, err := dispatch.UnmarshalCapabilities(a.Capabilities); err == nil {
+				item.Capabilities = caps
+			} else {
+				g.Log().Warningf(ctx, "渠道 %d 模型 %s 的 capabilities JSON 解析失败，按未配置展示: %v",
+					req.ChannelID, a.ModelName, err)
+			}
 		}
 
 		// 填充健康数据
@@ -1329,17 +1414,19 @@ func (s *sAdmin) ExportChannels(ctx context.Context, req *v1.ChannelExportReq) (
 				query = query.Where("chn_channels.status", req.Status)
 			}
 			if req.Search != "" {
-				query = query.Where("chn_channels.name LIKE ? OR chn_channels.remark LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+				kw := common.IlikePattern(req.Search)
+				query = query.Where("(chn_channels.name ILIKE ? OR chn_channels.remark ILIKE ?)", kw, kw)
 			}
 			if req.ID > 0 {
 				query = query.Where("chn_channels.id", req.ID)
 			}
 			if req.BaseURL != "" {
-				query = query.Where("chn_channels.base_url LIKE ?", "%"+req.BaseURL+"%")
+				query = query.Where("chn_channels.base_url ILIKE ?", common.IlikePattern(req.BaseURL))
 			}
 			if req.Model != "" {
 				// 与 ListChannels 保持一致：EXISTS 相关子查询避免 JOIN 重复行
-				query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
+				kw := common.IlikePattern(req.Model)
+				query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name ILIKE ? OR chn_abilities.upstream_model ILIKE ?))", kw, kw)
 			}
 			if hasCursor {
 				query = query.Where("(chn_channels.priority, chn_channels.id) < (?, ?)", cursorPriority, cursorID)

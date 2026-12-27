@@ -30,8 +30,8 @@ func (s *sAdmin) ListEmailSendLogs(ctx context.Context, req *v1.EmailSendLogList
 		args = append(args, req.Status)
 	}
 	if req.Recipient != "" {
-		conditions = append(conditions, "recipient LIKE ?")
-		args = append(args, "%"+req.Recipient+"%")
+		conditions = append(conditions, "recipient ILIKE ?")
+		args = append(args, common.IlikePattern(req.Recipient))
 	}
 	if req.TemplateCode != "" {
 		conditions = append(conditions, "template_code = ?")
@@ -113,8 +113,8 @@ func (s *sAdmin) ListEmailVerifyCodes(ctx context.Context, req *v1.EmailVerifyCo
 	var conditions []string
 	var args []any
 	if req.Email != "" {
-		conditions = append(conditions, "email LIKE ?")
-		args = append(args, "%"+req.Email+"%")
+		conditions = append(conditions, "email ILIKE ?")
+		args = append(args, common.IlikePattern(req.Email))
 	}
 	if req.Purpose != "" {
 		conditions = append(conditions, "purpose = ?")

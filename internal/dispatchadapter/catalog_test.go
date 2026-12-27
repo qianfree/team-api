@@ -394,3 +394,49 @@ func TestProtocolFlagsOf(t *testing.T) {
 		})
 	}
 }
+
+// TestCatalog_CapabilitiesLoadedIntoSnapshot 能力声明随快照加载进候选渠道。
+func TestCatalog_CapabilitiesLoadedIntoSnapshot(t *testing.T) {
+	rows := []catalogRow{
+		{ChannelID: 1, ModelName: "wan-video", Weight: 10, Tier: "primary",
+			Capabilities: `{"resolutions":["768P","1080P"],"min_duration":3,"max_duration":15}`},
+		{ChannelID: 2, ModelName: "wan-video", Weight: 10, Tier: "primary",
+			Capabilities: `{}`}, // 空对象 = 不限制
+		{ChannelID: 3, ModelName: "wan-video", Weight: 10, Tier: "primary",
+			Capabilities: `{broken`}, // 损坏 JSON：容错放行（nil），不阻塞快照
+	}
+	c := testCatalog(rows, nil, nil)
+
+	got := c.Snapshot(context.Background(), 0, "wan-video", nil)
+	require.Len(t, got, 3)
+	require.NotNil(t, got[0].Capabilities)
+	assert.Equal(t, []string{"768P", "1080P"}, got[0].Capabilities.Resolutions)
+	assert.Equal(t, 15, got[0].Capabilities.MaxDuration)
+	assert.Nil(t, got[1].Capabilities, "空对象声明 = 不限制")
+	assert.Nil(t, got[2].Capabilities, "损坏 JSON 容错为不限制")
+}
+
+// TestCatalog_ModelCapabilitiesUnion 模型级能力并集聚合。
+func TestCatalog_ModelCapabilitiesUnion(t *testing.T) {
+	rows := []catalogRow{
+		{ChannelID: 1, ModelName: "wan-video", Weight: 10, Tier: "primary",
+			Capabilities: `{"resolutions":["768P","1080P"],"min_duration":3,"max_duration":15}`},
+		{ChannelID: 2, ModelName: "wan-video", Weight: 10, Tier: "primary",
+			Capabilities: `{"resolutions":["480P","2K"],"min_duration":5,"max_duration":30}`},
+		{ChannelID: 3, ModelName: "other", Weight: 10, Tier: "primary", Capabilities: `{"resolutions":["4K"]}`},
+	}
+	c := testCatalog(rows, nil, nil)
+
+	u := c.ModelCapabilitiesUnion("wan-video")
+	require.NotNil(t, u)
+	assert.Equal(t, []string{"768P", "1080P", "480P", "2K"}, u.Resolutions)
+	assert.Equal(t, 3, u.MinDuration)
+	assert.Equal(t, 30, u.MaxDuration)
+
+	// 任一渠道未声明能力（nil）→ 并集整体不限制
+	rows = append(rows, catalogRow{ChannelID: 4, ModelName: "wan-video", Weight: 10, Tier: "primary"})
+	c = testCatalog(rows, nil, nil)
+	assert.Nil(t, c.ModelCapabilitiesUnion("wan-video"), "存在未声明渠道时并集为不限制（nil）")
+
+	assert.Nil(t, c.ModelCapabilitiesUnion("unknown-model"), "无候选渠道返回 nil")
+}

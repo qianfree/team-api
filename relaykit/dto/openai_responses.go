@@ -34,11 +34,21 @@ type OpenAIResponsesRequest struct {
 	Conversation         json.RawMessage `json:"conversation,omitempty"`
 	ContextManagement    json.RawMessage `json:"context_management,omitempty"`
 	Background           *bool           `json:"background,omitempty"`
-	PromptCacheKey       string          `json:"prompt_cache_key,omitempty"`
-	PromptCacheRetention string          `json:"prompt_cache_retention,omitempty"`
-	SafetyIdentifier     string          `json:"safety_identifier,omitempty"`
-	FrequencyPenalty     json.RawMessage `json:"frequency_penalty,omitempty"`
-	PresencePenalty      json.RawMessage `json:"presence_penalty,omitempty"`
+	PromptCacheKey       string              `json:"prompt_cache_key,omitempty"`
+	PromptCacheRetention string              `json:"prompt_cache_retention,omitempty"`
+	SafetyIdentifier     string              `json:"safety_identifier,omitempty"`
+	FrequencyPenalty     json.RawMessage     `json:"frequency_penalty,omitempty"`
+	PresencePenalty      json.RawMessage     `json:"presence_penalty,omitempty"`
+	// PromptCacheOptions GPT-5.6+ 缓存 v2 的显式控制（mode: implicit|explicit、ttl: 30m|12h、prewarm）。
+	// 请求侧设置 + 响应回显同构；网关据此推导 cache_mode（explicit 标志），不参与计费
+	PromptCacheOptions *PromptCacheOptions `json:"prompt_cache_options,omitempty"`
+}
+
+// PromptCacheOptions OpenAI 缓存 v2 控制参数（请求与响应回显同构）
+type PromptCacheOptions struct {
+	Mode    string `json:"mode,omitempty"`    // implicit | explicit
+	TTL     string `json:"ttl,omitempty"`     // 30m | 12h
+	Prewarm any    `json:"prewarm,omitempty"` // 预热配置
 }
 
 // Reasoning 推理参数（用于 o1/o3 等推理模型）
@@ -69,6 +79,7 @@ type OpenAIResponsesResponse struct {
 	Prompt               any                 `json:"prompt"`
 	PromptCacheKey       string              `json:"prompt_cache_key,omitempty"`
 	PromptCacheRetention string              `json:"prompt_cache_retention,omitempty"`
+	PromptCacheOptions   *PromptCacheOptions `json:"prompt_cache_options,omitempty"` // 请求侧配置回显（mode/ttl/prewarm）
 	Reasoning            *ResponsesReasoning `json:"reasoning"`
 	SafetyIdentifier     string              `json:"safety_identifier,omitempty"`
 	ServiceTier          string              `json:"service_tier,omitempty"`

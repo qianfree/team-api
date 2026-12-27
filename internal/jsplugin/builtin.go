@@ -3,6 +3,8 @@ package jsplugin
 import (
 	"embed"
 	"io/fs"
+	"sort"
+	"strings"
 
 	"github.com/gogf/gf/v2/errors/gerror"
 )
@@ -39,25 +41,50 @@ func TemplateSource() string {
 	return string(data)
 }
 
+// BuiltinKeys 返回二进制内全部内置插件的 key（目录名，compileBuiltins 已保证与 manifest.key 一致），字母序。
+func BuiltinKeys() []string {
+	entries, err := fs.ReadDir(builtinFS, "builtin")
+	if err != nil {
+		return nil
+	}
+	var keys []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			keys = append(keys, entry.Name())
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// BuiltinSource 返回指定内置插件的源码全文（AI 助手按需读取参考实现用）。
+// key 只允许是单段目录名，不存在或缺少 plugin.js 时返回错误。
+func BuiltinSource(key string) (string, error) {
+	if key == "" || key == "." || key == ".." || strings.ContainsAny(key, `/\`) {
+		return "", gerror.Newf("内置插件 key 不合法: %q", key)
+	}
+	data, err := fs.ReadFile(builtinFS, "builtin/"+key+"/plugin.js")
+	if err != nil {
+		return "", gerror.Wrapf(err, "内置插件 %s 不存在或缺少 plugin.js", key)
+	}
+	return string(data), nil
+}
+
 // compileBuiltins 编译全部内置插件（启动 seed 与单测共用）。
 // 单个插件编译失败返回错误——内置插件随版本发布，编译失败属发布缺陷，
 // 启动路径只跳过并记日志（不阻断服务），单测路径直接失败。
 func compileBuiltins(engine Engine) ([]*CompiledPlugin, error) {
-	entries, err := fs.ReadDir(builtinFS, "builtin")
-	if err != nil {
-		return nil, gerror.Wrap(err, "读取内置插件目录失败")
+	keys := BuiltinKeys()
+	if keys == nil {
+		return nil, gerror.New("读取内置插件目录失败")
 	}
 	var out []*CompiledPlugin
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		key := entry.Name()
-		source, err := fs.ReadFile(builtinFS, "builtin/"+key+"/plugin.js")
+	for _, key := range keys {
+		source, err := BuiltinSource(key)
 		if err != nil {
-			return nil, gerror.Wrapf(err, "内置插件 %s 缺少 plugin.js", key)
+			return nil, err
 		}
-		compiled, err := engine.Compile(string(source))
+		compiled, err := engine.Compile(source)
 		if err != nil {
 			return nil, gerror.Wrapf(err, "内置插件 %s 编译失败", key)
 		}

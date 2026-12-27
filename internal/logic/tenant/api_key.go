@@ -58,6 +58,7 @@ func (s *sTenant) ApiKeyList(ctx context.Context, req *v1.TenantApiKeyListReq) (
 		Id                   int64      `json:"id"`
 		Name                 string     `json:"name"`
 		KeyPrefix            string     `json:"key_prefix"`
+		EncryptedKey         string     `json:"encrypted_key"`
 		Scope                string     `json:"scope"`
 		Status               string     `json:"status"`
 		KeyType              string     `json:"key_type"`
@@ -75,7 +76,7 @@ func (s *sTenant) ApiKeyList(ctx context.Context, req *v1.TenantApiKeyListReq) (
 	var keys []keyRow
 	var err error
 	var total int
-	err = query.Fields("id, name, key_prefix, scope, status, key_type, project_id, expires_at, rate_limit_qps, rate_limit_concurrency, ip_whitelist, total_quota, used_quota, created_at, updated_at").
+	err = query.Fields("id, name, key_prefix, encrypted_key, scope, status, key_type, project_id, expires_at, rate_limit_qps, rate_limit_concurrency, ip_whitelist, total_quota, used_quota, created_at, updated_at").
 		OrderDesc("created_at").
 		Page(page, pageSize).
 		ScanAndCount(&keys, &total, false)
@@ -116,6 +117,7 @@ func (s *sTenant) ApiKeyList(ctx context.Context, req *v1.TenantApiKeyListReq) (
 			"id":                     k.Id,
 			"name":                   k.Name,
 			"key_prefix":             k.KeyPrefix,
+			"key_masked":             apiKeyMaskedDisplay(ctx, k.Id, k.EncryptedKey, k.KeyPrefix),
 			"scope":                  k.Scope,
 			"model_count":            modelCountMap[k.Id],
 			"status":                 k.Status,
@@ -138,6 +140,21 @@ func (s *sTenant) ApiKeyList(ctx context.Context, req *v1.TenantApiKeyListReq) (
 		Page:     page,
 		PageSize: pageSize,
 	}, nil
+}
+
+// apiKeyMaskedDisplay 返回密钥的脱敏展示串：前 5 后 4、中间 **** 隐藏（如 sk-a1****wxyz），
+// 便于用户核对密钥身份的同时不暴露完整密钥。解密失败或密钥异常时回退为「前缀...」，
+// 保证单条异常不拖垮整个列表。
+func apiKeyMaskedDisplay(ctx context.Context, keyID int64, encryptedKey, prefix string) string {
+	plainKey, err := uc.DecryptString(relay.GetEncryptionKey(), encryptedKey)
+	if err != nil {
+		g.Log().Warningf(ctx, "[ApiKeyList] 解密密钥 %d 失败，回退前缀展示: %v", keyID, err)
+		return prefix + "..."
+	}
+	if len(plainKey) <= 9 {
+		return prefix + "..."
+	}
+	return plainKey[:5] + "****" + plainKey[len(plainKey)-4:]
 }
 
 // applyValidityFilter 按有效性过滤密钥查询：valid=仅可用（active 且未过期），

@@ -154,7 +154,7 @@ func claudeUsageToTokenDetails(u *dto.ClaudeUsage) *dto.TokenDetails {
 }
 
 // geminiBillingUsage 按 Gemini 计费口径换算（与宿主 geminiUsageToCommon 等价：
-// prompt 含 cached、completion 含 thoughts、模态明细透传）。
+// prompt 含 cached 与 toolUse、completion 含 thoughts、模态明细透传）。
 // 宿主 common.Usage 的 CacheIncludedInPrompt 标志在 UsageWithDetails 上无对应字段，
 // 由宿主桥接层按「Gemini 上游」方向补挂。
 func geminiBillingUsage(um *dto.GeminiUsageMetadata) *dto.UsageWithDetails {
@@ -162,7 +162,9 @@ func geminiBillingUsage(um *dto.GeminiUsageMetadata) *dto.UsageWithDetails {
 		return &dto.UsageWithDetails{}
 	}
 	usage := &dto.UsageWithDetails{
-		PromptTokens: um.PromptTokenCount,
+		// 计费输入 = promptTokenCount + toolUsePromptTokenCount（工具轮回灌输入按输入价
+		// 计费，官方口径两桶并列；cached 只 ⊆ promptTokenCount，扣减逻辑不受影响）
+		PromptTokens: um.PromptTokenCount + um.ToolUsePromptTokenCount,
 		// Gemini 的 candidatesTokenCount 不含思考 token，thoughtsTokenCount 是输出侧
 		// 独立字段（按输出价计费）。OpenAI 口径的 completion 含 reasoning（子集语义），
 		// 计费用量必须 candidates+thoughts 合计，否则思考 token 漏计费

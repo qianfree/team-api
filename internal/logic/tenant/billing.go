@@ -198,8 +198,8 @@ func buildTenantUsageLogFilter(f tenantUsageLogFilter) (where string, args []any
 		// EXISTS 子查询替代对 JOIN 别名 t.username 的引用：条件不再依赖联表，
 		// 且避免把 tnt_users 拖成驱动表（EXISTS 内是主键等值探测，代价低）。
 		// 语义与 LEFT JOIN 后过滤一致：用户不存在的行同样被过滤掉。
-		conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username LIKE ?)")
-		args = append(args, "%"+common.EscapeLikePattern(f.Username)+"%")
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username ILIKE ?)")
+		args = append(args, common.IlikePattern(f.Username))
 	}
 	if f.Model != "" {
 		conditions = append(conditions, "u.model_name = ?")
@@ -359,7 +359,7 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 		       u.request_id, u.task_id, u.relay_mode, u.inbound_endpoint, u.billing_source, u.stream_end_reason,
 		       u.error_message, u.client_ip, u.user_agent, u.service_tier, u.reasoning_effort,
 		       u.image_count, u.image_size, u.billing_summary,
-		       u.tool_usage, u.tool_surcharge_cost, u.request_meta,
+		       u.tool_usage, u.tool_surcharge_cost, u.request_meta, u.usage,
 		       COALESCE(t.username, '') AS username, COALESCE(p.name, '') AS project_name, COALESCE(ak.name, '') AS api_key_name
 		 FROM bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id
 		 WHERE ` + conditions + ` LIMIT 1`
@@ -376,6 +376,14 @@ func (s *sTenant) UsageLogDetail(ctx context.Context, req *v1.TenantUsageLogDeta
 		if k == "request_meta" {
 			if rm := relaycommon.ParseRequestMeta(v.Val()); rm != nil {
 				m[k] = rm
+			}
+			continue
+		}
+		if k == "usage" {
+			// 租户端只透出统一结构（v/input/output/tools/facts）：semantic/source（上游方言标识）、
+			// meta（厂商观测字段）与 estimated 仅管理端全量可见，与 billing_snapshot 同原则禁下发租户
+			if view := relaycommon.ParseUsageDetail(v.Val()).TenantView(); view != nil {
+				m[k] = view
 			}
 			continue
 		}
@@ -726,7 +734,7 @@ func (s *sTenant) ExportWalletTransactions(ctx context.Context, req *v1.TenantWa
 				q = q.Where("amount <= ?", req.AmountMax)
 			}
 			if req.ModelName != "" {
-				q = q.Where("model_name LIKE ?", "%"+common.EscapeLikePattern(req.ModelName)+"%")
+				q = q.Where("model_name ILIKE ?", common.IlikePattern(req.ModelName))
 			}
 			if cursorID > 0 {
 				q = q.Where("id < ?", cursorID)

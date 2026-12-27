@@ -80,6 +80,10 @@ type (
 		// AiAssistantTest 用已保存配置发起一次最小补全做连通性测试，
 		// 失败原因原样返回给管理员定位问题（测试失败本身是有效结果，不返回 error）。
 		AiAssistantTest(ctx context.Context, _ *v1.AiAssistantTestReq) (*v1.AiAssistantTestRes, error)
+		// AiAssistantReferenceFiles 插件生成工作台的只读参考文件（内置真实厂商插件源码）：
+		// 模型经 read_file / search_text 按需读取。现有模板与源码端点挂的是 plugin:upload（仅超管），
+		// 只有 ai_assistant:use 的运营员也要能生成插件，故单独暴露。
+		AiAssistantReferenceFiles(_ context.Context, _ *v1.AiAssistantReferenceFilesReq) (*v1.AiAssistantReferenceFilesRes, error)
 		// GetAuditConfig retrieves the global audit level from sys_options.
 		GetAuditConfig(ctx context.Context, _ *v1.AuditConfigGetReq) (*v1.AuditConfigGetRes, error)
 		// UpdateAuditConfig updates the global audit level.
@@ -225,7 +229,9 @@ type (
 		// 各家列表协议不一致，按供应商分支：
 		//   - Gemini：GET /v1beta/models（x-goog-api-key）
 		//   - Claude：GET /v1/models（x-api-key + anthropic-version）
-		//   - 其它：GET /v1/models（Bearer，OpenAI 兼容；覆盖 DeepSeek / Moonshot / 智谱 / 各类中转站）
+		//   - 智谱：GET /api/paas/v4/models（Bearer，与 chat 端点同根）
+		//   - 阿里：GET /compatible-mode/v1/models（Bearer，百炼兼容模式端点）
+		//   - 其它：GET /v1/models（Bearer，OpenAI 兼容；覆盖 DeepSeek / Moonshot / 各类中转站）
 		//
 		// 拉不到时返回可读错误，前端降级为手动输入——不阻断添加流程。
 		FetchChannelUpstreamModels(ctx context.Context, req *v1.ChannelUpstreamModelsReq) (*v1.ChannelUpstreamModelsRes, error)

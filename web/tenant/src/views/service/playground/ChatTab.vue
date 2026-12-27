@@ -530,7 +530,7 @@ onUnmounted(() => {
 								<label class="text-xs font-semibold text-ink-3">模型</label>
 								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
 							</div>
-							<BaseSelect v-model="selectedModel" :options="modelOptions" />
+							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 							<div v-if="isImageModel" class="mt-2 flex items-center gap-1.5">
 								<span class="badge badge-primary">图片模型</span>
 								<span class="text-xs text-ink-3">支持生成图片</span>

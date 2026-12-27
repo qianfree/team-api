@@ -121,6 +121,16 @@ func CatalogHasModel(channelID int64, model string) bool {
 	return slices.Contains(catalog.ChannelModels()[channelID], model)
 }
 
+// ModelCapabilitiesUnion 返回模型在全部候选渠道上的逐维度能力并集
+// （nil = 全不限制）。供任务提交链 400 unsupported_parameters 提示使用；
+// 调度引擎未组装时返回 nil。并集语义见 Catalog.ModelCapabilitiesUnion。
+func ModelCapabilitiesUnion(model string) *dispatch.ChannelCapabilities {
+	if catalog == nil {
+		return nil
+	}
+	return catalog.ModelCapabilitiesUnion(model)
+}
+
 // MarkChannelRecovered 渠道被手动启用/恢复时复位熔断并开启爬坡窗口（管理后台调用）。
 func MarkChannelRecovered(ctx context.Context, channelID int64) {
 	if redisState != nil {

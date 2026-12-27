@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, provide, watch } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted, provide, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import axios from 'axios'
@@ -410,8 +410,8 @@ const ALL_MENU_GROUPS = [
     label: '租户管理',
     icon: IconUserGroup,
     items: [
-      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
       { name: 'AdminTenantLevels', label: '租户级别', icon: IconTrophy, perm: 'tenant:view' },
+      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
       { name: 'AdminMembers', label: '成员列表', icon: IconUser, perm: 'member:view' },
     ],
   },
@@ -516,6 +516,41 @@ const breadcrumbItems = computed(() => {
     .filter(item => item.meta?.title)
     .map(item => item.meta.title as string)
 })
+
+// --- 列表页缓存（keep-alive）：筛选/分页状态跨路由保留 ---
+// 从路由配置派生缓存白名单：meta.keepAlive 的路由按名字缓存。
+// 约定：缓存页组件用 defineOptions 声明与路由同名的组件名，include 才能命中；
+// 名单外的页面（详情页、监控页等）每次导航照常销毁重建，行为与历史一致。
+const keepAlivePages = router
+  .getRoutes()
+  .filter(r => r.meta.keepAlive)
+  .map(r => String(r.name))
+
+// 滚动位置记忆：滚动容器是布局的 .admin-content，缓存页失活时 DOM 被移除、
+// scrollTop 随之归零，靠这里在离开前记录、进场过渡完成后恢复。
+// 非缓存页恢复到顶部（与历史行为一致）。Map 以 fullPath 为键——带 query 的
+// 列表页（如用量日志 ?tenant_id=x）不同 query 各自记忆各自的位置。
+const contentRef = ref<HTMLElement | null>(null)
+const scrollMemo = new Map<string, number>()
+
+watch(() => route.fullPath, (_newPath, oldPath) => {
+  const el = contentRef.value
+  // watcher 触发时 route 已指向新路由，但旧页面 DOM 尚未移除（out-in 过渡），
+  // 此刻的 scrollTop 是旧页面的离开位置，必须记在旧 fullPath 名下
+  if (el && oldPath && el.scrollTop > 0) scrollMemo.set(oldPath, el.scrollTop)
+  // 防御性清理：记忆条目过多时淘汰最早的，避免长会话无限增长
+  if (scrollMemo.size > 60) {
+    const firstKey = scrollMemo.keys().next().value
+    if (firstKey !== undefined) scrollMemo.delete(firstKey)
+  }
+})
+
+async function restoreScroll() {
+  const el = contentRef.value
+  if (!el) return
+  await nextTick()
+  el.scrollTop = route.meta.keepAlive ? (scrollMemo.get(route.fullPath) ?? 0) : 0
+}
 
 function handleMenuUpdate(key: string) {
   if (collapsed.value) {
@@ -1043,11 +1078,13 @@ onUnmounted(() => {
       </header>
 
       <!-- Content -->
-      <main class="admin-content page-bg">
+      <main ref="contentRef" class="admin-content page-bg">
         <router-view v-slot="{ Component, route: currentRoute }">
           <RouteErrorBoundary>
-            <Transition name="page-fade" mode="out-in">
-              <component :is="Component" :key="currentRoute.fullPath" />
+            <Transition name="page-fade" mode="out-in" @after-enter="restoreScroll">
+              <keep-alive :include="keepAlivePages" :max="24">
+                <component :is="Component" :key="currentRoute.fullPath" />
+              </keep-alive>
             </Transition>
           </RouteErrorBoundary>
         </router-view>

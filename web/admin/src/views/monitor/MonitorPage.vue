@@ -213,6 +213,19 @@ const dispatchSourceLabels: Record<string, string> = {
   hdr: '显式头', anthropic: 'Claude 会话', openai: 'OpenAI 会话', ident: '身份级',
 }
 const dispatchTierLabels: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
+const capabilityDimLabels: Record<string, string> = {
+  resolution: '分辨率', quality: '画质', count: '生成数量', format: '输出格式',
+  duration: '时长', smart_duration: '智能时长', aspect_ratio: '宽高比',
+  audio: '音频', transparent: '透明背景', reference_role: '参考素材角色', reference_count: '参考数量', profile: '组合约束',
+}
+// no-match 键为 model|dim：拆开渲染为「模型 · 维度」
+function noMatchLabel(key: string) {
+  const idx = key.lastIndexOf('|')
+  if (idx < 0) return key
+  const model = key.slice(0, idx)
+  const dim = capabilityDimLabels[key.slice(idx + 1)] || key.slice(idx + 1)
+  return `${model} · ${dim}`
+}
 const selectionReasonLabel = (k: string) => dispatchReasonLabels[k] || k
 const sessionSourceLabel = (k: string) => dispatchSourceLabels[k] || k
 const tierLabel = (k: string) => dispatchTierLabels[k] || k
@@ -446,6 +459,28 @@ onUnmounted(() => {
                 {{ k }} {{ cnt }}
               </a-tag>
             </div>
+            <!-- 能力调度（规格硬过滤 / 本地校验换选）-->
+            <div v-if="Object.keys(dispatchWindow?.local_validate_failovers || {}).length" class="dispatch-tag-row">
+              <span class="dispatch-tag-label">本地校验换选</span>
+              <a-tag v-for="(cnt, k) in dispatchWindow?.local_validate_failovers || {}" :key="'lvf-' + k" size="small" color="green">
+                {{ k }} {{ cnt }}
+              </a-tag>
+              <span class="dispatch-tag-note">声明漏配兜底：候选被适配器/插件校验拒绝后无成本换选</span>
+            </div>
+            <div v-if="Object.keys(dispatchWindow?.capability_excluded || {}).length" class="dispatch-tag-row">
+              <span class="dispatch-tag-label">能力排除</span>
+              <a-tag v-for="(cnt, k) in dispatchWindow?.capability_excluded || {}" :key="'cex-' + k" size="small" color="orange">
+                {{ k }} {{ cnt }}
+              </a-tag>
+              <span class="dispatch-tag-note">候选因规格超出渠道能力声明被硬排除（正常分流，不计健康）</span>
+            </div>
+            <div v-if="Object.keys(dispatchWindow?.capability_no_match || {}).length" class="dispatch-tag-row">
+              <span class="dispatch-tag-label">规格无匹配</span>
+              <a-tag v-for="(cnt, k) in dispatchWindow?.capability_no_match || {}" :key="'cnm-' + k" size="small" color="red">
+                {{ noMatchLabel(String(k)) }} {{ cnt }}
+              </a-tag>
+              <span class="dispatch-tag-note">全候选不支持该规格（400 unsupported_parameters），频繁出现建议核对渠道声明</span>
+            </div>
           </div>
         </template>
         <div v-else style="color: var(--color-text-3); font-size: 13px">暂无调度指标数据（窗口内无调度活动或采集尚未落库）</div>
@@ -486,8 +521,7 @@ onUnmounted(() => {
   gap: 8px;
 }
 .dispatch-tag-row {
-  display: flex;
-  align-items: center;
+  display: flex;  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -496,5 +530,10 @@ onUnmounted(() => {
   font-size: 12px;
   width: 64px;
   flex-shrink: 0;
+}
+.dispatch-tag-note {
+  color: var(--color-text-4);
+  font-size: 12px;
+  align-self: center;
 }
 </style>

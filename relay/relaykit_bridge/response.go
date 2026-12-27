@@ -120,20 +120,29 @@ func parseUpstreamResponse(upstream constant.RelayFormat, body []byte) (any, err
 // 不填顶层 CacheCreationTokens：转换器把写入量同值填进 details.CacheWriteTokens，
 // 宿主 relay_handler 落库时做「顶层 + details.CacheWriteTokens」相加，bridge 再填
 // 顶层会同源双计（翻倍）；写入量统一由 details 键携带。
+// dialectSource 标注上游格式（如 "ollama"）：bridge 路径的方言快照为转换产物形态，
+// Source 供对账区分路径（原生直通路径的快照才是真方言）。
 // 解析失败返回 (nil, false)，调用方可回退到从原始上游体提取或返回空用量。
-func UsageFromConvertedChatResponse(body []byte) (*common.Usage, bool) {
+func UsageFromConvertedChatResponse(body []byte, dialectSource string) (*common.Usage, bool) {
 	var resp dto.ChatCompletionResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, false
 	}
-	return &common.Usage{
+	usage := &common.Usage{
 		PromptTokens:           resp.Usage.PromptTokens,
 		CompletionTokens:       resp.Usage.CompletionTokens,
 		TotalTokens:            resp.Usage.TotalTokens,
 		CacheIncludedInPrompt:  true,
 		PromptTokensDetails:    common.DtoTokenDetailsToCommon(resp.Usage.PromptTokensDetails),
 		CompletionTokenDetails: common.DtoTokenDetailsToCommon(resp.Usage.CompletionTokenDetails),
-	}, true
+		Dialect:                common.NewOpenAIDialectSnapshot(&resp.Usage, dialectSource),
+	}
+	if usage.Dialect != nil {
+		if rawUsage, merr := json.Marshal(resp.Usage); merr == nil {
+			usage.Dialect.SetRaw(rawUsage)
+		}
+	}
+	return usage, true
 }
 
 // ResponseConvertError 把非流式响应转换错误映射为宿主错误类型。

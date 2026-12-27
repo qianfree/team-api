@@ -70,6 +70,7 @@ type catalogRow struct {
 	StrictCapacity bool    `json:"strict_capacity"`
 	CostRatio      float64 `json:"cost_ratio"`
 	CreatedAtMs    int64   `json:"created_at_ms"`
+	Capabilities   string  `json:"capabilities"` // 规格能力声明 JSONB 原文（空 = 不限制）
 }
 
 // protocolFlagsOf 渠道级 upstream_protocol（settings JSONB）→ SupportsResponses /
@@ -183,6 +184,24 @@ func (c *Catalog) ForwardMeta(channelID int64, model string) (ChannelMeta, bool)
 		return m, ok
 	}
 	return ChannelMeta{}, false
+}
+
+// ModelCapabilitiesUnion 返回该模型在目录全部候选渠道上的逐维度能力并集
+// （任一渠道未声明该维度 = 不限制，nil = 全不限制）。供 400 错误提示与
+// 管理端展示复用。注意并集是逐维度聚合，跨维度组合可能仍无处可去
+// （A 仅 2K、B 仅 30s 时并集同时呈现两者，但 2K@30s 可能失败），
+// 仅用于提示性展示，不作为可组合性承诺。
+func (c *Catalog) ModelCapabilitiesUnion(model string) *dispatch.ChannelCapabilities {
+	idx := c.current.Load()
+	var union *dispatch.ChannelCapabilities
+	for _, ch := range idx.byModel[model] {
+		if ch.Capabilities == nil {
+			// 存在未声明能力的渠道 = 全维度不限制，并集整体为 nil
+			return nil
+		}
+		union = dispatch.UnionChannelCapabilities(union, ch.Capabilities)
+	}
+	return union
 }
 
 // StrictLookup 修订 R4：查询渠道是否严格容量及其手动并发上限（供 RedisState 降级）。
@@ -484,6 +503,13 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 		}
 
 		supportsResp, viaResp := protocolFlagsOf(row.ChannelType, row.Settings)
+		// 规格能力声明：损坏 JSON（绕过 API 直改 DB）不阻塞整体快照重建，
+		// 按不限制（nil）放行并打 ERROR 告警，等待运营修复声明。
+		caps, capErr := dispatch.UnmarshalCapabilities(row.Capabilities)
+		if capErr != nil {
+			g.Log().Errorf(ctx, "[Dispatch] 渠道 %d×模型 %s 的 capabilities JSON 解析失败，按不限制处理（请检查能力声明配置）: %v",
+				row.ChannelID, row.ModelName, capErr)
+		}
 		ch := dispatch.Channel{
 			ID:                row.ChannelID,
 			Name:              row.ChannelName,
@@ -501,6 +527,7 @@ func (c *Catalog) Rebuild(ctx context.Context) {
 			StrictCapacity:    row.StrictCapacity,
 			SupportsResponses: supportsResp,
 			ChatViaResponses:  viaResp,
+			Capabilities:      caps,
 		}
 		idx.byModel[row.ModelName] = append(idx.byModel[row.ModelName], ch)
 		idx.channelModels[row.ChannelID] = append(idx.channelModels[row.ChannelID], row.ModelName)
@@ -608,6 +635,8 @@ func loadCatalogFromDB(ctx context.Context) (*catalogData, error) {
 			"COALESCE(NULLIF(c.settings::jsonb ->> 'plugin_key', ''), '') as plugin_key, " +
 			"c.weight, c.max_concurrency, c.settings, " +
 			"c.tier, c.strict_capacity, a.cost_ratio, " +
+			// 规格能力声明（迁移 000034）：JSONB 原文载入，快照重建时解析为 dispatch.ChannelCapabilities
+			"COALESCE(a.capabilities::text, '') as capabilities, " +
 			// 协议能力两列（supports_responses / chat_via_responses，迁移 000015）已上收为
 			// 渠道级 settings.upstream_protocol（迁移 000034），由 protocolFlagsOf 派生
 			"(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint as created_at_ms").

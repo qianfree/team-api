@@ -71,7 +71,7 @@ type RequestAuditLogListReq struct {
 	TaskId        string `json:"task_id" dc:"异步任务ID（精确匹配）"`
 	Method        string `json:"method" dc:"HTTP 方法"`
 	Path          string `json:"path" dc:"请求路径"`
-	Model         string `json:"model" dc:"模型名称（精确匹配）"`
+	Model         string `json:"model" dc:"模型名称（模糊匹配，不区分大小写）"`
 	StatusCode    int    `json:"status_code" dc:"状态码"`
 	SessionKey    string `json:"session_key" dc:"会话关联键（精确匹配）"`
 	SessionSource string `json:"session_source" dc:"会话键来源：header/anthropic/openai"`

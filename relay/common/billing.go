@@ -20,6 +20,8 @@ var ErrBillingFormulaEval = errors.New("request parameters incompatible with mod
 
 // ErrInsufficientBalance 钱包余额不足（预扣 Lua 返回码 0 哨兵错误）。
 // handler 层用 errors.Is 识别后返回 402；其余预扣错误一律 500（内部故障不冒充余额不足）。
+// 预估费用/可用额度等诊断信息不随错误透出接口（避免向调用方泄露余额与计费口径），
+// 仅由 billing 层 wallet.PreDeduct 落 Warning 日志供服务端排查。
 var ErrInsufficientBalance = errors.New("insufficient balance")
 
 // MaxImageCount 图片协议顶层 n（一次生成张数）上限，与 OpenAI images API 的 1~10 一致。
@@ -51,6 +53,15 @@ type BillingProvider interface {
 	// headers/body 为客户端原始请求（formula 计费请求规则探测：header()/param()。
 	// 无请求上下文的调用方传 nil，公式探针取空值按默认倍率 1 预扣）
 	PreDeduct(ctx context.Context, tenantID int64, modelName string, count, inputTokens, maxTokens int, isStream bool, requestID string, headers http.Header, body []byte) (preDeductAmount float64, err error)
+
+	// PreDeductWithTrust 文本路径预扣（带信任旁路），返回双金额：
+	//   - estimatedAmount 估算额：供成员/Key 额度检查（额度是控制线，按估算额预检）
+	//   - frozenAmount 实际冻结额：供结算与失败退款（旁路放行时为 0，结算全额扣款）
+	// trustEligible 由调用方按 relayMode 白名单传入（仅 token 计费的文本对话族可旁路：
+	// 图片/音频按次或时长计费、realtime/任务走独立管线，均不得旁路）。
+	// 旁路条件（logic 层判定）：token/tiered 计费 + 信任阈值开启（sys_options
+	// billing_trust_balance_threshold，默认 30 本位币，0=禁用）+ 可用余额（余额-冻结）超过阈值
+	PreDeductWithTrust(ctx context.Context, tenantID int64, modelName string, count, inputTokens, maxTokens int, requestID string, headers http.Header, body []byte, trustEligible bool) (estimatedAmount, frozenAmount float64, err error)
 
 	// Settle 结算费用（成功请求）。billAt 为请求受理时刻（时段定价按该时刻评估）
 	Settle(ctx context.Context, tenantID, userID, apiKeyID, channelID int64, modelName, requestID, relayMode string, usage *Usage, preDeductAmount float64, projectID int64, billAt time.Time) (*SettlementResult, error)

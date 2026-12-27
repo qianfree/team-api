@@ -2,6 +2,22 @@ import { ref, reactive, computed } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request, { getAccessToken, shouldRefresh } from '@/utils/request'
 import { useAuthStore } from '@/stores/auth'
+import {
+  flattenForApi,
+  parsePlan,
+  salvageTruncatedArgs,
+  type PlanStep,
+  type ToolExecResult,
+  type ToolOutcome,
+} from './chatHistory'
+import {
+  type VirtualFiles,
+  formatFileList,
+  formatOutline,
+  readFile,
+  replaceLines,
+  searchText,
+} from '@/components/jsplugin/pluginWorkspace'
 
 /**
  * AI 助手会话状态机：消息模型（parts 数组，代码走专用通道）+ SSE 流式解析
@@ -15,7 +31,13 @@ export interface ValidateCheck {
   name: string
   status: string // pass | warn | fail
   detail: string
+  /** 定位行号 / 列（编译错误、静态检查首个命中处；无法定位时缺省） */
+  line?: number
+  column?: number
 }
+
+/** 任务计划的一步（update_plan 工具写入，左栏渲染为进度卡）；定义在纯函数层，此处转出便于消费方导入 */
+export type { PlanStep } from './chatHistory'
 
 export interface EvalPreview {
   name: string
@@ -64,6 +86,8 @@ export interface ToolCallInfo {
   id: string
   name: string
   arguments: string
+  /** 宿主执行后的一句话摘要（工具调用条展示，如「追加 96 行」「校验通过」） */
+  summary?: string
 }
 
 export interface ChatMsg {
@@ -76,11 +100,14 @@ export interface ChatMsg {
   toolCallId?: string
   /** 隐藏消息（如续写指令/工具结果）：仍参与上游上下文，但不在会话里渲染 */
   hidden?: boolean
-  /** 思考备忘消息（agent 续轮携带上轮思考尾部）：重建历史时只保留最新一条 */
+  /** 旧版思考备忘（已废弃：推理内容改经 reasoning_content 随 assistant 消息回传）。
+   *  字段仅为兼容读取旧会话，重建上游历史时一律丢弃 */
   memo?: boolean
   /** 种子消息（升级已有插件时注入的基线源码）：只进本地版本视图，不进上游历史——
-   *  模型经 read_code 工具按需读取，避免每轮请求重发整份源码 */
+   *  模型经 read_file / outline_code 工具按需读取，避免每轮请求重发整份源码 */
   seedOnly?: boolean
+  /** 本条消息调用 update_plan 登记的计划（界面取最后一条作为当前进度） */
+  plan?: PlanStep[]
   /** 思考过程全文（推理型模型的 reasoning_content；仅助手消息） */
   thinking?: string
   /** 本条回复被输出上限截断（消息级标记：代码段可能尚未产生，截断信息无处可挂） */
@@ -121,8 +148,11 @@ const MAX_ATTACH_BYTES = 200 * 1024
 const MAX_ATTACH_COUNT = 5
 // 持久化时附件只保留开头一小段（localStorage 5MB 限额；恢复后继续对话时附件为截断版）
 const PERSIST_FILE_KEEP = 8 * 1024
-// 思考过程同理：预览够用即可，全量留给当前会话
+// 思考过程同理：预览够用即可，全量留给当前会话。但带工具调用的助手消息保留全文——
+// reasoning_content 回传需要原文，截断版可能被上游拒绝
 const PERSIST_THINKING_KEEP = 4000
+// 持久化体积上限（字符数）。浏览器配额口径不一（5MB 多按 UTF-16 计），留出余量
+const PERSIST_MAX_CHARS = 2_000_000
 
 let msgSeq = Date.now()
 
@@ -153,19 +183,25 @@ const BOOTSTRAP_CODE_PROMPT =
 const MAX_AUTO_CONTINUATIONS = 8
 const MAX_AUTO_REPAIRS = 2
 // 工具模式（agent loop）单链止损三闸：
-//   轮次上限 / 输出 token 预算 / 空转检测（连续多轮几乎不产出代码——推理模型的思考
-//   不回传历史，每轮重新起草整个文件就是这种形态：单轮 30k token 的思考 + 一小段追加）
-const MAX_AGENT_ROUNDS = 12
-const MAX_AGENT_COMPLETION_TOKENS = 120_000
-const MAX_AGENT_STALL_ROUNDS = 2
+//   轮次上限 / 输出 token 预算 / 空转检测
+// 空转专指「连续多轮所有工具调用都没有产生任何效果」——无写入、无读取、无校验、无计划
+// 更新。读取 / 查阅资料的轮次不算空转：Codex 式工作流本就要先多轮读取再动笔
+const MAX_AGENT_ROUNDS = 30
+const MAX_AGENT_COMPLETION_TOKENS = 200_000
+const MAX_AGENT_STALL_ROUNDS = 3
 // 工具参数连续解析失败次数上限：命中基本可判定端点对流式 tool_calls 的支持不完整
 //（分片聚合出的 arguments 是坏 JSON），继续重试只会无限空转
 const MAX_AGENT_TOOL_FAILURES = 3
+// 流中断但工具调用已抢救执行的轮次，连续出错这么多次就停（网络抖动自愈，持续故障止损）
+const MAX_CONSECUTIVE_ERROR_ROUNDS = 2
 
 export function useAiAssistantChat(opts: ChatOptions = {}) {
   const authStore = useAuthStore()
   const messages = ref<ChatMsg[]>([])
   const streaming = ref(false)
+  /** 流已结束、宿主正在执行本轮工具调用（如 validate_code 的 dry-run 网络请求）：
+   *  与 streaming 分开——streaming 为 false 才能发起下一轮 sendCore，UI 可据此继续显示忙碌态 */
+  const executingTools = ref(false)
   const input = ref('')
   const activeSkills = ref<string[]>([...(opts.defaultSkills || [])])
   const pendingFiles = ref<PendingAttachment[]>([])
@@ -178,11 +214,11 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
   let chainSeq = 0
   // 用户点击「停止」后置位：终止自动驱动循环（下次用户主动操作时复位）
   let stopFlag = false
-  // 上一轮工具执行统计（driveRounds 的空转判定）：产出字符数 / 是否校验过 / 参数解析失败数
-  let lastRoundProduced = 0
-  let lastRoundHadValidate = false
+  // 上一轮工具执行统计（driveRounds 的止损判定）：本轮工具调用的综合效果 / 参数解析失败数
+  let roundOutcome: ToolOutcome = 'noop'
   let lastRoundToolFailures = 0
-  let lastRoundMutated = false
+  // 上一轮流被中断、工具调用走的是抢救收尾（结果仍有效，可据此续轮）
+  let lastRoundCut = false
 
   const canSend = computed(
     () => !streaming.value && (input.value.trim().length > 0 || pendingFiles.value.length > 0),
@@ -192,20 +228,38 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     return (opts.storageKey || STORAGE_PREFIX) + (authStore.user?.id ?? 0)
   }
 
-  function persist() {
-    try {
-      const trimmed = messages.value.slice(-MAX_PERSIST_MESSAGES).map((m) => ({
+  /** 序列化会话：附件与纯展示用的思考过程裁剪到预览长度（带工具调用的保留全文） */
+  function serializeForPersist(list: ChatMsg[]): string {
+    return JSON.stringify(
+      list.map((m) => ({
         ...m,
-        thinking: m.thinking && m.thinking.length > PERSIST_THINKING_KEEP
-          ? m.thinking.slice(0, PERSIST_THINKING_KEEP) + '\n…（思考过程已截断）'
-          : m.thinking,
+        thinking:
+          m.thinking && m.thinking.length > PERSIST_THINKING_KEEP && !m.toolCalls?.length
+            ? m.thinking.slice(0, PERSIST_THINKING_KEEP) + '\n…（思考过程已截断）'
+            : m.thinking,
         parts: m.parts.map((p) =>
           p.type === 'file' && p.content.length > PERSIST_FILE_KEEP
             ? { ...p, content: p.content.slice(0, PERSIST_FILE_KEEP), file: { ...p.file, truncated: true } }
             : p,
         ),
-      }))
-      localStorage.setItem(storageKey(), JSON.stringify(trimmed))
+      })),
+    )
+  }
+
+  function persist() {
+    try {
+      let list = messages.value.slice(-MAX_PERSIST_MESSAGES)
+      let raw = serializeForPersist(list)
+      // 配额保护：多版源码 + 工具参数原文会撑爆 localStorage 配额，而 setItem 抛错会让整个
+      // 会话在刷新后静默丢失。超限时从最旧的消息开始丢——首条需求（及其后的基线源码）始终保留
+      while (raw.length > PERSIST_MAX_CHARS && list.length > 2) {
+        const headKeep = list[0]?.seedOnly ? 2 : 1
+        const dropIdx = list.findIndex((m, i) => i >= headKeep && !m.seedOnly)
+        if (dropIdx < 0) break
+        list = list.filter((_, i) => i !== dropIdx)
+        raw = serializeForPersist(list)
+      }
+      localStorage.setItem(storageKey(), raw)
     } catch {
       // 存储满/隐私模式：静默失败，会话仅存活于当前页面
     }
@@ -229,69 +283,6 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     } catch {
       // ignore
     }
-  }
-
-  /** 把 parts 还原为上游可读的纯文本：
-   *  - 用户附件重建为「附件名标注 + 四反引号围栏」（防文档内 ``` 拆围栏）
-   *  - 助手代码重建为四反引号围栏（围栏降级模式：让模型看到自己上一轮的产物；
-   *    工具模式下代码真相在工具调用历史里，不重建围栏）
-   *  - 工具调用轮：assistant 携带 tool_calls、tool 消息携带 tool_call_id（OpenAI 兼容
-   *    agent 协议，续轮请求的 messages 尾部即 tool 结果）
-   *  - 思考备忘（推理模型的 reasoning 不回传历史，续轮会从头重新推理——相邻思考块
-   *    开头逐字相同即此形态）只保留最新一条，避免历史膨胀
-   *  - 分段续写轮的助手消息代码并回了旧段、标记已剥除，可能只剩空内容——跳过，
-   *    避免向上游发送空 content 的 assistant 消息（严格端点会拒绝） */
-  function flattenForApi(msgs: ChatMsg[]): { role: string; content: string; tool_calls?: unknown[]; tool_call_id?: string }[] {
-    // 思考备忘只保留最后一条（旧备忘的结论已被后续轮吸收）
-    let lastMemoIdx = -1
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].memo) {
-        lastMemoIdx = i
-        break
-      }
-    }
-    const out: { role: string; content: string; tool_calls?: unknown[]; tool_call_id?: string }[] = []
-    msgs.forEach((m, i) => {
-      if (m.seedOnly) return // 基线源码不进历史（read_code 工具按需提供）
-      if (m.memo && i !== lastMemoIdx) return
-      if (m.role === 'user') {
-        const content = m.parts
-          .map((p) => {
-            if (p.type === 'file') {
-              return `\n\n[附件 ${p.file?.name || '未命名'}]\n\`\`\`\`\n${p.content}\n\`\`\`\`\n`
-            }
-            return p.content
-          })
-          .join('')
-        out.push({ role: 'user', content })
-        return
-      }
-      if (m.role === 'tool') {
-        // 工具结果消息：只能跟在对应 assistant 的 tool_calls 之后
-        out.push({ role: 'tool', content: m.parts.map((p) => p.content).join(''), tool_call_id: m.toolCallId })
-        return
-      }
-      const text = m.parts
-        .map((p) => {
-          if (p.type === 'text') return p.content
-          return '\n````' + (p.lang || '') + '\n' + p.content + '\n````\n'
-        })
-        .join('')
-        .trim()
-      const entry: { role: string; content: string; tool_calls?: unknown[] } = { role: 'assistant', content: text }
-      if (m.toolCalls?.length) {
-        entry.tool_calls = m.toolCalls.map((tc) => ({
-          id: tc.id,
-          type: 'function',
-          function: { name: tc.name, arguments: tc.arguments },
-        }))
-        if (!text) entry.content = ''
-      }
-      // 空内容且无工具调用的助手消息跳过（分段续写轮空壳）
-      if (!entry.content && !entry.tool_calls?.length) return
-      out.push(entry)
-    })
-    return out
   }
 
   function appendTextDelta(msg: ChatMsg, delta: string) {
@@ -388,13 +379,13 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
 
   /** 单轮流式请求：建消息 → SSE → 收尾 → 执行本轮工具调用并生成结果消息。
    *  返回 false 表示本轮未真正发起（空输入/流进行中）。
-   *  agentRound：工具续轮——不消费输入框；rawInput 非空时作为思考备忘
-   *  （隐藏 user 消息，携带上轮思考尾部）随本轮发出 */
+   *  agentRound：工具续轮——不消费输入框，也不插入任何隐藏 user 消息（推理内容随
+   *  assistant 消息的 reasoning_content 回传，不再伪造「思考备忘」） */
   async function sendCore(
     rawInput?: string,
     opts: { hidden?: boolean; continuation?: MessagePart; agentRound?: boolean } = {},
   ): Promise<boolean> {
-    const content = opts.agentRound ? (rawInput ?? '').trim() : (rawInput ?? input.value).trim()
+    const content = opts.agentRound ? '' : (rawInput ?? input.value).trim()
     const files = opts.agentRound ? [] : [...pendingFiles.value]
     if ((!opts.agentRound && !content && files.length === 0) || streaming.value) return false
     if (!opts.agentRound) {
@@ -413,17 +404,16 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     // （如按 code part 汇总的版本列表）不会失效，界面也不会随 token 刷新，
     // 表现就是「生成中右侧空白、结束后点右侧查看仍无代码」。
     const userMsg =
-      opts.agentRound && !content
-        ? null
-        : reactive<ChatMsg>({
+      !opts.agentRound && (content || files.length)
+        ? reactive<ChatMsg>({
             id: ++msgSeq,
             role: 'user',
             parts,
-            hidden: opts.hidden || opts.agentRound,
-            memo: opts.agentRound || undefined,
+            hidden: opts.hidden,
             skills: [...activeSkills.value],
             ts: Date.now(),
           })
+        : null
     const assistantMsg = reactive<ChatMsg>({
       id: ++msgSeq,
       role: 'assistant',
@@ -448,6 +438,8 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     const token = getAccessToken()
     abortController = new AbortController()
     streaming.value = true
+    // 本轮流是否被中断（用户停止 / 网络异常 / 流中 error 事件）：中断时工具参数可能只到一半
+    let interrupted = false
 
     try {
       const resp = await fetch('/api/admin/ai-assistant/chat', {
@@ -457,8 +449,11 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          messages: flattenForApi(messages.value.slice(0, -1)),
+          messages: flattenForApi(messages.value.slice(0, -1), { toolMode: isToolMode() }),
           skills: activeSkills.value,
+          // 自动续轮（工具轮 / 分段续写 / 自动修复）由后端按单独的档位限流：
+          // 多轮 agent 一轮一次请求，与用户主动发起的请求共用计数会把正常生成流程限死
+          automatic: Boolean(opts.agentRound || opts.hidden),
         }),
         signal: abortController.signal,
       })
@@ -493,7 +488,10 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           done = handleFrame(frame, assistantMsg) || done
         }
       }
+      // 尾帧冲刷：连接在最后一帧之后立刻关闭时，缓冲里可能还剩一帧没等到空行分隔
+      if (buffer.trim()) handleFrame(buffer, assistantMsg)
     } catch (err) {
+      interrupted = true
       if ((err as Error)?.name === 'AbortError') {
         appendTextDelta(assistantMsg, '\n\n（已停止生成）')
       } else {
@@ -507,25 +505,36 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       //（分段中途的片段过不了编译，此时校验只会误报）
       lastRoundContinuation = continuationTarget
       continuationTarget = null
+      lastRoundCut = false
       // 工具轮：流结束后逐个执行工具调用，结果以 role=tool 消息落历史（下一轮请求携带，
       // 模型据此决定继续写/修/收尾——Claude Code 式 agent loop 的「宿主代劳 + 结果回传」）
       if (assistantMsg.toolCalls?.length) {
-        lastRoundProduced = 0
-        lastRoundHadValidate = false
+        roundOutcome = 'noop'
         lastRoundToolFailures = 0
-        lastRoundMutated = false
-        for (const tc of assistantMsg.toolCalls) {
-          const result = await execTool(tc, assistantMsg)
-          messages.value.push(
-            reactive<ChatMsg>({
-              id: ++msgSeq,
-              role: 'tool',
-              parts: [{ type: 'text', content: result }],
-              toolCallId: tc.id,
-              hidden: true,
-              ts: Date.now(),
-            }) as ChatMsg,
-          )
+        // 流被中断（停止 / 断网 / 流中报错）时参数多半残缺：不把半截 JSON 当失败执行，
+        // 改走抢救收尾——已到达的源码保住，配对也要保住
+        const cut = interrupted || Boolean(assistantMsg.error)
+        lastRoundCut = cut
+        executingTools.value = true
+        try {
+          for (const tc of assistantMsg.toolCalls) {
+            const result = cut ? await commitInterruptedTool(tc, assistantMsg) : await execTool(tc, assistantMsg)
+            if (result.malformed) lastRoundToolFailures++
+            if (result.outcome !== 'noop') roundOutcome = result.outcome
+            tc.summary = result.summary
+            messages.value.push(
+              reactive<ChatMsg>({
+                id: ++msgSeq,
+                role: 'tool',
+                parts: [{ type: 'text', content: result.text }],
+                toolCallId: tc.id,
+                hidden: true,
+                ts: Date.now(),
+              }) as ChatMsg,
+            )
+          }
+        } finally {
+          executingTools.value = false
         }
       }
       // 续写时正文与代码都并回了原片段，本轮助手消息可能是空壳：去掉，避免留一行空白
@@ -538,6 +547,10 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     return true
   }
 
+  function isToolMode(): boolean {
+    return activeSkills.value.includes('js_plugin')
+  }
+
   /** 跨消息找最后一个代码段（工具模式的活动版本：write/append/edit 作用于此） */
   function lastCodePartAll(): MessagePart | null {
     for (let i = messages.value.length - 1; i >= 0; i--) {
@@ -547,100 +560,337 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     return null
   }
 
-  /** 执行一次工具调用，返回给模型的工具结果文本。
+  const lineCount = (s: string) => s.split(/\r?\n/).length
+  /** 源码末尾几行（给模型的续写定位提示：从哪里接着写；去掉尾部空行） */
+  const tailLines = (s: string, n = 5) => {
+    const lines = s.split(/\r?\n/)
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop()
+    return lines.slice(-n).join('\n')
+  }
+
+  /** 把抢救出的源码落为当前活动版本：write → 新建代码段；append → 并入活动段。
+   *  同时把 tc.arguments 回写成合法 JSON——严格端点会校验历史里 tool_calls 的 arguments */
+  function commitSalvaged(tc: ToolCallInfo, code: string, hostMsg: ChatMsg): MessagePart {
+    let part = tc.name === 'append_code' ? lastCodePartAll() : null
+    if (!part) {
+      part = { type: 'code', content: '', lang: 'js' }
+      hostMsg.parts.push(part)
+    }
+    part.content += code
+    part.truncated = true
+    tc.arguments = JSON.stringify({ code })
+    return part
+  }
+
+  /** 流被中断后的工具调用收尾：参数完整则照常执行（工具已到达完毕，只是流没走完）；
+   *  参数残缺则抢救已到达的源码并合成结果——既保住 tool_calls ↔ tool 配对（下一轮请求
+   *  缺配对会被严格端点 400），也告诉模型从哪里继续 */
+  async function commitInterruptedTool(tc: ToolCallInfo, hostMsg: ChatMsg): Promise<ToolExecResult> {
+    if (tc.arguments && tc.arguments.trim()) {
+      try {
+        JSON.parse(tc.arguments)
+        return await execTool(tc, hostMsg)
+      } catch {
+        // 残缺：走抢救
+      }
+    }
+    const saved = salvageTruncatedArgs(tc)
+    if (saved === null) {
+      return { text: '（输出中断，本次工具调用未执行。）', outcome: 'noop', summary: '已中断' }
+    }
+    const part = commitSalvaged(tc, saved, hostMsg)
+    return {
+      text: `输出中断，已保存前 ${lineCount(saved)} 行（末尾为：\n${tailLines(saved)}\n）。请直接调用 append_code 从末尾无缝继续写剩余代码，不要重复已有内容，不要调用 write_code 重写。当前共 ${lineCount(part.content)} 行。`,
+      outcome: 'mutated',
+      summary: `写入 ${lineCount(saved)} 行（中断，待续写）`,
+    }
+  }
+
+  /** 修改类工具执行后的自动校验（write_code / append_code done / edit_code / replace_lines）：
+   *  报告直接附在同一条工具结果里，省掉一次专门的 validate_code 轮次。
+   *  返回 text 追加到结果文本末尾，tag 并入界面摘要 */
+  async function autoValidateSuffix(part: MessagePart): Promise<{ text: string; tag: string }> {
+    await revalidateMerged(part)
+    if (!part.report) return { text: '', tag: '' }
+    const checks = part.report.checks || []
+    const fails = checks.filter((c) => c.status === 'fail')
+    // 仅透出静态/声明类 warn（与 validate_code 同口径；sample-* 样例被拒的 warn 会误导模型删校验）
+    const actionableWarns = checks.filter(
+      (c) =>
+        c.status === 'warn' &&
+        (c.name === 'models-extension' || c.name === 'standard-endpoint' || c.name === 'lint-module-state'),
+    )
+    if (part.report.ok) {
+      if (!actionableWarns.length) {
+        return { text: '\n自动校验通过（与插件上传自检同口径），无需再调用 validate_code。', tag: ' · 校验通过' }
+      }
+      const lines = [
+        '',
+        '自动校验通过，但有以下声明/静态警告建议顺手处理（需求明确要求如此可忽略并直接收尾）：',
+      ]
+      for (const c of actionableWarns) lines.push(`- [warn] ${c.name}: ${c.detail}`)
+      return { text: lines.join('\n'), tag: ` · 校验通过（${actionableWarns.length} 提示）` }
+    }
+    // 分段未写完时（首段只有 meta+辅助函数）缺钩子/样例类 fail 属预期，写完自然消失——
+    // 提示这一点，避免模型中断写入去"修"还没写的部分
+    const lines = [
+      '',
+      '自动校验未通过（分段尚未写完时，缺钩子/样例执行类 fail 属预期，写完自然消失；其余 fail 按行号用 edit_code / replace_lines 修复，多处修改放同一条回复一起发）：',
+    ]
+    for (const c of fails) lines.push(`- [fail] ${c.name}${c.line ? `（第 ${c.line} 行）` : ''}: ${c.detail}`)
+    return { text: lines.join('\n'), tag: ` · 校验未通过（${fails.length} 项）` }
+  }
+
+  /** 执行一次工具调用，返回回传给模型的结果文本 + 效果分类。
    *  宿主即「文件系统」：code part 是文件，write=新版本、append=续写、edit=定点替换、
-   *  validate=dry-run 校验；结果文本经 tool 消息回传，模型据此自我纠正
-   *  （如 old_text 不匹配时重新引用，参数被截断时改小分段重调） */
-  async function execTool(tc: ToolCallInfo, hostMsg: ChatMsg): Promise<string> {
+   *  validate=dry-run 校验；结果经 tool 消息回传，模型据此自我纠正
+   *  （如 old_text 不匹配时重新引用，参数被截断时从断点续写） */
+  async function execTool(tc: ToolCallInfo, hostMsg: ChatMsg): Promise<ToolExecResult> {
     let args: Record<string, unknown> = {}
     if (tc.arguments && tc.arguments.trim()) {
       try {
         args = JSON.parse(tc.arguments) as Record<string, unknown>
       } catch {
-        lastRoundToolFailures++
-        return '工具参数不是合法 JSON（可能因输出达到上限被截断，本次调用未执行）。请把分段改小后重新调用本工具。'
+        // 参数 JSON 不闭合（输出撞到上限 / 流中断）：write/append 已到达的源码要保住，
+        // 不能让模型从头重写——那只会再撞同一次上限
+        const saved = salvageTruncatedArgs(tc)
+        if (saved !== null) {
+          const part = commitSalvaged(tc, saved, hostMsg)
+          return {
+            text: `输出达到单次长度上限被截断，已保存前 ${lineCount(saved)} 行（末尾为：\n${tailLines(saved)}\n）。请直接调用 append_code 从末尾无缝继续写剩余代码，不要重复已有内容，不要调用 write_code 重写。截断通常意味着思考占用了大部分输出预算——续写时把思考压到几句以内，直接给出工具调用。当前共 ${lineCount(part.content)} 行。`,
+            outcome: 'mutated',
+            summary: `写入 ${lineCount(saved)} 行（截断，待续写）`,
+          }
+        }
+        if (tc.name === 'edit_code') {
+          return {
+            text: '参数被截断，未修改源码。请缩小修改范围（减小 old_text / new_text 的长度）后重试。',
+            outcome: 'noop',
+            malformed: true,
+            summary: '参数截断',
+          }
+        }
+        return {
+          text: '工具参数不是合法 JSON（可能因输出达到上限被截断，本次调用未执行）。请把分段改小后重新调用本工具。',
+          outcome: 'noop',
+          malformed: true,
+          summary: '参数无效',
+        }
       }
     }
-    const lineCount = (s: string) => s.split(/\r?\n/).length
     const strArg = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : '')
+    const intArg = (k: string): number | undefined => {
+      const v = args[k]
+      return typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : undefined
+    }
+    const boolArg = (k: string) => args[k] === true
     const activePart = (): MessagePart | null => lastCodePartAll()
 
     switch (tc.name) {
       case 'write_code': {
         const code = strArg('code')
-        if (!code.trim()) return 'code 参数为空，未写入。'
+        if (!code.trim()) return { text: 'code 参数为空，未写入。', outcome: 'noop' }
         const part: MessagePart = { type: 'code', content: code, lang: 'js' }
         hostMsg.parts.push(part)
-        lastRoundProduced += code.length
-        lastRoundMutated = true
-        return `已写入 ${lineCount(code)} 行（产生新版本）。后续可继续 append_code 追加或调用 validate_code 校验。`
+        // 全量写入即一次完整版本：自动校验并附报告，省掉专门的 validate_code 轮次
+        const v = await autoValidateSuffix(part)
+        return {
+          text: `已写入 ${lineCount(code)} 行（产生新版本）。${v.text}`,
+          outcome: 'mutated',
+          summary: `写入 ${lineCount(code)} 行${v.tag}`,
+        }
       }
       case 'append_code': {
         const code = strArg('code')
-        if (!code) return 'code 参数为空，未追加。'
+        if (!code) return { text: 'code 参数为空，未追加。', outcome: 'noop' }
         const part = activePart()
-        if (!part) return '当前没有源码可追加，请先用 write_code 写入第一段。'
+        if (!part) return { text: '当前没有源码可追加，请先用 write_code 写入第一段。', outcome: 'noop' }
         part.content += code
-        lastRoundProduced += code.length
-        lastRoundMutated = true
-        return `已追加 ${lineCount(code)} 行，当前共 ${lineCount(part.content)} 行。${
-          args.done === true ? '文件已完整，建议调用 validate_code 校验。' : '等待后续段。'
-        }`
+        // 续写段到达：上一段的截断标记作废（本段自身若被截断会由抢救路径重新打上）
+        part.truncated = false
+        const done = args.done === true
+        // 中途段不校验（残缺片段必然编译失败，报告只会是噪音）；最后一段（done）自动校验
+        const v = done ? await autoValidateSuffix(part) : { text: '', tag: '' }
+        return {
+          text: `已追加 ${lineCount(code)} 行，当前共 ${lineCount(part.content)} 行。${
+            done ? `文件已完整。${v.text}` : '等待后续段（最后一段记得 done=true，宿主会自动校验）。'
+          }`,
+          outcome: 'mutated',
+          summary: `追加 ${lineCount(code)} 行${v.tag}`,
+        }
       }
       case 'edit_code': {
         const part = activePart()
-        if (!part) return '当前没有源码可修改。'
+        if (!part) return { text: '当前没有源码可修改。', outcome: 'noop' }
         const oldText = strArg('old_text')
         const newText = strArg('new_text')
-        if (!oldText) return 'old_text 参数为空。'
+        if (!oldText) return { text: 'old_text 参数为空。', outcome: 'noop' }
         const count = part.content.split(oldText).length - 1
         if (count === 0) {
-          return `old_text 未在当前源码中找到（当前共 ${lineCount(part.content)} 行）。请先调用 read_code 获取当前源码，再逐字引用（注意空白与缩进），或改用 write_code 全量重写。`
+          return {
+            text: `old_text 未在当前源码中找到（当前共 ${lineCount(part.content)} 行）。请先 read_file("plugin.js") 读取要改的片段，再逐字引用（注意空白与缩进）；长片段或含引号时改用 replace_lines 按行号替换。`,
+            outcome: 'noop',
+            summary: '未匹配到修改点',
+          }
         }
         if (count > 1) {
-          return `old_text 在当前源码中匹配 ${count} 处，必须唯一。请扩大引用范围使其唯一。`
+          return {
+            text: `old_text 在当前源码中匹配 ${count} 处，必须唯一。请扩大引用范围使其唯一，或改用 replace_lines 按行号替换。`,
+            outcome: 'noop',
+            summary: `匹配 ${count} 处（不唯一）`,
+          }
         }
         part.content = part.content.replace(oldText, newText)
-        lastRoundProduced += newText.length
-        lastRoundMutated = true
-        return `已替换 1 处，当前共 ${lineCount(part.content)} 行。建议调用 validate_code 复验。`
+        const v = await autoValidateSuffix(part)
+        return {
+          text: `已替换 1 处，当前共 ${lineCount(part.content)} 行。${v.text}`,
+          outcome: 'mutated',
+          summary: `替换 1 处${v.tag}`,
+        }
       }
-      case 'read_code': {
+      case 'replace_lines': {
         const part = activePart()
-        if (!part) return '当前没有源码（会话未载入基线，也尚未写入）。请用 write_code 写入。'
-        return `当前完整源码（${lineCount(part.content)} 行）：\n${part.content}`
+        if (!part) return { text: '当前没有源码可修改。', outcome: 'noop' }
+        const start = intArg('start_line') ?? Number.NaN
+        const end = intArg('end_line') ?? Number.NaN
+        const r = replaceLines(part.content, start, end, strArg('new_text'))
+        if (!r.ok) return { text: `${r.error}`, outcome: 'noop', summary: '行号区间无效' }
+        part.content = r.content
+        const v = await autoValidateSuffix(part)
+        return {
+          text: `已替换第 ${start}-${end} 行（原 ${r.replaced} 行），当前共 ${lineCount(part.content)} 行。行号已变化，再次修改前先 read_file 确认。${v.text}`,
+          outcome: 'mutated',
+          summary: `按行替换 ${r.replaced} 行${v.tag}`,
+        }
+      }
+      case 'list_files': {
+        const res = formatFileList(await virtualFiles())
+        return { text: res.text, outcome: 'read', summary: res.summary }
+      }
+      case 'read_file': {
+        const res = readFile(await virtualFiles(), strArg('path'), intArg('start_line'), intArg('end_line'))
+        return { text: res.text, outcome: res.ok ? 'read' : 'noop', summary: res.summary }
+      }
+      case 'search_text': {
+        const res = searchText(await virtualFiles(), strArg('pattern'), {
+          path: strArg('path') || undefined,
+          isRegex: boolArg('is_regex'),
+          maxHits: intArg('max_hits'),
+        })
+        return { text: res.text, outcome: res.ok ? 'read' : 'noop', summary: res.summary }
+      }
+      case 'outline_code': {
+        const path = strArg('path').trim().replace(/^\.?\//, '')
+        const file = (await virtualFiles()).get(path)
+        if (!file) return { text: `文件不存在：${strArg('path')}。可先调用 list_files 查看可用文件。`, outcome: 'noop', summary: '文件不存在' }
+        const res = formatOutline(file)
+        return { text: res.text, outcome: 'read', summary: res.summary }
+      }
+      case 'update_plan': {
+        const steps = parsePlan(args.steps)
+        hostMsg.plan = steps
+        if (!steps.length) return { text: 'steps 为空或格式不正确（应为 [{title, status}] 数组），计划未更新。', outcome: 'noop' }
+        return {
+          text: `已更新计划（${steps.length} 步）：${steps.map((s) => `[${s.status}] ${s.title}`).join('；')}。继续执行 in_progress 的步骤，完成一步更新一步。`,
+          outcome: 'plan',
+          summary: `更新计划 ${steps.length} 步`,
+        }
       }
       case 'validate_code': {
         const part = activePart()
-        if (!part) return '当前没有源码可校验。'
-        lastRoundHadValidate = true
+        if (!part) return { text: '当前没有源码可校验。', outcome: 'noop' }
         await revalidateMerged(part)
-        if (!part.report) return '校验服务暂不可用，请稍后重试。'
+        if (!part.report) return { text: '校验服务暂不可用，请稍后重试。', outcome: 'validated', summary: '校验服务不可用' }
+        const checks = part.report.checks || []
+        const fmtCheck = (c: ValidateCheck) => `- [${c.status}] ${c.name}${c.line ? `（第 ${c.line} 行）` : ''}: ${c.detail}`
+        const failCount = checks.filter((c) => c.status === 'fail').length
+        const warnCount = checks.filter((c) => c.status === 'warn').length
         if (part.report.ok) {
           // 仅透出静态/声明类 warn（不透出 sample-* 固定样例被入参校验拒绝的 warn，避免误导模型删校验）
-          const actionableWarns = (part.report.checks || []).filter(
+          const actionableWarns = checks.filter(
             (c) =>
               c.status === 'warn' &&
               (c.name === 'models-extension' || c.name === 'standard-endpoint' || c.name === 'lint-module-state'),
           )
-          if (!actionableWarns.length) return '校验通过（与插件上传自检同口径），可以收尾。'
+          if (!actionableWarns.length) {
+            return { text: '校验通过（与插件上传自检同口径），可以收尾。', outcome: 'validated', summary: '校验通过' }
+          }
           const lines: string[] = [
             '校验通过（与插件上传自检同口径），但有以下声明/静态警告建议顺手处理（如需求明确要求如此可忽略并直接收尾）：',
           ]
-          for (const c of actionableWarns) lines.push(`- [warn] ${c.name}: ${c.detail}`)
-          return lines.join('\n')
+          for (const c of actionableWarns) lines.push(fmtCheck(c))
+          return { text: lines.join('\n'), outcome: 'validated', summary: `校验通过（${warnCount} 提示）` }
         }
         const lines: string[] = ['校验未通过（与插件上传自检同口径）：']
-        for (const c of part.report.checks || []) lines.push(`- [${c.status}] ${c.name}: ${c.detail}`)
-        return lines.join('\n')
+        for (const c of checks) lines.push(fmtCheck(c))
+        lines.push('按行号 read_file 附近代码，用 edit_code / replace_lines 定点修复后再校验。')
+        return { text: lines.join('\n'), outcome: 'validated', summary: `校验未通过（${failCount} 项失败）` }
       }
       default:
-        return `未知工具 ${JSON.stringify(tc.name)}。可用工具：write_code / append_code / read_code / edit_code / validate_code。`
+        return {
+          text: `未知工具 ${JSON.stringify(tc.name)}。可用工具：list_files / read_file / search_text / outline_code / update_plan / write_code / append_code / edit_code / replace_lines / validate_code。`,
+          outcome: 'noop',
+        }
     }
   }
 
+  // 参考文件缓存：契约 / golden 模板 / 内置插件随二进制分发、进程内不变，拉取一次会话内复用。
+  // 加载失败不缓存（下次工具调用重试），本轮只能读取工作区与附件
+  let referenceCache: Promise<VirtualFiles> | null = null
+
+  async function loadReferenceFiles(): Promise<VirtualFiles> {
+    if (!referenceCache) {
+      referenceCache = (async () => {
+        const map: VirtualFiles = new Map()
+        try {
+          // 载荷在 res.data.data.list（request 拦截器返回完整 axios 响应）
+          const res: any = await request.get('/admin/ai-assistant/js-plugin-reference-files', { _suppressErrorMsg: true } as never)
+          for (const f of res?.data?.data?.list || []) {
+            const path = String(f?.path ?? '')
+            if (path) map.set(path, { path, content: String(f?.content ?? ''), purpose: String(f?.purpose ?? '') })
+          }
+          if (!map.size) referenceCache = null
+        } catch {
+          referenceCache = null
+          Message.error('参考文件加载失败，本轮只能读取工作区与附件')
+        }
+        return map
+      })()
+    }
+    return referenceCache
+  }
+
+  /** 组装模型可读的虚拟文件空间：工作区 plugin.js + 用户上传的附件 + 参考文件 */
+  async function virtualFiles(): Promise<VirtualFiles> {
+    const files: VirtualFiles = new Map()
+    const part = lastCodePartAll()
+    if (part) {
+      files.set('plugin.js', {
+        path: 'plugin.js',
+        content: part.content,
+        purpose: '工作区源码（可写）',
+        truncated: Boolean(part.truncated || part.pendingMore),
+      })
+    }
+    for (const m of messages.value) {
+      if (m.role !== 'user') continue
+      for (const p of m.parts) {
+        if (p.type !== 'file') continue
+        const path = `attachments/${p.file?.name || '未命名'}`
+        if (!files.has(path)) {
+          files.set(path, { path, content: p.content, purpose: '用户上传的附件', truncated: Boolean(p.file?.truncated) })
+        }
+      }
+    }
+    const refs = await loadReferenceFiles()
+    refs.forEach((f, path) => {
+      if (!files.has(path)) files.set(path, f)
+    })
+    return files
+  }
+
   /** 载入已有插件开启升级会话：新会话 + 右栏以现有源码为基线版本（不进上游历史，
-   *  模型经 read_code 读取）+ 一条说明消息引导用户描述升级需求 */
+   *  模型经 outline_code / read_file 读取）+ 一条说明消息引导用户描述升级需求 */
   function injectExistingPlugin(info: { key: string; version: string; source: string }) {
     chainSeq++ // 终止可能在跑的自动循环
     stopFlag = false
@@ -659,7 +909,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       role: 'user',
       parts: [{
         type: 'text',
-        content: `已载入插件 ${info.key} v${info.version} 的现有源码（右侧「生成的源码」面板即为基线版本，AI 可经 read_code 工具读取）。请直接描述本次升级要改什么——AI 会在现有源码上定点修改（edit_code）而不是重写，完成后自动递增版本号并校验。`,
+        content: `已载入插件 ${info.key} v${info.version} 的现有源码（右侧「生成的源码」面板即为基线版本，工作区 plugin.js 即是该源码，AI 可经 outline_code / read_file 读取）。请直接描述本次升级要改什么——AI 会在现有源码上定点修改（edit_code / replace_lines）而不是重写，完成后自动递增版本号并校验。`,
       }],
       ts: Date.now(),
     })
@@ -734,6 +984,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     let chainTokens = 0
     let stallRounds = 0
     let toolFailStreak = 0
+    let errorStreak = 0
     while (chain === chainSeq && !stopFlag) {
       // 从尾部回找最后一条助手消息：工具轮执行后消息尾部是 role=tool 的结果消息
       let msg: ChatMsg | undefined
@@ -745,10 +996,28 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       }
       if (!msg) return
 
+      // 本轮请求出错（流开始前的 4xx/5xx 如限流、鉴权失败；或流中 error 事件）：不再自动续轮——
+      // 续轮只会把一次失败放大成一串失败（限流时尤其明显：之前会连发 8 次「续写」全撞 429），
+      // 错误已由 sendCore 提示过，会话历史仍在，用户稍后发「继续」即可从中断处接着做。
+      // 例外：流被中断但已到达的工具调用走了抢救收尾（结果仍有效），允许再续，连续出错即停
+      if (msg.error) {
+        if (!lastRoundCut) {
+          if (agentRounds > 0) {
+            Message.warning('本轮请求失败，已停止自动续轮；稍后发送「继续」可从中断处接着做')
+          }
+          return
+        }
+        if (++errorStreak >= MAX_CONSECUTIVE_ERROR_ROUNDS) {
+          Message.warning('连续多轮请求出错，已停止自动续轮；稍后发送「继续」可从中断处接着做')
+          return
+        }
+      } else {
+        errorStreak = 0
+      }
+
       // ── 工具模式：本轮带工具调用（工具已执行、结果已落 tool 消息）→ 续轮 ──
       // 模型看着工具结果决定继续 append/edit/validate 还是输出总结收尾。
-      // 续轮前三道止损闸：推理模型的思考不回传历史，每轮重新起草整个文件时会呈现
-      // 「单轮数万 token 的思考 + 极少代码产出」的空转形态，必须主动掐断
+      // 续轮前三道止损闸：轮次 / 输出 token 预算 / 空转（所有工具调用都没产生效果）
       if (msg.toolCalls?.length) {
         chainTokens += msg.usage?.completion_tokens || 0
         if (lastRoundToolFailures > 0) {
@@ -757,8 +1026,8 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           toolFailStreak = 0
         }
         // 参数解析失败的轮不计入空转（那是调用失败，归失败闸管）；
-        // 空转专指「调用正常执行但几乎没有代码产出」——反复思考的形态
-        if (!lastRoundMutated && !lastRoundHadValidate && lastRoundToolFailures === 0) {
+        // 空转专指「调用正常执行但没有任何效果」——无写入/读取/校验/计划的反复思考形态
+        if (roundOutcome === 'noop' && lastRoundToolFailures === 0) {
           stallRounds++
         } else {
           stallRounds = 0
@@ -776,18 +1045,13 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           return
         }
         if (stallRounds >= MAX_AGENT_STALL_ROUNDS) {
-          Message.warning('模型连续多轮几乎没有产出新代码（可能陷入反复思考），已停止自动续轮；可重新生成，或在「AI 助手」设置中换用思考更短的模型')
+          Message.warning('模型连续多轮的工具调用都没有产生效果（可能陷入反复思考），已停止自动续轮；可重新生成，或在「AI 助手」设置中换用思考更短的模型')
           return
         }
         agentRounds++
-        // 思考备忘：推理模型的 reasoning 不回传历史，续轮会面对几乎相同的上下文
-        // 从头重新推理（相邻思考块开头逐字相同即此形态）——携带上轮思考尾部，
-        // 让模型直接沿用结论而不是重新分析起草
-        const tail = ((msg.thinking || '').trim().match(/[\s\S]{0,2000}$/) || [''])[0]
-        const memo = tail
-          ? `【上轮思考备忘】以下是你上一轮思考的结尾部分（含你已得出的结论），直接沿用即可，不要从头重新分析或重新起草已有代码：\n${tail}`
-          : undefined
-        await sendCore(memo, { agentRound: true })
+        // 推理内容随 assistant 消息的 reasoning_content 回传（见 flattenForApi），续轮不再
+        // 面对几乎相同的上下文从头重想；也不再伪造隐藏 user「思考备忘」
+        await sendCore(undefined, { agentRound: true })
         continue
       }
 
@@ -857,6 +1121,8 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           name: String(c?.name ?? ''),
           status: String(c?.status ?? ''),
           detail: String(c?.detail ?? ''),
+          ...(typeof c?.line === 'number' && c.line > 0 ? { line: c.line } : {}),
+          ...(typeof c?.column === 'number' && c.column > 0 ? { column: c.column } : {}),
         })),
       }
     } catch {
@@ -1015,6 +1281,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
   return {
     messages,
     streaming,
+    executingTools,
     input,
     activeSkills,
     pendingFiles,

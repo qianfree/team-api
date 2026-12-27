@@ -203,8 +203,10 @@ var adminPermissionRules = []permissionRule{
 	{method: "POST", path: "/api/admin/ai-analysis/test", perm: "ai_analysis:config"},
 
 	// ── ai_assistant AI 助手 ──
-	// 对话是运营者日常使用（SSE 端点，handler 注册）；配置与连通性测试属配置能力
+	// 对话是运营者日常使用（SSE 端点，handler 注册）；配置与连通性测试属配置能力。
+	// 插件生成的参考文件（契约 / 模板 / 内置源码）是对话的工具读取素材，随对话权限走
 	{method: "POST", path: "/api/admin/ai-assistant/chat", perm: "ai_assistant:use"},
+	{method: "GET", path: "/api/admin/ai-assistant/js-plugin-reference-files", perm: "ai_assistant:use"},
 	{method: "GET", path: "/api/admin/ai-assistant/config", perm: "ai_assistant:config"},
 	{method: "PUT", path: "/api/admin/ai-assistant/config", perm: "ai_assistant:config"},
 	{method: "POST", path: "/api/admin/ai-assistant/test", perm: "ai_assistant:config"},

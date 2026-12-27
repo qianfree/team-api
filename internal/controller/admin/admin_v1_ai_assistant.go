@@ -16,3 +16,6 @@ func (c *ControllerV1) AiAssistantConfigUpdate(ctx context.Context, req *v1.AiAs
 func (c *ControllerV1) AiAssistantTest(ctx context.Context, req *v1.AiAssistantTestReq) (res *v1.AiAssistantTestRes, err error) {
 	return service.Admin().AiAssistantTest(ctx, req)
 }
+func (c *ControllerV1) AiAssistantReferenceFiles(ctx context.Context, req *v1.AiAssistantReferenceFilesReq) (res *v1.AiAssistantReferenceFilesRes, err error) {
+	return service.Admin().AiAssistantReferenceFiles(ctx, req)
+}

@@ -55,10 +55,11 @@ func (c *OpenAIToClaudeRequestConverter) ConvertRequest(
 		Stream:   openaiReq.Stream,
 	}
 
-	// MaxTokens（Claude API 必填）
-	if openaiReq.MaxTokens != nil {
-		maxTokens := uint(*openaiReq.MaxTokens)
-		claudeReq.MaxTokens = &maxTokens
+	// MaxTokens（Claude API 必填）：chat 入站可能带 max_tokens 或 max_completion_tokens
+	//（OpenAI 推理模型族只接受后者），经 shared.GetChatMaxTokens 统一读取
+	if maxTokens := shared.GetChatMaxTokens(openaiReq); maxTokens > 0 {
+		mt := uint(maxTokens)
+		claudeReq.MaxTokens = &mt
 	} else {
 		// 尝试从 options 中获取默认值
 		if maxTokens, ok := opts.Claude.DefaultMaxTokensFor(upstreamModel); ok {

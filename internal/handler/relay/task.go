@@ -24,6 +24,7 @@ import (
 	relay_common "github.com/qianfree/team-api/relay/common"
 	relay_constant "github.com/qianfree/team-api/relay/constant"
 	relay_handler "github.com/qianfree/team-api/relay/handler"
+	"github.com/qianfree/team-api/relay/taskchannel"
 	"github.com/qianfree/team-api/relaykit/dispatch"
 	"github.com/qianfree/team-api/relaykit/types"
 )
@@ -205,26 +206,42 @@ func checkTaskModelAccess(
 	return nil
 }
 
-func taskChannelSelectionError(err error) (statusCode int, errType, message string) {
+func taskChannelSelectionError(err error) (statusCode int, errType, code, message string) {
 	switch {
 	case errors.Is(err, relay_common.ErrTenantModelNotEnabled):
-		return http.StatusForbidden, "permission_denied", "当前租户未启用该模型，请联系管理员"
+		return http.StatusForbidden, "permission_denied", "", "当前租户未启用该模型，请联系管理员"
 	case errors.Is(err, relay_common.ErrMemberModelNotAllowed):
-		return http.StatusForbidden, "permission_denied", "当前成员无权使用该模型"
+		return http.StatusForbidden, "permission_denied", "", "当前成员无权使用该模型"
 	case errors.Is(err, relay_common.ErrApiKeyModelNotAllowed):
-		return http.StatusForbidden, "permission_denied", "当前 API Key 无权使用该模型"
+		return http.StatusForbidden, "permission_denied", "", "当前 API Key 无权使用该模型"
 	case errors.Is(err, relay_common.ErrChannelUnavailable):
-		return http.StatusServiceUnavailable, "server_error", "该模型暂无可用的渠道，请稍后重试或联系管理员"
+		return http.StatusServiceUnavailable, "server_error", "", "该模型暂无可用的渠道，请稍后重试或联系管理员"
 	default:
-		return http.StatusServiceUnavailable, "server_error", err.Error()
+		var capErr *relay_common.CapabilityMismatchError
+		if errors.As(err, &capErr) {
+			return http.StatusBadRequest, "invalid_request_error", "unsupported_parameters", capErr.Error()
+		}
+		// 本地校验最终失败：透传适配器/插件的状态码与 ErrCode（4xx=请求不可接受，
+		// 5xx=adaptor 缺失等基础设施错误）
+		var localErr *relay_common.TaskLocalValidationError
+		if errors.As(err, &localErr) {
+			errType := "invalid_request_error"
+			if localErr.StatusCode >= http.StatusInternalServerError {
+				errType = "server_error"
+			}
+			return localErr.StatusCode, errType, localErr.ErrCode, localErr.Message
+		}
+		return http.StatusServiceUnavailable, "server_error", "", err.Error()
 	}
 }
 
 func writeTaskChannelSelectionError(r *ghttp.Request, err error) {
-	statusCode, errType, message := taskChannelSelectionError(err)
-	r.Response.WriteStatus(statusCode, g.Map{
-		"error": g.Map{"type": errType, "message": message},
-	})
+	statusCode, errType, code, message := taskChannelSelectionError(err)
+	errBody := g.Map{"type": errType, "message": message}
+	if code != "" {
+		errBody["code"] = code
+	}
+	r.Response.WriteStatus(statusCode, g.Map{"error": errBody})
 }
 
 // selectTaskChannel 为异步任务选择渠道（新调度引擎单次选择）。
@@ -285,19 +302,53 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 		APIKeyID:  apiKeyID,
 		Model:     req.Model,
 		Scope:     channelScope,
-		Replay:    dispatch.ReplayUnsafe,
-		Policy:    dispatchadapter.TenantRoutingPolicy(ctx, tenantID),
+		// 规格能力需求：请求体提取（分辨率/时长/宽高比/音频/参考素材），
+		// 未声明能力的渠道不受影响（nil 声明 = 不限制）
+		Caps: relay_common.ExtractTaskCapabilities(body),
+		// 任务提交瞬时完成且规格可变：不持久化会话绑定，仅 HRW 确定性选路
+		// （避免偶发高规格请求把会话黏到支持高规格的渠道）
+		NoSessionBinding: true,
+		Replay:           dispatch.ReplayUnsafe,
+		Policy:           dispatchadapter.TenantRoutingPolicy(ctx, tenantID),
 	}
 	sess := dispatchadapter.Coordinator(ctx).Route(ctx, profile)
 	defer sess.Finish(context.WithoutCancel(ctx), false, 0) // 立即释放租约：提交动作瞬时完成，不长占并发额度
+
+	// P1 本地校验换选（防漏配）：静态能力声明漏配时渠道实际不支持当前请求规格，
+	// 适配器/插件校验在预检阶段拒绝——能力类错误无成本换下一候选（ValidateRequest
+	// 位于预扣之前，无资金副作用）。限 3 次防长遍历；同插件 JS 解码计划按 pluginKey 缓存复用。
+	const maxLocalValidateFailovers = 3
+	planCache := make(map[string]*jsplugin.SubmitPlan) // pluginKey → 合成计划（同插件候选复用）
+	var lastValidateErr *relay_common.TaskError
+	localFailovers := 0
 
 	for {
 		d := sess.Next(ctx)
 		if d == nil {
 			monitor.TrackDispatchNoCandidate()
+			// 纯能力不匹配（无熔断/满载等状态未知渠道）→ 400 unsupported_parameters，
+			// 附模型能力并集提示；否则维持 503（详见设计方案 §6.2 保守判定规则）
+			if diag := sess.NoChannelDiagnosis(); diag.IsOnlyCapabilityMismatch() {
+				for dim, n := range diag.MismatchDims {
+					for range n {
+						monitor.TrackDispatchCapabilityNoMatch(req.Model, string(dim))
+					}
+				}
+				return nil, &relay_common.CapabilityMismatchError{
+					Model:     req.Model,
+					Supported: dispatch.FormatCapabilitiesUnion(dispatchadapter.ModelCapabilitiesUnion(req.Model)),
+				}
+			}
+			// 全部候选均被本地校验拒绝（换选耗尽）：透传最后一个明确的参数错误
+			if lastValidateErr != nil {
+				return nil, wrapLocalValidateError(lastValidateErr)
+			}
 			return nil, relay_common.ErrChannelUnavailable
 		}
 		monitor.TrackDispatchSelection(string(d.Reason), string(d.Channel.Tier), string(d.SessionKey.Source))
+		if d.Excluded.Capability > 0 {
+			monitor.TrackDispatchCapabilityExcluded(req.Model, d.Excluded.Capability)
+		}
 		selection, mErr := relayDataProvider.MaterializeSelection(ctx, d.Channel.ID, d.KeyID, req.Model)
 		if mErr != nil {
 			dec, _ := sess.Report(ctx, 0, types.NewError(mErr, types.ErrorCodeChannelNoAvailableKey), dispatch.DeliveryNotSent, 0, 0)
@@ -326,7 +377,100 @@ func selectTaskChannelFor(r *ghttp.Request, body []byte, accept func(*relay_comm
 			}
 			continue
 		}
+		// 本地无副作用预检（未预扣、未发上游）：能力类拒绝（如 reference_not_supported）
+		// 换下一候选——渠道声明漏配的兜底；请求级错误（模型缺失/参数形态非法）换渠道
+		// 结果相同，直接失败透传。不计渠道健康（渠道没坏，只是不服务此请求）。
+		if taskErr := validateTaskChannelLocally(ctx, r.URL.Path, req.Model, body, meta, planCache); taskErr != nil {
+			if !relay_common.IsCapabilityClassTaskError(taskErr) {
+				return nil, wrapLocalValidateError(taskErr)
+			}
+			lastValidateErr = taskErr
+			if localFailovers >= maxLocalValidateFailovers {
+				return nil, wrapLocalValidateError(lastValidateErr)
+			}
+			localFailovers++
+			dec, _ := sess.Report(ctx, 0, types.NewError(gerror.New(taskErr.Message), types.ErrorCodeChannelNoAvailableKey), dispatch.DeliveryNotSent, 0, 0)
+			monitor.TrackDispatchRetry(dispatch.ErrClassChannelFatal.String(), dec.String())
+			monitor.TrackDispatchLocalValidateFailover(req.Model)
+			if dec == dispatch.DecisionAbort {
+				return nil, wrapLocalValidateError(lastValidateErr)
+			}
+			continue
+		}
 		return meta, nil
+	}
+}
+
+// validateTaskChannelLocally 选渠道阶段的本地无副作用预检：复刻 HandleTaskSubmit 的
+// 平台判定 → 取 adaptor → 最小 RelayInfo → ValidateRequest（不预扣、不发上游、不写响应）。
+// 返回 nil 表示候选可通过；厂商适配器实现只依赖 body，jsbridge 依赖 ChannelMeta 与 ctx 计划。
+func validateTaskChannelLocally(ctx context.Context, path, modelName string, body []byte,
+	meta *relay_common.ChannelMeta, planCache map[string]*jsplugin.SubmitPlan) *relay_common.TaskError {
+
+	providerType := relay_constant.ProviderType(meta.ChannelType)
+	if providerType == relay_constant.ProviderJSTask {
+		// JS 插件渠道：/pjs 路径 ctx 已带解码计划直接复用（accept 已约束本插件渠道）；
+		// 标准端点按候选 pluginKey 合成计划并缓存（同插件的后续候选零重复执行）。
+		pluginKey := meta.Settings.PluginKey
+		if pluginKey == "" {
+			return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
+				Message: "js task channel is not bound to a plugin (settings.plugin_key)"}
+		}
+		if jsplugin.SubmitPlanFromContext(ctx) == nil {
+			surface := relay_handler.StandardEntrySurface(path)
+			if surface == "" {
+				return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
+					Message: fmt.Sprintf("model %q is served by JS plugin %q; submit via its native routes /pjs/%s/... (this endpoint is not supported for plugin models)", modelName, pluginKey, pluginKey)}
+			}
+			plan, cached := planCache[pluginKey]
+			if !cached {
+				p, err := jsplugin.SynthesizeStandardPlan(ctx, pluginKey, surface, path, body, modelName)
+				if err != nil {
+					var roleErr *jsplugin.ReferenceRoleError
+					if errors.As(err, &roleErr) {
+						return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
+							Message: fmt.Sprintf("reference role %q is not supported by model %q", roleErr.Role, modelName),
+							ErrCode: relay_common.ErrCodeReferenceNotSupported}
+					}
+					// 其他解码失败对客户端即请求不可接受（与 HandleTaskSubmit 同口径净化），不换渠道
+					return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
+						Message: jsplugin.SanitizeHookMessage(err.Error())}
+				}
+				plan = p
+				planCache[pluginKey] = plan
+			}
+			if plan == nil {
+				return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
+					Message: fmt.Sprintf("model %q is served by JS plugin %q without standard endpoint support (plugin should declare meta.standardVideos); submit via its native routes /pjs/%s/...", modelName, pluginKey, pluginKey)}
+			}
+			ctx = jsplugin.WithSubmitPlan(ctx, plan)
+		}
+	}
+	adaptor, err := taskchannel.GetAdaptor(providerType)
+	if err != nil {
+		return &relay_common.TaskError{StatusCode: http.StatusInternalServerError, Message: err.Error()}
+	}
+	// 最小 RelayInfo：厂商适配器 ValidateRequest 忽略 info 只用 body；jsbridge 读 ChannelMeta
+	info := &relay_common.RelayInfo{
+		Context:         ctx,
+		OriginModelName: modelName,
+		RequestURLPath:  path,
+		StartTime:       time.Now(),
+		ChannelMeta:     meta,
+	}
+	adaptor.Init(info)
+	return adaptor.ValidateRequest(ctx, info, body)
+}
+
+// wrapLocalValidateError 本地校验 TaskError → 选择阶段错误（状态码与 ErrCode 保真透传）。
+func wrapLocalValidateError(taskErr *relay_common.TaskError) *relay_common.TaskLocalValidationError {
+	if taskErr == nil {
+		taskErr = &relay_common.TaskError{StatusCode: http.StatusBadRequest, Message: "request rejected by local validation"}
+	}
+	return &relay_common.TaskLocalValidationError{
+		StatusCode: taskErr.StatusCode,
+		Message:    taskErr.Message,
+		ErrCode:    taskErr.ErrCode,
 	}
 }
 

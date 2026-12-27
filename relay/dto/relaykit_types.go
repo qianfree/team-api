@@ -42,6 +42,7 @@ type ClaudeResponse = relaykitdto.ClaudeResponse
 type ClaudeDelta = relaykitdto.ClaudeDelta
 type ClaudeMessageInfo = relaykitdto.ClaudeMessageInfo
 type ClaudeCacheUsage = relaykitdto.ClaudeCacheUsage
+type ClaudeOutputTokenDetails = relaykitdto.ClaudeOutputTokenDetails
 type ClaudeServerToolUsage = relaykitdto.ClaudeServerToolUsage
 type ClaudeUsage = relaykitdto.ClaudeUsage
 

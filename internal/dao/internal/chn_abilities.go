@@ -31,6 +31,7 @@ type ChnAbilitiesColumns struct {
 	CostRatio         string // 成本比例：该渠道该模型上游实际价/平台基准价，1.0=等价，0.8=八折，参与调度 costFactor 计算（无量纲比例，非金额）
 	SupportsResponses string // 模型在该渠道支持 OpenAI Responses 协议（/v1/responses），responses 入站直连转发并获调度软偏好
 	ChatViaResponses  string // 上游仅有 Responses 协议（responses-only 上游），chat 入站经桥接转换后发送 /v1/responses
+	Capabilities      string // 渠道×模型级规格能力声明 JSONB（resolutions/min_duration/max_duration/smart_duration/aspect_ratios/support_audio/support_references/reference_roles/max_ref_*/profiles）；NULL 或 {} 表示不限制
 }
 
 // chnAbilitiesColumns holds the columns for the table chn_abilities.
@@ -45,6 +46,7 @@ var chnAbilitiesColumns = ChnAbilitiesColumns{
 	CostRatio:         "cost_ratio",
 	SupportsResponses: "supports_responses",
 	ChatViaResponses:  "chat_via_responses",
+	Capabilities:      "capabilities",
 }
 
 // NewChnAbilitiesDao creates and returns a new DAO object for table data access.

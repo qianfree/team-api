@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, h, onMounted } from 'vue'
+import { ref, reactive, computed, h, onMounted, onActivated } from 'vue'
 import { Tag, Button, Space, Message, Modal } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -168,6 +168,20 @@ async function deleteArticle(row: any) {
     try { await request.delete(`/admin/help-articles/${row.id}`); Message.success('删除成功'); fetchList() } catch {}
   }})
 }
+
+// 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
+defineOptions({ name: 'AdminHelpArticles' })
+
+// keep-alive 返回本页时静默刷新：保留筛选/分页/排序，只重拉数据；
+// 首次激活紧跟 onMounted（其中已拉取过），跳过避免双拉
+let skipFirstActivate = true
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false
+    return
+  }
+  fetchList()
+})
 
 onMounted(() => { fetchCategories() })
 </script>

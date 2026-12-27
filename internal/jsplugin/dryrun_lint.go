@@ -38,22 +38,42 @@ var (
 )
 
 // stripJSComments 去除 JS 注释（近似实现：字符串内的 /* 可能误吞代码，只会导致漏报不会误报）。
+// 块注释按原换行数回填：处理后的字节偏移才能映射回原行号（lint 结果要报行号，模型按行号修）。
 func stripJSComments(source string) string {
-	out := lintBlockCommentRe.ReplaceAllString(source, "")
+	out := lintBlockCommentRe.ReplaceAllStringFunc(source, func(m string) string {
+		if n := strings.Count(m, "\n"); n > 0 {
+			return strings.Repeat("\n", n)
+		}
+		return " "
+	})
 	return lintLineCommentRe.ReplaceAllString(out, "$1")
 }
 
+// lineAt 字节偏移所在的行号（1 起始）。
+func lineAt(s string, offset int) int {
+	if offset > len(s) {
+		offset = len(s)
+	}
+	return strings.Count(s[:offset], "\n") + 1
+}
+
 // dryRunLintHostAPI 宿主 API 用法检查：调用不存在的 utils 成员、utils.log(...) 直接调用、
-// utils.fetch 非单对象参数——这些写法运行到即抛错，命中即 fail。
+// utils.fetch 非单对象参数——这些写法运行到即抛错，命中即 fail。detail 逐条带行号，
+// Line 为首个命中处。
 func dryRunLintHostAPI(source string) DryRunCheck {
 	code := stripJSComments(source)
 	var problems []string
 	seen := map[string]bool{}
-	add := func(p string) {
-		if !seen[p] {
-			seen[p] = true
-			problems = append(problems, p)
+	firstLine := 0
+	add := func(line int, p string) {
+		if seen[p] {
+			return
 		}
+		seen[p] = true
+		if firstLine == 0 {
+			firstLine = line
+		}
+		problems = append(problems, fmt.Sprintf("%s（第 %d 行）", p, line))
 	}
 
 	for _, m := range lintUtilsMemberRe.FindAllStringSubmatchIndex(code, -1) {
@@ -62,9 +82,10 @@ func dryRunLintHostAPI(source string) DryRunCheck {
 		if m[4] >= 0 {
 			sub = code[m[4]:m[5]]
 		}
+		line := lineAt(code, m[0])
 		children, ok := hostAPIMembers[member]
 		if !ok {
-			add(fmt.Sprintf("utils.%s 不存在（可用：fetch/log/config/now/uuid/crypto）", member))
+			add(line, fmt.Sprintf("utils.%s 不存在（可用：fetch/log/config/now/uuid/crypto）", member))
 			continue
 		}
 		if children == nil {
@@ -74,22 +95,25 @@ func dryRunLintHostAPI(source string) DryRunCheck {
 			// 命名空间被直接调用：utils.log(...) / utils.config(...)
 			rest := strings.TrimLeft(code[m[1]:], " \t\r\n")
 			if strings.HasPrefix(rest, "(") {
-				add(fmt.Sprintf("utils.%s 是对象不能直接调用（应为 utils.%s.%s(...)）", member, member, firstMember(children)))
+				add(line, fmt.Sprintf("utils.%s 是对象不能直接调用（应为 utils.%s.%s(...)）", member, member, firstMember(children)))
 			}
 			continue
 		}
 		if _, ok := children[sub]; !ok {
-			add(fmt.Sprintf("utils.%s.%s 不存在（可用：%s）", member, sub, strings.Join(sortedMembers(children), "/")))
+			add(line, fmt.Sprintf("utils.%s.%s 不存在（可用：%s）", member, sub, strings.Join(sortedMembers(children), "/")))
 		}
 	}
-	if lintFetchStringArgRe.MatchString(code) || lintFetchTwoArgRe.MatchString(code) {
-		add("utils.fetch 参数须为单个对象 utils.fetch({url, method, headers, body})，不支持 fetch(url, options) 形态")
+	for _, re := range []*regexp.Regexp{lintFetchStringArgRe, lintFetchTwoArgRe} {
+		if loc := re.FindStringIndex(code); loc != nil {
+			add(lineAt(code, loc[0]), "utils.fetch 参数须为单个对象 utils.fetch({url, method, headers, body})，不支持 fetch(url, options) 形态")
+			break
+		}
 	}
 
 	if len(problems) == 0 {
 		return DryRunCheck{Name: "lint-host-api", Status: dryRunPass, Detail: "宿主 API（utils.*）用法符合契约"}
 	}
-	return DryRunCheck{Name: "lint-host-api", Status: dryRunFail,
+	return DryRunCheck{Name: "lint-host-api", Status: dryRunFail, Line: firstLine,
 		Detail: "宿主 API 用法错误（执行到即抛错）：" + strings.Join(problems, "；")}
 }
 
@@ -99,16 +123,23 @@ func dryRunLintHostAPI(source string) DryRunCheck {
 func dryRunLintModuleState(source string) DryRunCheck {
 	code := stripJSComments(source)
 	var names []string
-	for _, m := range lintModuleVarRe.FindAllStringSubmatch(code, -1) {
-		names = append(names, m[1])
+	firstLine := 0
+	add := func(line int, name string) {
+		names = append(names, fmt.Sprintf("%s（第 %d 行）", name, line))
+		if firstLine == 0 {
+			firstLine = line
+		}
 	}
-	for _, m := range lintModuleContainerRe.FindAllStringSubmatch(code, -1) {
-		names = append(names, m[1])
+	for _, m := range lintModuleVarRe.FindAllStringSubmatchIndex(code, -1) {
+		add(lineAt(code, m[0]), code[m[2]:m[3]])
+	}
+	for _, m := range lintModuleContainerRe.FindAllStringSubmatchIndex(code, -1) {
+		add(lineAt(code, m[0]), code[m[2]:m[3]])
 	}
 	if len(names) == 0 {
 		return DryRunCheck{Name: "lint-module-state", Status: dryRunPass, Detail: "模块作用域无可变状态"}
 	}
-	return DryRunCheck{Name: "lint-module-state", Status: dryRunWarn,
+	return DryRunCheck{Name: "lint-module-state", Status: dryRunWarn, Line: firstLine,
 		Detail: fmt.Sprintf("模块作用域存在可变变量 %s：插件实例跨租户复用，禁止在其中保存请求级/租户级数据"+
 			"（会泄漏给其他租户的请求），请求级状态请用 state 透传；若仅为只读常量请改用 const",
 			strings.Join(names, "、"))}

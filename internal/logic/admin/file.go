@@ -68,8 +68,8 @@ func (s *sAdmin) FileList(ctx context.Context, req *v1.FileListReq) (*v1.FileLis
 		query = query.Where("NOT "+imageFileSQLCond).Where("storage_path NOT LIKE ?", "exports/%")
 	}
 	if req.Keyword != "" {
-		kw := "%" + strings.TrimSpace(req.Keyword) + "%"
-		query = query.Where("(original_name LIKE ? OR storage_path LIKE ?)", kw, kw)
+		kw := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		query = query.Where("(original_name ILIKE ? OR storage_path ILIKE ?)", kw, kw)
 	}
 	if req.StartDate != "" {
 		query = query.Where("created_at >= ?", req.StartDate+" 00:00:00")
