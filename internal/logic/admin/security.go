@@ -207,7 +207,7 @@ func (s *sAdmin) LoginHistory(ctx context.Context, req *v1.AdminLoginHistoryReq)
 		q = q.WhereIn("user_id", userIds)
 	}
 	if req.IpAddress != "" {
-		q = q.WhereLike("ip_address", "%"+req.IpAddress+"%")
+		q = q.Where("ip_address ILIKE ?", common.IlikePattern(req.IpAddress))
 	}
 	if req.Success != nil {
 		q = q.Where("success", *req.Success)
@@ -271,10 +271,10 @@ type adminUserBrief struct {
 
 func adminUserIdsByUsername(ctx context.Context, keyword string) ([]int64, error) {
 	var users []entity.SysAdminUsers
+	kw := common.IlikePattern(keyword)
 	err := dao.SysAdminUsers.Ctx(ctx).
 		Fields("id").
-		WhereLike("username", "%"+common.EscapeLikePattern(keyword)+"%").
-		WhereOrLike("display_name", "%"+common.EscapeLikePattern(keyword)+"%").
+		Where("(username ILIKE ? OR display_name ILIKE ?)", kw, kw).
 		Scan(&users)
 	if err = common.IgnoreScanNoRows(err); err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func (s *sAdmin) TenantLoginHistory(ctx context.Context, req *v1.AdminTenantLogi
 		q = q.WhereIn("user_id", userIds)
 	}
 	if req.IpAddress != "" {
-		q = q.WhereLike("ip_address", "%"+req.IpAddress+"%")
+		q = q.Where("ip_address ILIKE ?", common.IlikePattern(req.IpAddress))
 	}
 	if req.Success != nil {
 		q = q.Where("success", *req.Success)
@@ -397,7 +397,8 @@ type tenantUserBrief struct {
 
 func tenantUserIdsByKeyword(ctx context.Context, tenantID int64, keyword string) ([]int64, error) {
 	q := dao.TntUsers.Ctx(ctx).Fields("id")
-	q = q.Where("username LIKE ? OR display_name LIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+	kw := common.IlikePattern(keyword)
+	q = q.Where("(username ILIKE ? OR display_name ILIKE ?)", kw, kw)
 	if tenantID > 0 {
 		q = q.Where("tenant_id", tenantID)
 	}

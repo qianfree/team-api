@@ -216,7 +216,7 @@ func (s *sTenant) LoginHistory(ctx context.Context, req *v1.TenantLoginHistoryRe
 	}
 
 	if req.IpAddress != "" {
-		q = q.WhereLike("ip_address", "%"+common.EscapeLikePattern(req.IpAddress)+"%")
+		q = q.Where("ip_address ILIKE ?", common.IlikePattern(req.IpAddress))
 	}
 	if req.Success != nil {
 		q = q.Where("success", *req.Success)
@@ -282,7 +282,7 @@ func tenantUserIdsByUsernameLocal(ctx context.Context, tenantID int64, keyword s
 	err := dao.TntUsers.Ctx(ctx).
 		Fields("id").
 		Where("tenant_id", tenantID).
-		Where("username LIKE ? OR display_name LIKE ?", "%"+common.EscapeLikePattern(keyword)+"%", "%"+common.EscapeLikePattern(keyword)+"%").
+		Where("(username ILIKE ? OR display_name ILIKE ?)", common.IlikePattern(keyword), common.IlikePattern(keyword)).
 		Scan(&users)
 	if err = common.IgnoreScanNoRows(err); err != nil {
 		return nil, err

@@ -355,8 +355,8 @@ func (s *sAdmin) UnlockMember(ctx context.Context, req *v1.AdminMemberUnlockReq)
 // buildMemberFilters builds the WHERE conditions for member queries.
 func buildMemberFilters(m *gdb.Model, keyword, status, role string, tenantID int64) *gdb.Model {
 	if keyword != "" {
-		kw := "%" + strings.TrimSpace(keyword) + "%"
-		m = m.Where("tnt_users.username LIKE ? OR tnt_users.email LIKE ? OR tnt_users.display_name LIKE ?", kw, kw, kw)
+		kw := common.IlikePattern(strings.TrimSpace(keyword))
+		m = m.Where("(tnt_users.username ILIKE ? OR tnt_users.email ILIKE ? OR tnt_users.display_name ILIKE ?)", kw, kw, kw)
 	}
 	if status != "" {
 		m = m.Where("tnt_users.status", status)

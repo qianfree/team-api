@@ -116,8 +116,9 @@ func (s *sAdmin) ListModels(ctx context.Context, req *v1.ModelListReq) (*v1.Mode
 		query = query.Where("status", req.Status)
 	}
 	if req.Search != "" {
-		// ILIKE：模型名称搜索不区分大小写
-		query = query.Where("model_id ILIKE ? OR model_name ILIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		// ILIKE：模型名称搜索不区分大小写（通配符已转义）
+		kw := common.IlikePattern(req.Search)
+		query = query.Where("(model_id ILIKE ? OR model_name ILIKE ?)", kw, kw)
 	}
 	// 广场展示位筛选（"true"/"false"，空=不过滤；布尔字符串约定与告警规则 Enabled 筛选一致）
 	if req.IsRecommended == "true" || req.IsRecommended == "false" {
@@ -1633,7 +1634,9 @@ func (s *sAdmin) ExportModels(ctx context.Context, req *v1.ModelExportReq) (*v1.
 				query = query.Where("status", req.Status)
 			}
 			if req.Search != "" {
-				query = query.Where("model_id LIKE ? OR model_name LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+				// 与 ListModels 同口径：ILIKE 不区分大小写 + 通配符转义，保证导出与页面筛选一致
+				kw := common.IlikePattern(req.Search)
+				query = query.Where("(model_id ILIKE ? OR model_name ILIKE ?)", kw, kw)
 			}
 			var batch []struct {
 				ID               int64       `json:"id"`

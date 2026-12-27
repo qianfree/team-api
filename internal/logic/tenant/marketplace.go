@@ -140,8 +140,8 @@ func (s *sTenant) GetModelList(ctx context.Context, req *v1.MarketplaceListReq) 
 			Where("mdl_group_models.group_id", defaultGroup.Id).
 			Where("mdl_models.status", "active")
 		if req.Keyword != "" {
-			keyword := "%" + common.EscapeLikePattern(req.Keyword) + "%"
-			q = q.Where("(mdl_models.model_id LIKE ? OR mdl_models.model_name LIKE ? OR mdl_models.description LIKE ?)", keyword, keyword, keyword)
+			keyword := common.IlikePattern(req.Keyword)
+			q = q.Where("(mdl_models.model_id ILIKE ? OR mdl_models.model_name ILIKE ? OR mdl_models.description ILIKE ?)", keyword, keyword, keyword)
 		}
 		return q
 	}

@@ -42,7 +42,8 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 		m = m.Where("tsk_model_tasks.public_task_id", req.PublicTaskID)
 	}
 	if req.ModelName != "" {
-		m = m.Where("tsk_model_tasks.model_name", req.ModelName)
+		// 模糊匹配：前端为手输文本框，模型名大小写不定（gpt-4o / GPT-4o），精确匹配体验差
+		m = m.Where("tsk_model_tasks.model_name ILIKE ?", common.IlikePattern(req.ModelName))
 	}
 	if req.TenantID > 0 {
 		m = m.Where("tsk_model_tasks.tenant_id", req.TenantID)

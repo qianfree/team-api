@@ -148,18 +148,20 @@ func (s *sAdmin) ListChannels(ctx context.Context, req *v1.ChannelListReq) (*v1.
 		query = query.Where("chn_channels.status", req.Status)
 	}
 	if req.Search != "" {
-		query = query.Where("chn_channels.name LIKE ? OR chn_channels.remark LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+		kw := common.IlikePattern(req.Search)
+		query = query.Where("(chn_channels.name ILIKE ? OR chn_channels.remark ILIKE ?)", kw, kw)
 	}
 	if req.ID > 0 {
 		query = query.Where("chn_channels.id", req.ID)
 	}
 	if req.BaseURL != "" {
-		query = query.Where("chn_channels.base_url LIKE ?", "%"+req.BaseURL+"%")
+		query = query.Where("chn_channels.base_url ILIKE ?", common.IlikePattern(req.BaseURL))
 	}
 	if req.Model != "" {
 		// 按支持的模型名筛选：渠道需具备匹配的模型能力（chn_abilities）。
 		// 用 EXISTS 相关子查询而非 JOIN，避免一个渠道命中多个模型时产生重复行、破坏分页与总数。
-		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
+		kw := common.IlikePattern(req.Model)
+		query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name ILIKE ? OR chn_abilities.upstream_model ILIKE ?))", kw, kw)
 	}
 	if req.DebugLogEnabled != nil {
 		// debug_log_enabled 存于 settings JSONB（无独立列），与统计口径（settings->>'debug_log_enabled' = 'true'）保持一致；
@@ -1412,17 +1414,19 @@ func (s *sAdmin) ExportChannels(ctx context.Context, req *v1.ChannelExportReq) (
 				query = query.Where("chn_channels.status", req.Status)
 			}
 			if req.Search != "" {
-				query = query.Where("chn_channels.name LIKE ? OR chn_channels.remark LIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")
+				kw := common.IlikePattern(req.Search)
+				query = query.Where("(chn_channels.name ILIKE ? OR chn_channels.remark ILIKE ?)", kw, kw)
 			}
 			if req.ID > 0 {
 				query = query.Where("chn_channels.id", req.ID)
 			}
 			if req.BaseURL != "" {
-				query = query.Where("chn_channels.base_url LIKE ?", "%"+req.BaseURL+"%")
+				query = query.Where("chn_channels.base_url ILIKE ?", common.IlikePattern(req.BaseURL))
 			}
 			if req.Model != "" {
 				// 与 ListChannels 保持一致：EXISTS 相关子查询避免 JOIN 重复行
-				query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name LIKE ? OR chn_abilities.upstream_model LIKE ?))", "%"+req.Model+"%", "%"+req.Model+"%")
+				kw := common.IlikePattern(req.Model)
+				query = query.Where("EXISTS (SELECT 1 FROM chn_abilities WHERE chn_abilities.channel_id = chn_channels.id AND (chn_abilities.model_name ILIKE ? OR chn_abilities.upstream_model ILIKE ?))", kw, kw)
 			}
 			if hasCursor {
 				query = query.Where("(chn_channels.priority, chn_channels.id) < (?, ?)", cursorPriority, cursorID)

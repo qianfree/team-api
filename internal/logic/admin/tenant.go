@@ -87,8 +87,8 @@ func (s *sAdmin) TenantSelect(ctx context.Context, req *v1.TenantSelectReq) (*v1
 
 	m := dao.TntTenants.Ctx(ctx)
 	if req.Keyword != "" {
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		m = m.Where("name LIKE ? OR code LIKE ?", keyword, keyword)
+		keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
 	}
 
 	total, err := m.Count()
@@ -98,8 +98,8 @@ func (s *sAdmin) TenantSelect(ctx context.Context, req *v1.TenantSelectReq) (*v1
 
 	m = dao.TntTenants.Ctx(ctx)
 	if req.Keyword != "" {
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		m = m.Where("name LIKE ? OR code LIKE ?", keyword, keyword)
+		keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
 	}
 
 	var tenants []struct {
@@ -346,8 +346,8 @@ func (s *sAdmin) ListTenants(ctx context.Context, req *v1.TenantListReq) (*v1.Te
 	m := dao.TntTenants.Ctx(ctx)
 
 	if req.Keyword != "" {
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		m = m.Where("name LIKE ? OR code LIKE ?", keyword, keyword)
+		keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
 	}
 	if req.Status != "" {
 		m = m.Where("status", req.Status)
@@ -367,8 +367,8 @@ func (s *sAdmin) ListTenants(ctx context.Context, req *v1.TenantListReq) (*v1.Te
 	// Rebuild model for data query
 	m = dao.TntTenants.Ctx(ctx)
 	if req.Keyword != "" {
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		m = m.Where("name LIKE ? OR code LIKE ?", keyword, keyword)
+		keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
 	}
 	if req.Status != "" {
 		m = m.Where("status", req.Status)
@@ -747,8 +747,8 @@ func (s *sAdmin) ExportTenants(ctx context.Context, req *v1.TenantExportReq) (*v
 		for {
 			m := dao.TntTenants.Ctx(ctx)
 			if req.Keyword != "" {
-				keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-				m = m.Where("name LIKE ? OR code LIKE ?", keyword, keyword)
+				keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+				m = m.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
 			}
 			if req.Status != "" {
 				m = m.Where("status", req.Status)

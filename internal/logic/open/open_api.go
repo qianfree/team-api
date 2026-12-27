@@ -85,8 +85,8 @@ func (s *sOpen) OpenMemberList(ctx context.Context, req *v1.OpenMemberListReq) (
 
 	m := dao.TntUsers.Ctx(ctx).Where("tenant_id", tenantID)
 	if req.Keyword != "" {
-		kw := "%" + common.EscapeLikePattern(strings.TrimSpace(req.Keyword)) + "%"
-		m = m.Where("username LIKE ? OR email LIKE ?", kw, kw)
+		kw := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("(username ILIKE ? OR email ILIKE ?)", kw, kw)
 	}
 	if req.Role != "" {
 		m = m.Where("role", req.Role)
@@ -831,8 +831,8 @@ func (s *sOpen) OpenProjectList(ctx context.Context, req *v1.OpenProjectListReq)
 		m = m.Where("status", req.Status)
 	}
 	if req.Keyword != "" {
-		kw := "%" + common.EscapeLikePattern(strings.TrimSpace(req.Keyword)) + "%"
-		m = m.Where("name LIKE ?", kw)
+		kw := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		m = m.Where("name ILIKE ?", kw)
 	}
 
 	total, err := m.Count()

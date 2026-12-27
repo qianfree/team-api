@@ -314,7 +314,7 @@ func (s *sAdmin) ListSessions(ctx context.Context, req *v1.AdminSessionListReq) 
 		q = q.WhereIn("user_id", userIds)
 	}
 	if req.IpAddress != "" {
-		q = q.WhereLike("ip_address", "%"+common.EscapeLikePattern(req.IpAddress)+"%")
+		q = q.Where("ip_address ILIKE ?", common.IlikePattern(req.IpAddress))
 	}
 
 	total, err := q.Count()

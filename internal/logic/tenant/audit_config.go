@@ -179,7 +179,7 @@ func (s *sTenant) TenantRequestAuditLogs(ctx context.Context, req *v1.TenantRequ
 		var users []userRow
 		err := g.DB().Ctx(ctx).Model("tnt_users").
 			Where("tenant_id", tenantID).
-			Where("username LIKE ?", "%"+common.EscapeLikePattern(req.Username)+"%").
+			Where("username ILIKE ?", common.IlikePattern(req.Username)).
 			Fields("id").
 			Scan(&users)
 		if err != nil {
@@ -206,12 +206,13 @@ func (s *sTenant) TenantRequestAuditLogs(ctx context.Context, req *v1.TenantRequ
 		args = append(args, req.TaskId)
 	}
 	if req.Path != "" {
-		conditions = append(conditions, "path LIKE ?")
-		args = append(args, "%"+common.EscapeLikePattern(req.Path)+"%")
+		conditions = append(conditions, "path ILIKE ?")
+		args = append(args, common.IlikePattern(req.Path))
 	}
 	if req.Model != "" {
-		conditions = append(conditions, "model_name = ?")
-		args = append(args, req.Model)
+		// 与 admin 侧请求审计同口径：模糊匹配（前端为手输文本框，精确匹配大小写敏感体验差）
+		conditions = append(conditions, "model_name ILIKE ?")
+		args = append(args, common.IlikePattern(req.Model))
 	}
 	if req.StatusCode > 0 {
 		conditions = append(conditions, "status_code = ?")

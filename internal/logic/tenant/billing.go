@@ -198,8 +198,8 @@ func buildTenantUsageLogFilter(f tenantUsageLogFilter) (where string, args []any
 		// EXISTS 子查询替代对 JOIN 别名 t.username 的引用：条件不再依赖联表，
 		// 且避免把 tnt_users 拖成驱动表（EXISTS 内是主键等值探测，代价低）。
 		// 语义与 LEFT JOIN 后过滤一致：用户不存在的行同样被过滤掉。
-		conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username LIKE ?)")
-		args = append(args, "%"+common.EscapeLikePattern(f.Username)+"%")
+		conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username ILIKE ?)")
+		args = append(args, common.IlikePattern(f.Username))
 	}
 	if f.Model != "" {
 		conditions = append(conditions, "u.model_name = ?")
@@ -734,7 +734,7 @@ func (s *sTenant) ExportWalletTransactions(ctx context.Context, req *v1.TenantWa
 				q = q.Where("amount <= ?", req.AmountMax)
 			}
 			if req.ModelName != "" {
-				q = q.Where("model_name LIKE ?", "%"+common.EscapeLikePattern(req.ModelName)+"%")
+				q = q.Where("model_name ILIKE ?", common.IlikePattern(req.ModelName))
 			}
 			if cursorID > 0 {
 				q = q.Where("id < ?", cursorID)

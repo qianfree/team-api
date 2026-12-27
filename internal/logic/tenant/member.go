@@ -42,8 +42,8 @@ func (s *sTenant) ListMembers(ctx context.Context, req *v1.TenantMemberListReq) 
 		Where("tenant_id", tenantID)
 
 	if req.Keyword != "" {
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		model = model.Where("username LIKE ? OR email LIKE ?", keyword, keyword)
+		keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+		model = model.Where("(username ILIKE ? OR email ILIKE ?)", keyword, keyword)
 	}
 	if req.Role != "" {
 		model = model.Where("role", req.Role)
@@ -1223,8 +1223,8 @@ func (s *sTenant) ExportMembers(ctx context.Context, req *v1.TenantMemberExportR
 			model := dao.TntUsers.Ctx(ctx).
 				Where("tenant_id", tenantID)
 			if req.Keyword != "" {
-				keyword := "%" + common.EscapeLikePattern(strings.TrimSpace(req.Keyword)) + "%"
-				model = model.Where("username LIKE ? OR email LIKE ?", keyword, keyword)
+				keyword := common.IlikePattern(strings.TrimSpace(req.Keyword))
+				model = model.Where("(username ILIKE ? OR email ILIKE ?)", keyword, keyword)
 			}
 			if req.Role != "" {
 				model = model.Where("role", req.Role)

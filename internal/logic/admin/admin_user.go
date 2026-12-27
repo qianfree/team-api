@@ -482,8 +482,8 @@ func (s *sAdmin) ResetUserPassword(ctx context.Context, req *v1.AdminUserResetPa
 // buildUserFilters builds the WHERE conditions for admin user queries.
 func buildUserFilters(m *gdb.Model, keyword, role, status string) *gdb.Model {
 	if keyword != "" {
-		kw := "%" + strings.TrimSpace(keyword) + "%"
-		m = m.Where("username LIKE ? OR email LIKE ?", kw, kw)
+		kw := common.IlikePattern(strings.TrimSpace(keyword))
+		m = m.Where("(username ILIKE ? OR email ILIKE ?)", kw, kw)
 	}
 	if role != "" {
 		m = m.Where("role", role)

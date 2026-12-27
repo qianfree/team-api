@@ -34,7 +34,7 @@ func (s *sAdmin) ListOrders(ctx context.Context, req *v1.OrderListReq) (*v1.Orde
 		query = query.Where("ord_orders.tenant_id", req.TenantID)
 	}
 	if req.OrderNo != "" {
-		query = query.WhereLike("ord_orders.order_no", "%"+req.OrderNo+"%")
+		query = query.Where("ord_orders.order_no ILIKE ?", common.IlikePattern(req.OrderNo))
 	}
 	// 时间范围按天粒度闭区间过滤（与交易流水 BuildTransactionQuery 同口径）
 	if req.StartDate != "" {
@@ -421,7 +421,7 @@ func (s *sAdmin) ExportOrders(ctx context.Context, req *v1.OrderExportReq) (*v1.
 				query = query.Where("ord_orders.tenant_id", req.TenantID)
 			}
 			if req.OrderNo != "" {
-				query = query.WhereLike("ord_orders.order_no", "%"+req.OrderNo+"%")
+				query = query.Where("ord_orders.order_no ILIKE ?", common.IlikePattern(req.OrderNo))
 			}
 			if req.StartDate != "" {
 				query = query.Where("ord_orders.created_at >= ?", req.StartDate+" 00:00:00")

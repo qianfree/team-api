@@ -360,8 +360,8 @@ func BuildAsyncUsageExportQuery(p UsageLogExportPayload, scope UsageExportScope)
 			conditions = append(conditions, "u.user_id = ?")
 			args = append(args, p.OwnerUserID)
 		} else if p.Username != "" {
-			conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username LIKE ?)")
-			args = append(args, "%"+common.EscapeLikePattern(p.Username)+"%")
+			conditions = append(conditions, "EXISTS (SELECT 1 FROM tnt_users ut WHERE ut.id = u.user_id AND ut.tenant_id = u.tenant_id AND ut.username ILIKE ?)")
+			args = append(args, common.IlikePattern(p.Username))
 		}
 	} else {
 		fromClause = "bil_usage_logs u LEFT JOIN tnt_users t ON u.user_id = t.id AND u.tenant_id = t.tenant_id LEFT JOIN tnt_projects p ON u.project_id = p.id LEFT JOIN tnt_tenants tn ON u.tenant_id = tn.id LEFT JOIN api_keys ak ON u.api_key_id = ak.id"
