@@ -8,7 +8,7 @@
 import { ref, computed, watch, nextTick, shallowRef, onBeforeUnmount } from 'vue'
 import { Message, Modal, Select } from '@arco-design/web-vue'
 import {
-  IconAttachment, IconBulb, IconCheckCircle, IconClose, IconCloseCircle,
+  IconArrowDown, IconAttachment, IconBulb, IconCheckCircle, IconClose, IconCloseCircle,
   IconCode, IconCopy, IconDownload, IconEdit, IconExclamationCircle, IconPause, IconRefresh,
   IconRobot, IconSend, IconUpload,
 } from '@arco-design/web-vue/es/icon'
@@ -28,6 +28,7 @@ import {
   type ValidateReport,
 } from '@/components/aiassistant/useAiAssistantChat'
 import { parsePartialArgs } from './streamToolArgs'
+import { useStickyScroll } from '@/composables/useStickyScroll'
 
 const props = defineProps<{
   visible: boolean
@@ -277,7 +278,11 @@ const showLive = computed(
 watch(
   () => liveToolDraft.value?.key,
   (k) => {
-    if (k) selectedIdx.value = 0
+    if (!k) return
+    selectedIdx.value = 0
+    // 新一轮写/改开始：恢复贴底跟随，避免上一轮手动上滑的历史态拖住新输出
+    pinCode()
+    followCode()
   },
 )
 
@@ -287,8 +292,19 @@ watch(streaming, (s) => {
 })
 watch(
   () => currentVersion.value?.key,
-  () => {
+  async (key) => {
     editing.value = false
+    if (!key) return
+    // 生成中落盘的新版本：贴底状态继续跟随；打开恢复 / 手动切版本：从文件开头阅读
+    const active = busy.value
+    await nextTick()
+    if (isLatestSelected.value && active) {
+      // 右栏容器可能随版本重建（scrollTop 归零）：用户上滑看历史时 followCode 不生效，
+      // 保持原地并露出「回到底部」浮钮
+      followCode()
+    } else {
+      scrollSrcToTop()
+    }
   },
 )
 // 编辑态退出即落盘：无论从哪条路径退出（完成/切版本/生成开始），手改内容都不丢
@@ -498,15 +514,33 @@ function toggleThink(msg: ChatMsg) {
   thinkOpen.value[msg.id] = !isThinkOpen(msg)
 }
 
-// 思考过程中的正文自动跟底（只跟正在思考的那条）
+// 思考过程中的正文自动跟底（只跟正在思考的那条；用户上滑查看前文后不再强行拽回）
 const thinkEl = ref<HTMLElement | null>(null)
 function setThinkEl(el: unknown) {
   thinkEl.value = (el as HTMLElement) || null
 }
+const thinkPinned = ref(true)
+watch(thinkingLiveId, (id) => {
+  if (id) {
+    thinkPinned.value = true
+    thinkEl.value = null
+  }
+})
+function onThinkWheel(ev: WheelEvent, msgId: number) {
+  if (msgId !== thinkingLiveId.value || ev.deltaY >= 0) return
+  const el = thinkEl.value
+  if (el && el.scrollHeight > el.clientHeight) thinkPinned.value = false
+}
+function onThinkScroll(msgId: number) {
+  if (msgId !== thinkingLiveId.value) return
+  const el = thinkEl.value
+  if (!el) return
+  thinkPinned.value = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+}
 watch(
   () => messages.value[messages.value.length - 1]?.thinking?.length || 0,
   async () => {
-    if (!thinkingLiveId.value) return
+    if (!thinkingLiveId.value || !thinkPinned.value) return
     await nextTick()
     const el = thinkEl.value
     if (el) el.scrollTop = el.scrollHeight
@@ -543,40 +577,61 @@ function reportNeedsRepair(report?: ValidateReport): boolean {
 async function onContinue() {
   const v = currentVersion.value
   if (!v || busy.value) return
+  await jumpChat()
+  await jumpCode()
   await continueCode(v.part)
-  await scrollChatToBottom()
-  await scrollSrcToBottom()
+  await jumpChat()
+  await jumpCode()
 }
 
 async function onRepair(report: ValidateReport) {
   if (busy.value) return
   selectedIdx.value = 0
+  await jumpChat()
+  await jumpCode()
   await repair(report)
-  await scrollChatToBottom()
+  await jumpChat()
 }
 
 // ── 滚动跟随 ─────────────────────────────────────────────
+// 贴底自动跟到最新；用户上滑查看历史时解除跟随（不再被流式输出拽回底部），
+// 滑回底部或点浮钮「回到底部」后恢复跟随。
 
 const listEl = ref<HTMLElement | null>(null)
 const srcEl = ref<HTMLElement | null>(null)
+const {
+  pinned: chatPinned,
+  follow: followChat,
+  jumpToBottom: jumpChatToBottom,
+  pin: pinChat,
+} = useStickyScroll(listEl)
+const {
+  pinned: srcPinned,
+  follow: followCode,
+  jumpToBottom: jumpCodeToBottom,
+  pin: pinCode,
+} = useStickyScroll(srcEl)
 
-async function scrollChatToBottom() {
-  await nextTick()
-  const el = listEl.value
-  if (el) el.scrollTop = el.scrollHeight
+/** 离开底部期间又有新输出到达（浮钮提示「有新内容」） */
+const chatUnread = ref(false)
+const codeUnread = ref(false)
+watch(chatPinned, (p) => {
+  if (p) chatUnread.value = false
+})
+watch(srcPinned, (p) => {
+  if (p) codeUnread.value = false
+})
+
+async function jumpChat() {
+  chatUnread.value = false
+  await jumpChatToBottom()
 }
 
-async function scrollSrcToBottom() {
-  await nextTick()
-  const el = srcEl.value
-  if (el) el.scrollTop = el.scrollHeight
+async function jumpCode() {
+  codeUnread.value = false
+  await jumpCodeToBottom()
 }
 
-// 左栏：新消息入列 / 流式期间跟底
-watch(
-  () => messages.value[messages.value.length - 1]?.parts.length,
-  () => scrollChatToBottom(),
-)
 /** 流式进度计数：正文 + 思考过程 + 工具调用参数（arguments 流式增长）的总字符数 */
 const streamTick = computed(() => {
   let n = 0
@@ -588,12 +643,45 @@ const streamTick = computed(() => {
   return n
 })
 
-watch(streamTick, () => {
-  if (!streaming.value) return
-  scrollChatToBottom()
-  // 右栏跟随流式源码（仅当正在看最新版时）
-  if (isLatestSelected.value) scrollSrcToBottom()
+/** 左栏内容变化信号：消息条数 / 流式字符 / 工具执行摘要 / 计划步骤状态（任一变化都可能撑高列表） */
+const chatTick = computed(() => {
+  const last = messages.value[messages.value.length - 1]
+  const plan = last?.plan?.map((s) => s.status[0] || '-').join('') || ''
+  const tools = last?.toolCalls?.map((t) => t.summary || '').join('|') || ''
+  return `${messages.value.length}:${streamTick.value}:${plan}:${tools}`
 })
+
+watch(chatTick, () => {
+  followChat()
+  if (busy.value && !chatPinned.value) chatUnread.value = true
+})
+
+/** 右栏内容变化信号：流式草稿增长 / 已提交版本（含校验报告、截断提示条出现） */
+const codeTick = computed(() => {
+  const live = liveToolDraft.value
+  const ver = currentVersion.value
+  return [
+    live?.key || '',
+    live?.source.length || 0,
+    ver?.key || '',
+    ver?.part.content.length || 0,
+    ver?.part.report ? 1 : 0,
+    ver?.part.truncated || ver?.part.pendingMore ? 1 : 0,
+  ].join(':')
+})
+
+watch(codeTick, () => {
+  if (!isLatestSelected.value) return
+  followCode()
+  if (busy.value && !srcPinned.value) codeUnread.value = true
+})
+
+/** 切换到历史版本：从文件开头读，不强制贴底 */
+async function scrollSrcToTop() {
+  await nextTick()
+  const el = srcEl.value
+  if (el) el.scrollTop = 0
+}
 
 // ── 输入区 ───────────────────────────────────────────────
 
@@ -625,7 +713,21 @@ function quickAsk(text: string) {
 
 async function onSend() {
   if (!canSend.value || busy.value) return
+  // 发送新问题即回到最新：即便之前上滑在看历史，也恢复贴底跟随
+  await jumpChat()
   await send()
+}
+
+/** 清空会话：滚动回到顶部并恢复贴底跟随 */
+function newChat() {
+  if (busy.value) return
+  clearAll()
+  chatUnread.value = false
+  pinChat()
+  nextTick(() => {
+    const el = listEl.value
+    if (el) el.scrollTop = 0
+  })
 }
 
 function pickFiles() {
@@ -662,7 +764,12 @@ watch(
         restore()
       }
       fetchSettings()
-      await scrollChatToBottom()
+      // 打开即回到最新：左栏贴底、右栏恢复跟随（历史会话较长时从最新一条看起）
+      chatUnread.value = false
+      codeUnread.value = false
+      pinChat()
+      pinCode()
+      await jumpChat()
       await nextTick()
       autoGrow()
     }
@@ -710,139 +817,157 @@ watch(
             class="pgen-ghostbtn"
             title="清空会话，重新开始"
             :disabled="busy"
-            @click="clearAll"
+            @click="newChat"
           >
             <IconRefresh />新对话
           </button>
         </header>
 
-        <div ref="listEl" class="pgen-msgs">
-          <!-- 空态 -->
-          <div v-if="visibleMessages.length === 0" class="pgen-empty">
-            <span class="pgen-empty__mark"><IconBulb /></span>
-            <template v-if="assistantDisabled">
-              <p class="pgen-empty__title">AI 助手未启用</p>
-              <p class="pgen-empty__desc">
-                {{ canConfig ? '请点击顶栏「AI 助手」，在助手设置中开启后回来。' : '请联系拥有「AI 助手配置」权限的管理员开启。' }}
-              </p>
-            </template>
-            <template v-else>
-              <p class="pgen-empty__title">描述需求，生成你的插件</p>
-              <p class="pgen-empty__desc">
-                描述插件要对接的供应商、任务类型与接口行为；可上传 API 文档作为参考，
-                AI 将按插件契约生成源码并自动走上传同款校验。
-              </p>
-              <div class="pgen-empty__asks">
-                <button v-for="q in QUICK_ASKS" :key="q" type="button" class="pgen-ask" @click="quickAsk(q)">
-                  <span class="pgen-ask__text">{{ q }}</span>
-                  <i class="pgen-ask__arrow">→</i>
-                </button>
-              </div>
-            </template>
-          </div>
-
-          <!-- 消息列表 -->
-          <div v-for="msg in visibleMessages" :key="msg.id" class="pgen-row" :class="`pgen-row--${msg.role}`">
-            <span v-if="msg.role === 'assistant'" class="pgen-row__avatar"><IconRobot /></span>
-            <div class="pgen-row__body">
-              <!-- 思考过程：推理型模型正文前会持续输出 reasoning，实时展示避免干等 -->
-              <div
-                v-if="msg.role === 'assistant' && msg.thinking"
-                class="pgen-think"
-                :class="{ 'is-live': msg.id === thinkingLiveId }"
-              >
-                <button type="button" class="pgen-think__head" @click="toggleThink(msg)">
-                  <i class="pgen-think__dot" />
-                  <span class="pgen-think__label">
-                    {{ msg.id === thinkingLiveId ? '正在思考…' : '思考过程' }}
-                  </span>
-                  <span class="pgen-think__meta">{{ msg.thinking.length.toLocaleString() }} 字</span>
-                  <span class="pgen-think__chev">{{ isThinkOpen(msg) ? '收起' : '展开' }}</span>
-                </button>
-                <div
-                  v-if="isThinkOpen(msg)"
-                  :ref="(el) => { if (msg.id === thinkingLiveId) setThinkEl(el) }"
-                  class="pgen-think__body"
-                >{{ msg.thinking }}</div>
-              </div>
-
-              <!-- 计划进度卡：update_plan 登记的步骤清单（挂在最新一条带 plan 的消息上，整体替换语义） -->
-              <div v-if="msg.role === 'assistant' && msg.plan?.length" class="pgen-plan" :class="{ 'is-live': currentPlan?.live }">
-                <button type="button" class="pgen-plan__head" @click="planOpen = !planOpen">
-                  <i class="pgen-plan__dot" />
-                  <span class="pgen-plan__label">{{ currentPlan?.live ? '执行计划' : '计划' }}</span>
-                  <span class="pgen-plan__meta">{{ planStats.done }}/{{ planStats.total }} 步<template v-if="planStats.failed"> · {{ planStats.failed }} 失败</template></span>
-                  <span class="pgen-plan__chev">{{ planOpen ? '收起' : '展开' }}</span>
-                </button>
-                <ol v-if="planOpen" class="pgen-plan__steps">
-                  <li v-for="(s, si) in msg.plan" :key="si" class="pgen-plan__step" :class="`is-${s.status}`">
-                    <i class="pgen-plan__mark">
-                      <IconCheckCircle v-if="s.status === 'done'" />
-                      <IconCloseCircle v-else-if="s.status === 'failed'" />
-                    </i>
-                    <span>{{ s.title }}</span>
-                  </li>
-                </ol>
-              </div>
-
-              <template v-for="(part, idx) in msg.parts" :key="idx">
-                <!-- 用户正文：纯文本插值（不过 marked，防 * / # 被当语法） -->
-                <div v-if="part.type === 'text' && part.content" class="pgen-bubble" :class="{ 'md-body': msg.role === 'assistant' }">
-                  <template v-if="msg.role === 'user'">{{ part.content }}</template>
-                  <div v-else v-html="renderMarkdown(part.content)" />
-                </div>
-                <!-- 用户附件：紧凑卡片（工具模式下挂载为虚拟文件 attachments/<name>，AI 经 read_file / search_text 按需读取） -->
-                <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="`${part.file?.name}（已挂载为虚拟文件，AI 按需读取）`">
-                  <span class="pgen-attcard__icon"><IconAttachment /></span>
-                  <span class="pgen-attcard__name">{{ part.file?.name }}</span>
-                  <span class="pgen-attcard__size">{{ prettySize(part.file?.size || 0) }}<em v-if="part.file?.truncated"> · 已截断</em></span>
-                </div>
-                <!-- 助手代码：左栏不铺源码，指向右栏 -->
-                <button
-                  v-else-if="part.type === 'code'"
-                  type="button"
-                  class="pgen-codechip"
-                  title="源码展示在右侧面板"
-                  @click="selectedIdx = codeIndexMap.get(`${msg.id}:${idx}`) || 0"
-                >
-                  <span class="pgen-codechip__icon"><IconCode /></span>
-                  <span class="pgen-codechip__text">
-                    <b>已生成 plugin.js</b>
-                    <em>第 {{ codeIndexMap.get(`${msg.id}:${idx}`) }} 版<template v-if="part.truncated || part.pendingMore"> · 未写完</template></em>
-                  </span>
-                  <span class="pgen-codechip__arrow">右侧查看 →</span>
-                </button>
+        <div class="pgen-msgs-wrap">
+          <div ref="listEl" class="pgen-msgs">
+            <!-- 空态 -->
+            <div v-if="visibleMessages.length === 0" class="pgen-empty">
+              <span class="pgen-empty__mark"><IconBulb /></span>
+              <template v-if="assistantDisabled">
+                <p class="pgen-empty__title">AI 助手未启用</p>
+                <p class="pgen-empty__desc">
+                  {{ canConfig ? '请点击顶栏「AI 助手」，在助手设置中开启后回来。' : '请联系拥有「AI 助手配置」权限的管理员开启。' }}
+                </p>
               </template>
+              <template v-else>
+                <p class="pgen-empty__title">描述需求，生成你的插件</p>
+                <p class="pgen-empty__desc">
+                  描述插件要对接的供应商、任务类型与接口行为；可上传 API 文档作为参考，
+                  AI 将按插件契约生成源码并自动走上传同款校验。
+                </p>
+                <div class="pgen-empty__asks">
+                  <button v-for="q in QUICK_ASKS" :key="q" type="button" class="pgen-ask" @click="quickAsk(q)">
+                    <span class="pgen-ask__text">{{ q }}</span>
+                    <i class="pgen-ask__arrow">→</i>
+                  </button>
+                </div>
+              </template>
+            </div>
 
-              <!-- 工具调用行（agent 模式）：模型经读取 / 规划 / 写入 / 校验工具推进，宿主执行 -->
-              <div v-if="msg.role === 'assistant' && msg.toolCalls?.length" class="pgen-tools">
-                <span
-                  v-for="(tc, ti) in msg.toolCalls"
-                  :key="tc.id || ti"
-                  class="pgen-toolcall"
-                  :class="{ 'is-live': isToolCallActive(msg, ti) }"
+            <!-- 消息列表 -->
+            <div v-for="msg in visibleMessages" :key="msg.id" class="pgen-row" :class="`pgen-row--${msg.role}`">
+              <span v-if="msg.role === 'assistant'" class="pgen-row__avatar"><IconRobot /></span>
+              <div class="pgen-row__body">
+                <!-- 思考过程：推理型模型正文前会持续输出 reasoning，实时展示避免干等 -->
+                <div
+                  v-if="msg.role === 'assistant' && msg.thinking"
+                  class="pgen-think"
+                  :class="{ 'is-live': msg.id === thinkingLiveId }"
                 >
-                  <i class="pgen-toolcall__dot" />
-                  <b>{{ toolLabel(tc.name) }}</b>
-                  <em v-if="isToolCallActive(msg, ti)" class="pgen-toolcall__state">{{ toolLiveText(tc.name) }}</em>
-                  <em v-else>{{ toolCallMeta(tc) }}</em>
-                </span>
-              </div>
+                  <button type="button" class="pgen-think__head" @click="toggleThink(msg)">
+                    <i class="pgen-think__dot" />
+                    <span class="pgen-think__label">
+                      {{ msg.id === thinkingLiveId ? '正在思考…' : '思考过程' }}
+                    </span>
+                    <span class="pgen-think__meta">{{ msg.thinking.length.toLocaleString() }} 字</span>
+                    <span class="pgen-think__chev">{{ isThinkOpen(msg) ? '收起' : '展开' }}</span>
+                  </button>
+                  <div
+                    v-if="isThinkOpen(msg)"
+                    :ref="(el) => { if (msg.id === thinkingLiveId) setThinkEl(el) }"
+                    class="pgen-think__body"
+                    @wheel="onThinkWheel($event, msg.id)"
+                    @scroll="onThinkScroll(msg.id)"
+                  >{{ msg.thinking }}</div>
+                </div>
 
-              <!-- 等待首 token -->
-              <div v-if="msg.id === typingMsgId && !msg.thinking" class="pgen-typing"><i /><i /><i /></div>
+                <!-- 计划进度卡：update_plan 登记的步骤清单（挂在最新一条带 plan 的消息上，整体替换语义） -->
+                <div v-if="msg.role === 'assistant' && msg.plan?.length" class="pgen-plan" :class="{ 'is-live': currentPlan?.live }">
+                  <button type="button" class="pgen-plan__head" @click="planOpen = !planOpen">
+                    <i class="pgen-plan__dot" />
+                    <span class="pgen-plan__label">{{ currentPlan?.live ? '执行计划' : '计划' }}</span>
+                    <span class="pgen-plan__meta">{{ planStats.done }}/{{ planStats.total }} 步<template v-if="planStats.failed"> · {{ planStats.failed }} 失败</template></span>
+                    <span class="pgen-plan__chev">{{ planOpen ? '收起' : '展开' }}</span>
+                  </button>
+                  <ol v-if="planOpen" class="pgen-plan__steps">
+                    <li v-for="(s, si) in msg.plan" :key="si" class="pgen-plan__step" :class="`is-${s.status}`">
+                      <i class="pgen-plan__mark">
+                        <IconCheckCircle v-if="s.status === 'done'" />
+                        <IconCloseCircle v-else-if="s.status === 'failed'" />
+                      </i>
+                      <span>{{ s.title }}</span>
+                    </li>
+                  </ol>
+                </div>
 
-              <div v-if="msg.error" class="pgen-row__error">
-                <IconCloseCircle />
-                <span>{{ msg.error }}</span>
-              </div>
-              <div v-if="msg.usage?.total_tokens" class="pgen-row__meta">
-                <span>{{ msg.usage.model }}</span>
-                <i class="pgen-row__dot" />
-                <span>{{ msg.usage.total_tokens }} tokens</span>
+                <template v-for="(part, idx) in msg.parts" :key="idx">
+                  <!-- 用户正文：纯文本插值（不过 marked，防 * / # 被当语法） -->
+                  <div v-if="part.type === 'text' && part.content" class="pgen-bubble" :class="{ 'md-body': msg.role === 'assistant' }">
+                    <template v-if="msg.role === 'user'">{{ part.content }}</template>
+                    <div v-else v-html="renderMarkdown(part.content)" />
+                  </div>
+                  <!-- 用户附件：紧凑卡片（工具模式下挂载为虚拟文件 attachments/<name>，AI 经 read_file / search_text 按需读取） -->
+                  <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="`${part.file?.name}（已挂载为虚拟文件，AI 按需读取）`">
+                    <span class="pgen-attcard__icon"><IconAttachment /></span>
+                    <span class="pgen-attcard__name">{{ part.file?.name }}</span>
+                    <span class="pgen-attcard__size">{{ prettySize(part.file?.size || 0) }}<em v-if="part.file?.truncated"> · 已截断</em></span>
+                  </div>
+                  <!-- 助手代码：左栏不铺源码，指向右栏 -->
+                  <button
+                    v-else-if="part.type === 'code'"
+                    type="button"
+                    class="pgen-codechip"
+                    title="源码展示在右侧面板"
+                    @click="selectedIdx = codeIndexMap.get(`${msg.id}:${idx}`) || 0"
+                  >
+                    <span class="pgen-codechip__icon"><IconCode /></span>
+                    <span class="pgen-codechip__text">
+                      <b>已生成 plugin.js</b>
+                      <em>第 {{ codeIndexMap.get(`${msg.id}:${idx}`) }} 版<template v-if="part.truncated || part.pendingMore"> · 未写完</template></em>
+                    </span>
+                    <span class="pgen-codechip__arrow">右侧查看 →</span>
+                  </button>
+                </template>
+
+                <!-- 工具调用行（agent 模式）：模型经读取 / 规划 / 写入 / 校验工具推进，宿主执行 -->
+                <div v-if="msg.role === 'assistant' && msg.toolCalls?.length" class="pgen-tools">
+                  <span
+                    v-for="(tc, ti) in msg.toolCalls"
+                    :key="tc.id || ti"
+                    class="pgen-toolcall"
+                    :class="{ 'is-live': isToolCallActive(msg, ti) }"
+                  >
+                    <i class="pgen-toolcall__dot" />
+                    <b>{{ toolLabel(tc.name) }}</b>
+                    <em v-if="isToolCallActive(msg, ti)" class="pgen-toolcall__state">{{ toolLiveText(tc.name) }}</em>
+                    <em v-else>{{ toolCallMeta(tc) }}</em>
+                  </span>
+                </div>
+
+                <!-- 等待首 token -->
+                <div v-if="msg.id === typingMsgId && !msg.thinking" class="pgen-typing"><i /><i /><i /></div>
+
+                <div v-if="msg.error" class="pgen-row__error">
+                  <IconCloseCircle />
+                  <span>{{ msg.error }}</span>
+                </div>
+                <div v-if="msg.usage?.total_tokens" class="pgen-row__meta">
+                  <span>{{ msg.usage.model }}</span>
+                  <i class="pgen-row__dot" />
+                  <span>{{ msg.usage.total_tokens }} tokens</span>
+                </div>
               </div>
             </div>
           </div>
+          <Transition name="pgen-jump">
+            <button
+              v-if="!chatPinned && visibleMessages.length > 0"
+              type="button"
+              class="pgen-jump"
+              :class="{ 'is-unread': chatUnread }"
+              title="回到底部查看最新内容"
+              @click="jumpChat"
+            >
+              <i v-if="chatUnread" class="pgen-jump__dot" />
+              <IconArrowDown />
+              <span>{{ chatUnread ? '有新内容，回到底部' : '回到底部' }}</span>
+            </button>
+          </Transition>
         </div>
 
         <!-- 输入区：整体一张卡（附件 / 输入 / 发送 同一视觉容器） -->
@@ -947,95 +1072,111 @@ watch(
             </button>
           </div>
 
-          <!-- 源码主体：工具参数实时草稿 / 已提交版本（流式跟随、版本切换） -->
-          <div v-if="showLive && liveToolDraft" class="pgen-src is-streaming">
-            <div class="pgen-src__bar">
-              <span class="pgen-src__filegroup">
-                <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
-                <span
-                  class="pgen-src__meta"
-                  :title="`${liveLines} 行 · ${liveToolDraft.source.length.toLocaleString()} 字符`"
-                >
-                  {{ liveLines }} 行 · {{ liveToolDraft.source.length.toLocaleString() }} 字符
-                </span>
-              </span>
-              <span class="pgen-src__stategroup">
-                <span class="pgen-src__state is-live">
-                  <i class="pgen-src__pulse" />{{ liveToolDraft.label }}
-                </span>
-              </span>
-            </div>
-            <div ref="srcEl" class="pgen-src__scroll">
-              <pre><code class="hljs language-javascript" v-html="highlightedLive"></code></pre>
-            </div>
-          </div>
-          <div
-            v-else-if="currentVersion"
-            class="pgen-src"
-            :class="{ 'is-streaming': streaming && isLatestSelected }"
-          >
-            <div class="pgen-src__bar">
-              <span class="pgen-src__filegroup">
-                <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
-                <span v-if="currentSource" class="pgen-src__meta" :title="`${lineCount} 行 · ${currentSource.length.toLocaleString()} 字符`">
-                  {{ lineCount }} 行 · {{ currentSource.length.toLocaleString() }} 字符
-                </span>
-              </span>
-              <span class="pgen-src__stategroup">
-                <template v-if="editing">
-                  <span class="pgen-src__state is-editing">编辑中</span>
-                  <button type="button" class="pgen-src__done" :disabled="validating" @click="finishEdit">
-                    {{ validating ? '校验中…' : '完成并校验' }}
-                  </button>
-                </template>
-                <template v-else>
-                  <span class="pgen-src__state">
-                    <template v-if="streaming && isLatestSelected">
-                      <i class="pgen-src__pulse" />{{ liveToolDraft?.label || '生成中…' }}
-                    </template>
-                    <template v-else-if="executingTools && isLatestSelected">
-                      <i class="pgen-src__pulse" />{{ runningToolName === 'validate_code' ? '正在校验…' : '正在执行工具…' }}
-                    </template>
-                    <template v-else>只读预览</template>
-                  </span>
-                  <button
-                    v-if="currentSource && !busy"
-                    type="button"
-                    class="pgen-src__edit"
-                    title="手动修改当前版本（如版本号）"
-                    @click="startEdit"
+          <div class="pgen-stage">
+            <!-- 源码主体：工具参数实时草稿 / 已提交版本（流式跟随、版本切换） -->
+            <div v-if="showLive && liveToolDraft" class="pgen-src is-streaming">
+              <div class="pgen-src__bar">
+                <span class="pgen-src__filegroup">
+                  <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
+                  <span
+                    class="pgen-src__meta"
+                    :title="`${liveLines} 行 · ${liveToolDraft.source.length.toLocaleString()} 字符`"
                   >
-                    <IconEdit />编辑
-                  </button>
-                </template>
-              </span>
+                    {{ liveLines }} 行 · {{ liveToolDraft.source.length.toLocaleString() }} 字符
+                  </span>
+                </span>
+                <span class="pgen-src__stategroup">
+                  <span class="pgen-src__state is-live">
+                    <i class="pgen-src__pulse" />{{ liveToolDraft.label }}
+                  </span>
+                </span>
+              </div>
+              <div ref="srcEl" class="pgen-src__scroll">
+                <pre><code class="hljs language-javascript" v-html="highlightedLive"></code></pre>
+              </div>
             </div>
-            <div ref="srcEl" class="pgen-src__scroll">
-              <!-- 编辑态：纯文本 textarea（改动直接写入当前版本；Tab 插入两空格） -->
-              <textarea
-                v-if="editing && currentVersion"
-                ref="editEl"
-                v-model="currentVersion.part.content"
-                class="pgen-src__edit-area"
-                spellcheck="false"
-                @keydown="onEditKeydown"
-              ></textarea>
-              <pre v-else><code class="hljs language-javascript" v-html="highlightedSource"></code></pre>
+            <div
+              v-else-if="currentVersion"
+              class="pgen-src"
+              :class="{ 'is-streaming': streaming && isLatestSelected }"
+            >
+              <div class="pgen-src__bar">
+                <span class="pgen-src__filegroup">
+                  <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
+                  <span v-if="currentSource" class="pgen-src__meta" :title="`${lineCount} 行 · ${currentSource.length.toLocaleString()} 字符`">
+                    {{ lineCount }} 行 · {{ currentSource.length.toLocaleString() }} 字符
+                  </span>
+                </span>
+                <span class="pgen-src__stategroup">
+                  <template v-if="editing">
+                    <span class="pgen-src__state is-editing">编辑中</span>
+                    <button type="button" class="pgen-src__done" :disabled="validating" @click="finishEdit">
+                      {{ validating ? '校验中…' : '完成并校验' }}
+                    </button>
+                  </template>
+                  <template v-else>
+                    <span class="pgen-src__state">
+                      <template v-if="streaming && isLatestSelected">
+                        <i class="pgen-src__pulse" />{{ liveToolDraft?.label || '生成中…' }}
+                      </template>
+                      <template v-else-if="executingTools && isLatestSelected">
+                        <i class="pgen-src__pulse" />{{ runningToolName === 'validate_code' ? '正在校验…' : '正在执行工具…' }}
+                      </template>
+                      <template v-else>只读预览</template>
+                    </span>
+                    <button
+                      v-if="currentSource && !busy"
+                      type="button"
+                      class="pgen-src__edit"
+                      title="手动修改当前版本（如版本号）"
+                      @click="startEdit"
+                    >
+                      <IconEdit />编辑
+                    </button>
+                  </template>
+                </span>
+              </div>
+              <div ref="srcEl" class="pgen-src__scroll">
+                <!-- 编辑态：纯文本 textarea（改动直接写入当前版本；Tab 插入两空格） -->
+                <textarea
+                  v-if="editing && currentVersion"
+                  ref="editEl"
+                  v-model="currentVersion.part.content"
+                  class="pgen-src__edit-area"
+                  spellcheck="false"
+                  @keydown="onEditKeydown"
+                ></textarea>
+                <pre v-else><code class="hljs language-javascript" v-html="highlightedSource"></code></pre>
+              </div>
             </div>
-          </div>
-          <div v-else class="pgen-src pgen-src--empty">
-            <span class="pgen-src__icon"><IconCode :size="24" /></span>
-            <template v-if="streaming">
-              <p class="pgen-src__title">{{ emptyState.title }}</p>
-              <p class="pgen-src__desc">{{ emptyState.desc }}</p>
-            </template>
-            <template v-else>
-              <p class="pgen-src__title">还没有生成代码</p>
-              <p class="pgen-src__desc">
-                在左侧描述需求或上传 API 文档；生成的 plugin.js 会实时出现在这里，
-                并附上传同款校验报告。
-              </p>
-            </template>
+            <div v-else class="pgen-src pgen-src--empty">
+              <span class="pgen-src__icon"><IconCode :size="24" /></span>
+              <template v-if="streaming">
+                <p class="pgen-src__title">{{ emptyState.title }}</p>
+                <p class="pgen-src__desc">{{ emptyState.desc }}</p>
+              </template>
+              <template v-else>
+                <p class="pgen-src__title">还没有生成代码</p>
+                <p class="pgen-src__desc">
+                  在左侧描述需求或上传 API 文档；生成的 plugin.js 会实时出现在这里，
+                  并附上传同款校验报告。
+                </p>
+              </template>
+            </div>
+            <Transition name="pgen-jump">
+              <button
+                v-if="!srcPinned && !editing && isLatestSelected && (showLive || !!currentVersion)"
+                type="button"
+                class="pgen-jump pgen-jump--code"
+                :class="{ 'is-unread': codeUnread }"
+                title="回到底部查看最新代码"
+                @click="jumpCode"
+              >
+                <i v-if="codeUnread" class="pgen-jump__dot" />
+                <IconArrowDown />
+                <span>{{ codeUnread ? '有新内容，回到底部' : '回到底部' }}</span>
+              </button>
+            </Transition>
           </div>
 
           <!-- 校验报告（跟随当前选中版本） -->
@@ -1289,6 +1430,14 @@ watch(
 }
 
 /* ── 消息列表 ───────────────────────────────────── */
+/* 外层包裹：给「回到底部」浮钮提供定位上下文（滚动容器内 absolute 会随内容滚走） */
+.pgen-msgs-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .pgen-msgs {
   flex: 1;
   min-height: 0;
@@ -2049,6 +2198,81 @@ watch(
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px 14px;
+}
+/* 源码卡外层：承载「回到底部」浮钮的定位上下文 */
+.pgen-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 「回到底部」浮钮：用户上滑查看历史后出现，点击回到最新并恢复跟随 */
+.pgen-jump {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  z-index: 3;
+  width: fit-content;
+  margin: 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--ta-primary) 26%, var(--ta-border));
+  border-radius: 999px;
+  background: var(--ta-bg-card);
+  color: var(--ta-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 6px 18px -6px rgba(15, 23, 42, 0.24),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  transition:
+    border-color var(--ta-duration-fast) var(--ta-ease),
+    color var(--ta-duration-fast) var(--ta-ease),
+    box-shadow var(--ta-duration-fast) var(--ta-ease);
+}
+.pgen-jump svg {
+  font-size: 13px;
+  color: var(--ta-primary);
+}
+.pgen-jump:hover {
+  border-color: color-mix(in srgb, var(--ta-primary) 55%, transparent);
+  color: var(--ta-primary);
+}
+.pgen-jump.is-unread {
+  border-color: color-mix(in srgb, var(--ta-primary) 45%, transparent);
+  color: var(--ta-primary);
+}
+.pgen-jump__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ta-primary);
+  animation: pgen-pulse 1.4s infinite ease-in-out;
+}
+/* 右栏：靠右下角，避开左侧长代码行 */
+.pgen-jump--code {
+  left: auto;
+  right: 16px;
+  bottom: 12px;
+  margin: 0;
+}
+.pgen-jump-enter-active,
+.pgen-jump-leave-active {
+  transition: opacity 0.16s var(--ta-ease), transform 0.16s var(--ta-ease);
+}
+.pgen-jump-enter-from,
+.pgen-jump-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
 }
 
 /* 源码卡：顶部文件名条 + 可滚动代码区（编辑器观感） */
