@@ -91,15 +91,19 @@ const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const { siteName } = useSiteName()
 
-// 主题切换：下拉三选（浅色/深色/跟随系统），按钮图标实时反映当前生效主题
+// 主题切换：点击循环（浅色 → 深色 → 跟随系统），图标反映当前模式
 const themeOptions: Array<{ value: ThemeMode; label: string }> = [
   { value: 'light', label: '浅色模式' },
   { value: 'dark', label: '深色模式' },
   { value: 'auto', label: '跟随系统' },
 ]
+const currentThemeLabel = computed(
+  () => themeOptions.find((o) => o.value === themeStore.mode)?.label ?? themeOptions[0].label,
+)
 
-function onThemeSelect(mode: ThemeMode) {
-  themeStore.setMode(mode)
+function cycleTheme() {
+  const idx = themeOptions.findIndex((o) => o.value === themeStore.mode)
+  themeStore.setMode(themeOptions[(idx + 1) % themeOptions.length].value)
 }
 
 const collapsed = ref(false)
@@ -925,32 +929,18 @@ onUnmounted(() => {
         </div>
 
         <div class="admin-header__right">
-          <!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
-          <a-dropdown trigger="click" @select="onThemeSelect">
-            <button
-              type="button"
-              class="admin-header__bell-btn"
-              :title="themeStore.isDark ? '当前为深色主题' : '当前为浅色主题'"
-            >
-              <IconSunFill v-if="!themeStore.isDark" class="admin-header__bell-icon" />
-              <IconMoonFill v-else class="admin-header__bell-icon" />
-            </button>
-            <template #content>
-              <a-doption
-                v-for="opt in themeOptions"
-                :key="opt.value"
-                :value="opt.value"
-                :style="themeStore.mode === opt.value ? { color: 'var(--ta-primary)', fontWeight: 600 } : undefined"
-              >
-                <template #icon>
-                  <IconSunFill v-if="opt.value === 'light'" />
-                  <IconMoonFill v-else-if="opt.value === 'dark'" />
-                  <IconDesktop v-else />
-                </template>
-                {{ opt.label }}
-              </a-doption>
-            </template>
-          </a-dropdown>
+          <!-- 皮肤切换：点击循环 浅色 → 深色 → 跟随系统 -->
+          <button
+            type="button"
+            class="admin-header__bell-btn"
+            :title="`当前：${currentThemeLabel}（点击切换）`"
+            :aria-label="`切换主题，当前为${currentThemeLabel}`"
+            @click="cycleTheme"
+          >
+            <IconSunFill v-if="themeStore.mode === 'light'" class="admin-header__bell-icon" />
+            <IconMoonFill v-else-if="themeStore.mode === 'dark'" class="admin-header__bell-icon" />
+            <IconDesktop v-else class="admin-header__bell-icon" />
+          </button>
 
           <!-- 待办铃铛：客服支持待办（工单 + 反馈），有 support:view 权限才显示 -->
           <div v-if="canSeeBell" class="admin-header__bell-wrapper" style="position: relative;">

@@ -51,8 +51,8 @@
             <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>
           </svg>
         </button>
-        <router-link class="btn btn--ghost" :to="{ name: 'TenantLogin' }">登录</router-link>
-        <router-link class="btn btn--solid" :to="{ name: 'TenantRegister' }">
+        <router-link class="btn btn--ghost" :to="{ name: 'TenantRegister' }">注册</router-link>
+        <router-link class="btn btn--solid" :to="{ name: 'TenantLogin' }">
           免费开始
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"/>
@@ -85,7 +85,7 @@
         </p>
 
         <div class="cta-row">
-          <router-link class="btn btn--solid btn--lg" :to="{ name: 'TenantRegister' }">
+          <router-link class="btn btn--solid btn--lg" :to="{ name: 'TenantLogin' }">
             免费开始使用
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"/>
