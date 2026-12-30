@@ -78,6 +78,11 @@
   /* Glass */
   --ta-glass-blur: 16px;
 
+  /* 等宽数字字体：Windows 优先 Cascadia Mono / Consolas（系统自带），
+     不要只写 Menlo/Monaco —— Windows 上会回退到 Courier New 或宋体，数字发虚 */
+  --ta-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+
+
   /* Selection */
   --ta-selection-bg: rgba(13, 148, 136, 0.15);
   --ta-selection-text: #042f2e;

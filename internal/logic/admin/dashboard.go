@@ -46,7 +46,11 @@ func cachedDashboard[T any](ctx context.Context, key string, load func() (*T, er
 // GetDashboardStats 获取管理后台仪表盘统计
 func (s *sAdmin) GetDashboardStats(ctx context.Context, req *v1.AdminDashboardReq) (*v1.AdminDashboardRes, error) {
 	today := time.Now().Format("2006-01-02")
-	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	now := time.Now()
+	yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
+	// 昨日同期截止点：今天此刻往前推一天。今日数据是「零点到此刻」的累计，
+	// 必须与昨日同一时段比较，否则白天任何时刻打开看板都会呈现虚假的大幅下跌
+	yesterdaySameTime := now.AddDate(0, 0, -1).Format("2006-01-02 15:04:05")
 	monthStart := time.Now().Format("2006-01") + "-01"
 
 	// 租户数
@@ -88,11 +92,11 @@ func (s *sAdmin) GetDashboardStats(ctx context.Context, req *v1.AdminDashboardRe
 		g.Log().Warningf(ctx, "GetDashboardStats: query today stats failed: %v", err)
 	}
 
-	// 昨日统计
+	// 昨日同期统计（昨日零点 ~ 昨日此刻），与今日累计口径对齐
 	var yesterdayRow dayStatsRow
 	if err := dao.BilUsageLogs.Ctx(ctx).
 		Where("created_at >= ?", yesterday+" 00:00:00").
-		Where("created_at < ?", today+" 00:00:00").
+		Where("created_at < ?", yesterdaySameTime).
 		Fields("COUNT(*) as requests, COUNT(DISTINCT tenant_id) as active_tenants, COALESCE(SUM(input_tokens), 0) as input_tokens, COALESCE(SUM(output_tokens), 0) as output_tokens, COALESCE(SUM(COALESCE(NULLIF(actual_cost, 0), total_cost)), 0) as total_cost, ROUND(COUNT(CASE WHEN status = 'success' THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0), 2) as success_rate").
 		Scan(&yesterdayRow); err != nil {
 		g.Log().Warningf(ctx, "GetDashboardStats: query yesterday stats failed: %v", err)
@@ -186,7 +190,7 @@ func (s *sAdmin) GetDashboardTrends(ctx context.Context, req *v1.AdminDashboardT
 		days = 30
 	}
 
-	return cachedDashboard(ctx, fmt.Sprintf("trends:%d", days), func() (*v1.AdminDashboardTrendsRes, error) {
+	return cachedDashboard(ctx, fmt.Sprintf("trends:v2:%d", days), func() (*v1.AdminDashboardTrendsRes, error) {
 		startDate := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 
 		result, err := g.DB().Ctx(ctx).Raw(`
@@ -194,7 +198,9 @@ func (s *sAdmin) GetDashboardTrends(ctx context.Context, req *v1.AdminDashboardT
 				DATE(created_at) as date,
 				COUNT(*) as requests,
 				COUNT(DISTINCT tenant_id) as active_tenants,
-				COALESCE(SUM(COALESCE(NULLIF(actual_cost, 0), total_cost)), 0) as revenue
+				COALESCE(SUM(COALESCE(NULLIF(actual_cost, 0), total_cost)), 0) as revenue,
+				COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) as tokens,
+				ROUND(COUNT(CASE WHEN status = 'success' THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0), 2) as success_rate
 			FROM bil_usage_logs
 			WHERE created_at >= ?
 			GROUP BY DATE(created_at)

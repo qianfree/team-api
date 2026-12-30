@@ -21,14 +21,14 @@ const adminRoutes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'AdminDashboard',
-        component: () => import('@/views/DashboardPage.vue'),
-        meta: { title: '仪表盘', perm: 'dashboard:view' },
+        // 总览 = 原「工作台」+「仪表盘」合并；路由名沿用 AdminDashboard（登录落地 / 403 / 错误边界都跳这里）
+        component: () => import('@/views/OverviewPage.vue'),
+        meta: { title: '总览', perm: 'dashboard:view' },
       },
       {
+        // 旧「工作台」独立页已并入总览，URL 保留重定向兼容（书签 / 通知里的历史链接）
         path: 'workbench',
-        name: 'AdminWorkbench',
-        component: () => import('@/views/WorkbenchPage.vue'),
-        meta: { title: '工作台', perm: 'dashboard:view' },
+        redirect: { name: 'AdminDashboard' },
       },
       {
         // 权限不足的落地页：路由守卫拦截越权访问后跳到这里。
@@ -296,7 +296,7 @@ const adminRoutes: RouteRecordRaw[] = [
         path: 'realtime',
         name: 'AdminRealtimeMonitor',
         component: () => import('@/views/monitor/RealtimeMonitorPage.vue'),
-        meta: { title: '实时监控面板', perm: 'monitor:view' },
+        meta: { title: '实时监控', perm: 'monitor:view' },
       },
       {
         path: 'monitor',

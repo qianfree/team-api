@@ -93,3 +93,26 @@ export function useChartTheme() {
   const themeStore = useThemeStore()
   return computed(() => (themeStore.isDark ? DARK_THEME : LIGHT_THEME))
 }
+
+/**
+ * 看板分类色板：teal 品牌色打头，相邻色相刻意拉开（不出现两个相近紫色），
+ * 第 9 位中性灰固定给「其他」。明暗两态通用。
+ */
+export const CHART_PALETTE = [
+  '#0d9488', '#4f46e5', '#f59e0b', '#e11d48', '#0284c7',
+  '#a855f7', '#65a30d', '#ec4899', '#94a3b8',
+]
+
+/** 看板语义色：指标卡图标、迷你线与对应图表系列共用，保证同一指标跨区块同色 */
+export const TONE_COLORS = {
+  teal: '#0d9488',
+  blue: '#0284c7',
+  indigo: '#4f46e5',
+  violet: '#7c3aed',
+  green: '#10b981',
+  amber: '#f59e0b',
+  red: '#ef4444',
+  gray: '#94a3b8',
+} as const
+
+export type Tone = keyof typeof TONE_COLORS

@@ -387,8 +387,7 @@ const ALL_MENU_GROUPS = [
     label: '数据看板',
     icon: IconEye,
     items: [
-      { name: 'AdminWorkbench', label: '工作台', icon: IconDesktop, perm: 'dashboard:view' },
-      { name: 'AdminDashboard', label: '仪表盘', icon: IconDashboard, perm: 'dashboard:view' },
+      { name: 'AdminDashboard', label: '总览', icon: IconDashboard, perm: 'dashboard:view' },
       { name: 'AdminRealtimeMonitor', label: '实时监控', icon: IconThunderbolt, perm: 'monitor:view' },
     ],
   },
@@ -691,7 +690,7 @@ watch(canSeeBell, (visible) => {
   if (visible) startBellPolling()
 }, { immediate: true })
 
-// --- 工作台菜单红点 ---
+// --- 总览菜单红点（待办计数） ---
 // 工作台是聚合视图，红点才是常驻发现入口：管理员不会每天主动点开工作台，
 // 但会看见菜单上的角标。后端 badges 与 summary 共用同一份 30s Redis 缓存，
 // 60s 轮询不会额外压库。
@@ -700,10 +699,10 @@ const workbenchTotal = ref(0)
 // 工作台红点轮询：页面隐藏时暂停，恢复可见时按剩余时间续排
 const badgePoller = createPoller(fetchWorkbenchBadges, 60000)
 
-// 角标只挂工作台菜单：待办的排查线索只在工作台的描述文案里，
+// 角标只挂总览菜单：待办的排查线索只在总览待办的描述文案里，
 // 业务菜单里没有对应的定位入口，挂数字只会带来「进去了却找不到问题」的困惑
 function badgeOf(name: string): number {
-  if (name === 'AdminWorkbench') return workbenchTotal.value
+  if (name === 'AdminDashboard') return workbenchTotal.value
   return 0
 }
 
@@ -812,7 +811,7 @@ onUnmounted(() => {
                 <span
                   v-if="badgeOf(item.name) > 0"
                   class="admin-sidebar__badge"
-                  :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminWorkbench' && workbenchUrgent > 0 }"
+                  :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminDashboard' && workbenchUrgent > 0 }"
                 >{{ badgeOf(item.name) > 99 ? '99+' : badgeOf(item.name) }}</span>
               </div>
             </div>
@@ -891,7 +890,7 @@ onUnmounted(() => {
                     <span
                       v-if="badgeOf(item.name) > 0"
                       class="admin-sidebar__badge"
-                      :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminWorkbench' && workbenchUrgent > 0 }"
+                      :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminDashboard' && workbenchUrgent > 0 }"
                     >{{ badgeOf(item.name) > 99 ? '99+' : badgeOf(item.name) }}</span>
                   </div>
                 </div>
