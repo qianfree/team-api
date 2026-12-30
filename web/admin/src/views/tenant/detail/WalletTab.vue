@@ -268,7 +268,7 @@ watch(() => props.active, (v) => { if (v) refreshAll() })
             <AButton v-if="hasPermission('billing:refund')" @click="openThreshold">预警设置</AButton>
           </ASpace>
         </template>
-        <ADescriptions :column="isMobile ? 1 : 3" bordered size="medium">
+        <ADescriptions :column="isMobile ? 1 : 4" bordered size="medium" layout="inline-vertical">
           <ADescriptionsItem label="可用余额">
             <span class="money">{{ formatBilling(walletInfo.balance - walletInfo.frozen_balance, 6) }}</span>
           </ADescriptionsItem>
