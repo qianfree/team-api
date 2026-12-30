@@ -520,27 +520,54 @@ const breadcrumbItems = computed(() => {
     .map(item => item.meta.title as string)
 })
 
-// --- 列表页缓存（keep-alive）：筛选/分页状态跨路由保留 ---
-// 从路由配置派生缓存白名单：meta.keepAlive 的路由按名字缓存。
-// 约定：缓存页组件用 defineOptions 声明与路由同名的组件名，include 才能命中；
-// 名单外的页面（详情页、监控页等）每次导航照常销毁重建，行为与历史一致。
-const keepAlivePages = router
-  .getRoutes()
-  .filter(r => r.meta.keepAlive)
-  .map(r => String(r.name))
+// --- 列表页缓存（keep-alive）：从详情页返回时保留筛选/分页状态 ---
+// meta.keepAlive 的路由可被缓存（约定：组件用 defineOptions 声明与路由同名的组件名，include 才能命中）。
+// 缓存有作用域：列表页 L 只在「L 本身 + 声明了 meta.keepAliveParents 含 L 的页面（L 的详情页等）」
+// 范围内保留；导航到范围外（点侧边菜单去别的模块等）即清除 L 的缓存，下次进入为全新页面。
+// 若不设作用域，include 为固定名单时缓存会存活整个会话，筛选条件永远“粘”在页面上。
+const keepAliveNames = new Set(
+  router.getRoutes().filter(r => r.meta.keepAlive).map(r => String(r.name)),
+)
+
+// 当前路由下应保留缓存的列表页名字
+function cacheScopeOf(r: typeof route): string[] {
+  const names = [String(r.name ?? ''), ...((r.meta.keepAliveParents as string[] | undefined) ?? [])]
+  return names.filter(n => keepAliveNames.has(n))
+}
+
+const cachedPages = ref<string[]>(cacheScopeOf(route))
+
+// 进入：必须在新页面渲染前把它加进 include，否则本次挂载的实例不会被缓存。
+// 默认 flush:'pre'，先于组件更新执行；只增不减，增加不会触发 keep-alive 剪枝。
+watch(() => route.name, () => {
+  const missing = cacheScopeOf(route).filter(n => !cachedPages.value.includes(n))
+  if (missing.length) cachedPages.value = [...cachedPages.value, ...missing]
+})
+
+// 剪枝：在进场过渡完成后（@after-enter）收窄 include。此时旧页面已完全失活进入缓存存储，
+// keep-alive 剪枝卸载它是安全的；若在 out-in 离场动画进行中剪枝，会与离场过渡打架。
+function pruneCachedPages() {
+  const scope = cacheScopeOf(route)
+  if (cachedPages.value.length === scope.length && cachedPages.value.every(n => scope.includes(n))) return
+  cachedPages.value = scope
+  // 被清掉缓存的页面，其滚动记忆一并丢弃，避免下次全新进入时跳到旧位置
+  for (const [path, memo] of scrollMemo) {
+    if (!scope.includes(memo.name)) scrollMemo.delete(path)
+  }
+}
 
 // 滚动位置记忆：滚动容器是布局的 .admin-content，缓存页失活时 DOM 被移除、
 // scrollTop 随之归零，靠这里在离开前记录、进场过渡完成后恢复。
 // 非缓存页恢复到顶部（与历史行为一致）。Map 以 fullPath 为键——带 query 的
 // 列表页（如用量日志 ?tenant_id=x）不同 query 各自记忆各自的位置。
 const contentRef = ref<HTMLElement | null>(null)
-const scrollMemo = new Map<string, number>()
+const scrollMemo = new Map<string, { name: string, top: number }>()
 
-watch(() => route.fullPath, (_newPath, oldPath) => {
+watch(() => [route.fullPath, String(route.name ?? '')] as const, (_newVal, oldVal) => {
   const el = contentRef.value
   // watcher 触发时 route 已指向新路由，但旧页面 DOM 尚未移除（out-in 过渡），
   // 此刻的 scrollTop 是旧页面的离开位置，必须记在旧 fullPath 名下
-  if (el && oldPath && el.scrollTop > 0) scrollMemo.set(oldPath, el.scrollTop)
+  if (el && oldVal && el.scrollTop > 0) scrollMemo.set(oldVal[0], { name: oldVal[1], top: el.scrollTop })
   // 防御性清理：记忆条目过多时淘汰最早的，避免长会话无限增长
   if (scrollMemo.size > 60) {
     const firstKey = scrollMemo.keys().next().value
@@ -552,7 +579,12 @@ async function restoreScroll() {
   const el = contentRef.value
   if (!el) return
   await nextTick()
-  el.scrollTop = route.meta.keepAlive ? (scrollMemo.get(route.fullPath) ?? 0) : 0
+  el.scrollTop = route.meta.keepAlive ? (scrollMemo.get(route.fullPath)?.top ?? 0) : 0
+}
+
+function handlePageAfterEnter() {
+  restoreScroll()
+  pruneCachedPages()
 }
 
 function handleMenuUpdate(key: string) {
@@ -1070,8 +1102,8 @@ onUnmounted(() => {
       <main ref="contentRef" class="admin-content page-bg">
         <router-view v-slot="{ Component, route: currentRoute }">
           <RouteErrorBoundary>
-            <Transition name="page-fade" mode="out-in" @after-enter="restoreScroll">
-              <keep-alive :include="keepAlivePages" :max="24">
+            <Transition name="page-fade" mode="out-in" @after-enter="handlePageAfterEnter">
+              <keep-alive :include="cachedPages" :max="24">
                 <component :is="Component" :key="currentRoute.fullPath" />
               </keep-alive>
             </Transition>

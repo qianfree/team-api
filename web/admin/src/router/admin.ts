@@ -75,7 +75,7 @@ const adminRoutes: RouteRecordRaw[] = [
         path: 'models/tool-pricing',
         name: 'AdminModelToolPricing',
         component: () => import('@/views/ai/ToolPricingPage.vue'),
-        meta: { title: '工具调用价格', perm: 'model:view', keepAlive: true },
+        meta: { title: '工具调用价格', perm: 'model:view', keepAlive: true, keepAliveParents: ['AdminModels'] },
       },
       {
         path: 'model-groups',
@@ -93,7 +93,8 @@ const adminRoutes: RouteRecordRaw[] = [
         path: 'channels/:id',
         name: 'AdminChannelDetail',
         component: () => import('@/views/ai/ChannelDetailPage.vue'),
-        meta: { title: '渠道详情', perm: 'channel:view' },
+        // keepAliveParents：停留在本页期间，这些列表页的 keep-alive 缓存继续保留（返回时恢复筛选/分页）
+        meta: { title: '渠道详情', perm: 'channel:view', keepAliveParents: ['AdminChannels'] },
       },
       {
         path: 'usage-logs',
@@ -176,7 +177,7 @@ const adminRoutes: RouteRecordRaw[] = [
         path: 'tenants/:id',
         name: 'AdminTenantDetail',
         component: () => import('@/views/tenant/TenantDetailPage.vue'),
-        meta: { title: '租户详情', perm: 'tenant:view' },
+        meta: { title: '租户详情', perm: 'tenant:view', keepAliveParents: ['AdminTenants'] },
       },
       {
         path: 'tenant-levels',
@@ -194,7 +195,8 @@ const adminRoutes: RouteRecordRaw[] = [
         path: 'members/:id',
         name: 'AdminMemberDetail',
         component: () => import('@/views/tenant/MemberDetailPage.vue'),
-        meta: { title: '成员详情', perm: 'member:view' },
+        // 成员详情也能从租户详情进入（租户列表 → 租户详情 → 成员详情），两条来路的列表都保留
+        meta: { title: '成员详情', perm: 'member:view', keepAliveParents: ['AdminMembers', 'AdminTenants'] },
       },
       {
         path: 'audit',
