@@ -16,8 +16,8 @@ import (
 //
 // CSP 兼容集（改前须核对两套前端的外部依赖）：
 //   - script-src 放行 Turnstile（challenges.cloudflare.com，登录/注册人机验证依赖，
-//     两端 index.html 均无内联脚本）；JSON-LD（application/ld+json）为非执行数据块，
-//     不受 script-src 限制
+//     两端 index.html 无内联脚本，主题防闪烁脚本外置于 public/theme-init.js）；
+//     JSON-LD（application/ld+json）为非执行数据块，不受 script-src 限制
 //   - style-src 'unsafe-inline'：Vue/组件库动态内联样式的现实需要（Naive/Arco 大量
 //     运行时注入 style 属性）
 //   - img-src 放行 http(s) 外链与 data:/blob:：公告与 Markdown 内容含外链图床
