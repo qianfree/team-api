@@ -6,6 +6,7 @@ import { Popconfirm, Message } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { tr } from '@/i18n'
 import InfoTab from './detail/InfoTab.vue'
 import ModelsTab from './detail/ModelsTab.vue'
 import WalletTab from './detail/WalletTab.vue'
@@ -38,7 +39,7 @@ async function fetchDetail() {
 async function updateStatus(status: string) {
   try {
     await request.put(`/admin/tenants/${tenantId}/status`, { status })
-    Message.success('状态更新成功')
+    Message.success(tr('tenant.detail.statusUpdated'))
     fetchDetail()
   } catch {
   }
@@ -50,9 +51,9 @@ const statusTagColor: Record<string, string | undefined> = {
   closed: undefined,
 }
 const statusTagLabel: Record<string, string> = {
-  active: '正常',
-  suspended: '已暂停',
-  closed: '已关闭',
+  active: tr('tenant.enum.tenantStatusActive'),
+  suspended: tr('tenant.enum.tenantStatusSuspendedFull'),
+  closed: tr('tenant.enum.tenantStatusClosed'),
 }
 
 // 成员占用百分比（用于 KPI 进度条），上限为 0/空时不展示
@@ -71,31 +72,31 @@ onMounted(fetchDetail)
 
 <template>
   <div class="tenant-detail-page">
-    <PageHeader :title="detail ? detail.name : '租户详情'" :description="detail ? `租户代码: ${detail.code}` : ''">
+    <PageHeader :title="detail ? detail.name : $t('route.tenantDetail')" :description="detail ? $t('tenant.detail.codeLabel', { code: detail.code }) : ''">
       <template #actions>
         <ASpace :wrap="isMobile" :size="isMobile ? 'small' : 'medium'">
-          <AButton @click="goBack">返回列表</AButton>
+          <AButton @click="goBack">{{ $t('channel.detail.backToList') }}</AButton>
           <template v-if="detail">
             <Popconfirm
               v-if="detail.status === 'active'"
-              content="确定暂停该租户？暂停后租户下所有成员将无法使用服务"
+              :content="$t('tenant.detail.confirmSuspend')"
               @ok="updateStatus('suspended')"
             >
-              <AButton status="warning">暂停</AButton>
+              <AButton status="warning">{{ $t('tenant.detail.suspend') }}</AButton>
             </Popconfirm>
             <Popconfirm
               v-if="detail.status === 'suspended'"
-              content="确定恢复该租户？"
+              :content="$t('tenant.detail.confirmResume')"
               @ok="updateStatus('active')"
             >
-              <AButton status="success">恢复</AButton>
+              <AButton status="success">{{ $t('tenant.detail.resume') }}</AButton>
             </Popconfirm>
             <Popconfirm
               v-if="detail.status !== 'closed'"
-              content="确定关闭该租户？此操作不可逆"
+              :content="$t('tenant.detail.confirmClose')"
               @ok="updateStatus('closed')"
             >
-              <AButton status="danger">关闭</AButton>
+              <AButton status="danger">{{ $t('tenant.detail.close') }}</AButton>
             </Popconfirm>
           </template>
         </ASpace>
@@ -112,13 +113,13 @@ onMounted(fetchDetail)
                 {{ statusTagLabel[detail.status] || detail.status }}
               </ATag>
               <ATag size="medium">{{ detail.code }}</ATag>
-              <span class="text-sm text-[var(--color-text-2)]">所有者：{{ detail.owner_name || '-' }}</span>
+              <span class="text-sm text-[var(--color-text-2)]">{{ $t('tenant.detail.ownerLabel', { name: detail.owner_name || '-' }) }}</span>
               <template v-if="detail.tags?.length">
                 <ATag v-for="t in detail.tags" :key="t" size="small" color="arcoblue">{{ t }}</ATag>
               </template>
             </ASpace>
             <span class="text-xs text-[var(--color-text-3)]">
-              ID {{ detail.id }} · 创建于 {{ detail.created_at }}
+              {{ $t('tenant.detail.createdAtLine', { id: detail.id, time: detail.created_at }) }}
             </span>
           </div>
         </ACard>
@@ -126,20 +127,20 @@ onMounted(fetchDetail)
         <!-- KPI 指标卡 -->
         <div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">钱包余额</div>
+            <div class="kpi-label">{{ $t('tenant.common.walletBalance') }}</div>
             <div class="kpi-value money">{{ formatBilling(detail.wallet_balance, 2) }}</div>
-            <div class="kpi-sub">实时余额与冻结见「钱包与计费」</div>
+            <div class="kpi-sub">{{ $t('tenant.detail.kpiWalletSub') }}</div>
           </ACard>
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">累计消费</div>
+            <div class="kpi-label">{{ $t('tenant.common.totalConsumed') }}</div>
             <div class="kpi-value">{{ formatBilling(detail.total_consumed, 2) }}</div>
-            <div class="kpi-sub">全部历史结算</div>
+            <div class="kpi-sub">{{ $t('tenant.detail.kpiConsumedSub') }}</div>
           </ACard>
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">成员</div>
+            <div class="kpi-label">{{ $t('tenant.detail.kpiMembers') }}</div>
             <div class="kpi-value">
               {{ detail.member_count || 0 }}
-              <span class="kpi-unit">/ {{ detail.effective_max_members || '不限' }}</span>
+              <span class="kpi-unit">/ {{ detail.effective_max_members || $t('tenant.common.unlimited') }}</span>
             </div>
             <AProgress
               v-if="memberPercent != null"
@@ -151,27 +152,27 @@ onMounted(fetchDetail)
             />
           </ACard>
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">等级 / 并发上限</div>
+            <div class="kpi-label">{{ $t('tenant.detail.kpiLevelConcurrency') }}</div>
             <div class="kpi-value">{{ detail.level_name || (detail.level ? `Lv.${detail.level}` : '-') }}</div>
-            <div class="kpi-sub">并发 {{ detail.effective_max_concurrency || '不限' }}</div>
+            <div class="kpi-sub">{{ $t('tenant.detail.kpiConcurrencySub', { count: detail.effective_max_concurrency || $t('tenant.common.unlimited') }) }}</div>
           </ACard>
         </div>
 
         <!-- lazy-load：未激活的 Tab 不渲染，各 Tab 组件自管数据加载 -->
         <ATabs v-model:active-key="activeTab" lazy-load>
           <template #extra>
-            <AButton v-if="activeTab === 'models'" type="outline" size="small" @click="modelsTabRef?.openPreviewModal()">查看可用模型</AButton>
+            <AButton v-if="activeTab === 'models'" type="outline" size="small" @click="modelsTabRef?.openPreviewModal()">{{ $t('tenant.detail.viewAvailableModels') }}</AButton>
           </template>
-          <ATabPane key="info" title="基本信息">
+          <ATabPane key="info" :title="$t('tenant.detail.tabInfo')">
             <InfoTab :tenant-id="tenantId" :detail="detail" @refresh-detail="fetchDetail" />
           </ATabPane>
-          <ATabPane key="models" title="模型分配">
+          <ATabPane key="models" :title="$t('tenant.detail.tabModels')">
             <ModelsTab ref="modelsTabRef" :tenant-id="tenantId" :active="activeTab === 'models'" />
           </ATabPane>
-          <ATabPane key="wallet" title="钱包与计费">
+          <ATabPane key="wallet" :title="$t('tenant.detail.tabWallet')">
             <WalletTab :tenant-id="tenantId" :active="activeTab === 'wallet'" @refresh-detail="fetchDetail" />
           </ATabPane>
-          <ATabPane key="transactions" title="交易记录">
+          <ATabPane key="transactions" :title="$t('tenant.tx.title')">
             <TransactionsTab :tenant-id="tenantId" :active="activeTab === 'transactions'" />
           </ATabPane>
         </ATabs>

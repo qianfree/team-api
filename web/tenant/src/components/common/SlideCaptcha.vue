@@ -276,14 +276,14 @@ function delay(ms: number) {
 			<div v-show="activated" ref="popupRef" class="sc-popup" :style="popupStyle">
 				<!-- Header -->
 				<div class="flex items-center justify-between px-3 h-9 bg-surface-2/80 border-b border-line-soft">
-					<span class="text-[13px] text-ink-2 font-medium">请完成安全验证</span>
+					<span class="text-[13px] text-ink-2 font-medium">{{ $t('auth.captcha.title') }}</span>
 					<div class="flex items-center gap-1">
 						<button
 							v-if="captchaData && status !== 'success'"
 							type="button"
 							class="w-6 h-6 rounded flex items-center justify-center text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-all duration-200 cursor-pointer hover:rotate-90"
-							title="换一张"
-							aria-label="换一张验证码"
+							:title="$t('auth.captcha.refresh')"
+							:aria-label="$t('auth.captcha.refreshAria')"
 							@click="resetCaptcha"
 						>
 							<Icon name="refresh" size="xs" />
@@ -291,7 +291,7 @@ function delay(ms: number) {
 						<button
 							type="button"
 							class="w-6 h-6 rounded flex items-center justify-center text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors cursor-pointer"
-							aria-label="关闭验证码"
+							:aria-label="$t('auth.captcha.closeAria')"
 							@click="deactivate"
 						>
 							<Icon name="x" size="xs" />
@@ -302,20 +302,20 @@ function delay(ms: number) {
 				<!-- Loading -->
 				<div v-if="loading" class="flex items-center justify-center gap-2 py-14 text-ink-3 text-sm">
 					<div class="sc-spinner" />
-					<span>加载验证码...</span>
+					<span>{{ $t('auth.captcha.loading') }}</span>
 				</div>
 
 				<!-- Error -->
 				<div v-else-if="error" class="flex items-center justify-center gap-2 py-14 text-red-500 text-sm">
 					<span>{{ error }}</span>
-					<button type="button" class="text-primary-600 hover:text-primary-700 text-xs font-medium cursor-pointer" @click="resetCaptcha">重试</button>
+					<button type="button" class="text-primary-600 hover:text-primary-700 text-xs font-medium cursor-pointer" @click="resetCaptcha">{{ $t('auth.captcha.retry') }}</button>
 				</div>
 
 				<!-- Captcha content -->
 				<template v-else-if="captchaData">
 					<div class="sc-image relative leading-none bg-surface-3">
-						<img ref="imageRef" :src="captchaData.master_image" alt="验证码背景图" class="w-full block" draggable="false" @load="onImageLoad" />
-						<img ref="tileImgRef" :src="captchaData.tile_image" alt="验证码滑块拼图" class="sc-tile absolute left-0 pointer-events-none" :style="tileStyle" draggable="false" @load="onTileLoad" />
+						<img ref="imageRef" :src="captchaData.master_image" :alt="$t('auth.captcha.bgAlt')" class="w-full block" draggable="false" @load="onImageLoad" />
+						<img ref="tileImgRef" :src="captchaData.tile_image" :alt="$t('auth.captcha.tileAlt')" class="sc-tile absolute left-0 pointer-events-none" :style="tileStyle" draggable="false" @load="onTileLoad" />
 						<div v-if="status === 'verifying'" class="absolute inset-0 flex items-center justify-center bg-surface/75 backdrop-blur-[2px] z-10">
 							<div class="sc-spinner" />
 						</div>
@@ -334,7 +334,7 @@ function delay(ms: number) {
 						<div class="absolute top-[5px] bottom-[5px] left-0 right-0 bg-surface-3 rounded-full overflow-hidden">
 							<div class="sc-fill absolute top-0 left-0 bottom-0 rounded-full" :class="status === 'success' ? 'bg-gradient-to-r from-emerald-500/15 to-emerald-500/8' : 'bg-gradient-to-r from-primary-500/12 to-primary-500/5'" :style="{ width: fillWidth }" />
 							<span class="absolute inset-0 flex items-center justify-center text-xs pointer-events-none select-none transition-opacity duration-200" :class="[sliderLeft > 10 ? 'opacity-0' : '', status === 'success' ? 'text-emerald-500' : 'text-ink-3']">
-								{{ status === 'success' ? '验证成功' : '向右滑动完成验证' }}
+								{{ status === 'success' ? $t('auth.captcha.success') : $t('auth.captcha.slideHint') }}
 							</span>
 						</div>
 						<div
@@ -368,19 +368,19 @@ function delay(ms: number) {
 		>
 			<template v-if="status === 'success'">
 				<Icon name="checkCircle" size="sm" />
-				<span class="font-medium">验证成功</span>
+				<span class="font-medium">{{ $t('auth.captcha.success') }}</span>
 			</template>
 			<template v-else-if="loading && !activated">
 				<div class="sc-spin-sm" />
-				<span>加载中...</span>
+				<span>{{ $t('auth.captcha.loadingShort') }}</span>
 			</template>
 			<template v-else-if="error">
-				<span class="text-red-400">加载失败</span>
-				<button type="button" class="text-primary-600 hover:text-primary-700 text-xs font-medium cursor-pointer bg-transparent border-none" @click.stop="resetCaptcha">重试</button>
+				<span class="text-red-400">{{ $t('auth.captcha.loadFailed') }}</span>
+				<button type="button" class="text-primary-600 hover:text-primary-700 text-xs font-medium cursor-pointer bg-transparent border-none" @click.stop="resetCaptcha">{{ $t('auth.captcha.retry') }}</button>
 			</template>
 			<template v-else>
 				<Icon name="shield" size="sm" />
-				<span>点击进行验证</span>
+				<span>{{ $t('auth.captcha.clickToVerify') }}</span>
 			</template>
 		</div>
 	</div>

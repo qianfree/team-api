@@ -1,5 +1,6 @@
 import { createDiscreteApi } from 'naive-ui'
 import { themeOverrides } from './../utils/naiveTheme'
+import { tr } from '@/i18n'
 
 interface ConfirmOptions {
 	title?: string
@@ -20,10 +21,10 @@ export function useConfirm() {
 		const options: ConfirmOptions = typeof opts === 'string' ? { message: opts } : opts
 		return new Promise((resolve) => {
 			const base = {
-				title: options.title ?? '确认操作',
+				title: options.title ?? tr('layout.confirm.defaultTitle'),
 				content: options.message,
-				positiveText: options.confirmText ?? '确认',
-				negativeText: options.cancelText ?? '取消',
+				positiveText: options.confirmText ?? tr('common.action.confirm'),
+				negativeText: options.cancelText ?? tr('common.action.cancel'),
 				onPositiveClick: () => resolve(true),
 				onNegativeClick: () => resolve(false),
 				onClose: () => resolve(false),

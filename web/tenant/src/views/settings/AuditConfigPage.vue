@@ -2,18 +2,20 @@
 import { ref, onMounted } from 'vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 const auditLevel = ref('masked')
 const levelLoading = ref(false)
 const saveLoading = ref(false)
 
+// 审计级别选项必须与后端可写值全集一致（label/desc 为显示文案，value 为稳定标识）
 const levelOptions = [
-	{ label: '完整记录', value: 'full', desc: '记录所有请求的完整内容（含请求体和响应体）' },
-	{ label: '全量文本', value: 'full_text', desc: '记录思考过程和回答内容，不含原始 SSE 数据' },
-	{ label: '脱敏记录', value: 'masked', desc: '记录请求和响应，但敏感字段会脱敏处理' },
-	{ label: '仅记录提问', value: 'question_only', desc: '仅记录用户提问内容，不记录模型回复' },
-	{ label: '仅留痕', value: 'meta_only', desc: '只记录请求元数据（路径、状态码、耗时等），不记录请求和响应内容，出错时保留错误原因' },
-	{ label: '关闭', value: 'none', desc: '不记录任何审计日志' },
+	{ label: tr('settings.audit.full'), value: 'full', desc: tr('settings.audit.fullDesc') },
+	{ label: tr('settings.audit.fullText'), value: 'full_text', desc: tr('settings.audit.fullTextDesc') },
+	{ label: tr('settings.audit.masked'), value: 'masked', desc: tr('settings.audit.maskedDesc') },
+	{ label: tr('settings.audit.questionOnly'), value: 'question_only', desc: tr('settings.audit.questionOnlyDesc') },
+	{ label: tr('settings.audit.metaOnly'), value: 'meta_only', desc: tr('settings.audit.metaOnlyDesc') },
+	{ label: tr('settings.audit.none'), value: 'none', desc: tr('settings.audit.noneDesc') },
 ]
 
 async function fetchAuditConfig() {
@@ -32,7 +34,7 @@ async function saveAuditConfig() {
 	saveLoading.value = true
 	try {
 		await request.put('/tenant/audit/config', { audit_level: auditLevel.value })
-		toast.success('保存成功')
+		toast.success(tr('settings.audit.saveSuccess'))
 	} catch {
 	} finally {
 		saveLoading.value = false
@@ -49,19 +51,19 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header">
 			<div>
-				<h1 class="page-title">审计设置</h1>
-				<p class="page-description">配置组织的审计日志记录级别</p>
+				<h1 class="page-title">{{ $t('route.auditConfig.title') }}</h1>
+				<p class="page-description">{{ $t('settings.audit.description') }}</p>
 			</div>
 		</div>
 
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-ink">审计级别</h2>
+				<h2 class="text-lg font-semibold text-ink">{{ $t('settings.audit.levelTitle') }}</h2>
 			</div>
 			<div class="card-body space-y-4">
 				<!-- Level selector -->
 				<div class="space-y-3">
-					<label class="input-label">选择审计级别</label>
+					<label class="input-label">{{ $t('settings.audit.levelLabel') }}</label>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div
 							v-for="opt in levelOptions"
@@ -96,7 +98,7 @@ onMounted(() => {
 						:disabled="saveLoading"
 						@click="saveAuditConfig"
 					>
-						{{ saveLoading ? '保存中...' : '保存配置' }}
+						{{ saveLoading ? $t('settings.common.saving') : $t('settings.common.saveConfig') }}
 					</button>
 				</div>
 			</div>

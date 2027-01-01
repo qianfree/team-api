@@ -4,6 +4,7 @@ import { NInput, NCheckbox } from 'naive-ui'
 import { useRouter, useRoute } from 'vue-router'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
 import { usePublicSettings } from '@/composables/usePublicSettings'
+import { tr } from '@/i18n'
 import { extractApiError } from '@/utils/request'
 import request from '@/utils/request'
 import { getDeviceId } from '@/utils/deviceId'
@@ -113,13 +114,13 @@ function validateAdmin(): boolean {
 	errorMsg.value = ''
 
 	if (!adminForm.email.trim()) {
-		adminErrors.email = '请输入邮箱'
+		adminErrors.email = tr('auth.login.errEmailRequired')
 	} else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminForm.email)) {
-		adminErrors.email = '邮箱格式不正确'
+		adminErrors.email = tr('auth.login.errEmailFormat')
 	}
 
 	if (!adminForm.password) {
-		adminErrors.password = '请输入密码'
+		adminErrors.password = tr('auth.login.errPasswordRequired')
 	}
 
 	return Object.keys(adminErrors).length === 0
@@ -130,13 +131,13 @@ function validateRam(): boolean {
 	errorMsg.value = ''
 
 	if (!ramForm.account.trim()) {
-		ramErrors.account = '请输入 RAM 用户名'
+		ramErrors.account = tr('auth.login.errRamRequired')
 	} else if (!ramForm.account.includes('@')) {
-		ramErrors.account = '格式：用户名@组织代码'
+		ramErrors.account = tr('auth.login.errRamFormat')
 	}
 
 	if (!ramForm.password) {
-		ramErrors.password = '请输入密码'
+		ramErrors.password = tr('auth.login.errPasswordRequired')
 	}
 
 	return Object.keys(ramErrors).length === 0
@@ -146,12 +147,12 @@ async function handleAdminLogin() {
 	if (!validateAdmin()) return
 	if (useTurnstile.value) {
 		if (!turnstileToken.value) {
-			errorMsg.value = '请先完成人机验证'
+			errorMsg.value = tr('auth.login.errCaptchaRequired')
 			return
 		}
 	} else {
 		if (!captcha.captchaKey || !captcha.captchaX) {
-			errorMsg.value = '请先完成滑块验证'
+			errorMsg.value = tr('auth.login.errSlideRequired')
 			return
 		}
 	}
@@ -173,12 +174,12 @@ async function handleAdminLogin() {
 		const apiErr = extractApiError(err)
 		if (useTurnstile.value) {
 			turnstileRef.value?.reset()
-			errorMsg.value = apiErr?.message || '登录失败，请检查邮箱和密码'
+			errorMsg.value = apiErr?.message || tr('auth.login.errFailedEmail')
 		} else if (apiErr?.code === 10058) {
-			errorMsg.value = '滑块验证失败，请重新拖动'
+			errorMsg.value = tr('auth.login.errSlideFailed')
 			captchaRef.value?.resetCaptcha()
 		} else {
-			errorMsg.value = apiErr?.message || '登录失败，请检查邮箱和密码'
+			errorMsg.value = apiErr?.message || tr('auth.login.errFailedEmail')
 			captchaRef.value?.resetCaptcha()
 		}
 	} finally {
@@ -190,12 +191,12 @@ async function handleRamLogin() {
 	if (!validateRam()) return
 	if (useTurnstile.value) {
 		if (!turnstileToken.value) {
-			errorMsg.value = '请先完成人机验证'
+			errorMsg.value = tr('auth.login.errCaptchaRequired')
 			return
 		}
 	} else {
 		if (!captcha.captchaKey || !captcha.captchaX) {
-			errorMsg.value = '请先完成滑块验证'
+			errorMsg.value = tr('auth.login.errSlideRequired')
 			return
 		}
 	}
@@ -217,12 +218,12 @@ async function handleRamLogin() {
 		const apiErr = extractApiError(err)
 		if (useTurnstile.value) {
 			turnstileRef.value?.reset()
-			errorMsg.value = apiErr?.message || '登录失败，请检查用户名和密码'
+			errorMsg.value = apiErr?.message || tr('auth.login.errFailedRam')
 		} else if (apiErr?.code === 10058) {
-			errorMsg.value = '滑块验证失败，请重新拖动'
+			errorMsg.value = tr('auth.login.errSlideFailed')
 			captchaRef.value?.resetCaptcha()
 		} else {
-			errorMsg.value = apiErr?.message || '登录失败，请检查用户名和密码'
+			errorMsg.value = apiErr?.message || tr('auth.login.errFailedRam')
 			captchaRef.value?.resetCaptcha()
 		}
 	} finally {
@@ -243,7 +244,7 @@ async function handle2FAVerify() {
 		proceedAfterLogin()
 	} catch (e: any) {
 		const apiErr = extractApiError(e)
-		errorMsg.value = apiErr?.message || '验证失败'
+		errorMsg.value = apiErr?.message || tr('auth.login.err2FA')
 	} finally {
 		totpLoading.value = false
 	}
@@ -272,7 +273,7 @@ async function handleOAuthLogin(provider: string) {
 		}
 	} catch (e: any) {
 		const apiErr = extractApiError(e)
-		errorMsg.value = apiErr?.message || '第三方登录失败'
+		errorMsg.value = apiErr?.message || tr('auth.login.errOauth')
 	}
 }
 </script>
@@ -282,8 +283,8 @@ async function handleOAuthLogin(provider: string) {
 		<!-- 2FA Verification -->
 		<div v-if="show2FA" class="animate-slide-up">
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-ink">双因素认证</h2>
-				<p class="mt-1.5 text-sm text-ink-3">请输入身份验证器中的 6 位数字码</p>
+				<h2 class="text-xl font-bold text-ink">{{ $t('auth.twoFA.title') }}</h2>
+				<p class="mt-1.5 text-sm text-ink-3">{{ $t('auth.twoFA.subtitle') }}</p>
 			</div>
 			<div v-if="errorMsg" role="alert" class="mb-4 px-3 py-2 rounded-lg bg-red-50 text-red-600 text-sm">
 				{{ errorMsg }}
@@ -299,15 +300,15 @@ async function handleOAuthLogin(provider: string) {
 						maxlength="6"
 						inputmode="numeric"
 						autocomplete="one-time-code"
-						aria-label="动态验证码"
+						:aria-label="$t('auth.twoFA.ariaCode')"
 						@keydown.enter="handle2FAVerify"
 					/>
 				</div>
 				<button class="btn btn-primary w-full" :disabled="totpLoading" @click="handle2FAVerify">
-					{{ totpLoading ? '验证中...' : '验证并登录' }}
+					{{ totpLoading ? $t('auth.twoFA.verifying') : $t('auth.twoFA.verify') }}
 				</button>
 				<button type="button" class="w-full text-sm text-ink-3 hover:text-ink-2 transition-colors py-2" @click="show2FA = false; totpCode = ''; errorMsg = ''">
-					返回登录
+					{{ $t('auth.twoFA.back') }}
 				</button>
 			</div>
 		</div>
@@ -315,12 +316,12 @@ async function handleOAuthLogin(provider: string) {
 		<div v-else class="animate-slide-up">
 			<!-- Header -->
 			<div class="mb-6 text-center">
-				<h2 ref="loginHeadingRef" tabindex="-1" class="text-xl font-bold text-ink">欢迎回来</h2>
-				<p class="mt-1.5 text-sm text-ink-3">登录您的组织账户以继续</p>
+				<h2 ref="loginHeadingRef" tabindex="-1" class="text-xl font-bold text-ink">{{ $t('auth.login.title') }}</h2>
+				<p class="mt-1.5 text-sm text-ink-3">{{ $t('auth.login.subtitle') }}</p>
 			</div>
 
 			<!-- Login Mode Tabs -->
-			<div class="tabs login-mode-tabs mb-6" role="group" aria-label="登录方式">
+			<div class="tabs login-mode-tabs mb-6" role="group" :aria-label="$t('auth.login.modeGroup')">
 				<span
 					class="login-mode-indicator"
 					:class="{ 'login-mode-indicator-ram': mode === 'ram' }"
@@ -333,7 +334,7 @@ async function handleOAuthLogin(provider: string) {
 					:aria-pressed="mode === 'admin'"
 					@click="switchMode('admin')"
 				>
-					管理员登录
+					{{ $t('auth.login.adminTab') }}
 				</button>
 				<button
 					type="button"
@@ -342,7 +343,7 @@ async function handleOAuthLogin(provider: string) {
 					:aria-pressed="mode === 'ram'"
 					@click="switchMode('ram')"
 				>
-					RAM 账号登录
+					{{ $t('auth.login.ramTab') }}
 				</button>
 			</div>
 
@@ -350,7 +351,7 @@ async function handleOAuthLogin(provider: string) {
 			<form v-if="mode === 'admin'" @submit.prevent="handleAdminLogin" class="space-y-5" novalidate>
 				<!-- Email -->
 				<div>
-					<label for="admin-email" class="input-label">邮箱</label>
+					<label for="admin-email" class="input-label">{{ $t('auth.login.emailLabel') }}</label>
 					<n-input
 						ref="emailInput"
 						id="admin-email"
@@ -370,13 +371,13 @@ async function handleOAuthLogin(provider: string) {
 
 				<!-- Password -->
 				<div>
-					<label for="admin-password" class="input-label">密码</label>
+					<label for="admin-password" class="input-label">{{ $t('auth.login.passwordLabel') }}</label>
 					<n-input
 						id="admin-password"
 						v-model:value="adminForm.password"
 						type="password"
 						show-password-on="click"
-						placeholder="请输入密码"
+						:placeholder="$t('auth.login.passwordPlaceholder')"
 						autocomplete="current-password"
 						:status="adminErrors.password ? 'error' : undefined"
 						@update:value="clearAdminError('password')"
@@ -392,19 +393,19 @@ async function handleOAuthLogin(provider: string) {
 
 				<!-- Remember & Forgot -->
 				<div class="flex items-center justify-between">
-					<n-checkbox v-model:checked="adminForm.remember">记住登录状态（7天免登录）</n-checkbox>
+					<n-checkbox v-model:checked="adminForm.remember">{{ $t('auth.login.remember') }}</n-checkbox>
 					<router-link
 						to="/tenant/forgot-password"
 						class="text-sm text-primary-600 font-medium hover:text-primary-700 transition-colors"
 					>
-						忘记密码？
+						{{ $t('auth.login.forgot') }}
 					</router-link>
 				</div>
 
 				<!-- Submit -->
 				<button type="submit" :disabled="loading" class="btn btn-primary btn-lg w-full">
 					<div v-if="loading" class="spinner h-4 w-4 border-white"></div>
-					{{ loading ? '登录中...' : '登录' }}
+					{{ loading ? $t('auth.login.submitting') : $t('auth.login.submit') }}
 				</button>
 				<!-- Error Message -->
 				<transition name="slide-fade">
@@ -417,9 +418,9 @@ async function handleOAuthLogin(provider: string) {
 				</transition>
 
 				<p class="mt-4 text-center text-xs text-ink-3">
-					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">服务条款</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">{{ $t('auth.login.terms') }}</button>
 					<span class="mx-1">·</span>
-					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">{{ $t('auth.login.privacy') }}</button>
 				</p>
 			</form>
 
@@ -427,13 +428,13 @@ async function handleOAuthLogin(provider: string) {
 			<form v-else @submit.prevent="handleRamLogin" class="space-y-5" novalidate>
 				<!-- RAM Account -->
 				<div>
-					<label for="ram-account" class="input-label">RAM 用户名</label>
+					<label for="ram-account" class="input-label">{{ $t('auth.login.ramAccountLabel') }}</label>
 					<n-input
 						ref="accountInput"
 						id="ram-account"
 						v-model:value="ramForm.account"
 						type="text"
-						placeholder="用户名@组织代码"
+						:placeholder="$t('auth.login.ramAccountPlaceholder')"
 						autocomplete="username"
 						:status="ramErrors.account ? 'error' : undefined"
 						@update:value="clearRamError('account')"
@@ -442,18 +443,18 @@ async function handleOAuthLogin(provider: string) {
 					</n-input>
 					<!-- 错误时用错误文案顶替格式提示，避免两条提示叠加 -->
 					<p v-if="ramErrors.account" class="input-error-text">{{ ramErrors.account }}</p>
-					<p v-else class="input-hint">格式：用户名@组织代码</p>
+					<p v-else class="input-hint">{{ $t('auth.login.ramFormatHint') }}</p>
 				</div>
 
 				<!-- Password -->
 				<div>
-					<label for="ram-password" class="input-label">密码</label>
+					<label for="ram-password" class="input-label">{{ $t('auth.login.passwordLabel') }}</label>
 					<n-input
 						id="ram-password"
 						v-model:value="ramForm.password"
 						type="password"
 						show-password-on="click"
-						placeholder="请输入密码"
+						:placeholder="$t('auth.login.passwordPlaceholder')"
 						autocomplete="current-password"
 						:status="ramErrors.password ? 'error' : undefined"
 						@update:value="clearRamError('password')"
@@ -469,19 +470,19 @@ async function handleOAuthLogin(provider: string) {
 
 				<!-- Remember & Forgot -->
 				<div class="flex items-center justify-between">
-					<n-checkbox v-model:checked="ramForm.remember">记住登录状态（7天免登录）</n-checkbox>
+					<n-checkbox v-model:checked="ramForm.remember">{{ $t('auth.login.remember') }}</n-checkbox>
 					<router-link
 						to="/tenant/forgot-password"
 						class="text-sm text-primary-600 font-medium hover:text-primary-700 transition-colors"
 					>
-						忘记密码？
+						{{ $t('auth.login.forgot') }}
 					</router-link>
 				</div>
 
 				<!-- Submit -->
 				<button type="submit" :disabled="loading" class="btn btn-primary btn-lg w-full">
 					<div v-if="loading" class="spinner h-4 w-4 border-white"></div>
-					{{ loading ? '登录中...' : '登录' }}
+					{{ loading ? $t('auth.login.submitting') : $t('auth.login.submit') }}
 				</button>
 				<!-- Error Message -->
 				<transition name="slide-fade">
@@ -494,9 +495,9 @@ async function handleOAuthLogin(provider: string) {
 				</transition>
 
 				<p class="mt-4 text-center text-xs text-ink-3">
-					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">服务条款</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('terms')">{{ $t('auth.login.terms') }}</button>
 					<span class="mx-1">·</span>
-					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">隐私政策</button>
+					<button type="button" class="hover:text-ink-3 transition-colors" @click="openAgreement('privacy')">{{ $t('auth.login.privacy') }}</button>
 				</p>
 			</form>
 
@@ -507,7 +508,7 @@ async function handleOAuthLogin(provider: string) {
 						<div class="w-full border-t border-line"></div>
 					</div>
 					<div class="relative flex justify-center text-xs">
-						<span class="bg-surface px-3 text-ink-3">或使用第三方账号登录</span>
+						<span class="bg-surface px-3 text-ink-3">{{ $t('auth.login.orThirdParty') }}</span>
 					</div>
 				</div>
 				<div class="mt-4 flex gap-3">
@@ -535,9 +536,9 @@ async function handleOAuthLogin(provider: string) {
 
 		<template v-if="settings.register_enabled" #footer>
 			<p class="text-ink-3">
-					还没有账号？
+					{{ $t('auth.login.noAccount') }}
 				<router-link to="/tenant/register" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
-					立即创建
+					{{ $t('auth.login.createNow') }}
 				</router-link>
 			</p>
 		</template>

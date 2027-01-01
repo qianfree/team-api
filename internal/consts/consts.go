@@ -249,6 +249,10 @@ const (
 	// JS plugin management (jsplugin 渠道插件上传/激活/启停/删除的用户可修复校验错误，
 	// 文案中文自解释，凭 message 区分场景)
 	CodeJSPluginOperation = 10419
+
+	// i18n 配套错误码：前端凭 code 而非中文文案判断流程（多语言下文案会变）
+	CodeExportRequiresAsync = 10420 // 同步导出超限，需转后台异步导出（前端据此走 fallback_async）
+	CodeTotpSetupExpired    = 10421 // 2FA 密钥未生成/已过期，需重新执行设置流程
 )
 
 // Common error messages

@@ -7,6 +7,7 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   tenantId: string
@@ -23,8 +24,8 @@ const txPagination = reactive({
 const txFilterType = ref('')
 
 const txTypeLabel: Record<string, string> = {
-  recharge: '充值', redemption: '兑换码', consume: '消费', pre_deduct: '预扣', settle: '结算',
-  refund: '退款', adjust: '调整', freeze: '冻结', unfreeze: '解冻',
+  recharge: tr('tenant.enum.txRecharge'), redemption: tr('tenant.enum.txRedemption'), consume: tr('tenant.enum.txConsume'), pre_deduct: tr('tenant.enum.txPreDeduct'), settle: tr('tenant.enum.txSettle'),
+  refund: tr('tenant.enum.txRefund'), adjust: tr('tenant.enum.txAdjust'), freeze: tr('tenant.enum.txFreeze'), unfreeze: tr('tenant.enum.txUnfreeze'),
 }
 const txTypeColor: Record<string, string> = {
   recharge: 'green', redemption: 'green', consume: 'orangered', adjust: 'arcoblue', refund: 'cyan',
@@ -33,16 +34,16 @@ const txTypeColor: Record<string, string> = {
 
 // 交易类型筛选选项（桌面端 RadioGroup 与移动端 ASelect 共用）
 const txFilterOptions = [
-  { label: '全部', value: '' },
-  { label: '充值', value: 'recharge' },
-  { label: '兑换码', value: 'redemption' },
-  { label: '消费', value: 'consume' },
-  { label: '调整', value: 'adjust' },
-  { label: '预扣', value: 'pre_deduct' },
-  { label: '结算', value: 'settle' },
-  { label: '退款', value: 'refund' },
-  { label: '冻结', value: 'freeze' },
-  { label: '解冻', value: 'unfreeze' },
+  { label: tr('tenant.enum.txAll'), value: '' },
+  { label: tr('tenant.enum.txRecharge'), value: 'recharge' },
+  { label: tr('tenant.enum.txRedemption'), value: 'redemption' },
+  { label: tr('tenant.enum.txConsume'), value: 'consume' },
+  { label: tr('tenant.enum.txAdjust'), value: 'adjust' },
+  { label: tr('tenant.enum.txPreDeduct'), value: 'pre_deduct' },
+  { label: tr('tenant.enum.txSettle'), value: 'settle' },
+  { label: tr('tenant.enum.txRefund'), value: 'refund' },
+  { label: tr('tenant.enum.txFreeze'), value: 'freeze' },
+  { label: tr('tenant.enum.txUnfreeze'), value: 'unfreeze' },
 ]
 
 function onTxFilterChange() {
@@ -51,16 +52,16 @@ function onTxFilterChange() {
 }
 
 const txColumns: TableColumnData[] = [
-  { title: '时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 170 },
 
   {
-    title: '类型', dataIndex: 'type', width: 80,
+    title: tr('monitor.col.type'), dataIndex: 'type', width: 80,
     render({ record }) {
       return h(Tag, { color: txTypeColor[record.type] || undefined, size: 'small' }, () => txTypeLabel[record.type] || record.type)
     },
   },
   {
-    title: '金额', dataIndex: 'amount', width: 140,
+    title: tr('tenant.tx.colAmount'), dataIndex: 'amount', width: 140,
     render({ record }) {
       const val = parseFloat(record.amount) || 0
       const color = val >= 0 ? 'rgb(var(--green-6))' : 'rgb(var(--red-6))'
@@ -69,16 +70,16 @@ const txColumns: TableColumnData[] = [
     },
   },
   {
-    title: '变动后余额', dataIndex: 'balance_after', width: 140,
+    title: tr('tenant.tx.colBalanceAfter'), dataIndex: 'balance_after', width: 140,
     render({ record }) { return formatBilling(parseFloat(record.balance_after) || 0, 6) },
   },
   {
-    title: '用户', dataIndex: 'username', width: 120,
+    title: tr('tenant.tx.colUser'), dataIndex: 'username', width: 120,
     render({ record }) { return record.username || '--' },
   },
-  { title: '请求ID', dataIndex: 'request_id', width: 200, ellipsis: true },
-  { title: '模型', dataIndex: 'model_name', width: 200 },
-  { title: '描述', dataIndex: 'description', ellipsis: true },
+  { title: tr('tenant.tx.colRequestId'), dataIndex: 'request_id', width: 200, ellipsis: true },
+  { title: tr('monitor.col.model'), dataIndex: 'model_name', width: 200 },
+  { title: tr('tenant.tx.colDescription'), dataIndex: 'description', ellipsis: true },
   { title: 'ID', dataIndex: 'id', width: 70 },
 ]
 
@@ -103,7 +104,7 @@ watch(() => props.active, (v) => { if (v) fetchWalletTransactions() })
 </script>
 
 <template>
-  <ACard :bordered="false" title="交易记录">
+  <ACard :bordered="false" :title="$t('tenant.tx.title')">
     <template #extra>
       <ARadioGroup
         v-if="!isMobile"
@@ -119,7 +120,7 @@ watch(() => props.active, (v) => { if (v) fetchWalletTransactions() })
         v-model="txFilterType"
         size="small"
         :options="txFilterOptions"
-        placeholder="筛选类型"
+        :placeholder="$t('tenant.tx.filterPlaceholder')"
         style="width: 140px"
         @change="onTxFilterChange"
       />

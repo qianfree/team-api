@@ -1,26 +1,27 @@
 <script setup lang="ts">
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 const props = defineProps<{ codes: string[] }>()
 
-async function copyText(text: string, label = '已复制') {
+async function copyText(text: string, label = tr('settings.twofactor.copied')) {
 	try {
 		await navigator.clipboard.writeText(text)
 		toast.success(label)
 	} catch {
-		toast.error('复制失败，请手动选择复制')
+		toast.error(tr('settings.twofactor.copyFailed'))
 	}
 }
 
 // 格子是 div 模拟的按钮，键盘 Enter/Space 必须与 click 等价，否则键盘/读屏用户无法复制单个恢复码
 function copyCode(codeItem: string) {
-	copyText(codeItem, '恢复码已复制')
+	copyText(codeItem, tr('settings.twofactor.backupCopied'))
 }
 
 function downloadCodes() {
 	const content = [
-		'Team-API 租户控制台 · 两步验证恢复码',
-		'每个恢复码只能使用一次，请妥善保存',
+		tr('settings.twofactor.downloadTitle'),
+		tr('settings.twofactor.downloadNote'),
 		'',
 		...props.codes,
 		'',
@@ -44,7 +45,7 @@ function downloadCodes() {
 				class="px-3 py-2 rounded-lg border border-line bg-surface-2 text-center font-mono text-sm tracking-wide cursor-pointer select-all hover:border-primary-400 hover:bg-primary-50/50 transition-colors"
 				role="button"
 				tabindex="0"
-				:aria-label="`复制恢复码 ${codeItem}`"
+				:aria-label="$t('settings.twofactor.copyCodeAria', { code: codeItem })"
 				@click="copyCode(codeItem)"
 				@keydown.enter.prevent="copyCode(codeItem)"
 				@keydown.space.prevent="copyCode(codeItem)"
@@ -53,13 +54,13 @@ function downloadCodes() {
 			</div>
 		</div>
 		<div class="flex gap-2 mb-3">
-			<button class="btn btn-secondary btn-sm" @click="copyText(props.codes.join('\n'), '全部恢复码已复制')">
-				复制全部
+			<button class="btn btn-secondary btn-sm" @click="copyText(props.codes.join('\n'), $t('settings.twofactor.allCopied'))">
+				{{ $t('settings.twofactor.copyAll') }}
 			</button>
-			<button class="btn btn-secondary btn-sm" @click="downloadCodes">下载 .txt</button>
+			<button class="btn btn-secondary btn-sm" @click="downloadCodes">{{ $t('settings.twofactor.downloadTxt') }}</button>
 		</div>
 		<p class="text-xs leading-relaxed text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
-			恢复码仅显示这一次，关闭后无法再次查看；每个恢复码只能使用一次。全部丢失后，仍可用验证器中的动态码重新生成。
+			{{ $t('settings.twofactor.backupOnceHint') }}
 		</p>
 	</div>
 </template>

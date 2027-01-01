@@ -15,6 +15,7 @@ import (
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
@@ -1198,9 +1199,9 @@ func (s *sAdmin) ReleaseWalletFrozenItem(ctx context.Context, req *v1.AdminWalle
 
 	// 护栏二：保护期内（可能仍有请求在途）必须显式强制释放
 	if needForce && !req.Force {
-		return nil, common.NewBadRequestError(fmt.Sprintf(
+		return nil, common.NewBadRequestErrorf(
 			"该笔冻结仅 %.0f 分钟，对应请求可能仍在进行中（长流式/实时会话），释放将使其失去超扣保护；确认后请使用强制释放",
-			age.Minutes()))
+			age.Minutes())
 	}
 
 	released, err := billing.UnfreezePreDeduct(ctx, req.TenantID, req.RequestID)
@@ -1423,19 +1424,21 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 
 	scope := billing.NormalizeUsageExportScope(req.Scope)
 	currency := billing.Currency(ctx)
+	lang := i18n.FromCtx(ctx)
 
-	scopeLabel := "运营全量版"
+	// 取值侧固定词（导出视角/至今）按请求语言翻译；标签由导出引擎的汇总页本地化统一翻译
+	scopeLabel := i18n.T(ctx, "运营全量版")
 	filenamePrefix := "用量日志_"
 	selectFields := billing.UsageExportAdminSelectFields
 	if scope == billing.UsageExportScopeCustomer {
-		scopeLabel = "客户对账版（已脱敏）"
+		scopeLabel = i18n.T(ctx, "客户对账版（已脱敏）")
 		filenamePrefix = "用量对账单_"
 		selectFields = billing.UsageExportTenantSelectFields
 	}
 
 	endDisplay := req.EndDate
 	if endDisplay == "" {
-		endDisplay = "至今"
+		endDisplay = i18n.T(ctx, "至今")
 	}
 	meta := []export.SummaryKV{
 		{Label: "导出视角", Value: scopeLabel, Type: export.ColString},
@@ -1448,13 +1451,14 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 		meta = append(meta, export.SummaryKV{Label: "模型筛选", Value: req.Model, Type: export.ColString})
 	}
 	if req.Status != "" {
-		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(req.Status), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(lang, req.Status), Type: export.ColString})
 	}
 	if req.RequestType > 0 {
-		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(req.RequestType), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(lang, req.RequestType), Type: export.ColString})
 	}
 
 	acc := billing.NewUsageExportSummaryAccumulator(scope, currency, meta)
+	acc.Lang = lang
 
 	config := export.Config{
 		Format:         req.Format,
@@ -1498,6 +1502,7 @@ func (s *sAdmin) ExportUsageLogs(ctx context.Context, req *v1.AdminUsageLogExpor
 			}
 			for _, row := range result {
 				parsed := billing.ParseUsageExportRecord(row, currency, scope)
+				parsed.Lang = lang
 				if !yield(parsed.ToMap(scope)) {
 					return
 				}

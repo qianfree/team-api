@@ -220,14 +220,14 @@ onMounted(fetchCategories)
 		<!-- Page Header -->
 		<div class="flex items-center justify-between gap-4">
 			<div>
-				<h1 class="page-title">帮助中心</h1>
-				<p class="page-description">浏览帮助文档，快速找到常见问题的解答</p>
+				<h1 class="page-title">{{ $t('help.header.title') }}</h1>
+				<p class="page-description">{{ $t('help.header.description') }}</p>
 			</div>
 			<div class="flex-shrink-0">
 				<n-input
 					v-model:value="searchQuery"
 					class="w-44 sm:w-52 lg:w-64"
-					placeholder="搜索帮助文章..."
+					:placeholder="$t('help.header.searchPlaceholder')"
 					@keydown.enter="handleSearch"
 				>
 					<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
@@ -235,7 +235,7 @@ onMounted(fetchCategories)
 						<button
 							v-if="searchQuery"
 							class="text-ink-3 hover:text-ink-2 transition-colors"
-							aria-label="清空搜索"
+							:aria-label="$t('help.header.clearSearchAria')"
 							@click="clearSearch"
 						>
 							<Icon name="x" size="xs" />
@@ -256,7 +256,7 @@ onMounted(fetchCategories)
 				]"
 				@click="goBackToLanding"
 			>
-				全部
+				{{ $t('help.categories.all') }}
 			</button>
 			<template v-for="(cat, idx) in categories" :key="cat.id">
 				<button
@@ -297,7 +297,7 @@ onMounted(fetchCategories)
 			<div class="hidden lg:block lg:col-span-1">
 				<div class="card sticky top-6">
 					<div class="px-4 py-3 border-b border-line-soft">
-						<h3 class="text-sm font-semibold text-ink-2">帮助分类</h3>
+						<h3 class="text-sm font-semibold text-ink-2">{{ $t('help.categories.title') }}</h3>
 					</div>
 					<nav class="p-2 space-y-0.5">
 						<button
@@ -310,7 +310,7 @@ onMounted(fetchCategories)
 							@click="goBackToLanding"
 						>
 							<Icon name="grid" size="sm" />
-							<span>全部</span>
+							<span>{{ $t('help.categories.all') }}</span>
 						</button>
 
 						<template v-for="(cat, idx) in categories" :key="cat.id">
@@ -346,7 +346,7 @@ onMounted(fetchCategories)
 						</template>
 					</nav>
 					<div v-if="!categories.length && !loading" class="px-4 py-6 text-center">
-						<p class="text-xs text-ink-3">暂无分类</p>
+						<p class="text-xs text-ink-3">{{ $t('help.categories.empty') }}</p>
 					</div>
 				</div>
 			</div>
@@ -356,7 +356,7 @@ onMounted(fetchCategories)
 				<!-- Loading -->
 				<div v-if="articlesLoading || articleLoading" class="card p-12 text-center">
 					<div class="spinner mx-auto mb-3" />
-					<p class="text-sm text-ink-3">加载中...</p>
+					<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 				</div>
 
 				<!-- Article Detail View -->
@@ -368,7 +368,7 @@ onMounted(fetchCategories)
 								@click="goBackToList"
 							>
 								<Icon name="arrowLeft" size="xs" />
-								{{ isSearchMode ? '搜索结果' : activeCategoryName }}
+								{{ isSearchMode ? $t('help.list.searchResults') : activeCategoryName }}
 							</button>
 							<Icon name="chevronRight" size="xs" class="text-ink-weak" />
 							<span class="text-ink-3 truncate">{{ articleDetail.title }}</span>
@@ -378,7 +378,7 @@ onMounted(fetchCategories)
 							<div class="flex items-center gap-4 text-xs text-ink-3 mb-6 pb-6 border-b border-line-soft">
 								<span class="flex items-center gap-1">
 									<Icon name="eye" size="xs" />
-									{{ articleDetail.view_count }} 次浏览
+									{{ $t('help.list.viewCount', { n: articleDetail.view_count }) }}
 								</span>
 								<span v-if="articleDetail.published_at" class="flex items-center gap-1">
 									<Icon name="calendar" size="xs" />
@@ -400,7 +400,7 @@ onMounted(fetchCategories)
 					<!-- 分类加载中先显示骨架，避免闪现"暂无帮助文档"空态 -->
 					<div v-if="loading" class="card p-12 text-center">
 						<div class="spinner mx-auto mb-3" />
-						<p class="text-sm text-ink-3">加载中...</p>
+						<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 					</div>
 					<div v-else-if="categories.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div
@@ -422,7 +422,7 @@ onMounted(fetchCategories)
 								<p v-if="cat.description" class="text-xs text-ink-3 mt-1 line-clamp-2">{{ cat.description }}</p>
 								<div class="flex items-center gap-1 mt-2 text-xs text-ink-3">
 									<Icon name="document" size="xs" />
-									{{ cat.article_count }} 篇文章
+									{{ $t('help.list.articleCount', { n: cat.article_count }) }}
 								</div>
 								<!-- 子分类入口（桌面端落地卡片此前也只有顶级可点） -->
 								<div v-if="cat.children?.length" class="flex flex-wrap gap-1.5 mt-2.5">
@@ -440,7 +440,7 @@ onMounted(fetchCategories)
 					</div>
 					<div v-else class="card p-12 text-center">
 						<Icon name="bookOpen" size="xl" class="mx-auto mb-4 text-ink-weak" />
-						<p class="text-ink-3">暂无帮助文档</p>
+						<p class="text-ink-3">{{ $t('help.list.noDocs') }}</p>
 					</div>
 				</template>
 
@@ -448,7 +448,7 @@ onMounted(fetchCategories)
 				<template v-else-if="articles.length > 0">
 					<div v-if="isSearchMode" class="flex items-center gap-2 text-sm text-ink-3 mb-4">
 						<Icon name="search" size="sm" class="text-ink-3" />
-						搜索 "{{ searchQuery }}" 找到 <span class="font-medium text-ink-2">{{ listTotal }}</span> 条结果
+						{{ $t('help.list.foundPrefix', { query: searchQuery }) }} <span class="font-medium text-ink-2">{{ listTotal }}</span> {{ $t('help.list.foundSuffix') }}
 					</div>
 					<div v-else-if="activeCategorySlug" class="flex items-center gap-2 text-sm text-ink-3 mb-4">
 						<span class="w-2 h-2 rounded-full" :class="catColor(activeColorIndex).dot" />
@@ -490,13 +490,13 @@ onMounted(fetchCategories)
 				<!-- Empty search results -->
 				<div v-else-if="isSearchMode" class="card p-12 text-center">
 					<Icon name="search" size="xl" class="mx-auto mb-4 text-ink-weak" />
-					<p class="text-ink-3">未找到相关文章，请尝试其他关键词</p>
+					<p class="text-ink-3">{{ $t('help.list.noResults') }}</p>
 				</div>
 
 				<!-- Empty category -->
 				<div v-else class="card p-12 text-center">
 					<Icon name="document" size="xl" class="mx-auto mb-4 text-ink-weak" />
-					<p class="text-ink-3">该分类下暂无文章</p>
+					<p class="text-ink-3">{{ $t('help.list.categoryEmpty') }}</p>
 				</div>
 			</div>
 		</div>

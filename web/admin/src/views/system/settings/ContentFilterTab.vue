@@ -7,34 +7,34 @@ const values = useFormValues()
 <template>
 	<div class="tab-content">
 		<!-- 过滤策略 -->
-		<SettingsSection title="过滤策略" size="half">
+		<SettingsSection :title="$t('system.settingsContentFilter.sectionMode')" size="half">
 			<div class="section-grid">
-				<AFormItem label="过滤策略" help="off=关闭, log=仅记录, replace=替换, block=拦截">
+				<AFormItem :label="$t('system.settingsContentFilter.sectionMode')" :help="$t('system.settingsContentFilter.helpMode')">
 					<ASelect v-model="values['content_filter_mode']">
-						<AOption value="off" label="关闭 (off)" />
-						<AOption value="log" label="仅记录 (log)" />
-						<AOption value="replace" label="替换敏感词 (replace)" />
-						<AOption value="block" label="拦截请求 (block)" />
+						<AOption value="off" :label="$t('system.settingsContentFilter.optionOff')" />
+						<AOption value="log" :label="$t('system.settingsContentFilter.optionLog')" />
+						<AOption value="replace" :label="$t('system.settingsContentFilter.optionReplace')" />
+						<AOption value="block" :label="$t('system.settingsContentFilter.optionBlock')" />
 					</ASelect>
 				</AFormItem>
 			</div>
 		</SettingsSection>
 
 		<!-- 过滤配置 -->
-		<SettingsSection title="过滤配置" size="half">
+		<SettingsSection :title="$t('system.settingsContentFilter.sectionConfig')" size="half">
 			<div class="section-grid">
-				<AFormItem label="敏感词列表" help="JSON 数组，支持通配符 *" class="field-full">
+				<AFormItem :label="$t('system.settingsContentFilter.labelWords')" :help="$t('system.settingsContentFilter.helpWords')" class="field-full">
 					<ATextarea
 						v-model="values['content_filter_words']"
 						:auto-size="{ minRows: 3, maxRows: 8 }"
-						placeholder='["敏感词1", "敏感词2"]'
+						:placeholder="$t('system.settingsContentFilter.placeholderWords')"
 					/>
 				</AFormItem>
-				<AFormItem label="替换文本" help="replace 策略下的替换内容">
+				<AFormItem :label="$t('system.settingsContentFilter.labelReplacement')" :help="$t('system.settingsContentFilter.helpReplacement')">
 					<AInput v-model="values['content_filter_replacement']" placeholder="***" />
 				</AFormItem>
-				<AFormItem label="拦截提示" help="block 策略下的提示信息">
-					<AInput v-model="values['content_filter_response']" placeholder="内容包含敏感词，请修改后重试" />
+				<AFormItem :label="$t('system.settingsContentFilter.labelBlockMessage')" :help="$t('system.settingsContentFilter.helpBlockMessage')">
+					<AInput v-model="values['content_filter_response']" :placeholder="$t('system.settingsContentFilter.placeholderBlockMessage')" />
 				</AFormItem>
 			</div>
 		</SettingsSection>

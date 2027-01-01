@@ -46,7 +46,7 @@ const canManage = computed(() => hasPermission('plugin:manage'))
         <div class="jpc__sub">
           <code class="jpc__key" :title="plugin.key">{{ plugin.key }}</code>
           <span class="jpc__origin" :class="`is-${plugin.origin}`">
-            {{ plugin.origin === 'builtin' ? '内置' : '上传' }}
+            {{ plugin.origin === 'builtin' ? $t('jsplugin.meta.originBuiltin') : $t('jsplugin.meta.originUpload') }}
           </span>
         </div>
       </div>
@@ -57,25 +57,25 @@ const canManage = computed(() => hasPermission('plugin:manage'))
     </div>
 
     <p class="jpc__desc" :title="plugin.description || undefined">
-      {{ plugin.description || '该插件未填写描述' }}
+      {{ plugin.description || $t('jsplugin.card.noDescription') }}
     </p>
 
     <div
       class="jpc__models"
-      :title="models.length > 3 ? `共 ${models.length} 个上游模型，可区域内滚动查看` : undefined"
+      :title="models.length > 3 ? $t('jsplugin.card.modelsTitle', { count: models.length }) : undefined"
     >
       <span v-for="m in models" :key="m" class="jpc__model" :title="m">{{ m }}</span>
-      <span v-if="!models.length" class="jpc__model jpc__model--all" title="未声明上游模型">无上游模型</span>
+      <span v-if="!models.length" class="jpc__model jpc__model--all" :title="$t('jsplugin.card.modelsEmptyTitle')">{{ $t('jsplugin.card.modelsEmpty') }}</span>
     </div>
 
     <div class="jpc__facts">
       <span class="jpc__fact is-mono" :class="{ 'is-void': !plugin.active_version }">
-        {{ plugin.active_version || '无激活版本' }}
+        {{ plugin.active_version || $t('jsplugin.card.noActiveVersion') }}
       </span>
-      <span class="jpc__fact">{{ versionCount }} 个版本</span>
+      <span class="jpc__fact">{{ $t('jsplugin.card.versionCount', { count: versionCount }) }}</span>
       <span class="jpc__fact">{{ fetchModeLabel(plugin.fetch_mode) }}</span>
       <span v-if="hostCount" class="jpc__fact" :title="plugin.allowed_hosts.join('、')">
-        白名单 {{ hostCount }}
+        {{ $t('jsplugin.card.hostWhitelist', { count: hostCount }) }}
       </span>
     </div>
 
@@ -83,26 +83,26 @@ const canManage = computed(() => hasPermission('plugin:manage'))
       <template v-if="canManage">
         <Popconfirm
           v-if="plugin.enabled"
-          :content="`禁用「${plugin.key}」？路由会被立即摘除。`"
+          :content="$t('jsplugin.card.disableConfirm', { key: plugin.key })"
           @ok="emit('toggle', false)"
         >
-          <Button size="small" type="outline" status="warning">禁用</Button>
+          <Button size="small" type="outline" status="warning">{{ $t('jsplugin.card.disable') }}</Button>
         </Popconfirm>
         <Popconfirm
           v-else
           :content="plugin.active_version
-            ? `启用「${plugin.key}」？将挂载 /pjs/${plugin.key}/ 路由。`
-            : `「${plugin.key}」还没有激活版本，启用后不会生效，仍要启用？`"
+            ? $t('jsplugin.card.enableConfirm', { key: plugin.key })
+            : $t('jsplugin.card.enableConfirmNoActive', { key: plugin.key })"
           @ok="emit('toggle', true)"
         >
-          <Button size="small" type="primary">启用</Button>
+          <Button size="small" type="primary">{{ $t('jsplugin.card.enable') }}</Button>
         </Popconfirm>
       </template>
       <span v-else class="jpc__fact" />
 
       <div class="jpc__links">
-        <Button size="small" type="text" @click="emit('detail')">详情</Button>
-        <Button size="small" type="text" @click="emit('config')">配置</Button>
+        <Button size="small" type="text" @click="emit('detail')">{{ $t('jsplugin.card.detail') }}</Button>
+        <Button size="small" type="text" @click="emit('config')">{{ $t('jsplugin.card.config') }}</Button>
       </div>
     </footer>
   </article>

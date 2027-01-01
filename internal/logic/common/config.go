@@ -518,7 +518,7 @@ func validateSettingValue(def *SettingDef, value string) error {
 				return nil
 			}
 		}
-		return NewBadRequestError(fmt.Sprintf("值必须是 %s 之一", strings.Join(allowed, "/")))
+		return NewBadRequestErrorf("值必须是 %s 之一", strings.Join(allowed, "/"))
 	}
 
 	// Range validation: "min:1,max:100"
@@ -533,13 +533,13 @@ func validateSettingValue(def *SettingDef, value string) error {
 			if strings.HasPrefix(p, "min:") {
 				minVal, _ := strconv.ParseFloat(strings.TrimPrefix(p, "min:"), 64)
 				if numVal < minVal {
-					return NewBadRequestError(fmt.Sprintf("不能小于 %v", minVal))
+					return NewBadRequestErrorf("不能小于 %v", minVal)
 				}
 			}
 			if strings.HasPrefix(p, "max:") {
 				maxVal, _ := strconv.ParseFloat(strings.TrimPrefix(p, "max:"), 64)
 				if numVal > maxVal {
-					return NewBadRequestError(fmt.Sprintf("不能大于 %v", maxVal))
+					return NewBadRequestErrorf("不能大于 %v", maxVal)
 				}
 			}
 		}

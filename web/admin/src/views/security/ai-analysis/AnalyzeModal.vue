@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import { useTenantOptions } from '@/composables/useTenantOptions'
 
@@ -61,11 +62,11 @@ function handleMemberSearch(value: string) {
 
 async function submit() {
   if (!form.value.tenant_id) {
-    Message.warning('请选择要分析的租户')
+    Message.warning(tr('security.analyze.tenantRequired'))
     return false
   }
   if (!form.value.range || form.value.range.length !== 2) {
-    Message.warning('请选择分析时间范围')
+    Message.warning(tr('security.analyze.rangeRequired'))
     return false
   }
   submitting.value = true
@@ -78,7 +79,7 @@ async function submit() {
     if (form.value.user_id) payload.user_id = form.value.user_id
 
     const res: any = await request.post('/admin/ai-analysis/analyze', payload)
-    Message.success(`分析任务已创建（#${res.data?.data?.job_id}），可在任务列表查看进度`)
+    Message.success(tr('security.analyze.createdMsg', { id: res.data?.data?.job_id }))
     emit('update:visible', false)
     emit('submitted')
     return true
@@ -93,7 +94,7 @@ async function submit() {
 <template>
   <AModal
     :visible="visible"
-    title="发起按需分析"
+    :title="$t('security.analyze.title')"
     :mask-closable="false"
     :width="520"
     :ok-loading="submitting"
@@ -102,23 +103,23 @@ async function submit() {
     @cancel="emit('update:visible', false)"
   >
     <AForm :model="form" layout="vertical">
-      <AFormItem label="目标租户" required>
+      <AFormItem :label="$t('security.analyze.labelTenant')" required>
         <ASelect
           v-model="form.tenant_id"
           :options="tenantOptions"
-          placeholder="搜索并选择租户"
+          :placeholder="$t('security.analyze.tenantPlaceholder')"
           allow-search allow-clear
           :filter-option="false"
           @search="handleTenantSearch"
           @change="() => { form.user_id = undefined; fetchMembers() }"
         />
       </AFormItem>
-      <AFormItem label="目标成员（可选，不选 = 租户全员）">
+      <AFormItem :label="$t('security.analyze.labelMember')">
         <ASelect
           v-if="!memberSearchFailed"
           v-model="form.user_id"
           :options="memberOptions"
-          placeholder="搜索该租户的成员"
+          :placeholder="$t('security.analyze.memberPlaceholder')"
           allow-search allow-clear
           :filter-option="false"
           :disabled="!form.tenant_id"
@@ -127,12 +128,12 @@ async function submit() {
         <AInputNumber
           v-else
           v-model="form.user_id"
-          placeholder="输入成员 ID（无成员查看权限时手动指定）"
+          :placeholder="$t('security.analyze.memberIdPlaceholder')"
           :min="1"
           style="width: 100%"
         />
       </AFormItem>
-      <AFormItem label="分析时间范围" required extra="单次窗口最多 31 天；建议先小范围验证 AI 配置">
+      <AFormItem :label="$t('security.analyze.labelRange')" required :extra="$t('security.analyze.rangeExtra')">
         <ResponsiveRangePicker
           v-model="form.range"
           style="width: 100%"

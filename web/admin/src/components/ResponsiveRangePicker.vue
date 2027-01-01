@@ -3,6 +3,7 @@ import { computed, ref, useAttrs, useSlots, watch } from 'vue'
 import type { ShortcutType } from '@arco-design/web-vue'
 import { IconCalendar, IconCloseCircleFill, IconDown, IconSwap } from '@arco-design/web-vue/es/icon'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { tr } from '@/i18n'
 
 defineOptions({ inheritAttrs: false })
 
@@ -134,6 +135,8 @@ function normalizePair(raw: unknown): [string, string] | null {
 
 // ---------- 快捷项解析（优先复用传入 shortcuts，否则移动端提供常用预设） ----------
 interface ResolvedShortcut {
+  /** 稳定标识（默认快捷项才有）；逻辑判断用 key 而非 label，多语言下 label 会变 */
+  key: string
   label: string
   raw: ShortcutType
   resolve: () => [string, string] | null
@@ -155,6 +158,7 @@ const resolvedShortcuts = computed<ResolvedShortcut[]>(() => {
       .map((s) => {
         const label = typeof s.label === 'function' ? '' : String(s.label ?? '')
         return {
+          key: '',
           label,
           raw: s,
           resolve: () => {
@@ -168,20 +172,21 @@ const resolvedShortcuts = computed<ResolvedShortcut[]>(() => {
   if (props.disableDefaultShortcuts) return []
   const presets = props.showTime
     ? [
-        { label: '今天', startOffset: 0, endOffset: 0 },
-        { label: '昨天', startOffset: 1, endOffset: 1 },
-        { label: '近三天', startOffset: 2, endOffset: 0 },
-        { label: '近一周', startOffset: 6, endOffset: 0 },
+        { key: 'today', label: tr('layout.range.today'), startOffset: 0, endOffset: 0 },
+        { key: 'yesterday', label: tr('layout.range.yesterday'), startOffset: 1, endOffset: 1 },
+        { key: 'last3days', label: tr('layout.range.last3days'), startOffset: 2, endOffset: 0 },
+        { key: 'last7days', label: tr('layout.range.lastWeek'), startOffset: 6, endOffset: 0 },
       ]
     : [
-        { label: '今天', startOffset: 0, endOffset: 0 },
-        { label: '昨天', startOffset: 1, endOffset: 1 },
-        { label: '近七天', startOffset: 6, endOffset: 0 },
-        { label: '近三十天', startOffset: 29, endOffset: 0 },
+        { key: 'today', label: tr('layout.range.today'), startOffset: 0, endOffset: 0 },
+        { key: 'yesterday', label: tr('layout.range.yesterday'), startOffset: 1, endOffset: 1 },
+        { key: 'last7days', label: tr('layout.range.last7days'), startOffset: 6, endOffset: 0 },
+        { key: 'last30days', label: tr('layout.range.last30days'), startOffset: 29, endOffset: 0 },
       ]
   return presets.map((p) => {
     const getVal = () => [buildOffsetDate(p.startOffset, false), buildOffsetDate(p.endOffset, true)]
     return {
+      key: p.key,
       label: p.label,
       raw: { label: p.label, value: getVal } as ShortcutType,
       resolve: () => normalizePair(getVal()),
@@ -207,6 +212,16 @@ const activeShortcutLabel = computed(() => {
   if (!cur) return ''
   for (const item of resolvedShortcuts.value) {
     if (isSameRange(cur, item.resolve())) return item.label
+  }
+  return ''
+})
+
+// 命中快捷项的稳定标识：逻辑判断（窄屏紧凑展示等）用 key，多语言下 label 会翻译
+const activeShortcutKey = computed(() => {
+  const cur = currentPair.value
+  if (!cur) return ''
+  for (const item of resolvedShortcuts.value) {
+    if (isSameRange(cur, item.resolve())) return item.key
   }
   return ''
 })
@@ -240,7 +255,7 @@ const triggerText = computed(() => {
   const startTime = `${pad2(d0.getHours())}:${pad2(d0.getMinutes())}`
   const endTime = `${pad2(d1.getHours())}:${pad2(d1.getMinutes())}`
   // 已有「今天/昨天」快捷标签时仅展示起止时分，避免 390px 窄屏截断结束时间
-  if (activeShortcutLabel.value === '今天' || activeShortcutLabel.value === '昨天') {
+  if (activeShortcutKey.value === 'today' || activeShortcutKey.value === 'yesterday') {
     return `${startTime} ~ ${endTime}`
   }
   if (sameDay) {
@@ -260,7 +275,7 @@ const triggerPlaceholder = computed(() => {
   if (props.placeholder && props.placeholder.length === 2) {
     return `${props.placeholder[0]} ~ ${props.placeholder[1]}`
   }
-  return props.showTime ? '选择时间范围' : '选择日期范围'
+  return props.showTime ? tr('layout.range.placeholderTime') : tr('layout.range.placeholderDate')
 })
 
 // ---------- 移动端底部抽屉状态 ----------
@@ -431,7 +446,7 @@ const mobileClass = computed(() => attrs.class)
         v-if="allowClear && hasValue && !disabled"
         class="rrp-trigger__clear"
         role="button"
-        aria-label="清空时间范围"
+        :aria-label="$t('layout.range.clearAria')"
         @click.stop="handleClear"
       >
         <IconCloseCircleFill />
@@ -444,14 +459,14 @@ const mobileClass = computed(() => attrs.class)
       placement="bottom"
       height="auto"
       class="rrp-drawer"
-      :title="showTime ? '选择时间范围' : '选择日期范围'"
+      :title="showTime ? $t('layout.range.placeholderTime') : $t('layout.range.placeholderDate')"
       :mask-closable="true"
       @cancel="closeDrawer"
     >
       <div class="rrp-sheet">
         <!-- 快捷区间（一键选中并关闭） -->
         <div v-if="resolvedShortcuts.length > 0" class="rrp-section">
-          <div class="rrp-section__label">快捷选择</div>
+          <div class="rrp-section__label">{{ $t('layout.range.shortcuts') }}</div>
           <div class="rrp-shortcuts">
             <button
               v-for="item in resolvedShortcuts"
@@ -469,19 +484,19 @@ const mobileClass = computed(() => attrs.class)
         <!-- 自定义起止（调用系统原生日期/时间选择器） -->
         <div class="rrp-section">
           <div class="rrp-section__header">
-            <span class="rrp-section__label">自定义范围</span>
+            <span class="rrp-section__label">{{ $t('layout.range.custom') }}</span>
             <button
               type="button"
               class="rrp-quick-link"
               @click="setEndToNow"
             >
-              {{ showTime ? '截止设为现在' : '截止设为今天' }}
+              {{ showTime ? $t('layout.range.endNow') : $t('layout.range.endToday') }}
             </button>
           </div>
 
           <div class="rrp-field-group">
             <label class="rrp-field">
-              <span class="rrp-field__label">{{ showTime ? '开始时间' : '开始日期' }}</span>
+              <span class="rrp-field__label">{{ showTime ? $t('layout.range.startTime') : $t('layout.range.startDate') }}</span>
               <input
                 v-model="draftStart"
                 :type="showTime ? 'datetime-local' : 'date'"
@@ -490,7 +505,7 @@ const mobileClass = computed(() => attrs.class)
             </label>
 
             <label class="rrp-field">
-              <span class="rrp-field__label">{{ showTime ? '结束时间' : '结束日期' }}</span>
+              <span class="rrp-field__label">{{ showTime ? $t('layout.range.endTime') : $t('layout.range.endDate') }}</span>
               <input
                 v-model="draftEnd"
                 :type="showTime ? 'datetime-local' : 'date'"
@@ -500,13 +515,13 @@ const mobileClass = computed(() => attrs.class)
           </div>
 
           <div v-if="isRangeInverted" class="rrp-error">
-            <span>开始时间不能晚于结束时间</span>
+            <span>{{ $t('layout.range.invertError') }}</span>
             <button type="button" class="rrp-swap-btn" @click="swapDraft">
-              <IconSwap /> 对调
+              <IconSwap /> {{ $t('layout.range.swap') }}
             </button>
           </div>
           <div v-else-if="isDraftIncomplete" class="rrp-hint">
-            请同时选择开始和结束{{ showTime ? '时间' : '日期' }}
+            {{ showTime ? $t('layout.range.incompleteHintTime') : $t('layout.range.incompleteHintDate') }}
           </div>
         </div>
       </div>
@@ -518,12 +533,12 @@ const mobileClass = computed(() => attrs.class)
             status="normal"
             @click="handleClear"
           >
-            清空
+            {{ $t('layout.filter.clear') }}
           </AButton>
           <div class="rrp-footer__right">
-            <AButton @click="closeDrawer">取消</AButton>
+            <AButton @click="closeDrawer">{{ $t('layout.range.cancel') }}</AButton>
             <AButton type="primary" :disabled="!canConfirm" @click="confirmDraft">
-              确定
+              {{ $t('layout.range.confirm') }}
             </AButton>
           </div>
         </div>

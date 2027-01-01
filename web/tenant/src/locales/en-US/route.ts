@@ -1,0 +1,48 @@
+// Route titles: menu, tabs and document.title
+export default {
+	login: { title: 'Sign in' },
+	register: { title: 'Sign up' },
+	forgotPassword: { title: 'Reset password' },
+	join: { title: 'Join an organization' },
+	marketplace: { title: 'Model marketplace' },
+	home: {
+		// vue-i18n messages escape a literal pipe as {'|'}; use double-quoted TS strings here
+		title: "Team-API — Team top-ups, per-member quotas, real-time usage billing {'|'} Enterprise multi-tenant AI gateway",
+		// Site title for browser tabs and search results: {name} = site name (configurable, defaults to Team-API)
+		docTitle: "{name} — Team top-ups, per-member quotas, real-time usage billing {'|'} Enterprise multi-tenant AI gateway",
+		description:
+			'Open-source, self-hosted enterprise multi-tenant AI gateway: team top-ups, per-member and per-project quotas, real-time usage billing and automatic budget cutoffs. Fully OpenAI SDK compatible — one key for every model.',
+		keywords:
+			'Team-API, LLM gateway, API Gateway, multi-tenant, quota control, budget cutoff, team management, usage billing, RBAC, open source, OpenAI compatible',
+	},
+	dashboard: { title: 'Dashboard' },
+	personalDashboard: { title: 'My dashboard' },
+	members: { title: 'Members' },
+	invitations: { title: 'Invitations' },
+	memberDetail: { title: 'Member details' },
+	projects: { title: 'Projects' },
+	projectDetail: { title: 'Project details' },
+	models: { title: 'Models' },
+	playground: { title: 'Playground' },
+	modelComparison: { title: 'Model comparison' },
+	apiKeys: { title: 'API keys' },
+	usageLogs: { title: 'Usage logs' },
+	requestAuditLogs: { title: 'Request audit logs' },
+	taskLogs: { title: 'Task logs' },
+	wallet: { title: 'Wallet' },
+	transactions: { title: 'Transactions' },
+	orders: { title: 'Orders' },
+	redeem: { title: 'Redemption codes' },
+	notifications: { title: 'Notifications' },
+	notificationPreferences: { title: 'Notification preferences' },
+	tickets: { title: 'Tickets' },
+	feedback: { title: 'Feedback' },
+	help: { title: 'Help center' },
+	organization: { title: 'Organization settings' },
+	auditConfig: { title: 'Audit settings' },
+	loginHistory: { title: 'Sign-in history' },
+	profile: { title: 'Profile' },
+	openApps: { title: 'Open platform' },
+	webhooks: { title: 'Webhooks' },
+	docs: { title: 'API docs' },
+}

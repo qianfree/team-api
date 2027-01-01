@@ -26,6 +26,7 @@ import {
   IconRight,
 } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { createPoller } from '@/composables/usePolling'
 import { useChartTheme, TONE_COLORS } from '@/utils/chartTheme'
 import StatTile from '@/components/dashboard/StatTile.vue'
@@ -153,21 +154,21 @@ const tiles = computed(() => {
   const bin = fmtBytes(bw.value.bytes_in_per_sec || 0)
   const bout = fmtBytes(bw.value.bytes_out_per_sec || 0)
   const list: any[] = [
-    { key: 'conc', label: '当前并发', value: String(conc.value.total_active || 0), icon: IconThunderbolt, tone: 'teal',
-      foot: `流式 ${conc.value.streaming_active || 0} · 非流式 ${conc.value.non_streaming_active || 0}`, spark: tail(history.value, 'total_active') },
-    { key: 'rpm', label: 'RPM', hint: '60s 窗口', value: rpm.toLocaleString(), icon: IconList, tone: 'blue',
-      foot: rpmHistory.value.length > 1 ? `本页峰值 ${Math.max(...rpmHistory.value).toLocaleString()}` : '全平台请求数 / 分钟', spark: rpmHistory.value },
-    { key: 'tpm', label: 'TPM', hint: '60s 窗口', value: tpm.value, unit: tpm.unit, icon: IconApps, tone: 'violet',
-      foot: tpmHistory.value.length > 1 ? `本页峰值 ${fmtCompact(Math.max(...tpmHistory.value)).value}${fmtCompact(Math.max(...tpmHistory.value)).unit || ''}` : '全平台 Token / 分钟', spark: tpmHistory.value },
-    { key: 'in', label: '入站带宽', value: bin.value, unit: bin.unit, icon: IconDownload, tone: 'green',
-      foot: `峰值 ${bytesText(peak(bwHistory.value, 'bytes_in_per_sec'))}`, spark: tail(bwHistory.value, 'bytes_in_per_sec') },
-    { key: 'out', label: '出站带宽', value: bout.value, unit: bout.unit, icon: IconUpload, tone: 'amber',
-      foot: `峰值 ${bytesText(peak(bwHistory.value, 'bytes_out_per_sec'))}`, spark: tail(bwHistory.value, 'bytes_out_per_sec') },
+    { key: 'conc', label: tr('monitor.rt.tileConc'), value: String(conc.value.total_active || 0), icon: IconThunderbolt, tone: 'teal',
+      foot: tr('monitor.rt.concFoot', { stream: conc.value.streaming_active || 0, plain: conc.value.non_streaming_active || 0 }), spark: tail(history.value, 'total_active') },
+    { key: 'rpm', label: 'RPM', hint: tr('monitor.rt.window60'), value: rpm.toLocaleString(), icon: IconList, tone: 'blue',
+      foot: rpmHistory.value.length > 1 ? tr('monitor.rt.pagePeak', { value: Math.max(...rpmHistory.value).toLocaleString() }) : tr('monitor.rt.rpmFoot'), spark: rpmHistory.value },
+    { key: 'tpm', label: 'TPM', hint: tr('monitor.rt.window60'), value: tpm.value, unit: tpm.unit, icon: IconApps, tone: 'violet',
+      foot: tpmHistory.value.length > 1 ? tr('monitor.rt.pagePeak', { value: `${fmtCompact(Math.max(...tpmHistory.value)).value}${fmtCompact(Math.max(...tpmHistory.value)).unit || ''}` }) : tr('monitor.rt.tpmFoot'), spark: tpmHistory.value },
+    { key: 'in', label: tr('monitor.rt.tileIn'), value: bin.value, unit: bin.unit, icon: IconDownload, tone: 'green',
+      foot: tr('monitor.rt.peakFoot', { value: bytesText(peak(bwHistory.value, 'bytes_in_per_sec')) }), spark: tail(bwHistory.value, 'bytes_in_per_sec') },
+    { key: 'out', label: tr('monitor.rt.tileOut'), value: bout.value, unit: bout.unit, icon: IconUpload, tone: 'amber',
+      foot: tr('monitor.rt.peakFoot', { value: bytesText(peak(bwHistory.value, 'bytes_out_per_sec')) }), spark: tail(bwHistory.value, 'bytes_out_per_sec') },
   ]
   if (pool.value.enabled) {
-    list.push({ key: 'queue', label: 'Worker 队列', value: queuePct.value.toFixed(0) + '%', icon: IconStorage,
+    list.push({ key: 'queue', label: tr('monitor.rt.tileQueue'), value: queuePct.value.toFixed(0) + '%', icon: IconStorage,
       tone: queuePct.value > 95 ? 'red' : queuePct.value > 80 ? 'amber' : 'teal',
-      foot: `${pool.value.queue_depth || 0} / ${pool.value.queue_cap || 0} · 忙碌 ${pool.value.worker_busy || 0}/${pool.value.worker_total || 0}`,
+      foot: tr('monitor.rt.queueFoot', { depth: pool.value.queue_depth || 0, cap: pool.value.queue_cap || 0, busy: pool.value.worker_busy || 0, total: pool.value.worker_total || 0 }),
       alert: queuePct.value > 95 })
   } else {
     list.push({ key: 'goroutine', label: 'Goroutine', value: (goRt.value.num_goroutine || 0).toLocaleString(), icon: IconStorage, tone: 'gray',
@@ -205,11 +206,11 @@ const concOption = computed(() => ({
   xAxis: { type: 'category', boundaryGap: false, data: history.value.map(h => fmtClock(h.timestamp)), axisLabel, axisTick: { show: false } },
   yAxis: { type: 'value', minInterval: 1, axisLabel, splitLine: { lineStyle: { type: 'dashed' } } },
   series: [
-    { name: '总数', type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.total_active),
+    { name: tr('monitor.rt.seriesTotal'), type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.total_active),
       lineStyle: { width: 2, color: TONE_COLORS.teal }, itemStyle: { color: TONE_COLORS.teal }, areaStyle: { color: 'rgba(13,148,136,0.08)' } },
-    { name: '流式', type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.streaming_active),
+    { name: tr('monitor.rt.seriesStream'), type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.streaming_active),
       lineStyle: { width: 1.5, color: TONE_COLORS.indigo }, itemStyle: { color: TONE_COLORS.indigo } },
-    { name: '非流式', type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.non_streaming_active),
+    { name: tr('monitor.rt.seriesPlain'), type: 'line', step: 'middle', symbol: 'none', data: history.value.map(h => h.non_streaming_active),
       lineStyle: { width: 1.5, color: TONE_COLORS.amber }, itemStyle: { color: TONE_COLORS.amber } },
   ],
 }))
@@ -221,9 +222,9 @@ const bwOption = computed(() => ({
   xAxis: { type: 'category', boundaryGap: false, data: bwHistory.value.map(h => fmtClock(h.timestamp)), axisLabel, axisTick: { show: false } },
   yAxis: { type: 'value', axisLabel: { ...axisLabel, formatter: (v: number) => bytesText(v) }, splitLine: { lineStyle: { type: 'dashed' } } },
   series: [
-    { name: '入站', type: 'line', smooth: true, symbol: 'none', data: bwHistory.value.map(h => h.bytes_in_per_sec),
+    { name: tr('monitor.rt.seriesIn'), type: 'line', smooth: true, symbol: 'none', data: bwHistory.value.map(h => h.bytes_in_per_sec),
       lineStyle: { width: 1.5, color: TONE_COLORS.blue }, itemStyle: { color: TONE_COLORS.blue }, areaStyle: { color: 'rgba(2,132,199,0.08)' } },
-    { name: '出站', type: 'line', smooth: true, symbol: 'none', data: bwHistory.value.map(h => h.bytes_out_per_sec),
+    { name: tr('monitor.rt.seriesOut'), type: 'line', smooth: true, symbol: 'none', data: bwHistory.value.map(h => h.bytes_out_per_sec),
       lineStyle: { width: 1.5, color: TONE_COLORS.green }, itemStyle: { color: TONE_COLORS.green }, areaStyle: { color: 'rgba(16,185,129,0.08)' } },
   ],
 }))
@@ -259,16 +260,16 @@ onUnmounted(() => {
   <div class="rt">
     <div class="rt-header">
       <div>
-        <h1 class="rt-header__title">实时监控</h1>
-        <p class="rt-header__desc">当前进程的并发、吞吐与在途请求</p>
+        <h1 class="rt-header__title">{{ $t('route.realtime') }}</h1>
+        <p class="rt-header__desc">{{ $t('monitor.rt.desc') }}</p>
       </div>
       <div class="rt-header__ops">
         <span class="rt-live" :class="{ 'is-paused': paused }">
-          {{ updatedText }} · {{ paused ? '已暂停' : `每 ${POLL_MS / 1000}s` }}
+          {{ updatedText }} · {{ paused ? $t('monitor.rt.paused') : $t('monitor.header.everySec', { n: POLL_MS / 1000 }) }}
         </span>
         <AButton size="small" @click="togglePause">
           <template #icon><IconPlayArrow v-if="paused" /><IconPause v-else /></template>
-          {{ paused ? '继续' : '暂停' }}
+          {{ paused ? $t('monitor.rt.resume') : $t('monitor.rt.pause') }}
         </AButton>
       </div>
     </div>
@@ -293,17 +294,17 @@ onUnmounted(() => {
 
       <!-- 趋势 -->
       <div class="rt-grid rt-grid--2">
-        <DashCard title="并发趋势" scope="近 10 分钟">
+        <DashCard :title="$t('monitor.rt.concTrend')" :scope="$t('monitor.rt.scope10min')">
           <VChart :option="concOption" :theme="chartTheme" autoresize class="rt-chart" />
         </DashCard>
-        <DashCard title="带宽趋势" scope="近 10 分钟">
+        <DashCard :title="$t('monitor.rt.bwTrend')" :scope="$t('monitor.rt.scope10min')">
           <VChart :option="bwOption" :theme="chartTheme" autoresize class="rt-chart" />
         </DashCard>
       </div>
 
       <!-- 在途请求 + 分布 -->
       <div class="rt-grid rt-grid--main">
-        <DashCard title="在途请求" scope="按已耗时降序 · 超过 60s 标红" flush>
+        <DashCard :title="$t('monitor.rt.inflight')" :scope="$t('monitor.rt.inflightScope')" flush>
           <template #badge><span class="rt-count">{{ activeRequests.length }}</span></template>
           <div class="rt-table-wrap">
             <ATable
@@ -314,37 +315,37 @@ onUnmounted(() => {
               :scroll="{ x: 760 }"
               row-key="request_id"
             >
-              <template #empty><div class="rt-empty">当前没有在途请求</div></template>
+              <template #empty><div class="rt-empty">{{ $t('monitor.rt.inflightEmpty') }}</div></template>
               <template #columns>
-                <ATableColumn title="请求 ID" :width="190" ellipsis tooltip>
+                <ATableColumn :title="$t('monitor.rt.colRequestId')" :width="190" ellipsis tooltip>
                   <template #cell="{ record }"><span class="rt-mono">{{ record.task_id || record.request_id }}</span></template>
                 </ATableColumn>
-                <ATableColumn title="租户" data-index="tenant_id" :width="70" />
-                <ATableColumn title="模型" data-index="model_name" :width="170" ellipsis tooltip />
-                <ATableColumn title="渠道" :width="150" ellipsis tooltip>
+                <ATableColumn :title="$t('monitor.col.tenant')" data-index="tenant_id" :width="70" />
+                <ATableColumn :title="$t('monitor.col.model')" data-index="model_name" :width="170" ellipsis tooltip />
+                <ATableColumn :title="$t('monitor.col.channel')" :width="150" ellipsis tooltip>
                   <template #cell="{ record }">{{ record.channel_name || '—' }}</template>
                 </ATableColumn>
-                <ATableColumn title="类型" :width="84">
+                <ATableColumn :title="$t('monitor.col.type')" :width="84">
                   <template #cell="{ record }">
-                    <span v-if="record.is_async_task" class="rt-tag is-blue">异步</span>
-                    <span v-else class="rt-tag" :class="record.is_stream ? 'is-green' : 'is-orange'">{{ record.is_stream ? '流式' : '非流式' }}</span>
+                    <span v-if="record.is_async_task" class="rt-tag is-blue">{{ $t('monitor.rt.tagAsync') }}</span>
+                    <span v-else class="rt-tag" :class="record.is_stream ? 'is-green' : 'is-orange'">{{ record.is_stream ? $t('monitor.rt.seriesStream') : $t('monitor.rt.seriesPlain') }}</span>
                   </template>
                 </ATableColumn>
-                <ATableColumn title="已耗时" :width="96" align="right">
+                <ATableColumn :title="$t('monitor.rt.colElapsed')" :width="96" align="right">
                   <template #cell="{ record }">
                     <span class="rt-mono" :class="{ 'is-slow': elapsedMs(record.start_time) > SLOW_MS }">{{ fmtElapsed(record.start_time) }}</span>
                   </template>
                 </ATableColumn>
-                <ATableColumn title="路径" data-index="path" ellipsis tooltip />
+                <ATableColumn :title="$t('monitor.rt.colPath')" data-index="path" ellipsis tooltip />
               </template>
             </ATable>
           </div>
         </DashCard>
-        <DashCard title="在途分布">
+        <DashCard :title="$t('monitor.rt.distTitle')">
           <template #extra>
             <ARadioGroup v-model="distMode" type="button" size="small">
-              <ARadio value="model">按模型</ARadio>
-              <ARadio value="channel">按渠道</ARadio>
+              <ARadio value="model">{{ $t('monitor.rt.byModel') }}</ARadio>
+              <ARadio value="channel">{{ $t('monitor.rt.byChannel') }}</ARadio>
             </ARadioGroup>
           </template>
           <div v-if="distRows.length" class="rt-dist">
@@ -356,35 +357,35 @@ onUnmounted(() => {
               <div class="rt-bar"><i :style="{ width: d.pct + '%', background: distMode === 'model' ? TONE_COLORS.teal : TONE_COLORS.indigo }" /></div>
             </div>
           </div>
-          <div v-else class="rt-empty">暂无在途请求</div>
+          <div v-else class="rt-empty">{{ $t('monitor.rt.distEmpty') }}</div>
         </DashCard>
       </div>
 
       <!-- Worker 池 -->
-      <DashCard v-if="pool.enabled" title="同步图片 Worker 池" class="rt-block">
-        <template #badge><span class="rt-tag is-blue">同步转异步</span></template>
+      <DashCard v-if="pool.enabled" :title="$t('monitor.rt.poolTitle')" class="rt-block">
+        <template #badge><span class="rt-tag is-blue">{{ $t('monitor.rt.poolBadge') }}</span></template>
         <div class="rt-kv rt-kv--6">
           <div>
-            <span>Worker 忙碌</span>
+            <span>{{ $t('monitor.rt.workerBusy') }}</span>
             <b>{{ pool.worker_busy || 0 }}<small>/ {{ pool.worker_total || 0 }}</small></b>
             <div class="rt-bar"><i :style="{ width: workerPct + '%' }" /></div>
           </div>
           <div>
-            <span>队列水位</span>
+            <span>{{ $t('monitor.rt.queueLevel') }}</span>
             <b>{{ pool.queue_depth || 0 }}<small>/ {{ pool.queue_cap || 0 }}</small></b>
             <div class="rt-bar"><i :style="{ width: queuePct + '%', background: queueColor }" /></div>
           </div>
-          <div><span>已入队</span><b>{{ (pool.enqueued || 0).toLocaleString() }}</b></div>
-          <div><span>成功</span><b class="is-green">{{ (pool.succeeded || 0).toLocaleString() }}</b></div>
-          <div><span>失败</span><b :class="{ 'is-red': (pool.failed || 0) > 0 }">{{ (pool.failed || 0).toLocaleString() }}</b></div>
-          <div><span>拒绝 (429)</span><b :class="{ 'is-red': (pool.rejected || 0) > 0 }">{{ (pool.rejected || 0).toLocaleString() }}</b></div>
+          <div><span>{{ $t('monitor.rt.enqueued') }}</span><b>{{ (pool.enqueued || 0).toLocaleString() }}</b></div>
+          <div><span>{{ $t('monitor.rt.succeeded') }}</span><b class="is-green">{{ (pool.succeeded || 0).toLocaleString() }}</b></div>
+          <div><span>{{ $t('monitor.rt.failed') }}</span><b :class="{ 'is-red': (pool.failed || 0) > 0 }">{{ (pool.failed || 0).toLocaleString() }}</b></div>
+          <div><span>{{ $t('monitor.rt.rejected') }}</span><b :class="{ 'is-red': (pool.rejected || 0) > 0 }">{{ (pool.rejected || 0).toLocaleString() }}</b></div>
         </div>
         <div v-if="poolInflight.length" class="rt-inflight">
-          <div class="rt-sub-title">按渠道在途（per-channel 容量）</div>
+          <div class="rt-sub-title">{{ $t('monitor.rt.perChannelInflight') }}</div>
           <div class="rt-dist rt-dist--inline">
             <div v-for="d in poolInflight" :key="d.name" class="rt-dist__row">
               <div class="rt-dist__label">
-                <span class="rt-dist__name">渠道 {{ d.name }}</span>
+                <span class="rt-dist__name">{{ $t('monitor.rt.channelN', { name: d.name }) }}</span>
                 <b class="rt-mono">{{ d.count }}</b>
               </div>
               <div class="rt-bar"><i :style="{ width: d.pct + '%', background: TONE_COLORS.violet }" /></div>
@@ -397,35 +398,35 @@ onUnmounted(() => {
       <section class="rt-runtime" :class="{ 'is-open': runtimeOpen }">
         <header class="rt-runtime__head" @click="runtimeOpen = !runtimeOpen">
           <IconRight class="rt-runtime__chev" />
-          <h3>进程运行时</h3>
+          <h3>{{ $t('monitor.rt.runtime') }}</h3>
           <span class="rt-runtime__summary">
-            Go {{ goRt.go_version || '—' }} · {{ goRt.num_cpu || 0 }} 核 · 已运行 {{ goRt.uptime || '—' }}
+            Go {{ goRt.go_version || '—' }} · {{ $t('monitor.trend.cores', { n: goRt.num_cpu || 0 }) }} · {{ $t('monitor.rt.uptime', { uptime: goRt.uptime || '—' }) }}
             · Goroutine {{ (goRt.num_goroutine || 0).toLocaleString() }} · Heap {{ fmtMB(mem.heap_alloc_mb ?? data.runtime?.heap_alloc_mb, 0) }} MB
             · GC CPU {{ ((gc.gc_cpu_fraction || 0) * 100).toFixed(2) }}%
           </span>
-          <span class="rt-runtime__toggle">{{ runtimeOpen ? '收起' : '展开诊断详情' }}</span>
+          <span class="rt-runtime__toggle">{{ runtimeOpen ? $t('monitor.rt.collapse') : $t('monitor.rt.expand') }}</span>
         </header>
         <div v-if="runtimeOpen" class="rt-runtime__body">
           <div class="rt-kv rt-kv--4">
-            <div><span>使用中</span><b>{{ fmtMB(mem.alloc_mb) }}<small>MB</small></b></div>
-            <div><span>从 OS 获取</span><b>{{ fmtMB(mem.sys_mb) }}<small>MB</small></b></div>
-            <div><span>累计分配</span><b>{{ fmtMB(mem.total_alloc_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.memInUse') }}</span><b>{{ fmtMB(mem.alloc_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.memFromOS') }}</span><b>{{ fmtMB(mem.sys_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.memTotalAlloc') }}</span><b>{{ fmtMB(mem.total_alloc_mb) }}<small>MB</small></b></div>
             <div>
-              <span>堆内存</span>
+              <span>{{ $t('monitor.rt.heapMem') }}</span>
               <b>{{ fmtMB(mem.heap_inuse_mb) }}<small>/ {{ fmtMB(mem.heap_sys_mb) }} MB</small></b>
               <div class="rt-bar"><i :style="{ width: heapPct + '%' }" /></div>
             </div>
-            <div><span>堆空闲</span><b>{{ fmtMB(mem.heap_idle_mb) }}<small>MB</small></b></div>
-            <div><span>已释放 OS</span><b>{{ fmtMB(mem.heap_released_mb) }}<small>MB</small></b></div>
-            <div><span>堆对象数</span><b>{{ (mem.heap_objects || 0).toLocaleString() }}</b></div>
-            <div><span>栈使用</span><b>{{ fmtMB(mem.stack_inuse_mb) }}<small>MB</small></b></div>
-            <div><span>GC 次数</span><b>{{ (gc.num_gc || 0).toLocaleString() }}</b></div>
-            <div><span>强制 GC</span><b>{{ gc.num_forced_gc || 0 }}</b></div>
-            <div><span>上次暂停</span><b>{{ fmtMB(gc.pause_last_ms, 2) }}<small>ms</small></b></div>
-            <div><span>下次 GC 阈值</span><b>{{ fmtMB(gc.next_gc_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.heapIdle') }}</span><b>{{ fmtMB(mem.heap_idle_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.heapReleased') }}</span><b>{{ fmtMB(mem.heap_released_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.heapObjects') }}</span><b>{{ (mem.heap_objects || 0).toLocaleString() }}</b></div>
+            <div><span>{{ $t('monitor.rt.stackInUse') }}</span><b>{{ fmtMB(mem.stack_inuse_mb) }}<small>MB</small></b></div>
+            <div><span>{{ $t('monitor.rt.gcCount') }}</span><b>{{ (gc.num_gc || 0).toLocaleString() }}</b></div>
+            <div><span>{{ $t('monitor.rt.gcForced') }}</span><b>{{ gc.num_forced_gc || 0 }}</b></div>
+            <div><span>{{ $t('monitor.rt.gcLastPause') }}</span><b>{{ fmtMB(gc.pause_last_ms, 2) }}<small>ms</small></b></div>
+            <div><span>{{ $t('monitor.rt.gcNextThreshold') }}</span><b>{{ fmtMB(gc.next_gc_mb) }}<small>MB</small></b></div>
           </div>
           <div class="rt-gc">
-            <div class="rt-sub-title">最近 GC 暂停 · 累计 {{ fmtMB(gc.pause_total_ms) }} ms</div>
+            <div class="rt-sub-title">{{ $t('monitor.rt.gcChartTitle', { total: fmtMB(gc.pause_total_ms) }) }}</div>
             <VChart v-if="gcOptionComputed" :option="gcOptionComputed" :theme="chartTheme" autoresize class="rt-chart rt-chart--sm" />
           </div>
         </div>

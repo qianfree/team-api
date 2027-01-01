@@ -29,6 +29,7 @@ import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 import { createPoller } from '@/composables/usePolling'
 import { useChartTheme, CHART_PALETTE, TONE_COLORS } from '@/utils/chartTheme'
@@ -45,16 +46,16 @@ type Severity = 'p0' | 'p1' | 'p2'
 type DomainKey = 'availability' | 'money' | 'customer' | 'system'
 
 const DOMAINS: Record<DomainKey, { label: string; color: string }> = {
-  availability: { label: '服务可用性', color: '#f97316' },
-  money: { label: '资金安全', color: '#0d9488' },
-  customer: { label: '客户运营', color: '#0284c7' },
-  system: { label: '系统安全', color: '#7c3aed' },
+  availability: { label: tr('dashboard.domain.availability'), color: '#f97316' },
+  money: { label: tr('dashboard.domain.money'), color: '#0d9488' },
+  customer: { label: tr('dashboard.domain.customer'), color: '#0284c7' },
+  system: { label: tr('dashboard.domain.system'), color: '#7c3aed' },
 }
 
 const SEVERITY: Record<Severity, { label: string; cls: string }> = {
-  p0: { label: '紧急', cls: 'is-red' },
-  p1: { label: '今日', cls: 'is-orange' },
-  p2: { label: '本周', cls: 'is-gray' },
+  p0: { label: tr('dashboard.severity.p0'), cls: 'is-red' },
+  p1: { label: tr('dashboard.severity.p1'), cls: 'is-orange' },
+  p2: { label: tr('dashboard.severity.p2'), cls: 'is-gray' },
 }
 
 // 路径参数路由：跳转时要走 params 而非 query
@@ -106,11 +107,11 @@ function timeAgo(iso: string) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const diffMin = Math.floor((Date.now() - d.getTime()) / 60000)
-  if (diffMin < 1) return '刚刚'
-  if (diffMin < 60) return `${diffMin} 分钟前`
+  if (diffMin < 1) return tr('dashboard.time.justNow')
+  if (diffMin < 60) return tr('dashboard.time.minutesAgo', { n: diffMin })
   const h = Math.floor(diffMin / 60)
-  if (h < 24) return `${h} 小时前`
-  return `${Math.floor(h / 24)} 天前`
+  if (h < 24) return tr('dashboard.time.hoursAgo', { n: h })
+  return tr('dashboard.time.daysAgo', { n: Math.floor(h / 24) })
 }
 
 const refreshText = computed(() =>
@@ -132,21 +133,21 @@ const tiles = computed(() => {
   const errRate = Number(errMetric?.value) || 0
 
   return [
-    { key: 'revenue', label: '今日收入', value: money(t.total_cost), icon: IconBarChart, tone: 'teal',
+    { key: 'revenue', label: tr('dashboard.tiles.revenue'), value: money(t.total_cost), icon: IconBarChart, tone: 'teal',
       delta: growth(t.total_cost || 0, y.total_cost || 0), spark: col('revenue') },
-    { key: 'requests', label: '今日请求', value: int(t.requests), icon: IconThunderbolt, tone: 'blue',
+    { key: 'requests', label: tr('dashboard.tiles.requests'), value: int(t.requests), icon: IconThunderbolt, tone: 'blue',
       delta: growth(t.requests || 0, y.requests || 0), spark: col('requests') },
-    { key: 'tokens', label: '今日 Token', value: tk.value, unit: tk.unit, icon: IconApps, tone: 'violet',
+    { key: 'tokens', label: tr('dashboard.tiles.tokens'), value: tk.value, unit: tk.unit, icon: IconApps, tone: 'violet',
       delta: growth(todayTokens, yTokens), spark: col('tokens') },
     // 成功率变化用百分点（pt）而非百分比，避免 97%→98% 显示成 +1.03%
-    { key: 'success', label: '成功率', value: (Number(t.success_rate) || 0).toFixed(1) + '%', icon: IconCheckCircle, tone: 'green',
+    { key: 'success', label: tr('dashboard.tiles.successRate'), value: (Number(t.success_rate) || 0).toFixed(1) + '%', icon: IconCheckCircle, tone: 'green',
       delta: y.requests ? (Number(t.success_rate) || 0) - (Number(y.success_rate) || 0) : null, deltaUnit: 'pt',
       spark: col('success_rate') },
-    { key: 'tenants', label: '活跃租户', value: int(t.active_tenants), icon: IconUserGroup, tone: 'amber',
+    { key: 'tenants', label: tr('dashboard.tiles.activeTenants'), value: int(t.active_tenants), icon: IconUserGroup, tone: 'amber',
       delta: growth(t.active_tenants || 0, y.active_tenants || 0), spark: col('active_tenants') },
     // 5 分钟错误率：今日成功率会被一整天的历史稀释，正在发生的故障要看这个
-    { key: 'err5m', label: '5 分钟错误率', value: errRate.toFixed(1) + '%', icon: IconExclamationPolygonFill, tone: 'red',
-      foot: errRate >= 5 ? '近 5 分钟 · 偏高' : '近 5 分钟 · 正常', alert: errRate >= 5 },
+    { key: 'err5m', label: tr('dashboard.tiles.err5m'), value: errRate.toFixed(1) + '%', icon: IconExclamationPolygonFill, tone: 'red',
+      foot: errRate >= 5 ? tr('dashboard.tiles.errFootHigh') : tr('dashboard.tiles.errFootNormal'), alert: errRate >= 5 },
   ] as any[]
 })
 
@@ -198,8 +199,8 @@ const channelRows = computed(() => {
     rows.push({
       key: `b-${b.channel_id}-${b.model}`,
       name: b.channel_name,
-      sub: `${b.model || '全部模型'} · ${b.channel_level ? '渠道级熔断' : '模型级熔断'}`,
-      tag: b.half_open ? '探测中' : '熔断中',
+      sub: `${b.model || tr('dashboard.channel.allModels')} · ${b.channel_level ? tr('dashboard.channel.channelLevel') : tr('dashboard.channel.modelLevel')}`,
+      tag: b.half_open ? tr('dashboard.channel.probing') : tr('dashboard.channel.breakerOpen'),
       cls: b.half_open ? 'is-blue' : 'is-red',
     })
   }
@@ -208,8 +209,8 @@ const channelRows = computed(() => {
     rows.push({
       key: `m-${m.model}`,
       name: m.model,
-      sub: `可用渠道 ${m.available} / ${m.total}`,
-      tag: m.available === 0 ? '无可用' : '降级',
+      sub: tr('dashboard.channel.availableChannels', { available: m.available, total: m.total }),
+      tag: m.available === 0 ? tr('dashboard.channel.noAvailable') : tr('dashboard.channel.degraded'),
       cls: m.available === 0 ? 'is-red' : 'is-orange',
     })
   }
@@ -218,8 +219,11 @@ const channelRows = computed(() => {
     rows.push({
       key: `h-${c.channel_id}`,
       name: c.channel_name,
-      sub: `成功率 ${c.success_rate != null ? Number(c.success_rate).toFixed(1) + '%' : '—'} · ${c.latency_ms != null ? c.latency_ms + 'ms' : '—'}`,
-      tag: score != null ? Number(score).toFixed(0) + ' 分' : 'N/A',
+      sub: tr('dashboard.channel.healthSub', {
+        rate: c.success_rate != null ? Number(c.success_rate).toFixed(1) + '%' : '—',
+        latency: c.latency_ms != null ? c.latency_ms + 'ms' : '—',
+      }),
+      tag: score != null ? tr('dashboard.channel.scoreTag', { score: Number(score).toFixed(0) }) : 'N/A',
       cls: score == null ? 'is-gray' : score >= 80 ? 'is-green' : score >= 50 ? 'is-orange' : 'is-red',
     })
   }
@@ -230,9 +234,9 @@ const degradedCount = computed(() => (summary.value?.models || []).filter((m: an
 
 // ===== 告警 / 黑名单 =====
 const alertLevel: Record<string, { label: string; cls: string }> = {
-  critical: { label: '严重', cls: 'is-red' },
-  warning: { label: '警告', cls: 'is-orange' },
-  info: { label: '信息', cls: 'is-blue' },
+  critical: { label: tr('dashboard.alertLevel.critical'), cls: 'is-red' },
+  warning: { label: tr('dashboard.alertLevel.warning'), cls: 'is-orange' },
+  info: { label: tr('dashboard.alertLevel.info'), cls: 'is-blue' },
 }
 const ipBlacklist = computed(() => stats.value?.ip_blacklist)
 const ipTop = computed(() => (ipBlacklist.value?.list || []).slice(0, 6))
@@ -269,10 +273,11 @@ const hourlyOption = computed(() => {
 
 const trendOption = computed(() => {
   if (!trends.value.length) return null
-  const revName = `收入 (${displayCurrency.value})`
+  const revName = tr('dashboard.chart.revenueLegend', { currency: displayCurrency.value })
+  const reqName = tr('dashboard.chart.requests')
   return {
     tooltip: { trigger: 'axis' },
-    legend: { top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11 }, data: [revName, '请求数'] },
+    legend: { top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11 }, data: [revName, reqName] },
     grid: { left: 52, right: 44, top: 30, bottom: 22 },
     xAxis: { type: 'category', data: trends.value.map((r: any) => String(r.date || '').slice(5, 10)), axisLabel, axisTick: { show: false } },
     yAxis: [
@@ -282,7 +287,7 @@ const trendOption = computed(() => {
     series: [
       { name: revName, type: 'bar', data: trends.value.map((r: any) => Number(r.revenue) || 0), barMaxWidth: 12,
         itemStyle: { color: TONE_COLORS.teal, borderRadius: [3, 3, 0, 0] } },
-      { name: '请求数', type: 'line', yAxisIndex: 1, data: trends.value.map((r: any) => Number(r.requests) || 0),
+      { name: reqName, type: 'line', yAxisIndex: 1, data: trends.value.map((r: any) => Number(r.requests) || 0),
         smooth: true, symbol: 'none', lineStyle: { width: 2, color: TONE_COLORS.indigo }, itemStyle: { color: TONE_COLORS.indigo } },
     ],
   }
@@ -294,7 +299,7 @@ const modelShare = computed(() => {
   if (list.length <= 8) return list
   const head = list.slice(0, 7)
   const rest = list.slice(7).reduce((a, b) => a + b.value, 0)
-  return [...head, { name: '其他', value: rest }]
+  return [...head, { name: tr('dashboard.chart.others'), value: rest }]
 })
 const modelShareTotal = computed(() => modelShare.value.reduce((a, b) => a + b.value, 0))
 
@@ -315,7 +320,7 @@ const shareOption = computed(() => {
     },
     series: [{
       type: 'pie', radius: ['52%', '78%'], center: ['26%', '50%'],
-      label: { show: true, position: 'center', formatter: () => `{a|${formatBilling(total, 0)}}\n{b|近 30 天合计}`,
+      label: { show: true, position: 'center', formatter: () => `{a|${formatBilling(total, 0)}}\n{b|${tr('dashboard.chart.last30Total')}}`,
         rich: { a: { fontSize: 17, fontWeight: 700 }, b: { fontSize: 11, color: '#94a3b8', padding: [4, 0, 0, 0] } } },
       labelLine: { show: false },
       itemStyle: { borderWidth: 0 },
@@ -341,18 +346,18 @@ async function fetchAll(silent = false) {
     request.get('/admin/dashboard/recent-alerts'),
     request.get('/admin/dashboard/model-hourly-cost', { params: { hours: hourlyHours.value } }),
   ])
-  const [sum, st, sp, tr, tt, md, ch, al, mh] = results.map(ok)
+  const [sum, st, sp, trendRes, tt, md, ch, al, mh] = results.map(ok)
   if (sum) summary.value = sum
   if (st) stats.value = st
   if (sp) sparkTrend.value = sp.list || []
-  if (tr) trends.value = tr.list || []
+  if (trendRes) trends.value = trendRes.list || []
   if (tt) topTenants.value = tt.list || []
   if (md) modelDist.value = md.list || []
   if (ch) channelHealth.value = ch.list || []
   if (al) recentAlerts.value = al.list || []
   if (mh) modelHourly.value = mh
   if (!silent && results[0].status === 'rejected' && results[1].status === 'rejected') {
-    Message.error('加载总览失败')
+    Message.error(tr('dashboard.loadFailed'))
   }
   lastRefresh.value = new Date()
   if (!silent) loading.value = false
@@ -394,16 +399,16 @@ onBeforeUnmount(() => {
       <!-- 页头 -->
       <div class="ov-header">
         <div>
-          <h1 class="ov-header__title">总览</h1>
-          <p class="ov-header__desc">先看要处理的事，再看业务走势</p>
+          <h1 class="ov-header__title">{{ $t('route.dashboard') }}</h1>
+          <p class="ov-header__desc">{{ $t('dashboard.header.desc') }}</p>
         </div>
         <div class="ov-header__ops">
-          <span class="ov-live">更新于 {{ refreshText }} · 每 60s</span>
+          <span class="ov-live">{{ $t('dashboard.header.updated', { time: refreshText }) }}</span>
           <ASwitch v-model="onlyUrgent" size="small" />
-          <span class="ov-header__label">仅看紧急</span>
+          <span class="ov-header__label">{{ $t('dashboard.header.onlyUrgent') }}</span>
           <AButton size="small" @click="manualRefresh">
             <template #icon><IconRefresh /></template>
-            刷新
+            {{ $t('dashboard.action.refresh') }}
           </AButton>
         </div>
       </div>
@@ -429,7 +434,7 @@ onBeforeUnmount(() => {
       <!-- 待办：空 = 一条状态条 -->
       <div v-if="inboxEmpty && !onlyUrgent" class="ov-inbox-ok">
         <span class="ov-inbox-ok__icon"><IconCheck :size="16" /></span>
-        <div class="ov-inbox-ok__text"><b>全部处理完了</b><span> · 工作台清空是正常状态，不代表没数据</span></div>
+        <div class="ov-inbox-ok__text"><b>{{ $t('dashboard.inbox.allDone') }}</b><span> · {{ $t('dashboard.inbox.allDoneHint') }}</span></div>
         <div class="ov-inbox-ok__chips">
           <span v-for="d in domainStats" :key="d.key">{{ d.label }}<i>{{ d.total }}</i></span>
         </div>
@@ -438,10 +443,10 @@ onBeforeUnmount(() => {
       <template v-else>
         <div v-if="urgentCount > 0 && !onlyUrgent" class="ov-banner" @click="onlyUrgent = true">
           <IconExclamationCircle :size="16" />
-          <span class="ov-banner__text"><b>{{ urgentCount }} 项紧急事项</b> 正在影响服务可用性或资金安全，建议立即处理</span>
-          <span class="ov-banner__link">只看这些 <IconRight /></span>
+          <span class="ov-banner__text"><b>{{ $t('dashboard.banner.urgentCount', { count: urgentCount }) }}</b> {{ $t('dashboard.banner.urgentDesc') }}</span>
+          <span class="ov-banner__link">{{ $t('dashboard.banner.viewOnly') }} <IconRight /></span>
         </div>
-        <DashCard title="待办事项" flush class="ov-todo-card">
+        <DashCard :title="$t('dashboard.todo.title')" flush class="ov-todo-card">
           <template #badge><span class="ov-count">{{ filtered.length }}</span></template>
           <template #extra>
             <div class="ov-dchips">
@@ -470,30 +475,30 @@ onBeforeUnmount(() => {
               </div>
               <span class="ov-todo__time">{{ item.occurred_at ? timeAgo(item.occurred_at) : '' }}</span>
               <AButton v-if="item.action_route" size="mini" type="primary" @click="goAction(item)">
-                {{ item.action_text || '去处理' }}
+                {{ item.action_text || $t('dashboard.todo.goHandle') }}
               </AButton>
               <span v-else />
             </div>
           </TransitionGroup>
-          <div v-if="filtered.length === 0" class="ov-empty">当前筛选下没有待办</div>
+          <div v-if="filtered.length === 0" class="ov-empty">{{ $t('dashboard.todo.emptyFiltered') }}</div>
         </DashCard>
       </template>
 
       <!-- 模型费用（小时） + TOP 10 租户 -->
       <div class="ov-grid ov-grid--main">
-        <DashCard title="模型费用" scope="按小时 · 堆叠">
+        <DashCard :title="$t('dashboard.chart.modelCost')" :scope="$t('dashboard.chart.modelCostScope')">
           <template #extra>
             <ARadioGroup type="button" size="small" :model-value="hourlyHours" @change="onHourly">
               <ARadio :value="12">12h</ARadio>
               <ARadio :value="24">24h</ARadio>
-              <ARadio :value="72">3天</ARadio>
+              <ARadio :value="72">{{ $t('dashboard.chart.day3') }}</ARadio>
             </ARadioGroup>
           </template>
           <VChart v-if="hourlyOption" :option="hourlyOption" :theme="chartTheme" autoresize class="ov-chart ov-chart--lg" />
-          <AEmpty v-else class="ov-chart ov-chart--lg" description="该时段暂无费用" />
+          <AEmpty v-else class="ov-chart ov-chart--lg" :description="$t('dashboard.chart.noCostData')" />
         </DashCard>
-        <DashCard title="TOP 10 租户" scope="按费用 · 近 30 天">
-          <template #extra><ALink @click="router.push({ name: 'AdminTenants' })">全部</ALink></template>
+        <DashCard :title="$t('dashboard.topTenants.title')" :scope="$t('dashboard.topTenants.scope')">
+          <template #extra><ALink @click="router.push({ name: 'AdminTenants' })">{{ $t('dashboard.topTenants.all') }}</ALink></template>
           <table v-if="topTenants.length" class="ov-rank">
             <tr v-for="(t, i) in topTenants.slice(0, 10)" :key="t.tenant_id">
               <td class="ov-rank__ix" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</td>
@@ -504,37 +509,37 @@ onBeforeUnmount(() => {
               </td>
             </tr>
           </table>
-          <AEmpty v-else description="暂无数据" />
+          <AEmpty v-else :description="$t('dashboard.empty.noData')" />
         </DashCard>
       </div>
 
       <!-- 收入与请求趋势 + 模型费用占比 -->
       <div class="ov-grid ov-grid--main">
-        <DashCard title="收入与请求趋势" :scope="`近 ${trendDays} 天`">
+        <DashCard :title="$t('dashboard.trend.title')" :scope="$t('dashboard.trend.scope', { days: trendDays })">
           <template #extra>
             <ARadioGroup type="button" size="small" :model-value="trendDays" @change="onTrendDays">
-              <ARadio :value="7">7天</ARadio>
-              <ARadio :value="30">30天</ARadio>
-              <ARadio :value="90">90天</ARadio>
+              <ARadio :value="7">{{ $t('dashboard.trend.d7') }}</ARadio>
+              <ARadio :value="30">{{ $t('dashboard.trend.d30') }}</ARadio>
+              <ARadio :value="90">{{ $t('dashboard.trend.d90') }}</ARadio>
             </ARadioGroup>
           </template>
           <VChart v-if="trendOption" :option="trendOption" :theme="chartTheme" autoresize class="ov-chart" />
-          <AEmpty v-else class="ov-chart" description="暂无数据" />
+          <AEmpty v-else class="ov-chart" :description="$t('dashboard.empty.noData')" />
         </DashCard>
-        <DashCard title="模型费用占比" scope="近 30 天 · TOP 8">
+        <DashCard :title="$t('dashboard.share.title')" :scope="$t('dashboard.share.scope')">
           <VChart v-if="shareOption" :option="shareOption" :theme="chartTheme" autoresize class="ov-chart" />
-          <AEmpty v-else class="ov-chart" description="暂无数据" />
+          <AEmpty v-else class="ov-chart" :description="$t('dashboard.empty.noData')" />
         </DashCard>
       </div>
 
       <!-- 渠道状况 / 最近告警 / IP 黑名单 -->
       <div class="ov-grid ov-grid--3">
-        <DashCard title="渠道状况" scope="异常优先">
-          <template #extra><ALink @click="router.push({ name: 'AdminChannels' })">渠道管理</ALink></template>
+        <DashCard :title="$t('dashboard.channelCard.title')" :scope="$t('dashboard.channelCard.scope')">
+          <template #extra><ALink @click="router.push({ name: 'AdminChannels' })">{{ $t('route.channels') }}</ALink></template>
           <div class="ov-mini">
-            <div><b>{{ int(stats?.active_channels) }}</b><span>活跃渠道</span></div>
-            <div><b :class="{ 'is-red': breakerCount > 0 }">{{ breakerCount }}</b><span>熔断中</span></div>
-            <div><b :class="{ 'is-orange': degradedCount > 0 }">{{ degradedCount }}</b><span>模型降级</span></div>
+            <div><b>{{ int(stats?.active_channels) }}</b><span>{{ $t('dashboard.channelCard.active') }}</span></div>
+            <div><b :class="{ 'is-red': breakerCount > 0 }">{{ breakerCount }}</b><span>{{ $t('dashboard.channel.breakerOpen') }}</span></div>
+            <div><b :class="{ 'is-orange': degradedCount > 0 }">{{ degradedCount }}</b><span>{{ $t('dashboard.channelCard.degradedModels') }}</span></div>
           </div>
           <div v-if="channelRows.length" class="ov-rows">
             <div v-for="r in channelRows" :key="r.key" class="ov-row">
@@ -545,36 +550,36 @@ onBeforeUnmount(() => {
               <span class="ov-tag" :class="r.cls">{{ r.tag }}</span>
             </div>
           </div>
-          <div v-else class="ov-empty">所有渠道运行正常</div>
+          <div v-else class="ov-empty">{{ $t('dashboard.channelCard.allNormal') }}</div>
         </DashCard>
 
-        <DashCard title="最近告警">
-          <template #extra><ALink @click="router.push({ name: 'AdminAlertEvents' })">告警记录</ALink></template>
+        <DashCard :title="$t('dashboard.alerts.title')">
+          <template #extra><ALink @click="router.push({ name: 'AdminAlertEvents' })">{{ $t('route.alertEvents') }}</ALink></template>
           <div v-if="recentAlerts.length" class="ov-rows">
             <div v-for="a in recentAlerts" :key="a.id" class="ov-row">
               <span class="ov-tag" :class="alertLevel[a.level]?.cls || 'is-gray'">{{ alertLevel[a.level]?.label || a.level }}</span>
-              <span v-if="a.status === 'firing'" class="ov-tag is-red">触发中</span>
+              <span v-if="a.status === 'firing'" class="ov-tag is-red">{{ $t('dashboard.alerts.firing') }}</span>
               <span class="ov-row__msg" :title="a.trigger_message">{{ a.trigger_message }}</span>
               <span class="ov-row__time">{{ timeAgo(a.created_at) }}</span>
             </div>
           </div>
-          <div v-else class="ov-empty">暂无告警</div>
+          <div v-else class="ov-empty">{{ $t('dashboard.alerts.empty') }}</div>
         </DashCard>
 
-        <DashCard title="IP 黑名单拦截">
+        <DashCard :title="$t('dashboard.ipbl.title')">
           <template #extra>
-            <span class="ov-tag" :class="ipBlacklist?.enabled ? 'is-red' : 'is-gray'">{{ ipBlacklist?.enabled ? '已启用' : '未启用' }}</span>
+            <span class="ov-tag" :class="ipBlacklist?.enabled ? 'is-red' : 'is-gray'">{{ ipBlacklist?.enabled ? $t('dashboard.ipbl.enabled') : $t('dashboard.ipbl.disabled') }}</span>
           </template>
           <div class="ov-ipbl-total">
-            <b>{{ int(ipBlacklist?.total) }}</b><span>次累计拦截</span>
+            <b>{{ int(ipBlacklist?.total) }}</b><span>{{ $t('dashboard.ipbl.totalBlocked') }}</span>
           </div>
           <div v-if="ipTop.length" class="ov-rows">
             <div v-for="it in ipTop" :key="it.ip" class="ov-row">
               <span class="ov-mono">{{ it.ip }}</span>
-              <span class="ov-mono ov-row__right">{{ int(it.count) }} 次</span>
+              <span class="ov-mono ov-row__right">{{ $t('dashboard.ipbl.times', { count: int(it.count) }) }}</span>
             </div>
           </div>
-          <div v-else class="ov-empty">暂无拦截记录</div>
+          <div v-else class="ov-empty">{{ $t('dashboard.ipbl.empty') }}</div>
         </DashCard>
       </div>
     </div>

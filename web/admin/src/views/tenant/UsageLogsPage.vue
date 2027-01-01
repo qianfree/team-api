@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import {
 	Message, Tag, Tooltip, Space, Button,
 } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import { IconSave, IconFile, IconBarChart, IconCamera, IconExclamationCircle, IconSync, IconExport, IconDownload } from '@arco-design/web-vue/es/icon'
 import type { TableColumnData } from '@arco-design/web-vue'
 import TableStats from '@/components/TableStats.vue'
@@ -21,6 +22,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 import { hasPermission } from '@/utils/permission'
 import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 const isMobileView = useIsMobile()
@@ -62,17 +64,17 @@ const channelOptions = ref<{ label: string; value: number }[]>([])
 const { tenantOptions, fetchTenantOptions, handleTenantSearch } = useTenantOptions()
 
 const statusOptions = [
-	{ label: '成功', value: 'success' },
-	{ label: '失败', value: 'error' },
-	{ label: '超时', value: 'timeout' },
-	{ label: '已取消', value: 'cancelled' },
+	{ label: tr('tenant.enum.usageSuccess'), value: 'success' },
+	{ label: tr('tenant.enum.usageFailed'), value: 'error' },
+	{ label: tr('tenant.enum.usageTimeout'), value: 'timeout' },
+	{ label: tr('tenant.enum.usageCancelled'), value: 'cancelled' },
 ]
 
 const requestTypeOptions = [
-	{ label: '同步', value: '1' },
-	{ label: '流式', value: '2' },
-	{ label: '异步', value: '3' },
-	{ label: 'WebSocket', value: '4' },
+	{ label: tr('tenant.enum.reqSync'), value: '1' },
+	{ label: tr('tenant.enum.reqStream'), value: '2' },
+	{ label: tr('tenant.enum.reqAsync'), value: '3' },
+	{ label: tr('tenant.enum.reqWebsocket'), value: '4' },
 ]
 
 // 模型下拉数据：专用不分页接口 /admin/models/options，一次拉回全部 active 模型后本地过滤。
@@ -126,19 +128,19 @@ const statusTagColor: Record<string, string> = {
 }
 
 const statusLabel: Record<string, string> = {
-	success: '成功',
-	failed: '失败',
-	error: '失败',
-	interrupted: '中断',
-	timeout: '超时',
-	cancelled: '已取消',
+	success: tr('tenant.enum.usageSuccess'),
+	failed: tr('tenant.enum.usageFailed'),
+	error: tr('tenant.enum.usageFailed'),
+	interrupted: tr('tenant.enum.usageInterrupted'),
+	timeout: tr('tenant.enum.usageTimeout'),
+	cancelled: tr('tenant.enum.usageCancelled'),
 }
 
 const requestTypeLabel: Record<string, string> = {
-	'1': '同步',
-	'2': '流式',
-	'3': '异步',
-	'4': 'WebSocket',
+	'1': tr('tenant.enum.reqSync'),
+	'2': tr('tenant.enum.reqStream'),
+	'3': tr('tenant.enum.reqAsync'),
+	'4': tr('tenant.enum.reqWebsocket'),
 }
 
 const requestTypeColor: Record<string, string> = {
@@ -149,29 +151,29 @@ const requestTypeColor: Record<string, string> = {
 }
 
 const billingModeLabel: Record<string, string> = {
-	token: '按量',
-	per_request: '按次',
-	tiered: '阶梯',
-	per_second: '按秒',
-	special: '特殊计费',
-	formula: '表达式',
+	token: tr('tenant.enum.billingToken'),
+	per_request: tr('tenant.enum.billingPerRequest'),
+	tiered: tr('tenant.enum.billingTiered'),
+	per_second: tr('tenant.enum.billingPerSecond'),
+	special: tr('tenant.enum.billingSpecial'),
+	formula: tr('tenant.enum.billingFormula'),
 }
 
 // 流结束原因：client_gone（流中途断开，客户端已收到部分输出，需排查网关/网络）与
 // client_gone_no_resp（首字节前断开，客户端未收到任何输出——多为客户端后台任务
 // 超时或用户提前取消，排障方向在客户端）是两种不同形态，前者才值得告警
 const streamEndReasonLabel: Record<string, string> = {
-	done: '正常结束',
-	client_gone: '客户端断开·流中途',
-	client_gone_no_resp: '客户端断开·未输出',
-	timeout: '上游超时中断',
-	upstream_truncated: '上游截断',
-	handler_stop: '传输中止',
-	scanner_err: '流解析错误',
-	ping_fail: '保活失败',
-	eof: '异常结束',
-	panic: '处理异常',
-	error: '错误',
+	done: tr('tenant.enum.streamDone'),
+	client_gone: tr('tenant.enum.streamClientGone'),
+	client_gone_no_resp: tr('tenant.enum.streamClientGoneNoResp'),
+	timeout: tr('tenant.enum.streamTimeout'),
+	upstream_truncated: tr('tenant.enum.streamUpstreamTruncated'),
+	handler_stop: tr('tenant.enum.streamHandlerStop'),
+	scanner_err: tr('tenant.enum.streamScannerErr'),
+	ping_fail: tr('tenant.enum.streamPingFail'),
+	eof: tr('tenant.enum.streamEof'),
+	panic: tr('tenant.enum.streamPanic'),
+	error: tr('tenant.enum.streamError'),
 }
 
 const streamEndReasonColor: Record<string, string> = {
@@ -198,13 +200,13 @@ const billingModeColor: Record<string, string> = {
 }
 
 const billingSourceLabel: Record<string, string> = {
-	base: '基础定价',
-	tenant_custom: '租户独立价',
-	tenant: '租户定价',
-	custom: '自定义',
-	plan: '套餐价',
+	base: tr('tenant.enum.sourceBase'),
+	tenant_custom: tr('tenant.enum.sourceTenantCustom'),
+	tenant: tr('tenant.enum.sourceTenant'),
+	custom: tr('tenant.enum.sourceCustom'),
+	plan: tr('tenant.enum.sourcePlan'),
 	// 历史值：2026-10 前失败/超时任务行曾写 "task"，现统一为定价来源语义；保留翻译供存量行展示，勿删
-	task: '异步任务',
+	task: tr('tenant.enum.sourceTask'),
 }
 
 const detailVisible = ref(false)
@@ -302,21 +304,21 @@ const snapshot = computed(() => parseSnapshot(detailLog.value))
 
 // 快照 token_costs 的 key → 中文标签（TTL 桶按语义命名：标准 = 5m/30m，长时 = 1h/12h）
 const tokenCostLabels: Record<string, string> = {
-	input: '输入',
-	output: '输出',
-	cache_read: '缓存读取',
-	cache_creation: '缓存创建',
-	cache_creation_5m: '缓存创建(标准TTL)',
-	cache_creation_1h: '缓存创建(长时TTL)',
+	input: tr('tenant.usage.tcInput'),
+	output: tr('tenant.usage.tcOutput'),
+	cache_read: tr('tenant.usage.rCacheRead'),
+	cache_creation: tr('tenant.usage.rCacheCreate'),
+	cache_creation_5m: tr('tenant.usage.rCacheCreate5m'),
+	cache_creation_1h: tr('tenant.usage.rCacheCreate1h'),
 }
 
 // 快照 ratio_multipliers 的 key → 中文标签（任务路径附加乘数：视频输入折扣、
 // 画质/时长倍率、参数倍率等；未收录的 key 原样展示）
 const ratioMultiplierLabels: Record<string, string> = {
-	video_input: '视频输入折扣',
-	quality: '画质倍率',
-	duration_multiplier: '时长倍率',
-	param_multiplier: '参数倍率',
+	video_input: tr('tenant.usage.rmVideoInput'),
+	quality: tr('tenant.usage.rmQuality'),
+	duration_multiplier: tr('tenant.usage.rmDuration'),
+	param_multiplier: tr('tenant.usage.rmParam'),
 }
 
 // 快照附加乘数 → 排序后的键值列表：=1 不展示（后端如实记录乘数=1 的项），
@@ -344,26 +346,26 @@ function snapshotCombinedMultiplier(sp: any): number {
 
 // 表达式计费变量 → 展示名（与后端 formula.VarLabel 同步；u:/header:/param: 带来源前缀）
 const formulaVarLabels: Record<string, string> = {
-	p: '输入',
-	c: '输出',
-	ctx: '上下文',
-	cr: '缓存读取',
-	cc: '缓存创建(标准TTL)',
-	cc1h: '缓存创建(长时TTL)',
-	img: '图片输入',
-	img_o: '图片输出',
-	ai: '音频输入',
-	ao: '音频输出',
-	rt: '推理输出',
-	image_count: '图片张数',
-	seconds: '计费秒数',
+	p: tr('tenant.usage.tcInput'),
+	c: tr('tenant.usage.tcOutput'),
+	ctx: tr('tenant.usage.fvCtx'),
+	cr: tr('tenant.usage.rCacheRead'),
+	cc: tr('tenant.usage.rCacheCreate5m'),
+	cc1h: tr('tenant.usage.rCacheCreate1h'),
+	img: tr('tenant.usage.fvImg'),
+	img_o: tr('tenant.usage.fvImgO'),
+	ai: tr('tenant.usage.rAudioIn'),
+	ao: tr('tenant.usage.rAudioOut'),
+	rt: tr('tenant.usage.fvRt'),
+	image_count: tr('tenant.usage.fvImageCount'),
+	seconds: tr('tenant.usage.fvSeconds'),
 }
 
 function formulaVarLabel(key: string): string {
 	if (formulaVarLabels[key]) return `${formulaVarLabels[key]} (${key})`
-	if (key.startsWith('u:')) return `计量 ${key.slice(2)}`
-	if (key.startsWith('header:')) return `请求头 ${key.slice(7)}`
-	if (key.startsWith('param:')) return `参数 ${key.slice(6)}`
+	if (key.startsWith('u:')) return tr('tenant.usage.varMetered', { name: key.slice(2) })
+	if (key.startsWith('header:')) return tr('tenant.usage.varHeader', { name: key.slice(7) })
+	if (key.startsWith('param:')) return tr('tenant.usage.varParam', { name: key.slice(6) })
 	return key
 }
 
@@ -375,7 +377,7 @@ function formulaVarEntries(sp: any): Array<[string, string]> {
 		.sort()
 		.map((k) => {
 			const v = vars[k]
-			if (v === null || v === undefined || v === '') return [k, '(空)']
+			if (v === null || v === undefined || v === '') return [k, tr('tenant.usage.varEmpty')]
 			return [k, typeof v === 'number' ? v.toLocaleString() : String(v)]
 		})
 }
@@ -438,51 +440,51 @@ const receiptRows = computed<ReceiptRow[]>(() => {
 	const d = detailLog.value
 	if (!d) return []
 	const rows: ReceiptRow[] = [
-		tokenRow('输入 Token', d.input_tokens),
-		tokenRow('输出 Token', d.output_tokens),
+		tokenRow(tr('tenant.usage.rInTokens'), d.input_tokens),
+		tokenRow(tr('tenant.usage.rOutTokens'), d.output_tokens),
 	]
-	if ((d.cache_read_tokens || 0) > 0) rows.push(tokenRow('缓存读取', d.cache_read_tokens))
-	if ((d.cache_creation_tokens || 0) > 0) rows.push(tokenRow('缓存创建', d.cache_creation_tokens))
-	if ((d.cache_creation_5m_tokens || 0) > 0) rows.push(tokenRow('缓存创建(标准TTL)', d.cache_creation_5m_tokens))
-	if ((d.cache_creation_1h_tokens || 0) > 0) rows.push(tokenRow('缓存创建(长时TTL)', d.cache_creation_1h_tokens))
-	if ((d.reasoning_tokens || 0) > 0) rows.push(tokenRow('推理 Token', d.reasoning_tokens))
-	if ((d.audio_input_tokens || 0) > 0) rows.push(tokenRow('音频输入', d.audio_input_tokens))
-	if ((d.audio_output_tokens || 0) > 0) rows.push(tokenRow('音频输出', d.audio_output_tokens))
-	if ((d.image_output_tokens || 0) > 0) rows.push(tokenRow('图像输出', d.image_output_tokens))
-	if ((d.image_count || 0) > 0) rows.push({ label: '生成图片', value: `${d.image_count} 张`, sub: d.image_size ? `(${d.image_size})` : '' })
+	if ((d.cache_read_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rCacheRead'), d.cache_read_tokens))
+	if ((d.cache_creation_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rCacheCreate'), d.cache_creation_tokens))
+	if ((d.cache_creation_5m_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rCacheCreate5m'), d.cache_creation_5m_tokens))
+	if ((d.cache_creation_1h_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rCacheCreate1h'), d.cache_creation_1h_tokens))
+	if ((d.reasoning_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rReasoning'), d.reasoning_tokens))
+	if ((d.audio_input_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rAudioIn'), d.audio_input_tokens))
+	if ((d.audio_output_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rAudioOut'), d.audio_output_tokens))
+	if ((d.image_output_tokens || 0) > 0) rows.push(tokenRow(tr('tenant.usage.rImageOut'), d.image_output_tokens))
+	if ((d.image_count || 0) > 0) rows.push({ label: tr('tenant.usage.rImages'), value: tr('tenant.usage.rImagesValue', { count: d.image_count }), sub: d.image_size ? tr('tenant.usage.rImagesSub', { size: d.image_size }) : '' })
 	// Token 合计行
-	rows.push({ label: 'Token 合计', value: totalTokens(d).toLocaleString(), strong: true })
+	rows.push({ label: tr('tenant.usage.rTokensTotal'), value: totalTokens(d).toLocaleString(), strong: true })
 	rows.push({ divider: true })
-	rows.push({ label: '输入费用', value: formatCost(d.input_cost || 0) })
-	rows.push({ label: '输出费用', value: formatCost(d.output_cost || 0) })
-	if ((d.cache_creation_cost || 0) > 0) rows.push({ label: '缓存创建费用', value: formatCost(d.cache_creation_cost) })
-	if ((d.cache_read_cost || 0) > 0) rows.push({ label: '缓存读取费用', value: formatCost(d.cache_read_cost) })
+	rows.push({ label: tr('tenant.usage.rInputCost'), value: formatCost(d.input_cost || 0) })
+	rows.push({ label: tr('tenant.usage.rOutputCost'), value: formatCost(d.output_cost || 0) })
+	if ((d.cache_creation_cost || 0) > 0) rows.push({ label: tr('tenant.usage.rCacheCreateCost'), value: formatCost(d.cache_creation_cost) })
+	if ((d.cache_read_cost || 0) > 0) rows.push({ label: tr('tenant.usage.rCacheReadCost'), value: formatCost(d.cache_read_cost) })
 	// 工具调用附加费（联网搜索/云端工具按次计费，已含在基础/实际费用中）：sub 展示各工具调用次数
 	if ((d.tool_surcharge_cost || 0) > 0) {
-		rows.push({ label: '工具附加费', value: formatCost(d.tool_surcharge_cost), sub: toolUsageText(d.tool_usage) })
+		rows.push({ label: tr('tenant.usage.rToolSurcharge'), value: formatCost(d.tool_surcharge_cost), sub: toolUsageText(d.tool_usage) })
 	}
 	const rm = d.rate_multiplier
 	rows.push({
-		label: '费率倍率',
+		label: tr('tenant.usage.rRateMultiplier'),
 		value: rm && rm !== 1 ? `${rm.toFixed(4)}x` : '-',
 		valueClass: rm && rm !== 1 ? (rm < 1 ? 'text-success' : 'text-warning') : undefined,
 	})
-	rows.push({ label: '基础费用', value: formatCost(d.total_cost || 0) })
-	rows.push({ label: '定价来源', value: billingSourceLabel[d.billing_source] || d.billing_source || '-' })
+	rows.push({ label: tr('tenant.usage.rBaseCost'), value: formatCost(d.total_cost || 0) })
+	rows.push({ label: tr('tenant.usage.rPricingSource'), value: billingSourceLabel[d.billing_source] || d.billing_source || '-' })
 	if ((d.pre_deduct_amount || 0) > 0 || (d.refund_amount || 0) > 0 || (d.supplement_amount || 0) > 0) {
 		rows.push({ divider: true })
-		rows.push({ label: '预扣金额', value: formatCost(d.pre_deduct_amount) })
-		if ((d.refund_amount || 0) > 0) rows.push({ label: '退回金额', value: formatCost(d.refund_amount), valueClass: 'text-success' })
-		if ((d.supplement_amount || 0) > 0) rows.push({ label: '补扣金额', value: formatCost(d.supplement_amount), valueClass: 'text-warning' })
+		rows.push({ label: tr('tenant.usage.rPreDeduct'), value: formatCost(d.pre_deduct_amount) })
+		if ((d.refund_amount || 0) > 0) rows.push({ label: tr('tenant.usage.rRefunded'), value: formatCost(d.refund_amount), valueClass: 'text-success' })
+		if ((d.supplement_amount || 0) > 0) rows.push({ label: tr('tenant.usage.rSupplement'), value: formatCost(d.supplement_amount), valueClass: 'text-warning' })
 	}
 	rows.push({ divider: true })
-	rows.push({ label: '实际费用', value: formatCost(d.actual_cost || 0), total: true })
+	rows.push({ label: tr('tenant.usage.rActualCost'), value: formatCost(d.actual_cost || 0), total: true })
 	return rows
 })
 
 function copyText(text: string) {
 	navigator.clipboard.writeText(text).then(() => {
-		Message.success('已复制')
+		Message.success(tr('layout.update.copied'))
 	}).catch(() => {})
 }
 
@@ -522,41 +524,41 @@ function tooltipRow(label: string, value: string, valueClass = 'dark-tooltip-val
 
 const baseColumns: TableColumnData[] = [
 	{
-		title: '时间', dataIndex: 'created_at', width: 160,
+		title: tr('monitor.col.time'), dataIndex: 'created_at', width: 160,
 		render({ record }) {
 			return h('span', { style: 'white-space: nowrap' }, formatTime(record.created_at))
 		},
 	},
 	{
-		title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true,
+		title: tr('tenant.usage.fpTenant'), dataIndex: 'tenant_name', width: 120, ellipsis: true,
 		render({ record }) { return record.tenant_name || record.tenant_id },
 	},
 	{
-		title: '用户/项目', dataIndex: 'username', minWidth: 120, ellipsis: true,
+		title: tr('tenant.usage.colUserProject'), dataIndex: 'username', minWidth: 120, ellipsis: true,
 		render({ record }) {
 			if (record.project_name) return h('span', { style: 'color: #165dff' }, record.project_name)
 			return record.username || '-'
 		},
 	},
 	{
-		title: 'API Key', dataIndex: 'api_key_name', minWidth: 120, ellipsis: true,
+		title: tr('tenant.usage.fpApiKey'), dataIndex: 'api_key_name', minWidth: 120, ellipsis: true,
 		render({ record }) { return record.api_key_name || record.api_key_id || '-' },
 	},
 	{
-		title: '模型', dataIndex: 'model_name', width: 200,
+		title: tr('monitor.col.model'), dataIndex: 'model_name', width: 200,
 		render({ record }) {
 			// 思考强度并入模型列：模型名下方小字展示，有值才渲染
 			const lines = [h('div', { style: 'font-weight: 500' }, record.model_name)]
 			if (hasUpstreamModel(record)) lines.push(h('div', { class: 'upstream-model' }, `↳ ${record.upstream_model}`))
 			if (record.reasoning_effort) {
-				lines.push(h('div', { class: 'reasoning-effort-line' }, `思考强度: ${record.reasoning_effort}`))
+				lines.push(h('div', { class: 'reasoning-effort-line' }, tr('tenant.usage.reasoningEffortPrefix', { effort: record.reasoning_effort })))
 			}
 			return h('div', lines)
 		},
 	},
-	{ title: '渠道', dataIndex: 'channel_name', minWidth: 160, ellipsis: true },
+	{ title: tr('monitor.col.channel'), dataIndex: 'channel_name', minWidth: 160, ellipsis: true },
 	{
-		title: '类型', dataIndex: 'request_type', width: 130,
+		title: tr('tenant.usage.fpType'), dataIndex: 'request_type', width: 130,
 		render({ record }) {
 			const tags = [
 				h(Tag, { color: requestTypeColor[record.request_type], size: 'small' }, () => requestTypeLabel[record.request_type] || '-'),
@@ -568,7 +570,7 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '规格', dataIndex: 'request_meta', width: 170,
+		title: tr('tenant.usage.sectionSpec'), dataIndex: 'request_meta', width: 170,
 		render({ record }) {
 			return renderRequestMetaCell(record.request_meta)
 		},
@@ -577,20 +579,20 @@ const baseColumns: TableColumnData[] = [
 		title: 'Token', dataIndex: 'tokens', width: 180,
 		render({ record }) {
 			const tooltipContent = [
-				h('div', { class: 'dark-tooltip-title' }, 'Token 详情'),
-				tooltipRow('输入 Token', (record.input_tokens || 0).toLocaleString()),
-				tooltipRow('输出 Token', (record.output_tokens || 0).toLocaleString()),
-				tooltipRow('缓存创建', (record.cache_creation_tokens || 0).toLocaleString()),
-				tooltipRow('缓存读取', (record.cache_read_tokens || 0).toLocaleString()),
-				tooltipRow('缓存创建(标准TTL)', (record.cache_creation_5m_tokens || 0).toLocaleString()),
-				tooltipRow('缓存创建(长时TTL)', (record.cache_creation_1h_tokens || 0).toLocaleString()),
-				record.reasoning_tokens > 0 ? tooltipRow('推理 Token', record.reasoning_tokens.toLocaleString()) : null,
-				record.audio_input_tokens > 0 ? tooltipRow('音频输入', record.audio_input_tokens.toLocaleString()) : null,
-				record.audio_output_tokens > 0 ? tooltipRow('音频输出', record.audio_output_tokens.toLocaleString()) : null,
-				record.image_output_tokens > 0 ? tooltipRow('图像输出', record.image_output_tokens.toLocaleString()) : null,
+				h('div', { class: 'dark-tooltip-title' }, tr('tenant.usage.tooltipTokens')),
+				tooltipRow(tr('tenant.usage.rInTokens'), (record.input_tokens || 0).toLocaleString()),
+				tooltipRow(tr('tenant.usage.rOutTokens'), (record.output_tokens || 0).toLocaleString()),
+				tooltipRow(tr('tenant.usage.rCacheCreate'), (record.cache_creation_tokens || 0).toLocaleString()),
+				tooltipRow(tr('tenant.usage.rCacheRead'), (record.cache_read_tokens || 0).toLocaleString()),
+				tooltipRow(tr('tenant.usage.rCacheCreate5m'), (record.cache_creation_5m_tokens || 0).toLocaleString()),
+				tooltipRow(tr('tenant.usage.rCacheCreate1h'), (record.cache_creation_1h_tokens || 0).toLocaleString()),
+				record.reasoning_tokens > 0 ? tooltipRow(tr('tenant.usage.rReasoning'), record.reasoning_tokens.toLocaleString()) : null,
+				record.audio_input_tokens > 0 ? tooltipRow(tr('tenant.usage.rAudioIn'), record.audio_input_tokens.toLocaleString()) : null,
+				record.audio_output_tokens > 0 ? tooltipRow(tr('tenant.usage.rAudioOut'), record.audio_output_tokens.toLocaleString()) : null,
+				record.image_output_tokens > 0 ? tooltipRow(tr('tenant.usage.rImageOut'), record.image_output_tokens.toLocaleString()) : null,
 				h('div', { class: 'dark-tooltip-divider' }),
 				h('div', { class: 'dark-tooltip-row' }, [
-					h('span', { class: 'dark-tooltip-label' }, '合计'),
+					h('span', { class: 'dark-tooltip-label' }, tr('tenant.usage.tooltipTotal')),
 					h('span', { class: 'dark-tooltip-total' }, totalTokens(record).toLocaleString()),
 				]),
 			].filter(Boolean)
@@ -602,19 +604,19 @@ const baseColumns: TableColumnData[] = [
 			}, {
 				default: () => h('div', { class: 'token-cell' }, [
 					h('div', { class: 'token-row' }, [
-						h('span', { class: 'token-item', style: 'color: #18a058', 'aria-label': `输入 Token ${(record.input_tokens || 0).toLocaleString()}` }, [
+						h('span', { class: 'token-item', style: 'color: #18a058', 'aria-label': tr('tenant.usage.ariaIn', { count: (record.input_tokens || 0).toLocaleString() }) }, [
 							h('span', { class: 'token-symbol', 'aria-hidden': 'true' }, '↑'),
 							h('span', { class: 'token-value' }, (record.input_tokens || 0).toLocaleString()),
 						]),
-						h('span', { class: 'token-item', style: 'color: #722ed1', 'aria-label': `输出 Token ${(record.output_tokens || 0).toLocaleString()}` }, [
+						h('span', { class: 'token-item', style: 'color: #722ed1', 'aria-label': tr('tenant.usage.ariaOut', { count: (record.output_tokens || 0).toLocaleString() }) }, [
 							h('span', { class: 'token-symbol', 'aria-hidden': 'true' }, '↓'),
 							h('span', { class: 'token-value' }, (record.output_tokens || 0).toLocaleString()),
 						]),
-            h('span', { class: 'token-item', style: 'color: #0fc6c2', 'aria-label': `缓存读取 ${(record.cache_read_tokens || 0).toLocaleString()}` }, [
+            h('span', { class: 'token-item', style: 'color: #0fc6c2', 'aria-label': tr('tenant.usage.ariaCacheRead', { count: (record.cache_read_tokens || 0).toLocaleString() }) }, [
               h('span', { class: 'token-symbol', 'aria-hidden': 'true' }, '⚡'),
               h('span', { class: 'token-value' }, (record.cache_read_tokens || 0).toLocaleString()),
             ]),
-						h('span', { class: 'token-item', style: 'color: #ff7d00', 'aria-label': `缓存写入 ${(record.cache_creation_tokens || 0).toLocaleString()}` }, [
+						h('span', { class: 'token-item', style: 'color: #ff7d00', 'aria-label': tr('tenant.usage.ariaCacheWrite', { count: (record.cache_creation_tokens || 0).toLocaleString() }) }, [
 							h(IconSave, { size: 13, 'aria-hidden': 'true' }),
 							h('span', { class: 'token-value' }, (record.cache_creation_tokens || 0).toLocaleString()),
 						]),
@@ -626,24 +628,24 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '费用', dataIndex: 'cost', width: 100,
+		title: tr('tenant.recent.colCost'), dataIndex: 'cost', width: 100,
 		render({ record }) {
 			const tooltipContent = [
-				h('div', { class: 'dark-tooltip-title' }, '费用明细'),
-				tooltipRow('输入费用', formatCost(record.input_cost || 0)),
-				tooltipRow('输出费用', formatCost(record.output_cost || 0)),
-				record.cache_creation_cost > 0 ? tooltipRow('缓存创建费用', formatCost(record.cache_creation_cost)) : null,
-				record.cache_read_cost > 0 ? tooltipRow('缓存读取费用', formatCost(record.cache_read_cost)) : null,
+				h('div', { class: 'dark-tooltip-title' }, tr('tenant.usage.tooltipCost')),
+				tooltipRow(tr('tenant.usage.rInputCost'), formatCost(record.input_cost || 0)),
+				tooltipRow(tr('tenant.usage.rOutputCost'), formatCost(record.output_cost || 0)),
+				record.cache_creation_cost > 0 ? tooltipRow(tr('tenant.usage.rCacheCreateCost'), formatCost(record.cache_creation_cost)) : null,
+				record.cache_read_cost > 0 ? tooltipRow(tr('tenant.usage.rCacheReadCost'), formatCost(record.cache_read_cost)) : null,
 				record.rate_multiplier && record.rate_multiplier !== 1
 					? h('div', { class: 'dark-tooltip-row' }, [
-						h('span', { class: 'dark-tooltip-label' }, '费率倍率'),
+						h('span', { class: 'dark-tooltip-label' }, tr('tenant.usage.rRateMultiplier')),
 						h('span', { class: 'dark-tooltip-highlight' }, `${record.rate_multiplier.toFixed(4)}x`),
 					])
 					: null,
 				h('div', { class: 'dark-tooltip-divider' }),
-				tooltipRow('基础费用', formatCost(record.total_cost || 0)),
+				tooltipRow(tr('tenant.usage.rBaseCost'), formatCost(record.total_cost || 0)),
 				h('div', { class: 'dark-tooltip-row' }, [
-					h('span', { class: 'dark-tooltip-label' }, '实际费用'),
+					h('span', { class: 'dark-tooltip-label' }, tr('tenant.usage.rActualCost')),
 					h('span', { class: 'dark-tooltip-success' }, formatCost(record.actual_cost || 0)),
 				]),
 			].filter(Boolean)
@@ -661,7 +663,7 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '延迟', dataIndex: 'latency_ms', width: 100,
+		title: tr('tenant.usage.colLatency'), dataIndex: 'latency_ms', width: 100,
 		render({ record }) {
 			const items: any[] = [
 				h('div', { class: 'time-text', style: { color: latencyColor(record.latency_ms) } }, formatMs(record.latency_ms)),
@@ -673,7 +675,7 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '状态', dataIndex: 'status', width: 130,
+		title: tr('monitor.col.status'), dataIndex: 'status', width: 130,
 		render({ record }) {
 			const items: any[] = [
 				h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusLabel[record.status] || record.status),
@@ -685,9 +687,9 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '操作', dataIndex: 'actions', width: 80, fixed: 'right',
+		title: tr('monitor.col.actions'), dataIndex: 'actions', width: 80, fixed: 'right',
 		render({ record }) {
-			return h(Button, { type: 'text', size: 'mini', onClick: () => openDetail(record) }, () => '详情')
+			return h(Button, { type: 'text', size: 'mini', onClick: () => openDetail(record) }, () => tr('channel.action.detail'))
 		},
 	},
 ]
@@ -818,7 +820,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = tenantOptions.value.find(o => o.value === filterTenantId.value)
 		chips.push({
 			key: 'tenant',
-			label: '租户',
+			label: tr('tenant.usage.chipTenant'),
 			value: opt?.label || `#${filterTenantId.value}`,
 			onRemove: () => { filterTenantId.value = undefined; handleFilter() },
 		})
@@ -827,7 +829,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = modelOptions.value.find(o => o.value === filterModel.value)
 		chips.push({
 			key: 'model',
-			label: '模型',
+			label: tr('tenant.usage.chipModel'),
 			value: opt?.label || filterModel.value,
 			onRemove: () => { filterModel.value = undefined; handleFilter() },
 		})
@@ -836,7 +838,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = channelOptions.value.find(o => o.value === filterChannelId.value)
 		chips.push({
 			key: 'channel',
-			label: '渠道',
+			label: tr('tenant.usage.chipChannel'),
 			value: opt?.label || `#${filterChannelId.value}`,
 			onRemove: () => { filterChannelId.value = undefined; handleFilter() },
 		})
@@ -845,7 +847,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = statusOptions.find(o => o.value === filterStatus.value)
 		chips.push({
 			key: 'status',
-			label: '状态',
+			label: tr('tenant.usage.chipStatus'),
 			value: opt?.label || filterStatus.value,
 			onRemove: () => { filterStatus.value = undefined; handleFilter() },
 		})
@@ -854,7 +856,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = requestTypeOptions.find(o => o.value === filterRequestType.value)
 		chips.push({
 			key: 'request_type',
-			label: '请求类型',
+			label: tr('tenant.usage.chipRequestType'),
 			value: opt?.label || filterRequestType.value,
 			onRemove: () => { filterRequestType.value = undefined; handleFilter() },
 		})
@@ -862,7 +864,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filterId.value) {
 		chips.push({
 			key: 'id',
-			label: '记录ID',
+			label: tr('tenant.usage.chipId'),
 			value: String(filterId.value),
 			onRemove: () => { filterId.value = undefined; handleFilter() },
 		})
@@ -870,7 +872,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filterUserId.value) {
 		chips.push({
 			key: 'user_id',
-			label: '用户ID',
+			label: tr('tenant.usage.chipUserId'),
 			value: String(filterUserId.value),
 			onRemove: () => { filterUserId.value = undefined; handleFilter() },
 		})
@@ -878,7 +880,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filterApiKeyId.value) {
 		chips.push({
 			key: 'api_key_id',
-			label: 'API Key ID',
+			label: tr('tenant.usage.chipApiKeyId'),
 			value: String(filterApiKeyId.value),
 			onRemove: () => { filterApiKeyId.value = undefined; handleFilter() },
 		})
@@ -886,7 +888,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filterUpstreamRequestId.value) {
 		chips.push({
 			key: 'upstream_request_id',
-			label: '上游请求ID',
+			label: tr('tenant.usage.chipUpstreamRequestId'),
 			value: filterUpstreamRequestId.value,
 			onRemove: () => { filterUpstreamRequestId.value = undefined; handleFilter() },
 		})
@@ -1007,12 +1009,12 @@ const shouldUseAsyncExport = computed(() => {
 const asyncExportReason = computed(() => {
 	const reasons: string[] = []
 	if (exportSpanDays.value !== null && exportSpanDays.value >= SYNC_EXPORT_MAX_DAYS) {
-		reasons.push(`时间跨度 ${exportSpanDays.value.toFixed(1)} 天（≥ 10 天）`)
+		reasons.push(tr('tenant.usage.reasonSpan', { days: exportSpanDays.value.toFixed(1) }))
 	}
 	if (pagination.total >= SYNC_EXPORT_MAX_ROWS) {
-		reasons.push(`记录数 ${pagination.total.toLocaleString()} 条（≥ 30 万条）`)
+		reasons.push(tr('tenant.usage.reasonRows', { count: pagination.total.toLocaleString() }))
 	}
-	return reasons.join('，')
+	return reasons.join(tr('tenant.usage.reasonJoin'))
 })
 
 const asyncExportTasks = ref<AsyncExportTask[]>([])
@@ -1024,11 +1026,11 @@ let asyncPollTimer: ReturnType<typeof setTimeout> | null = null
 let asyncPollFailures = 0
 
 const exportTaskStatusLabel: Record<string, string> = {
-	pending: '排队中',
-	running: '导出中',
-	succeeded: '已完成',
-	failed: '失败',
-	cancelled: '已取消',
+	pending: tr('tenant.enum.exportPending'),
+	running: tr('tenant.enum.exportRunning'),
+	succeeded: tr('tenant.enum.exportSucceeded'),
+	failed: tr('tenant.enum.exportFailed'),
+	cancelled: tr('tenant.enum.exportCancelled'),
 }
 
 const exportTaskStatusColor: Record<string, string> = {
@@ -1121,7 +1123,7 @@ function openExportModal() {
 
 async function submitAsyncExport() {
 	if (!filterDateRange.value?.[0]) {
-		Message.warning('请先选择导出开始时间（异步导出时间跨度不超过 366 天）')
+		Message.warning(tr('tenant.usage.exportNeedStart'))
 		return
 	}
 	asyncSubmitting.value = true
@@ -1130,7 +1132,7 @@ async function submitAsyncExport() {
 			...buildExportFilterParams(),
 			format: exportFormat.value,
 		})
-		Message.success('已自动创建后台异步导出任务，完成后可直接在下方下载 ZIP')
+		Message.success(tr('tenant.usage.asyncCreated'))
 		await fetchAsyncExportTasks()
 	} catch {
 		// 统一由拦截器提示
@@ -1141,7 +1143,7 @@ async function submitAsyncExport() {
 
 async function handleUnifiedExport() {
 	if (!filterDateRange.value?.[0]) {
-		Message.warning('请先选择导出开始时间')
+		Message.warning(tr('tenant.usage.exportNeedStartSync'))
 		return
 	}
 	if (shouldUseAsyncExport.value) {
@@ -1153,7 +1155,7 @@ async function handleUnifiedExport() {
 	if (result === 'ok') {
 		exportModalVisible.value = false
 	} else if (result === 'fallback_async') {
-		Message.info('当前导出量超过同步上限，已自动转为后台异步导出')
+		Message.info(tr('tenant.usage.fallbackAsync'))
 		await submitAsyncExport()
 	}
 }
@@ -1161,7 +1163,7 @@ async function handleUnifiedExport() {
 async function cancelAsyncExportTask(taskId: number) {
 	try {
 		await request.post(`/admin/usage-logs/export-tasks/${taskId}/cancel`)
-		Message.success('已取消导出任务')
+		Message.success(tr('tenant.usage.taskCancelled'))
 		await fetchAsyncExportTasks()
 	} catch {
 		// 统一由拦截器提示
@@ -1174,7 +1176,7 @@ async function downloadAsyncExportTask(task: AsyncExportTask) {
 		const res: any = await request.get(`/admin/usage-logs/export-tasks/${task.id}/download`)
 		const info = res.data?.data
 		if (!info?.download_url) {
-			Message.error('获取下载链接失败')
+			Message.error(tr('tenant.usage.downloadLinkFailed'))
 			return
 		}
 		if (info.direct) {
@@ -1186,7 +1188,7 @@ async function downloadAsyncExportTask(task: AsyncExportTask) {
 			document.body.appendChild(a)
 			a.click()
 			document.body.removeChild(a)
-			Message.success('已开始下载')
+			Message.success(tr('tenant.usage.downloadStarted'))
 			return
 		}
 		const blobRes = await request.get(info.download_url, {
@@ -1202,7 +1204,7 @@ async function downloadAsyncExportTask(task: AsyncExportTask) {
 		a.click()
 		document.body.removeChild(a)
 		URL.revokeObjectURL(url)
-		Message.success('下载成功')
+		Message.success(tr('tenant.usage.downloadSuccess'))
 	} catch {
 		// 统一由拦截器提示
 	} finally {
@@ -1246,24 +1248,24 @@ const { exporting, exportFile } = useExport({
 			     mobile-span 控制移动端抽屉 2 列栅格的跨列（长条件占满整行） -->
 			<template #default="{ apply }">
 				<FilterItem :span="2" primary name="time">
-					<ResponsiveRangePicker
-						v-model="filterDateRange"
-						show-time
-						:shortcuts="quickDateRanges"
-						shortcuts-position="bottom"
-						@change="apply"
-					>
-						<template #prefix>
-							<span class="fb-prefix">时间</span>
-						</template>
-					</ResponsiveRangePicker>
+						<ResponsiveRangePicker
+							v-model="filterDateRange"
+							show-time
+							:shortcuts="quickDateRanges"
+							shortcuts-position="bottom"
+							@change="apply"
+						>
+							<template #prefix>
+								<span class="fb-prefix">{{ $t('tenant.usage.fpTime') }}</span>
+							</template>
+						</ResponsiveRangePicker>
 				</FilterItem>
 
 				<FilterItem primary name="tenant" :mobile-span="2">
 					<a-select
 						v-model="filterTenantId"
 						:options="tenantOptions"
-						placeholder="全部"
+						:placeholder="$t('tenant.usage.allPlaceholder')"
 						allow-search
 						allow-clear
 						:filter-option="false"
@@ -1275,7 +1277,7 @@ const { exporting, exportFile } = useExport({
 							<span
 								class="fb-prefix"
 								:class="{ 'fb-prefix--active': filterTenantId !== undefined && filterTenantId !== null }"
-							>租户</span>
+							>{{ $t('tenant.usage.fpTenant') }}</span>
 						</template>
 					</a-select>
 				</FilterItem>
@@ -1284,7 +1286,7 @@ const { exporting, exportFile } = useExport({
 					<a-select
 						v-model="filterModel"
 						:options="modelOptions"
-						placeholder="全部"
+						:placeholder="$t('tenant.usage.allPlaceholder')"
 						allow-search
 						allow-clear
 						:filter-option="filterModelOption"
@@ -1292,7 +1294,7 @@ const { exporting, exportFile } = useExport({
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">{{ $t('tenant.usage.fpModel') }}</span>
 						</template>
 					</a-select>
 				</FilterItem>
@@ -1301,7 +1303,7 @@ const { exporting, exportFile } = useExport({
 					<a-select
 						v-model="filterChannelId"
 						:options="channelOptions"
-						placeholder="全部"
+						:placeholder="$t('tenant.usage.allPlaceholder')"
 						allow-search
 						allow-clear
 						@change="apply"
@@ -1311,7 +1313,7 @@ const { exporting, exportFile } = useExport({
 							<span
 								class="fb-prefix"
 								:class="{ 'fb-prefix--active': filterChannelId !== undefined && filterChannelId !== null }"
-							>渠道</span>
+							>{{ $t('tenant.usage.fpChannel') }}</span>
 						</template>
 					</a-select>
 				</FilterItem>
@@ -1320,13 +1322,13 @@ const { exporting, exportFile } = useExport({
 					<a-select
 						v-model="filterStatus"
 						:options="statusOptions"
-						placeholder="全部"
+						:placeholder="$t('tenant.usage.allPlaceholder')"
 						allow-clear
 						@change="apply"
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">{{ $t('tenant.usage.fpStatus') }}</span>
 						</template>
 					</a-select>
 				</FilterItem>
@@ -1335,13 +1337,13 @@ const { exporting, exportFile } = useExport({
 					<a-select
 						v-model="filterRequestType"
 						:options="requestTypeOptions"
-						placeholder="全部"
+						:placeholder="$t('tenant.usage.allPlaceholder')"
 						allow-clear
 						@change="apply"
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRequestType }">类型</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRequestType }">{{ $t('tenant.usage.fpType') }}</span>
 						</template>
 					</a-select>
 				</FilterItem>
@@ -1349,7 +1351,7 @@ const { exporting, exportFile } = useExport({
 				<FilterItem name="id">
 					<a-input-number
 						v-model="filterId"
-						placeholder="输入 ID"
+						:placeholder="$t('tenant.usage.idPlaceholder')"
 						:min="1"
 						hide-button
 						allow-clear
@@ -1358,7 +1360,7 @@ const { exporting, exportFile } = useExport({
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterId }">记录</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterId }">{{ $t('tenant.usage.fpRecord') }}</span>
 						</template>
 					</a-input-number>
 				</FilterItem>
@@ -1366,7 +1368,7 @@ const { exporting, exportFile } = useExport({
 				<FilterItem name="user_id">
 					<a-input-number
 						v-model="filterUserId"
-						placeholder="输入 ID"
+						:placeholder="$t('tenant.usage.idPlaceholder')"
 						:min="1"
 						hide-button
 						allow-clear
@@ -1375,7 +1377,7 @@ const { exporting, exportFile } = useExport({
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">用户</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">{{ $t('tenant.usage.fpUser') }}</span>
 						</template>
 					</a-input-number>
 				</FilterItem>
@@ -1383,7 +1385,7 @@ const { exporting, exportFile } = useExport({
 				<FilterItem name="api_key_id">
 					<a-input-number
 						v-model="filterApiKeyId"
-						placeholder="输入 ID"
+						:placeholder="$t('tenant.usage.idPlaceholder')"
 						:min="1"
 						hide-button
 						allow-clear
@@ -1392,7 +1394,7 @@ const { exporting, exportFile } = useExport({
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterApiKeyId }">API Key</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterApiKeyId }">{{ $t('tenant.usage.fpApiKey') }}</span>
 						</template>
 					</a-input-number>
 				</FilterItem>
@@ -1400,13 +1402,13 @@ const { exporting, exportFile } = useExport({
 				<FilterItem name="upstream_request_id" :mobile-span="2">
 					<a-input
 						v-model="filterUpstreamRequestId"
-						placeholder="粘贴 ID"
+						:placeholder="$t('tenant.usage.pastePlaceholder')"
 						allow-clear
 						@keydown.enter="apply"
 						@clear="apply"
 					>
 						<template #prefix>
-							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUpstreamRequestId }">上游请求</span>
+							<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUpstreamRequestId }">{{ $t('tenant.usage.fpUpstream') }}</span>
 						</template>
 					</a-input>
 				</FilterItem>
@@ -1414,31 +1416,31 @@ const { exporting, exportFile } = useExport({
 		</FilterBar>
 		</a-card>
 
-		<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
-			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
-				<span class="text-xs text-[var(--color-text-3)]">用量明细</span>
-				<div class="flex items-center gap-0.5">
-					<a-button
-						type="text"
-						size="small"
-						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
-						:loading="loading"
-						@click="handleFilter"
-					>
-						<template #icon><IconSync /></template>
-						刷新
-					</a-button>
-					<a-button
-						v-if="canExport"
-						type="text"
-						size="small"
-						class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
-						:loading="exporting"
-						@click="openExportModal"
-					>
-						<template #icon><IconExport /></template>
-						导出对账单
-					</a-button>
+			<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
+				<div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
+					<span class="text-xs text-[var(--color-text-3)]">{{ $t('tenant.usage.listLabel') }}</span>
+					<div class="flex items-center gap-0.5">
+						<a-button
+							type="text"
+							size="small"
+							class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+							:loading="loading"
+							@click="handleFilter"
+						>
+							<template #icon><IconSync /></template>
+							{{ $t('tenant.common.refresh') }}
+						</a-button>
+						<a-button
+							v-if="canExport"
+							type="text"
+							size="small"
+							class="!h-6 !px-2 !text-xs !text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
+							:loading="exporting"
+							@click="openExportModal"
+						>
+							<template #icon><IconExport /></template>
+							{{ $t('tenant.usage.exportStatement') }}
+						</a-button>
 					<TableColumnSetting
 						button-type="text"
 						button-size="small"
@@ -1473,29 +1475,29 @@ const { exporting, exportFile } = useExport({
 			/>
 
 			<div class="table-footer">
-				<div class="table-footer-left">
-					<!-- 统计汇总 -->
-					<a-space v-if="summary" :size="16" wrap>
-						<div class="summary-item summary-cost">
-							<span class="summary-label">总费用：</span>
-							<span class="summary-value">{{ formatMoney(summary.total_cost) }}</span>
-						</div>
+					<div class="table-footer-left">
+						<!-- 统计汇总 -->
+						<a-space v-if="summary" :size="16" wrap>
+							<div class="summary-item summary-cost">
+								<span class="summary-label">{{ $t('tenant.usage.summaryCost') }}</span>
+								<span class="summary-value">{{ formatMoney(summary.total_cost) }}</span>
+							</div>
 
-						<a-divider direction="vertical" style="height: 16px; margin: 0" />
+							<a-divider direction="vertical" style="height: 16px; margin: 0" />
 
-						<div class="summary-item summary-tokens">
-							<span class="summary-label">总输出Token：</span>
-							<span class="summary-value">{{ formatNumber(summary.total_output_tokens) }}</span>
-						</div>
+							<div class="summary-item summary-tokens">
+								<span class="summary-label">{{ $t('tenant.usage.summaryTokens') }}</span>
+								<span class="summary-value">{{ formatNumber(summary.total_output_tokens) }}</span>
+							</div>
 
-						<a-divider direction="vertical" style="height: 16px; margin: 0" />
+							<a-divider direction="vertical" style="height: 16px; margin: 0" />
 
-						<div class="summary-item summary-cache">
-							<span class="summary-label">缓存读取占比：</span>
-							<span class="summary-value">{{ (summary.cache_read_ratio || 0).toFixed(2) }}%</span>
-						</div>
-					</a-space>
-				</div>
+							<div class="summary-item summary-cache">
+								<span class="summary-label">{{ $t('tenant.usage.summaryCacheRatio') }}</span>
+								<span class="summary-value">{{ (summary.cache_read_ratio || 0).toFixed(2) }}%</span>
+							</div>
+						</a-space>
+					</div>
 
 				<div class="table-footer-right">
 					<TableStats :total="pagination.total" />
@@ -1515,7 +1517,7 @@ const { exporting, exportFile } = useExport({
 
 		<a-modal
 			v-model:visible="detailVisible"
-			title="用量详情"
+			:title="$t('tenant.usage.detailTitle')"
 			:width="isMobileView ? '92%' : 720"
 			:footer="false"
 			:body-style="{ maxHeight: '65vh', overflowY: 'auto' }"
@@ -1528,14 +1530,14 @@ const { exporting, exportFile } = useExport({
 					<div class="detail-summary-main">
 						<span class="summary-model">{{ detailLog.model_name }}<span v-if="hasUpstreamModel(detailLog)" class="summary-upstream"> ↳ {{ detailLog.upstream_model }}</span></span>
 						<a-tag :color="statusTagColor[detailLog.status]" size="small">{{ statusLabel[detailLog.status] || detailLog.status }}</a-tag>
-						<span v-if="detailLog.retry_index > 0" class="retry-badge">重试 {{ detailLog.retry_index }} 次</span>
+						<span v-if="detailLog.retry_index > 0" class="retry-badge">{{ $t('tenant.usage.retryBadge', { count: detailLog.retry_index }) }}</span>
 						<span class="summary-cost">{{ formatCost(detailLog.actual_cost || 0) }}</span>
 					</div>
 					<div class="detail-summary-sub">
-						<span :style="{ color: latencyColor(detailLog.latency_ms) }">总延迟 {{ formatMs(detailLog.latency_ms) }}</span>
+						<span :style="{ color: latencyColor(detailLog.latency_ms) }">{{ $t('tenant.usage.totalLatency', { time: formatMs(detailLog.latency_ms) }) }}</span>
 						<template v-if="detailLog.first_token_ms > 0">
 							<span class="summary-dot">·</span>
-							<span :style="{ color: ttftColor(detailLog.first_token_ms) }">首 Token {{ formatMs(detailLog.first_token_ms) }}</span>
+							<span :style="{ color: ttftColor(detailLog.first_token_ms) }">{{ $t('tenant.usage.firstToken', { time: formatMs(detailLog.first_token_ms) }) }}</span>
 						</template>
 						<span class="summary-dot">·</span>
 						<span>{{ formatTime(detailLog.created_at) }}</span>
@@ -1546,7 +1548,7 @@ const { exporting, exportFile } = useExport({
 				<div v-if="detailLog.error_message" class="detail-section">
 					<div class="detail-section-title error-title">
 						<span class="detail-icon detail-icon-error"><IconExclamationCircle /></span>
-						错误信息
+						{{ $t('tenant.usage.sectionError') }}
 					</div>
 					<div class="error-message">{{ detailLog.error_message }}</div>
 				</div>
@@ -1554,44 +1556,44 @@ const { exporting, exportFile } = useExport({
 				<div class="detail-section">
 					<div class="detail-section-title">
 						<span class="detail-icon"><IconFile /></span>
-						基本信息
+						{{ $t('tenant.usage.sectionBasic') }}
 					</div>
 					<div class="detail-grid">
 						<div class="detail-item detail-item-full">
-							<span class="detail-label">请求 ID</span>
+							<span class="detail-label">{{ $t('tenant.usage.requestId') }}</span>
 							<span class="detail-value mono-text">
 								{{ detailLog.request_id }}
-								<a-link class="copy-btn" @click="copyText(detailLog.request_id)">复制</a-link>
-								<a-link class="copy-btn" @click="viewAuditLog(detailLog.request_id, detailLog.task_id || undefined)">查看审计日志</a-link>
+								<a-link class="copy-btn" @click="copyText(detailLog.request_id)">{{ $t('tenant.usage.copy') }}</a-link>
+								<a-link class="copy-btn" @click="viewAuditLog(detailLog.request_id, detailLog.task_id || undefined)">{{ $t('tenant.usage.viewAudit') }}</a-link>
 							</span>
 						</div>
 						<div v-if="detailLog.task_id" class="detail-item detail-item-full">
-							<span class="detail-label">关联任务</span>
+							<span class="detail-label">{{ $t('tenant.usage.relatedTask') }}</span>
 							<span class="detail-value mono-text">
 								{{ detailLog.task_id }}
-								<a-link class="copy-btn" @click="$router.push({ path: '/admin/task-logs', query: { public_task_id: detailLog.task_id } })">查看任务</a-link>
+								<a-link class="copy-btn" @click="$router.push({ path: '/admin/task-logs', query: { public_task_id: detailLog.task_id } })">{{ $t('tenant.usage.viewTask') }}</a-link>
 							</span>
 						</div>
 						<div v-if="detailLog.upstream_request_id" class="detail-item detail-item-full">
-							<span class="detail-label">上游请求 ID</span>
+							<span class="detail-label">{{ $t('tenant.usage.upstreamRequestId') }}</span>
 							<span class="detail-value mono-text">
 								{{ detailLog.upstream_request_id }}
-								<a-link class="copy-btn" @click="copyText(detailLog.upstream_request_id)">复制</a-link>
+								<a-link class="copy-btn" @click="copyText(detailLog.upstream_request_id)">{{ $t('tenant.usage.copy') }}</a-link>
 							</span>
 						</div>
 						<div class="detail-item">
-							<span class="detail-label">渠道</span>
+							<span class="detail-label">{{ $t('monitor.col.channel') }}</span>
 							<span class="detail-value">
 								{{ detailLog.channel_name || '-' }}
 								<span v-if="detailLog.channel_type" class="sub-text">({{ detailLog.channel_type }})</span>
 							</span>
 						</div>
 						<div v-if="detailLog.relay_mode" class="detail-item">
-							<span class="detail-label">代理模式</span>
+							<span class="detail-label">{{ $t('tenant.usage.relayMode') }}</span>
 							<span class="detail-value mono-text">{{ detailLog.relay_mode }}</span>
 						</div>
 						<div class="detail-item">
-							<span class="detail-label">请求类型</span>
+							<span class="detail-label">{{ $t('tenant.usage.requestType') }}</span>
 							<span class="detail-value">
 								<a-tag :color="requestTypeColor[detailLog.request_type]" size="small">
 									{{ requestTypeLabel[detailLog.request_type] || '-' }}
@@ -1599,7 +1601,7 @@ const { exporting, exportFile } = useExport({
 							</span>
 						</div>
 						<div class="detail-item">
-							<span class="detail-label">计费模式</span>
+							<span class="detail-label">{{ $t('tenant.usage.billingMode') }}</span>
 							<span class="detail-value">
 								<a-tag :color="billingModeColor[detailLog.billing_mode]" size="small">
 									{{ billingModeLabel[detailLog.billing_mode] || '-' }}
@@ -1607,25 +1609,25 @@ const { exporting, exportFile } = useExport({
 							</span>
 						</div>
 						<div class="detail-item">
-							<span class="detail-label">API Key</span>
+							<span class="detail-label">{{ $t('tenant.usage.apiKey') }}</span>
 							<span class="detail-value mono-text">
 								{{ detailLog.api_key_name || detailLog.api_key_id || '-' }}<span v-if="detailLog.api_key_name && detailLog.api_key_id" class="sub-text">({{ detailLog.api_key_id }})</span>
 							</span>
 						</div>
 						<div class="detail-item">
-							<span class="detail-label">客户端 IP</span>
+							<span class="detail-label">{{ $t('tenant.usage.clientIp') }}</span>
 							<span class="detail-value mono-text">{{ detailLog.client_ip || '-' }}</span>
 						</div>
 						<div v-if="detailLog.inbound_endpoint" class="detail-item">
-							<span class="detail-label">请求端点</span>
+							<span class="detail-label">{{ $t('tenant.usage.endpoint') }}</span>
 							<span class="detail-value mono-text">{{ detailLog.inbound_endpoint }}</span>
 						</div>
 						<div v-if="detailLog.service_tier" class="detail-item">
-							<span class="detail-label">Service Tier</span>
+							<span class="detail-label">{{ $t('tenant.usage.serviceTier') }}</span>
 							<span class="detail-value">{{ detailLog.service_tier }}</span>
 						</div>
 						<div v-if="detailLog.reasoning_effort" class="detail-item">
-							<span class="detail-label">思考强度</span>
+							<span class="detail-label">{{ $t('tenant.usage.reasoningEffort') }}</span>
 							<span class="detail-value">{{ detailLog.reasoning_effort }}</span>
 						</div>
 						<div v-if="detailLog.user_agent" class="detail-item detail-item-full">
@@ -1638,7 +1640,7 @@ const { exporting, exportFile } = useExport({
 				<div v-if="requestMetaEntries(detailLog.request_meta).length" class="detail-section">
 					<div class="detail-section-title">
 						<span class="detail-icon"><IconCamera /></span>
-						请求规格
+						{{ $t('tenant.usage.sectionSpec') }}
 					</div>
 					<div class="detail-grid">
 						<div v-for="entry in requestMetaEntries(detailLog.request_meta)" :key="entry.label" class="detail-item">
@@ -1651,11 +1653,11 @@ const { exporting, exportFile } = useExport({
 				<div class="detail-section">
 					<div class="detail-section-title">
 						<span class="detail-icon"><IconBarChart /></span>
-						消费明细
+						{{ $t('tenant.usage.sectionCost') }}
 					</div>
 					<div class="receipt">
 						<div class="receipt-head">
-							<span class="receipt-brand">用量 · 费用 · 结算</span>
+							<span class="receipt-brand">{{ $t('tenant.usage.receiptBrand') }}</span>
 							<span class="receipt-meta">{{ displayCurrency }}</span>
 						</div>
 						<!-- 小票行由 receiptRows 数据驱动生成 -->
@@ -1674,114 +1676,114 @@ const { exporting, exportFile } = useExport({
 				<div v-if="detailLog.billing_summary || snapshot" class="detail-section">
 					<div class="detail-section-title">
 						<span class="detail-icon"><IconCamera /></span>
-						计费快照
-						<a-link class="snapshot-toggle" @click="snapshotCollapsed = !snapshotCollapsed">{{ snapshotCollapsed ? '展开' : '收起' }}</a-link>
+						{{ $t('tenant.usage.sectionSnapshot') }}
+						<a-link class="snapshot-toggle" @click="snapshotCollapsed = !snapshotCollapsed">{{ snapshotCollapsed ? $t('layout.filter.expand') : $t('layout.filter.collapse') }}</a-link>
 					</div>
 
 					<div v-if="snapshot && !snapshotCollapsed">
 						<div class="snapshot-grid">
 							<div class="snapshot-block">
-								<div class="snapshot-block-title">定价信息</div>
+								<div class="snapshot-block-title">{{ $t('tenant.usage.snapshotPricing') }}</div>
 								<div class="snapshot-block-body">
 									<div class="snapshot-row">
-										<span class="snapshot-label">计费模式</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pBillingMode') }}</span>
 										<span class="snapshot-value">{{ billingModeLabel[snapshot.pricing.billing_mode] || snapshot.pricing.billing_mode || '-' }}</span>
 									</div>
 									<div v-if="snapshot.pricing.scheme" class="snapshot-row">
-										<span class="snapshot-label">计费方案</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pScheme') }}</span>
 										<span class="snapshot-value">{{ snapshot.pricing.scheme }}</span>
 									</div>
 									<!-- token 语义模式：每 1M 单价行（per_request/per_second/special 的输入输出价恒 0，不展示） -->
 									<template v-if="snapshotIsTokenPricing(snapshot)">
 										<div class="snapshot-row">
-											<span class="snapshot-label">基础输入价</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pBaseInput') }}</span>
 											<span class="snapshot-value">{{ formatBilling(snapshot.pricing.base_input_price || 0, 6) }}/1M</span>
 										</div>
 										<div class="snapshot-row">
-											<span class="snapshot-label">基础输出价</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pBaseOutput') }}</span>
 											<span class="snapshot-value">{{ formatBilling(snapshot.pricing.base_output_price || 0, 6) }}/1M</span>
 										</div>
 										<div v-if="snapshot.pricing.effective_input_price !== snapshot.pricing.base_input_price" class="snapshot-row">
-											<span class="snapshot-label">实际输入价</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pEffectiveInput') }}</span>
 											<span class="snapshot-value text-success">{{ formatBilling(snapshot.pricing.effective_input_price || 0, 6) }}/1M</span>
 										</div>
 										<div v-if="snapshot.pricing.effective_output_price !== snapshot.pricing.base_output_price" class="snapshot-row">
-											<span class="snapshot-label">实际输出价</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pEffectiveOutput') }}</span>
 											<span class="snapshot-value text-success">{{ formatBilling(snapshot.pricing.effective_output_price || 0, 6) }}/1M</span>
 										</div>
 									</template>
 									<!-- 按秒/特殊计费：输出每秒单价矩阵（special 的矩阵为输出生成组件单价） -->
 									<template v-else-if="snapshotPerSecondEntries(snapshot).length > 0">
 										<div v-for="([spec, price], idx) in snapshotPerSecondEntries(snapshot)" :key="idx" class="snapshot-row">
-											<span class="snapshot-label">{{ spec === '*' ? '其他规格' : spec }} / 秒</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.perSecondPrice', { spec: spec === '*' ? $t('tenant.usage.otherSpec') : spec }) }}</span>
 											<span class="snapshot-value">{{ formatBilling(price, 6) }}</span>
 										</div>
 									</template>
 									<!-- 按次计费：单价存 effective_input_price（与摘要口径一致） -->
 									<div v-else-if="snapshot.pricing.billing_mode === 'per_request' && snapshot.pricing.effective_input_price > 0" class="snapshot-row">
-										<span class="snapshot-label">按次单价</span>
-										<span class="snapshot-value">{{ formatBilling(snapshot.pricing.effective_input_price, 6) }}/次</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pPerCallPrice') }}</span>
+										<span class="snapshot-value">{{ formatBilling(snapshot.pricing.effective_input_price, 6) }}{{ $t('tenant.usage.pPerCallUnit') }}</span>
 									</div>
 									<!-- 表达式计费：命中档位 + 公式计价 + 请求规则（分项明细/变量取值见下方表达式费用块） -->
 									<template v-else-if="snapshot.formula">
 										<div v-if="snapshot.formula.tiers && snapshot.formula.tiers.length > 0" class="snapshot-row">
-											<span class="snapshot-label">命中档位</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pTiersHit') }}</span>
 											<span class="snapshot-value">{{ snapshot.formula.tiers.join('、') }}</span>
 										</div>
 										<div v-if="snapshot.formula.error" class="snapshot-row">
-											<span class="snapshot-label">求值失败</span>
-											<span class="snapshot-value text-danger">按预扣额结算</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pEvalFailed') }}</span>
+											<span class="snapshot-value text-danger">{{ $t('tenant.usage.pSettleByHold') }}</span>
 										</div>
 										<div v-else class="snapshot-row">
-											<span class="snapshot-label">公式计价</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.pFormulaCost') }}</span>
 											<span class="snapshot-value">{{ formatBilling(snapshot.formula.base_cost ?? (snapshot.formula.factor || 0) / 1e6, 6) }}</span>
 										</div>
 										<div v-if="snapshot.formula.rules && snapshot.formula.rules.length > 0" class="snapshot-formula-rules">
 											<div v-for="(rule, i) in snapshot.formula.rules" :key="i" class="snapshot-rule-row">
-												<ATag :color="rule.matched ? 'green' : 'gray'" size="small">{{ rule.matched ? `×${rule.multiplier}` : '×1 未命中' }}</ATag>
+												<ATag :color="rule.matched ? 'green' : 'gray'" size="small">{{ rule.matched ? `×${rule.multiplier}` : $t('tenant.usage.pRuleNotMatched') }}</ATag>
 												<!-- 中文描述优先（旧快照/无法描述的条件回退表达式原文），原文悬浮可见 -->
 												<span class="snapshot-rule-cond" :title="rule.cond">{{ rule.desc || rule.cond }}</span>
 											</div>
 										</div>
 									</template>
 									<div v-if="snapshot.cache_prices && snapshot.cache_prices.cache_creation_price > 0" class="snapshot-row">
-										<span class="snapshot-label">缓存创建单价(5分钟)</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pCacheWrite5m') }}</span>
 										<span class="snapshot-value">{{ formatBilling(snapshot.cache_prices.cache_creation_price || 0, 6) }}/1M</span>
 									</div>
 									<div v-if="snapshot.cache_prices && snapshot.cache_prices.cache_creation_1h_price > 0" class="snapshot-row">
-										<span class="snapshot-label">缓存创建单价(1小时)</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pCacheWrite1h') }}</span>
 										<span class="snapshot-value">{{ formatBilling(snapshot.cache_prices.cache_creation_1h_price || 0, 6) }}/1M</span>
 									</div>
 									<div v-if="snapshot.cache_prices && snapshot.cache_prices.cache_read_price > 0" class="snapshot-row">
-										<span class="snapshot-label">缓存读取单价</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.pCacheReadPrice') }}</span>
 										<span class="snapshot-value">{{ formatBilling(snapshot.cache_prices.cache_read_price || 0, 6) }}/1M</span>
 									</div>
 								</div>
 							</div>
 
 							<div class="snapshot-block">
-								<div class="snapshot-block-title">倍率信息</div>
+								<div class="snapshot-block-title">{{ $t('tenant.usage.snapshotMultipliers') }}</div>
 								<div class="snapshot-block-body">
 									<div v-if="snapshot.multipliers.model_multiplier && snapshot.multipliers.model_multiplier !== 1" class="snapshot-row">
-										<span class="snapshot-label">模型倍率</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.mModel') }}</span>
 										<span class="snapshot-value">{{ (snapshot.multipliers.model_multiplier).toFixed(4) }}x</span>
 									</div>
 									<div class="snapshot-row">
-										<span class="snapshot-label">租户倍率</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.mTenant') }}</span>
 										<span class="snapshot-value" :class="(snapshot.multipliers.tenant_multiplier || 1) < 1 ? 'text-success' : ''">
 											{{ (snapshot.multipliers.tenant_multiplier || 1).toFixed(4) }}x
 										</span>
 									</div>
 									<!-- 时段倍率：历史快照无该字段或未命中时段（=1）不显示；命中的时段名作后缀 -->
 									<div v-if="snapshot.multipliers.time_multiplier && snapshot.multipliers.time_multiplier !== 1" class="snapshot-row">
-										<span class="snapshot-label">时段倍率</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.mTime') }}</span>
 										<span class="snapshot-value" :class="snapshot.multipliers.time_multiplier < 1 ? 'text-success' : ''">
 											{{ snapshot.multipliers.time_multiplier.toFixed(4) }}x<span v-if="snapshot.multipliers.time_rule"> · {{ snapshot.multipliers.time_rule }}</span>
 										</span>
 									</div>
 									<!-- 表达式计费请求规则倍率：命中规则乘数之积，已并入分项行乘数 -->
 									<div v-if="snapshot.formula && snapshot.formula.rule_multiplier && snapshot.formula.rule_multiplier !== 1" class="snapshot-row">
-										<span class="snapshot-label">请求规则倍率</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.mRule') }}</span>
 										<span class="snapshot-value" :class="snapshot.formula.rule_multiplier < 1 ? 'text-success' : ''">
 											{{ snapshot.formula.rule_multiplier.toFixed(4) }}x
 										</span>
@@ -1795,7 +1797,7 @@ const { exporting, exportFile } = useExport({
 									</div>
 									<!-- 综合倍率：上方各倍率连乘的结果，与 Token 费用行算式中的乘数一致；=1 不显示 -->
 									<div v-if="snapshotCombinedMultiplier(snapshot) !== 1" class="snapshot-row">
-										<span class="snapshot-label">综合倍率</span>
+										<span class="snapshot-label">{{ $t('tenant.usage.mCombined') }}</span>
 										<span class="snapshot-value" :class="snapshotCombinedMultiplier(snapshot) < 1 ? 'text-success' : ''">
 											{{ snapshotCombinedMultiplier(snapshot).toFixed(4) }}x
 										</span>
@@ -1805,7 +1807,7 @@ const { exporting, exportFile } = useExport({
 
 							<!-- 表达式计费：分项明细（线性计价式）或变量取值 + 公式计价（非线性）；公式原文仅管理端可见 -->
 							<div v-if="snapshot.formula && !snapshot.formula.error" class="snapshot-block snapshot-block-full">
-								<div class="snapshot-block-title">表达式费用计算</div>
+								<div class="snapshot-block-title">{{ $t('tenant.usage.snapshotFormula') }}</div>
 								<div class="snapshot-block-body">
 									<template v-if="snapshot.formula.items && snapshot.formula.items.length > 0">
 										<div v-for="(item, idx) in snapshot.formula.items" :key="idx" class="snapshot-row">
@@ -1819,21 +1821,21 @@ const { exporting, exportFile } = useExport({
 											<span class="snapshot-value">{{ val }}</span>
 										</div>
 										<div class="snapshot-row">
-											<span class="snapshot-label">公式费用</span>
+											<span class="snapshot-label">{{ $t('tenant.usage.fFormulaCost') }}</span>
 											<span class="snapshot-value">
 												{{ formatBilling(snapshot.formula.base_cost || 0, 6) }}<span v-if="snapshot.formula.multiplier && snapshot.formula.multiplier !== 1">&nbsp;&times;&nbsp;{{ snapshot.formula.multiplier }}</span> = <strong>{{ formatBilling(snapshot.formula.cost || 0, 6) }}</strong>
 											</span>
 										</div>
 									</template>
 									<div class="snapshot-formula-expr">
-										<div class="snapshot-label">计费公式</div>
+										<div class="snapshot-label">{{ $t('tenant.usage.fBillingExpr') }}</div>
 										<code class="snapshot-rule-cond">{{ snapshot.formula.base_expr || snapshot.formula.expr }}</code>
 									</div>
 								</div>
 							</div>
 
 							<div v-if="snapshotHasTokenCosts(snapshot)" class="snapshot-block snapshot-block-full">
-								<div class="snapshot-block-title">Token 费用计算</div>
+								<div class="snapshot-block-title">{{ $t('tenant.usage.snapshotTokenCost') }}</div>
 								<div class="snapshot-block-body">
 									<template v-for="(tc, key) in snapshot.token_costs" :key="key">
 										<div v-if="(tc.tokens || 0) > 0" class="snapshot-row">
@@ -1850,7 +1852,7 @@ const { exporting, exportFile } = useExport({
 					</div>
 
 					<div v-if="detailLog.billing_summary && !snapshotCollapsed" style="margin-top: 12px;">
-						<div class="snapshot-text-title">计算过程</div>
+						<div class="snapshot-text-title">{{ $t('tenant.usage.calcProcess') }}</div>
 						<pre class="billing-snapshot">{{ detailLog.billing_summary }}</pre>
 					</div>
 				</div>
@@ -1862,7 +1864,7 @@ const { exporting, exportFile } = useExport({
 		<!-- 导出对账单弹窗：选择导出格式，系统按时间跨度(<10天)与记录数(<30万条)自动分流同步直下或后台异步导出 -->
 		<a-modal
 			v-model:visible="exportModalVisible"
-			title="导出对账单"
+			:title="$t('tenant.usage.exportStatement')"
 			:width="isMobileView ? '94%' : 660"
 			:footer="false"
 			unmount-on-close
@@ -1870,82 +1872,87 @@ const { exporting, exportFile } = useExport({
 			<div class="export-modal-body">
 				<a-alert :type="shouldUseAsyncExport ? 'warning' : 'info'" :margin="0" style="margin-bottom: 12px">
 					<div>
-						范围：{{ filterDateRange?.[0] || '未选择开始时间' }} ~ {{ exportEndDisplay || '至今' }}（当前约 {{ pagination.total.toLocaleString() }} 条）
+						{{ $t('tenant.usage.exportRange', { start: filterDateRange?.[0] || $t('tenant.usage.noStartTime'), end: exportEndDisplay || $t('tenant.usage.untilNow'), count: pagination.total.toLocaleString() }) }}
 					</div>
 					<div style="margin-top: 4px; font-size: 12px">
 						<template v-if="shouldUseAsyncExport">
-							{{ asyncExportReason }}，系统将自动走<strong>后台异步导出</strong>（最高 5000 万条，按所选格式分片 +《00_对账汇总.xlsx》打包为 ZIP）。
+							<I18nT keypath="tenant.usage.asyncExportHint" tag="span" scope="global">
+								<template #reason>{{ asyncExportReason }}</template>
+								<template #async><strong>{{ $t('tenant.usage.asyncExportLabel') }}</strong></template>
+							</I18nT>
 						</template>
 						<template v-else>
-							符合同步导出条件（&lt; 10 天且 &lt; 30 万条），点击开始导出将<strong>立即直接下载</strong>。
+							<I18nT keypath="tenant.usage.syncExportHint" tag="span" scope="global">
+								<template #direct><strong>{{ $t('tenant.usage.syncExportLabel') }}</strong></template>
+							</I18nT>
 						</template>
 					</div>
 				</a-alert>
 
-				<div class="export-section-title">导出视角</div>
+				<div class="export-section-title">{{ $t('tenant.usage.exportScopeTitle') }}</div>
 				<div class="export-scope-grid">
 					<div class="export-scope-card" :class="{ active: exportScope === 'admin' }" @click="exportScope = 'admin'">
-						<div class="export-scope-name">运营全量版</div>
-						<div class="export-scope-desc">含租户 / 渠道 / 上游模型、上游请求ID、流结束原因等排障信息</div>
+						<div class="export-scope-name">{{ $t('tenant.usage.scopeAdminName') }}</div>
+						<div class="export-scope-desc">{{ $t('tenant.usage.scopeAdminDesc') }}</div>
 					</div>
 					<div class="export-scope-card" :class="{ active: exportScope === 'customer' }" @click="exportScope = 'customer'">
-						<div class="export-scope-name">客户对账版</div>
-						<div class="export-scope-desc">已脱敏（不含渠道与上游信息），可直接发给客户核对账单</div>
+						<div class="export-scope-name">{{ $t('tenant.usage.scopeCustomerName') }}</div>
+						<div class="export-scope-desc">{{ $t('tenant.usage.scopeCustomerDesc') }}</div>
 					</div>
 				</div>
 
-				<div class="export-section-title">导出格式</div>
+				<div class="export-section-title">{{ $t('tenant.usage.exportFormatTitle') }}</div>
 				<div class="export-scope-grid">
 					<div class="export-scope-card" :class="{ active: exportFormat === 'xlsx' }" @click="exportFormat = 'xlsx'">
 						<div class="export-scope-name">Excel (.xlsx)</div>
 						<div class="export-scope-desc">
-							{{ shouldUseAsyncExport ? '异步按 20 万行/片生成 Excel + 汇总表打包 ZIP' : '含「对账汇总」页 + 明细页（带公式与数字格式）' }}
+							{{ shouldUseAsyncExport ? $t('tenant.usage.xlsxDescAsync') : $t('tenant.usage.xlsxDescSync') }}
 						</div>
 					</div>
 					<div class="export-scope-card" :class="{ active: exportFormat === 'csv' }" @click="exportFormat = 'csv'">
 						<div class="export-scope-name">CSV (.csv)</div>
 						<div class="export-scope-desc">
-							{{ shouldUseAsyncExport ? '异步按 50 万行/片生成 CSV + 汇总表打包 ZIP（百万级推荐）' : '轻量通用格式，支持 Excel 直接打开不乱码' }}
+							{{ shouldUseAsyncExport ? $t('tenant.usage.csvDescAsync') : $t('tenant.usage.csvDescSync') }}
 						</div>
 					</div>
 				</div>
 
 				<div class="export-modal-footer">
-					<a-button @click="exportModalVisible = false">关闭</a-button>
+					<a-button @click="exportModalVisible = false">{{ $t('tenant.usage.close') }}</a-button>
 					<a-button
 						type="primary"
 						:loading="exporting || asyncSubmitting"
 						@click="handleUnifiedExport"
 					>
 						<template #icon><IconExport /></template>
-						{{ shouldUseAsyncExport ? '提交后台异步导出' : '立即导出' }}
+						{{ shouldUseAsyncExport ? $t('tenant.usage.submitAsync') : $t('tenant.usage.exportNow') }}
 					</a-button>
 				</div>
 
 				<div class="export-task-header-bar">
-					<span class="export-section-title" style="margin: 0">异步导出任务记录</span>
-					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()"><template #icon><IconSync /></template>刷新</a-button>
+					<span class="export-section-title" style="margin: 0">{{ $t('tenant.usage.taskRecordsTitle') }}</span>
+					<a-button size="mini" :loading="asyncTasksLoading" @click="fetchAsyncExportTasks()"><template #icon><IconSync /></template>{{ $t('tenant.common.refresh') }}</a-button>
 				</div>
 				<div class="export-task-list">
 					<a-spin :loading="asyncTasksLoading" style="width: 100%">
-						<div v-if="asyncExportTasks.length === 0" class="export-task-empty">暂无后台导出任务</div>
+						<div v-if="asyncExportTasks.length === 0" class="export-task-empty">{{ $t('tenant.usage.noTasks') }}</div>
 						<div v-for="t in asyncExportTasks" :key="t.id" class="export-task-item">
 							<div class="export-task-head">
 								<span class="export-task-name">{{ t.name }}</span>
 								<a-space :size="6">
 									<a-tag size="small">{{ (t.format || 'csv').toUpperCase() }}</a-tag>
-									<a-tag v-if="t.scope === 'customer'" size="small" color="cyan">客户脱敏</a-tag>
+									<a-tag v-if="t.scope === 'customer'" size="small" color="cyan">{{ $t('tenant.usage.customerTag') }}</a-tag>
 									<a-tag :color="exportTaskStatusColor[t.status] || 'gray'" size="small">
 										{{ exportTaskStatusLabel[t.status] || t.status }}
 									</a-tag>
 								</a-space>
 							</div>
 							<div class="export-task-meta">
-								<span>已导出：{{ (t.exported_rows || 0).toLocaleString() }} 条</span>
-								<span v-if="t.part_count > 0">· {{ t.part_count }} 个分片</span>
+								<span>{{ $t('tenant.usage.exportedCount', { count: (t.exported_rows || 0).toLocaleString() }) }}</span>
+								<span v-if="t.part_count > 0">· {{ $t('tenant.usage.partCount', { count: t.part_count }) }}</span>
 								<span v-if="t.file_size > 0">· {{ formatFileSize(t.file_size) }}</span>
-								<span v-if="t.stage === 'uploading' && t.status === 'running'">· 正在上传压缩包…</span>
-								<span v-if="t.truncated" style="color: rgb(var(--warning-6))">· 已达 5000 万条上限</span>
+								<span v-if="t.stage === 'uploading' && t.status === 'running'">· {{ $t('tenant.usage.uploading') }}</span>
+								<span v-if="t.truncated" style="color: rgb(var(--warning-6))">· {{ $t('tenant.usage.truncatedTip') }}</span>
 							</div>
 							<div v-if="t.error_message" class="export-task-error">{{ t.error_message }}</div>
 							<div class="export-task-ops">
@@ -1956,14 +1963,14 @@ const { exporting, exportFile } = useExport({
 										size="mini"
 										status="warning"
 										@click="cancelAsyncExportTask(t.id)"
-									>取消</a-button>
+									>{{ $t('common.action.cancel') }}</a-button>
 									<a-button
 										v-if="t.status === 'succeeded'"
 										size="mini"
 										type="primary"
 										:loading="asyncDownloadingId === t.id"
 										@click="downloadAsyncExportTask(t)"
-									><template #icon><IconDownload /></template>下载 ZIP</a-button>
+									><template #icon><IconDownload /></template>{{ $t('tenant.usage.downloadZip') }}</a-button>
 								</a-space>
 							</div>
 						</div>

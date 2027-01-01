@@ -9,41 +9,42 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const levels = ref<any[]>([])
 
 // 列定义为 computed：阈值列头币种跟随本位币（配置异步加载后自动更新）
 const columns = computed<TableColumnData[]>(() => [
-  { title: '等级号', dataIndex: 'level', width: 80 },
-  { title: '名称', dataIndex: 'name', width: 120 },
+  { title: tr('tenant.levels.colLevelNo'), dataIndex: 'level', width: 80 },
+  { title: tr('tenant.levels.colName'), dataIndex: 'name', width: 120 },
   {
-    title: `累计充值阈值(${displayCurrency.value})`, dataIndex: 'cumulative_recharge_threshold', width: 180,
+    title: tr('tenant.levels.colThreshold', { currency: displayCurrency.value }), dataIndex: 'cumulative_recharge_threshold', width: 180,
     render({ record }) { return formatBilling(record.cumulative_recharge_threshold, 2) },
   },
   {
-    title: '最大成员数', dataIndex: 'max_members', width: 100,
-    render({ record }) { return record.max_members === 0 ? '不限' : record.max_members },
+    title: tr('tenant.levels.colMaxMembers'), dataIndex: 'max_members', width: 100,
+    render({ record }) { return record.max_members === 0 ? tr('tenant.common.unlimited') : record.max_members },
   },
   {
-    title: '最大并发数', dataIndex: 'max_concurrency', width: 100,
-    render({ record }) { return record.max_concurrency === 0 ? '不限' : record.max_concurrency },
+    title: tr('tenant.levels.colMaxConcurrency'), dataIndex: 'max_concurrency', width: 100,
+    render({ record }) { return record.max_concurrency === 0 ? tr('tenant.common.unlimited') : record.max_concurrency },
   },
   {
-    title: '价格乘数', dataIndex: 'price_multiplier', width: 100,
+    title: tr('tenant.levels.colPriceMultiplier'), dataIndex: 'price_multiplier', width: 100,
     render({ record }) {
       const v = Number(record.price_multiplier)
       if (v === 1) return '-'
       return `${(v * 100).toFixed(1)}%`
     },
   },
-  { title: '排序', dataIndex: 'sort_order', width: 70 },
+  { title: tr('tenant.levels.colSort'), dataIndex: 'sort_order', width: 70 },
   {
-    title: '操作', dataIndex: 'actions', width: 150, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 150, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', type: 'primary', onClick: () => openEditModal(record) }, () => '编辑'),
-        record.level === 1 ? null : h(Button, { size: 'small', status: 'danger', onClick: () => deleteLevel(record) }, () => '删除'),
+        h(Button, { size: 'small', type: 'primary', onClick: () => openEditModal(record) }, () => tr('monitor.action.edit')),
+        record.level === 1 ? null : h(Button, { size: 'small', status: 'danger', onClick: () => deleteLevel(record) }, () => tr('monitor.action.del')),
       ])
     },
   },
@@ -111,10 +112,10 @@ async function handleSubmit() {
         price_multiplier: formData.price_multiplier,
         sort_order: formData.sort_order,
       })
-      Message.success('更新成功')
+      Message.success(tr('tenant.levels.updated'))
     } else {
       await request.post('/admin/tenant-level-configs', formData)
-      Message.success('创建成功')
+      Message.success(tr('tenant.levels.created'))
     }
     showModal.value = false
     fetchLevels()
@@ -123,11 +124,11 @@ async function handleSubmit() {
 
 function deleteLevel(row: any) {
   Modal.warning({
-    title: '确认删除',
-    content: `确定要删除等级「${row.name}」吗？`,
-    okText: '确认', cancelText: '取消',
+    title: tr('tenant.levels.confirmDeleteTitle'),
+    content: tr('tenant.levels.confirmDelete', { name: row.name }),
+    okText: tr('common.action.confirm'), cancelText: tr('common.action.cancel'),
     onOk: async () => {
-      try { await request.delete(`/admin/tenant-level-configs/${row.id}`); Message.success('已删除'); fetchLevels() }
+      try { await request.delete(`/admin/tenant-level-configs/${row.id}`); Message.success(tr('tenant.levels.deleted')); fetchLevels() }
       catch { /* interceptor handles error toast */ }
     },
   })
@@ -152,14 +153,14 @@ onMounted(fetchLevels)
 
 <template>
   <div class="page-table">
-    <PageHeader title="租户级别" description="配置租户等级体系，基于累计充值自动升级">
+    <PageHeader :title="$t('route.tenantLevels')" :description="$t('tenant.levels.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreateModal">创建等级</AButton>
+        <AButton type="primary" @click="openCreateModal">{{ $t('tenant.levels.create') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false">
-      <template #title>等级配置列表</template>
+      <template #title>{{ $t('tenant.levels.listTitle') }}</template>
       <ResponsiveTable
         :columns="columns"
         :data="levels"
@@ -174,34 +175,34 @@ onMounted(fetchLevels)
       </div>
     </ACard>
 
-    <ADrawer v-model:visible="showModal" :title="editingId ? '编辑等级' : '创建等级'" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showModal" :title="editingId ? $t('tenant.levels.edit') : $t('tenant.levels.create')" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm ref="formRef" :model="formData" :auto-label-width="true" layout="vertical">
-        <AFormItem label="等级号" required>
-          <AInputNumber v-model="formData.level" :min="1" :max="99" class="w-full" :disabled="!!editingId" placeholder="1, 2, 3..." />
+        <AFormItem :label="$t('tenant.levels.colLevelNo')" required>
+          <AInputNumber v-model="formData.level" :min="1" :max="99" class="w-full" :disabled="!!editingId" :placeholder="$t('tenant.levels.formLevelPlaceholder')" />
         </AFormItem>
-        <AFormItem label="等级名称" required>
-          <AInput v-model="formData.name" placeholder="如：LV2 白银用户" />
+        <AFormItem :label="$t('tenant.levels.formName')" required>
+          <AInput v-model="formData.name" :placeholder="$t('tenant.levels.formNamePlaceholder')" />
         </AFormItem>
-        <AFormItem :label="`累计充值阈值(${displayCurrency})`" required>
-          <AInputNumber v-model="formData.cumulative_recharge_threshold" :min="0" :precision="2" class="w-full" placeholder="达到此金额自动升级" />
+        <AFormItem :label="$t('tenant.levels.colThreshold', { currency: displayCurrency })" required>
+          <AInputNumber v-model="formData.cumulative_recharge_threshold" :min="0" :precision="2" class="w-full" :placeholder="$t('tenant.levels.formThresholdPlaceholder')" />
         </AFormItem>
-        <AFormItem label="最大成员数">
-          <AInputNumber v-model="formData.max_members" :min="0" class="w-full" placeholder="0 = 不限制" />
+        <AFormItem :label="$t('tenant.levels.colMaxMembers')">
+          <AInputNumber v-model="formData.max_members" :min="0" class="w-full" :placeholder="$t('tenant.levels.limitPlaceholder')" />
         </AFormItem>
-        <AFormItem label="最大并发数">
-          <AInputNumber v-model="formData.max_concurrency" :min="0" class="w-full" placeholder="0 = 不限制" />
+        <AFormItem :label="$t('tenant.levels.colMaxConcurrency')">
+          <AInputNumber v-model="formData.max_concurrency" :min="0" class="w-full" :placeholder="$t('tenant.levels.limitPlaceholder')" />
         </AFormItem>
-        <AFormItem label="价格乘数" extra="仅支持折扣（0~1），1.0 = 原价">
-          <AInputNumber v-model="formData.price_multiplier" :min="0.01" :max="1" :step="0.05" :precision="4" class="w-full" placeholder="1.0 = 原价，0.9 = 九折" />
+        <AFormItem :label="$t('tenant.levels.colPriceMultiplier')" :extra="$t('tenant.levels.multiplierExtra')">
+          <AInputNumber v-model="formData.price_multiplier" :min="0.01" :max="1" :step="0.05" :precision="4" class="w-full" :placeholder="$t('tenant.levels.multiplierPlaceholder')" />
         </AFormItem>
-        <AFormItem label="排序权重">
+        <AFormItem :label="$t('tenant.levels.formSort')">
           <AInputNumber v-model="formData.sort_order" :min="0" class="w-full" />
         </AFormItem>
       </AForm>
       <template #footer>
         <Space>
-          <AButton @click="showModal = false">取消</AButton>
-          <AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton>
+          <AButton @click="showModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton>
         </Space>
       </template>
     </ADrawer>

@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { hasPermission } from '@/utils/permission'
 
 const canEdit = hasPermission('support:edit')
@@ -18,16 +19,16 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: 
 
 // 图标选项与租户端帮助中心 categoryIconList 保持一致，避免配出无效图标名
 const iconOptions = [
-  { value: 'bookOpen', label: '手册（bookOpen）' },
-  { value: 'document', label: '文档（document）' },
-  { value: 'cog', label: '设置（cog）' },
-  { value: 'shield', label: '安全（shield）' },
-  { value: 'key', label: '密钥（key）' },
-  { value: 'creditCard', label: '计费（creditCard）' },
-  { value: 'bell', label: '通知（bell）' },
-  { value: 'chat', label: '对话（chat）' },
-  { value: 'bolt', label: '闪电（bolt）' },
-  { value: 'building', label: '组织（building）' },
+  { value: 'bookOpen', label: tr('system.helpCategories.iconManual') },
+  { value: 'document', label: tr('system.helpCategories.iconDocument') },
+  { value: 'cog', label: tr('system.helpCategories.iconCog') },
+  { value: 'shield', label: tr('system.helpCategories.iconShield') },
+  { value: 'key', label: tr('system.helpCategories.iconKey') },
+  { value: 'creditCard', label: tr('system.helpCategories.iconCreditCard') },
+  { value: 'bell', label: tr('system.helpCategories.iconBell') },
+  { value: 'chat', label: tr('system.helpCategories.iconChat') },
+  { value: 'bolt', label: tr('system.helpCategories.iconBolt') },
+  { value: 'building', label: tr('system.helpCategories.iconBuilding') },
 ]
 
 function parentName(id: number) {
@@ -37,23 +38,23 @@ function parentName(id: number) {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '名称', dataIndex: 'name', width: 160, ellipsis: true, render({ record }) { return record.parent_id ? `└ ${record.name}` : record.name } },
-  { title: '父分类', dataIndex: 'parent_id', width: 110, render({ record }) { return parentName(record.parent_id) }},
-  { title: '路径标识', dataIndex: 'slug', width: 140, ellipsis: true },
-  { title: '描述', dataIndex: 'description', width: 180, ellipsis: true },
-  { title: '排序', dataIndex: 'sort_order', width: 70 },
-  { title: '文章数', dataIndex: 'article_count', width: 80 },
-  { title: '可见', dataIndex: 'is_visible', width: 70, render({ record }) {
-    return h(Tag, { color: record.is_visible ? 'green' : undefined, size: 'small' }, () => record.is_visible ? '可见' : '隐藏')
+  { title: tr('channel.list.colName'), dataIndex: 'name', width: 160, ellipsis: true, render({ record }) { return record.parent_id ? `└ ${record.name}` : record.name } },
+  { title: tr('system.helpCategories.colParent'), dataIndex: 'parent_id', width: 110, render({ record }) { return parentName(record.parent_id) }},
+  { title: tr('system.helpCategories.colSlug'), dataIndex: 'slug', width: 140, ellipsis: true },
+  { title: tr('tenant.tx.colDescription'), dataIndex: 'description', width: 180, ellipsis: true },
+  { title: tr('system.helpCategories.colSort'), dataIndex: 'sort_order', width: 70 },
+  { title: tr('system.helpCategories.colArticles'), dataIndex: 'article_count', width: 80 },
+  { title: tr('system.helpCategories.colVisible'), dataIndex: 'is_visible', width: 70, render({ record }) {
+    return h(Tag, { color: record.is_visible ? 'green' : undefined, size: 'small' }, () => record.is_visible ? tr('system.helpCategories.visible') : tr('system.helpCategories.hidden'))
   }},
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('system.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 160, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 160, fixed: 'right',
     render({ record }) {
       if (!canEdit) return '-'
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEdit(record) }, () => '编辑'),
-        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteCategory(record) }, () => '删除'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
+        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteCategory(record) }, () => tr('monitor.action.del')),
       ])
     },
   },
@@ -80,7 +81,7 @@ async function fetchAllCategories() {
 // 父分类选项：仅顶级分类可作父级（两级结构），编辑时排除自身
 const parentOptions = computed(() => {
   const tops = allCategories.value.filter((c: any) => c.parent_id === 0 && c.id !== editingId.value)
-  return [{ value: 0, label: '顶级分类' }, ...tops.map((c: any) => ({ value: c.id, label: c.name }))]
+  return [{ value: 0, label: tr('system.helpCategories.topCategory') }, ...tops.map((c: any) => ({ value: c.id, label: c.name }))]
 })
 
 // Create / Edit
@@ -100,20 +101,20 @@ function openEdit(row: any) {
 }
 
 async function handleSubmit() {
-  if (!form.name.trim()) { Message.warning('请输入名称'); return }
-  if (!form.slug.trim()) { Message.warning('请输入路径标识'); return }
+  if (!form.name.trim()) { Message.warning(tr('system.helpCategories.nameRequired')); return }
+  if (!form.slug.trim()) { Message.warning(tr('system.helpCategories.slugRequired')); return }
   formLoading.value = true
   try {
     const payload = { ...form, icon: form.icon || '' }
-    if (editingId.value) { await request.put(`/admin/help-categories/${editingId.value}`, payload); Message.success('更新成功') }
-    else { await request.post('/admin/help-categories', payload); Message.success('创建成功') }
+    if (editingId.value) { await request.put(`/admin/help-categories/${editingId.value}`, payload); Message.success(tr('system.common.updated')) }
+    else { await request.post('/admin/help-categories', payload); Message.success(tr('system.common.created')) }
     showDrawer.value = false; fetchList(); fetchAllCategories()
   } catch {} finally { formLoading.value = false }
 }
 
 async function deleteCategory(row: any) {
-  Modal.confirm({ title: '确认删除', content: `确定删除分类「${row.name}」？`, okText: '删除', cancelText: '取消', onOk: async () => {
-    try { await request.delete(`/admin/help-categories/${row.id}`); Message.success('删除成功'); fetchList(); fetchAllCategories() } catch {}
+  Modal.confirm({ title: tr('system.common.confirmDelete'), content: tr('system.helpCategories.deleteConfirm', { name: row.name }), okText: tr('monitor.action.del'), cancelText: tr('common.action.cancel'), onOk: async () => {
+    try { await request.delete(`/admin/help-categories/${row.id}`); Message.success(tr('system.common.deleted')); fetchList(); fetchAllCategories() } catch {}
   }})
 }
 
@@ -136,9 +137,9 @@ onMounted(() => { fetchList(); fetchAllCategories() })
 
 <template>
   <div class="page-table">
-    <PageHeader title="帮助分类" description="管理帮助中心的文章分类（支持两级）">
+    <PageHeader :title="$t('route.helpCategories')" :description="$t('system.helpCategories.desc')">
       <template #actions>
-        <AButton v-if="canEdit" type="primary" @click="openCreate">创建分类</AButton>
+        <AButton v-if="canEdit" type="primary" @click="openCreate">{{ $t('system.helpCategories.create') }}</AButton>
       </template>
     </PageHeader>
     <ACard :bordered="false">
@@ -149,20 +150,20 @@ onMounted(() => { fetchList(); fetchAllCategories() })
       </div>
     </ACard>
 
-    <ADrawer v-model:visible="showDrawer" :title="editingId ? '编辑分类' : '创建分类'" :width="480" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showDrawer" :title="editingId ? $t('system.helpCategories.editTitle') : $t('system.helpCategories.create')" :width="480" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm :model="form" :auto-label-width="true" layout="vertical">
-        <AFormItem label="名称" required><AInput v-model="form.name" placeholder="分类名称" /></AFormItem>
-        <AFormItem label="父分类">
-          <ASelect v-model="form.parent_id" :options="parentOptions" placeholder="选择父分类（默认顶级）" />
+        <AFormItem :label="$t('channel.list.colName')" required><AInput v-model="form.name" :placeholder="$t('system.helpCategories.namePlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('system.helpCategories.colParent')">
+          <ASelect v-model="form.parent_id" :options="parentOptions" :placeholder="$t('system.helpCategories.parentPlaceholder')" />
         </AFormItem>
-        <AFormItem label="路径标识" required><AInput v-model="form.slug" placeholder="url-friendly-identifier（小写字母、数字、中划线）" /></AFormItem>
-        <AFormItem label="描述"><ATextarea v-model="form.description" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="分类描述" /></AFormItem>
-        <AFormItem label="排序"><AInputNumber v-model="form.sort_order" :min="0" placeholder="0" class="w-full" /></AFormItem>
-        <AFormItem label="图标"><ASelect v-model="form.icon" :options="iconOptions" allow-clear placeholder="选择图标（可选）" /></AFormItem>
-        <AFormItem label="对外可见"><ASwitch v-model="form.is_visible" /></AFormItem>
+        <AFormItem :label="$t('system.helpCategories.colSlug')" required><AInput v-model="form.slug" :placeholder="$t('system.helpCategories.slugPlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('tenant.tx.colDescription')"><ATextarea v-model="form.description" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="$t('system.helpCategories.descPlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('system.helpCategories.colSort')"><AInputNumber v-model="form.sort_order" :min="0" placeholder="0" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('system.helpCategories.labelIcon')"><ASelect v-model="form.icon" :options="iconOptions" allow-clear :placeholder="$t('system.helpCategories.iconPlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('system.helpCategories.labelPublic')"><ASwitch v-model="form.is_visible" /></AFormItem>
       </AForm>
       <template #footer>
-        <Space><AButton @click="showDrawer = false">取消</AButton><AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton></Space>
+        <Space><AButton @click="showDrawer = false">{{ $t('common.action.cancel') }}</AButton><AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton></Space>
       </template>
     </ADrawer>
   </div>

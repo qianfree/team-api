@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { marked } from 'marked'
+import { tr } from '@/i18n'
 import { sanitizeHtml } from '@/utils/sanitize'
 import request from '@/utils/request'
 import Icon from '@/components/common/Icon.vue'
@@ -36,10 +37,10 @@ watch(() => props.show, async (val) => {
 			version.value = data.version
 			content.value = data.content || ''
 		} else {
-			error.value = '未找到该协议'
+			error.value = tr('auth.agreement.notFound')
 		}
 	} catch {
-		error.value = '加载协议内容失败'
+		error.value = tr('auth.agreement.loadContentFailed')
 	} finally {
 		loading.value = false
 	}
@@ -54,8 +55,8 @@ const emit = defineEmits<{ close: [] }>()
 			<div class="modal-content max-w-2xl">
 				<!-- Header -->
 				<div class="modal-header">
-					<h3 class="modal-title">{{ title || '协议详情' }}</h3>
-					<button class="btn-icon rounded-lg p-1.5 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" aria-label="关闭" @click="emit('close')">
+					<h3 class="modal-title">{{ title || $t('auth.agreement.viewTitle') }}</h3>
+					<button class="btn-icon rounded-lg p-1.5 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" :aria-label="$t('auth.agreement.close')" @click="emit('close')">
 						<Icon name="x" size="sm" />
 					</button>
 				</div>
@@ -77,14 +78,14 @@ const emit = defineEmits<{ close: [] }>()
 
 					<!-- Content -->
 					<div v-else>
-						<p v-if="version" class="mb-3 text-xs text-ink-3">版本 {{ version }}</p>
+						<p v-if="version" class="mb-3 text-xs text-ink-3">{{ $t('auth.agreement.version', { version }) }}</p>
 						<div class="agreement-content" v-html="contentHtml" />
 					</div>
 				</div>
 
 				<!-- Footer -->
 				<div class="modal-footer">
-					<button class="btn btn-secondary" @click="emit('close')">关闭</button>
+					<button class="btn btn-secondary" @click="emit('close')">{{ $t('auth.agreement.close') }}</button>
 				</div>
 			</div>
 		</div>

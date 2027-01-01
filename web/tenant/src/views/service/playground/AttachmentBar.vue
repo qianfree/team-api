@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { formatBytes, type Attachment } from './useAttachments'
+import { tr } from '@/i18n'
 
 /**
  * 附件预览带：位于输入框上方，承载上传入口与已选附件的缩略展示。
@@ -49,7 +50,12 @@ const full = computed(() => props.attachments.length >= props.max)
 const uploadDisabled = computed(() => props.disabled || full.value)
 
 function thumbTitle(att: Attachment): string {
-	return `${att.fileName} · ${props.clickHint ? props.clickHint.replace('{name}', att.name) : `点击插入 [@${att.name}]`}`
+	// clickHint 由调用方传入（可含 {name} 占位符）；缺省按 @ 插入场景提示，
+	// 标记内容即附件名（语言相关，与 useAttachments 生成侧一致）
+	const hint = props.clickHint
+		? props.clickHint.replace('{name}', att.name)
+		: tr('playground.attachment.clickInsertHint', { name: att.name })
+	return `${att.fileName} · ${hint}`
 }
 
 function pick() {
@@ -108,8 +114,8 @@ defineExpose({ pick })
 			</button>
 			<button
 				class="absolute right-0.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-weak transition-colors duration-150 hover:bg-surface hover:text-red-500"
-				title="移除"
-				aria-label="移除附件"
+				:title="$t('playground.common.remove')"
+				:aria-label="$t('playground.attachment.removeAttachment')"
 				@click="emit('remove', att.id)"
 			>
 				<Icon name="x" size="xs" />
@@ -163,28 +169,28 @@ defineExpose({ pick })
 				</button>
 				<button
 					class="absolute right-1 top-1 rounded p-0.5 text-ink-weak transition-colors duration-150 hover:bg-surface-3 hover:text-red-500"
-					title="移除"
-					aria-label="移除附件"
-					@click="emit('remove', att.id)"
-				>
-					<Icon name="x" size="xs" />
-				</button>
-			</div>
+				:title="$t('playground.common.remove')"
+				:aria-label="$t('playground.attachment.removeAttachment')"
+				@click="emit('remove', att.id)"
+			>
+				<Icon name="x" size="xs" />
+			</button>
+		</div>
 
-			<!-- 上传入口 -->
+		<!-- 上传入口 -->
 			<button
 				class="btn btn-secondary btn-sm"
 				:disabled="uploadDisabled"
-				:title="disabled ? disabledReason : (full ? `最多 ${max} 个附件` : '可拖拽文件或在输入框粘贴图片')"
+				:title="disabled ? disabledReason : (full ? $t('playground.attachment.maxFull', { max }) : $t('playground.attachment.dragOrPaste'))"
 				@click="pick"
 			>
 				<Icon name="paperclip" size="sm" />
-				上传附件
+				{{ $t('playground.attachment.upload') }}
 			</button>
 
 			<span v-if="disabled && disabledReason" class="text-xs text-amber-600">{{ disabledReason }}</span>
 			<span v-else-if="!attachments.length" class="text-xs text-ink-3">
-				可拖拽文件到此处，或在输入框直接粘贴图片
+				{{ $t('playground.attachment.dragOrPasteHint') }}
 			</span>
 		</div>
 

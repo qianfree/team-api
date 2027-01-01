@@ -10,6 +10,7 @@ import Icon from '@/components/common/Icon.vue'
 import BaseSelect, { type SelectOption } from '../../../components/common/BaseSelect.vue'
 import { useAttachments, formatBytes } from './useAttachments'
 import { compileImageReferences } from './attachmentParts'
+import { tr } from '@/i18n'
 
 interface ModelItem {
 	model_id: string
@@ -79,29 +80,29 @@ const gifFrameDurationMs = ref<number | null>(null)
 
 // ── 模型系列 UI 配置 ──
 // 通用 10 档比例：gpt-image（WxH 换算）与 banana（原生 aspectRatio）均官方支持
-const commonRatioOptions = [
-	{ value: '1:1', label: '1:1 方形' },
-	{ value: '3:4', label: '3:4 竖' },
-	{ value: '4:3', label: '4:3 横' },
-	{ value: '16:9', label: '16:9 宽横' },
-	{ value: '9:16', label: '9:16 长竖' },
-	{ value: '2:3', label: '2:3 竖' },
-	{ value: '3:2', label: '3:2 横' },
-	{ value: '4:5', label: '4:5 竖' },
-	{ value: '5:4', label: '5:4 横' },
-	{ value: '21:9', label: '21:9 超宽' },
-]
+const commonRatioOptions = computed<SelectOption[]>(() => [
+	{ value: '1:1', label: tr('playground.image.ratio11') },
+	{ value: '3:4', label: tr('playground.image.ratio34') },
+	{ value: '4:3', label: tr('playground.image.ratio43') },
+	{ value: '16:9', label: tr('playground.image.ratio169') },
+	{ value: '9:16', label: tr('playground.image.ratio916') },
+	{ value: '2:3', label: tr('playground.image.ratio23') },
+	{ value: '3:2', label: tr('playground.image.ratio32') },
+	{ value: '4:5', label: tr('playground.image.ratio45') },
+	{ value: '5:4', label: tr('playground.image.ratio54') },
+	{ value: '21:9', label: tr('playground.image.ratio219') },
+])
 
 // OpenAI 系 quality：gpt-image-1~2 为 auto/low/medium/high；
 // gpt-image-2.5/2.6（Sunburst/Flare）新增 xhigh/max 档，由 qualitySelectOptions 按模型版本追加。
 // dall-e 的 standard/hd 不再列出（老模型，需要时走自定义参数透传）
-const openaiQualityOptions = [
-	{ value: '', label: '不设置（不发送）' },
-	{ value: 'auto', label: 'auto（模型自动）' },
-	{ value: 'low', label: 'low 低' },
-	{ value: 'medium', label: 'medium 中' },
-	{ value: 'high', label: 'high 高' },
-]
+const openaiQualityOptions = computed<SelectOption[]>(() => [
+	{ value: '', label: tr('playground.image.qualityUnset') },
+	{ value: 'auto', label: tr('playground.image.qualityAuto') },
+	{ value: 'low', label: tr('playground.image.qualityLow') },
+	{ value: 'medium', label: tr('playground.image.qualityMedium') },
+	{ value: 'high', label: tr('playground.image.qualityHigh') },
+])
 
 // gpt-image-2.5/2.6（含 sunburst/flare/-mini 等变体）支持扩展质量档 xhigh/max
 function hasExtendedQuality(modelId: string): boolean {
@@ -113,91 +114,92 @@ function hasExtendedQuality(modelId: string): boolean {
 // 内部档位值统一大写 K（1K/2K），grok 发送时再转小写
 interface SeriesUiConfig {
 	/** 分辨率档位选项（''=不发送；banana 用 quality 语义无 auto） */
-	resolutions: { value: string; label: string }[]
+	resolutions: SelectOption[]
 	/** 画幅比例选项 */
-	ratios: { value: string; label: string }[]
+	ratios: SelectOption[]
 	/** quality 选项；banana 系为空——quality 字段被分辨率档占用（映射 imageSize） */
-	quality: { value: string; label: string }[]
+	quality: SelectOption[]
 }
 
-const SERIES_CONFIG: Record<ImageSeries, SeriesUiConfig> = {
+// 系列配置改为 computed：label 经词典翻译，切语言（整页刷新）后重新构建
+const SERIES_CONFIG = computed<Record<ImageSeries, SeriesUiConfig>>(() => ({
 	// gpt-image：WxH 计算。gpt-image-2 灵活分辨率上限为最大边 3840，4K 的 1:1（4096）已超限，只保留 1K/2K
 	'gpt-image': {
 		resolutions: [
-			{ value: '', label: '不设置（不发送）' },
-			{ value: 'auto', label: 'auto（模型自动）' },
-			{ value: '1K', label: '1K（约 1024）' },
-			{ value: '2K', label: '2K（约 2048）' },
+			{ value: '', label: tr('playground.image.qualityUnset') },
+			{ value: 'auto', label: tr('playground.image.qualityAuto') },
+			{ value: '1K', label: tr('playground.image.res1K') },
+			{ value: '2K', label: tr('playground.image.res2K') },
 		],
-		ratios: commonRatioOptions,
-		quality: openaiQualityOptions,
+		ratios: commonRatioOptions.value,
+		quality: openaiQualityOptions.value,
 	},
 	// banana：size=比例字符串（网关对含 ':' 的值直接透传为 aspectRatio，任意 WxH 反而兜底成 1:1），
 	// 分辨率档经 quality 字段映射 imageSize（512/1K/2K/4K，大写 K；512 仅 Gemini 3.1 Flash Image）
 	banana: {
 		resolutions: [
-			{ value: '', label: '不设置（不发送）' },
-			{ value: '512', label: '512（仅 3.1 Flash Image）' },
-			{ value: '1K', label: '1K（约 1024）' },
-			{ value: '2K', label: '2K（约 2048）' },
-			{ value: '4K', label: '4K（约 4096）' },
+			{ value: '', label: tr('playground.image.qualityUnset') },
+			{ value: '512', label: tr('playground.image.res512') },
+			{ value: '1K', label: tr('playground.image.res1K') },
+			{ value: '2K', label: tr('playground.image.res2K') },
+			{ value: '4K', label: tr('playground.image.res4K') },
 		],
-		ratios: commonRatioOptions,
+		ratios: commonRatioOptions.value,
 		quality: [],
 	},
 	// grok：专用字段 aspect_ratio + resolution（上游只认小写 1k/2k）；
 	// 官方无 4:5/5:4，多出 2:1/1:2/5:2；quality 仅 grok-imagine-image-2.0 支持（low/medium/auto）
 	grok: {
 		resolutions: [
-			{ value: '', label: '不设置（不发送）' },
-			{ value: 'auto', label: 'auto（模型自动）' },
-			{ value: '1K', label: '1K（约 1024）' },
-			{ value: '2K', label: '2K（约 2048）' },
+			{ value: '', label: tr('playground.image.qualityUnset') },
+			{ value: 'auto', label: tr('playground.image.qualityAuto') },
+			{ value: '1K', label: tr('playground.image.res1K') },
+			{ value: '2K', label: tr('playground.image.res2K') },
 		],
 		ratios: [
-			{ value: '1:1', label: '1:1 方形' },
-			{ value: '16:9', label: '16:9 宽横' },
-			{ value: '9:16', label: '9:16 长竖' },
-			{ value: '4:3', label: '4:3 横' },
-			{ value: '3:4', label: '3:4 竖' },
-			{ value: '3:2', label: '3:2 横' },
-			{ value: '2:3', label: '2:3 竖' },
-			{ value: '2:1', label: '2:1 超宽' },
-			{ value: '1:2', label: '1:2 超长竖' },
-			{ value: '5:2', label: '5:2 宽幅' },
-			{ value: '21:9', label: '21:9 超宽' },
+			{ value: '1:1', label: tr('playground.image.ratio11') },
+			{ value: '16:9', label: tr('playground.image.ratio169') },
+			{ value: '9:16', label: tr('playground.image.ratio916') },
+			{ value: '4:3', label: tr('playground.image.ratio43') },
+			{ value: '3:4', label: tr('playground.image.ratio34') },
+			{ value: '3:2', label: tr('playground.image.ratio32') },
+			{ value: '2:3', label: tr('playground.image.ratio23') },
+			{ value: '2:1', label: tr('playground.image.ratio21') },
+			{ value: '1:2', label: tr('playground.image.ratio12') },
+			{ value: '5:2', label: tr('playground.image.ratio52') },
+			{ value: '21:9', label: tr('playground.image.ratio219') },
 		],
 		quality: [
-			{ value: '', label: '不设置（不发送）' },
-			{ value: 'auto', label: 'auto（模型自动）' },
-			{ value: 'low', label: 'low 快' },
-			{ value: 'medium', label: 'medium 中' },
+			{ value: '', label: tr('playground.image.qualityUnset') },
+			{ value: 'auto', label: tr('playground.image.qualityAuto') },
+			{ value: 'low', label: tr('playground.image.qualityLowFast') },
+			{ value: 'medium', label: tr('playground.image.qualityMedium') },
 		],
 	},
 	// 通用兜底（dall-e 及未识别的 OpenAI 兼容模型）：WxH 计算，全档开放
 	openai: {
 		resolutions: [
-			{ value: '', label: '不设置（不发送）' },
-			{ value: 'auto', label: 'auto（模型自动）' },
-			{ value: '1K', label: '1K（约 1024）' },
-			{ value: '2K', label: '2K（约 2048）' },
-			{ value: '4K', label: '4K（约 4096）' },
-			{ value: '8K', label: '8K（约 8192）' },
+			{ value: '', label: tr('playground.image.qualityUnset') },
+			{ value: 'auto', label: tr('playground.image.qualityAuto') },
+			{ value: '1K', label: tr('playground.image.res1K') },
+			{ value: '2K', label: tr('playground.image.res2K') },
+			{ value: '4K', label: tr('playground.image.res4K') },
+			{ value: '8K', label: tr('playground.image.res8K') },
 		],
-		ratios: commonRatioOptions,
-		quality: openaiQualityOptions,
+		ratios: commonRatioOptions.value,
+		quality: openaiQualityOptions.value,
 	},
-}
+}))
 
-const resolutionSelectOptions = computed(() => SERIES_CONFIG[imageSeries.value].resolutions)
-const ratioSelectOptions = computed(() => SERIES_CONFIG[imageSeries.value].ratios)
+const resolutionSelectOptions = computed(() => SERIES_CONFIG.value[imageSeries.value].resolutions)
+const ratioSelectOptions = computed(() => SERIES_CONFIG.value[imageSeries.value].ratios)
 // gpt-image-2.5/2.6 按模型版本追加 xhigh/max 扩展质量档
 const qualitySelectOptions = computed(() => {
-	const conf = SERIES_CONFIG[imageSeries.value]
+	const conf = SERIES_CONFIG.value[imageSeries.value]
 	if (imageSeries.value === 'gpt-image' && hasExtendedQuality(selectedModel.value)) {
 		return [...conf.quality,
-			{ value: 'xhigh', label: 'xhigh 超高（2.5+）' },
-			{ value: 'max', label: 'max 极致（2.5+）' },
+			{ value: 'xhigh', label: tr('playground.image.qualityXHigh') },
+			{ value: 'max', label: tr('playground.image.qualityMax') },
 		]
 	}
 	return conf.quality
@@ -252,22 +254,22 @@ const sizeValue = computed(() => computeSize(sizeResolution.value, sizeRatio.val
 const ratioDisabled = computed(() => !sizeResolution.value || sizeResolution.value === 'auto')
 
 // 输出格式：svg 矢量 / gif 动图为 gpt-image-2.6 起新增能力，png/jpeg/webp 为通用档
-const outputFormatOptions = [
-	{ value: '', label: '不设置（不发送）' },
-	{ value: 'png', label: 'png（默认）' },
+const outputFormatOptions = computed<SelectOption[]>(() => [
+	{ value: '', label: tr('playground.image.formatUnset') },
+	{ value: 'png', label: tr('playground.image.formatPng') },
 	{ value: 'jpeg', label: 'jpeg' },
 	{ value: 'webp', label: 'webp' },
-	{ value: 'svg', label: 'svg 矢量（gpt-image-2.6+）' },
-	{ value: 'gif', label: 'gif 动图（gpt-image-2.6+）' },
-]
+	{ value: 'svg', label: tr('playground.image.formatSvg') },
+	{ value: 'gif', label: tr('playground.image.formatGif') },
+])
 
 // 规划深度：gpt-image-2.6 新增，控制渲染前的规划量；留空 = 不发送（上游默认 high）
-const complexityOptions = [
-	{ value: '', label: '不设置（不发送，默认 high）' },
-	{ value: 'low', label: 'low 快（局部修改）' },
-	{ value: 'medium', label: 'medium 中' },
-	{ value: 'high', label: 'high 精细（复杂排版）' },
-]
+const complexityOptions = computed<SelectOption[]>(() => [
+	{ value: '', label: tr('playground.image.complexityUnset') },
+	{ value: 'low', label: tr('playground.image.complexityLow') },
+	{ value: 'medium', label: tr('playground.image.complexityMedium') },
+	{ value: 'high', label: tr('playground.image.complexityHigh') },
+])
 
 const modelOptions = computed(() => syncModels.value.map(m => ({ value: m.model_id, label: m.model_name || m.model_id })))
 
@@ -320,9 +322,9 @@ function onDragLeave(e: DragEvent) {
 
 // 空态快捷提示词：点一下直接填进输入框
 const quickPrompts = [
-	'赛博朋克风格的城市夜景，霓虹灯与雨夜反射',
-	'水彩风格的猫咪插画，柔和光线',
-	'极简主义的产品海报，纯色背景',
+	tr('playground.image.quickPrompt1'),
+	tr('playground.image.quickPrompt2'),
+	tr('playground.image.quickPrompt3'),
 ]
 
 // ── 自定义参数系统 ──
@@ -419,10 +421,10 @@ const paramSummary = computed(() => {
 	if (complexity.value) parts.push(complexity.value)
 	// GIF 专属参数只在 gif 输出时真的进请求体，摘要同口径
 	if (outputFormat.value === 'gif') {
-		if (gifFrameCount.value != null) parts.push(`${gifFrameCount.value} 帧`)
-		if (gifFrameDurationMs.value != null) parts.push(`帧 ${gifFrameDurationMs.value}ms`)
+		if (gifFrameCount.value != null) parts.push(tr('playground.image.frameCountSummary', { n: gifFrameCount.value }))
+		if (gifFrameDurationMs.value != null) parts.push(tr('playground.image.frameMsSummary', { ms: gifFrameDurationMs.value }))
 	}
-	if (validParamsCount.value > 0) parts.push(`自定义 ${validParamsCount.value}`)
+	if (validParamsCount.value > 0) parts.push(tr('playground.image.customCountSummary', { n: validParamsCount.value }))
 	return parts.join(' · ')
 })
 
@@ -430,10 +432,10 @@ const paramSummary = computed(() => {
 const canGenerate = computed(() => !!prompt.value.trim() && !sending.value)
 
 const sendTitle = computed(() => {
-	if (sending.value) return '正在生成，请稍候'
-	if (!prompt.value.trim()) return '先描述画面内容，再按 Enter 或点击生成'
-	const base = '生成图片（Enter）· Shift + Enter 换行'
-	return paramSummary.value ? `${base} · 参数 ${paramSummary.value}` : base
+	if (sending.value) return tr('playground.image.sendingTitle')
+	if (!prompt.value.trim()) return tr('playground.image.emptyPromptTitle')
+	const base = tr('playground.image.sendTitle')
+	return paramSummary.value ? base + tr('playground.image.titleParamsSuffix', { params: paramSummary.value }) : base
 })
 
 function addParam(key = '', value = '') {
@@ -482,18 +484,17 @@ function applyDefaults() {
 
 // 参数值输入框的引导占位：无预设时默认给的是空值，直接显示「值」用户不知道填什么，
 // 按参数名给出常见取值示例
-const PARAM_HINTS: Record<string, string> = {
-	style: '如 vivid / natural',
-	response_format: '如 url / b64_json',
-	background: '如 transparent / opaque',
-	n: '生成张数，如 1',
-	frame_count: 'GIF 帧数 2-16',
-	frame_duration_ms: 'GIF 每帧毫秒 20-2000',
-	complexity: '如 low / medium / high',
-}
-
 function paramPlaceholder(key: string) {
-	return PARAM_HINTS[key.trim()] || '值'
+	const hints: Record<string, string> = {
+		style: tr('playground.image.hintStyle'),
+		response_format: tr('playground.image.hintResponseFormat'),
+		background: tr('playground.image.hintBackground'),
+		n: tr('playground.image.hintN'),
+		frame_count: tr('playground.image.hintFrameCount'),
+		frame_duration_ms: tr('playground.image.hintFrameDuration'),
+		complexity: tr('playground.image.hintComplexity'),
+	}
+	return hints[key.trim()] || tr('playground.image.valuePlaceholder')
 }
 
 // 切换模型时自动应用预设，无预设则显示默认参数项
@@ -510,7 +511,7 @@ watch(selectedModel, () => {
 // 避免把上一系列的值（如 8K、4:5）发给不支持的上游。applyPreset/applyDefaults 已按系列
 // 重置，这里兜底「同系列内有预设的模型 → 无预设模型」等边缘路径
 watch(imageSeries, series => {
-	const conf = SERIES_CONFIG[series]
+	const conf = SERIES_CONFIG.value[series]
 	if (!conf.resolutions.some(o => o.value === sizeResolution.value)) {
 		sizeResolution.value = ['banana', 'grok'].includes(series) ? '1K' : ''
 	}
@@ -550,9 +551,9 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 	const last = messages.value[messages.value.length - 1]
 	if (!last || last.role !== 'assistant' || !last.status) return null
 	switch (last.status) {
-		case 'success': return { label: '已完成', cls: 'badge-success' }
-		case 'failed': return { label: '失败', cls: 'badge-danger' }
-		case 'generating': return { label: '生成中', cls: 'badge-primary' }
+		case 'success': return { label: tr('playground.common.completed'), cls: 'badge-success' }
+		case 'failed': return { label: tr('playground.common.failed'), cls: 'badge-danger' }
+		case 'generating': return { label: tr('playground.image.statusGenerating'), cls: 'badge-primary' }
 	}
 	return null
 })
@@ -644,7 +645,7 @@ async function runGenerate(promptText: string, refImages: string[], msg: Gallery
 	} catch (e) {
 		console.error(e)
 		msg.status = 'failed'
-		msg.error = (e as any)?.message || '请求失败，请重试'
+		msg.error = (e as any)?.message || tr('playground.common.requestFailedRetry')
 	} finally {
 		sending.value = false
 		scrollToBottom()
@@ -786,6 +787,10 @@ function closeZoom() {
 	zoomedSrc.value = ''
 	window.removeEventListener('keydown', onZoomKeydown)
 }
+
+// AttachmentBar 的 clickHint 以 {name} 为占位符自行替换附件名，
+// 这里先经词典翻译并把占位符原样传入（避免 vue-i18n 把 {name} 当缺失参数吞掉）
+const clickZoomHint = tr('playground.image.clickZoomHint', { name: '{name}' })
 </script>
 
 <template>
@@ -797,15 +802,15 @@ function closeZoom() {
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
 					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="photo" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-ink">图片生成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">{{ $t('playground.image.title') }}</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 + 调用模式 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">模型</label>
-									<span class="text-[11px] text-ink-3">共 {{ syncModels.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.common.model') }}</label>
+									<span class="text-[11px] text-ink-3">{{ $t('playground.common.available', { n: syncModels.length }) }}</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
@@ -813,40 +818,40 @@ function closeZoom() {
 						<!-- 标准 OpenAI 字段：尺寸 / 质量 / 输出格式，留空不发送 -->
 						<div class="border-t border-line-soft pt-4">
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">标准参数</label>
-								<span class="text-[11px] text-ink-3">留空不发送</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.image.standardParams') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('playground.image.keepEmptyNote') }}</span>
 							</div>
 							<div class="space-y-3">
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-ink-3">分辨率</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">{{ $t('playground.image.resolution') }}</label>
 									<BaseSelect v-model="sizeResolution" :options="resolutionSelectOptions" />
-									<label class="mb-1.5 mt-3 block text-xs font-medium text-ink-3">比例</label>
+									<label class="mb-1.5 mt-3 block text-xs font-medium text-ink-3">{{ $t('playground.image.ratio') }}</label>
 									<BaseSelect v-model="sizeRatio" :options="ratioSelectOptions" :disabled="ratioDisabled" :render-label="renderRatioLabel" />
 									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">
-										<template v-if="!sizeResolution">分辨率留空不发送，比例不生效</template>
-										<template v-else-if="imageSeries === 'banana'">发送 size={{ sizeRatio }} + quality={{ sizeResolution }}（比例 + 分辨率档）</template>
+										<template v-if="!sizeResolution">{{ $t('playground.image.sendOmitted') }}</template>
+										<template v-else-if="imageSeries === 'banana'">{{ $t('playground.image.sendSizeQuality', { ratio: sizeRatio, quality: sizeResolution }) }}</template>
 										<template v-else-if="imageSeries === 'grok'">
-											<template v-if="sizeResolution === 'auto'">发送 aspect_ratio=auto，由模型自动决定</template>
-											<template v-else>发送 aspect_ratio={{ sizeRatio }} + resolution={{ sizeResolution.toLowerCase() }}</template>
+											<template v-if="sizeResolution === 'auto'">{{ $t('playground.image.sendAspectAuto') }}</template>
+											<template v-else>{{ $t('playground.image.sendAspectResolution', { ratio: sizeRatio, resolution: sizeResolution.toLowerCase() }) }}</template>
 										</template>
-										<template v-else-if="sizeResolution === 'auto'">发送 size=auto，由模型自动决定</template>
-										<template v-else>按总像素守恒换算，发送 size={{ sizeValue }}（16 倍数对齐）</template>
+										<template v-else-if="sizeResolution === 'auto'">{{ $t('playground.image.sendSizeAuto') }}</template>
+										<template v-else>{{ $t('playground.image.sendSizeComputed', { size: sizeValue }) }}</template>
 									</p>
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-ink-3">质量 quality</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">{{ $t('playground.image.qualityLabel') }}</label>
 									<BaseSelect v-model="quality" :options="qualitySelectOptions" :disabled="qualityDisabled" />
-									<p v-if="qualityDisabled" class="mt-1 text-[11px] leading-relaxed text-ink-3">Banana 系模型的 quality 字段承载分辨率档（512/1K/2K/4K），质量选项不可用</p>
+									<p v-if="qualityDisabled" class="mt-1 text-[11px] leading-relaxed text-ink-3">{{ $t('playground.image.bananaQualityNote') }}</p>
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-ink-3">输出格式 output_format</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">{{ $t('playground.image.outputFormatLabel') }}</label>
 									<BaseSelect v-model="outputFormat" :options="outputFormatOptions" />
-									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">svg 矢量 / gif 动图为 gpt-image-2.6 起新增能力</p>
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">{{ $t('playground.image.svgFormatNote') }}</p>
 								</div>
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-ink-3">规划深度 complexity</label>
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">{{ $t('playground.image.complexityLabel') }}</label>
 									<BaseSelect v-model="complexity" :options="complexityOptions" />
-									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">gpt-image-2.6 新增：渲染前规划量，low 更快，high 适合复杂排版</p>
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">{{ $t('playground.image.complexityNote') }}</p>
 								</div>
 							</div>
 
@@ -854,30 +859,30 @@ function closeZoom() {
 							<div v-if="outputFormat === 'gif'" class="mt-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
 								<div class="mb-2 flex items-center gap-1.5">
 									<Icon name="film" size="xs" class="text-primary-600" />
-									<span class="text-xs font-semibold text-ink-2">GIF 动图配置</span>
-									<span class="text-[11px] text-ink-3">仅 gif 输出生效</span>
+									<span class="text-xs font-semibold text-ink-2">{{ $t('playground.image.gifConfig') }}</span>
+									<span class="text-[11px] text-ink-3">{{ $t('playground.image.gifOnly') }}</span>
 								</div>
 								<div class="space-y-2">
 									<div>
-										<label class="mb-1 block text-[11px] text-ink-3">帧数 frame_count</label>
-										<n-input-number v-model:value="gifFrameCount" :min="2" :max="16" :step="1" placeholder="默认 9" size="small" clearable class="w-full" />
+										<label class="mb-1 block text-[11px] text-ink-3">{{ $t('playground.image.frameCount') }}</label>
+										<n-input-number v-model:value="gifFrameCount" :min="2" :max="16" :step="1" :placeholder="$t('playground.image.frameCountPlaceholder')" size="small" clearable class="w-full" />
 									</div>
 									<div>
-										<label class="mb-1 block text-[11px] text-ink-3">帧时长(ms) frame_duration_ms</label>
-										<n-input-number v-model:value="gifFrameDurationMs" :min="20" :max="2000" :step="10" placeholder="默认 200" size="small" clearable class="w-full" />
+										<label class="mb-1 block text-[11px] text-ink-3">{{ $t('playground.image.frameDuration') }}</label>
+										<n-input-number v-model:value="gifFrameDurationMs" :min="20" :max="2000" :step="10" :placeholder="$t('playground.image.frameDurationPlaceholder')" size="small" clearable class="w-full" />
 									</div>
 								</div>
 								<p class="mt-2 text-[11px] leading-relaxed text-ink-3">
-									2–16 帧，每帧 20–2000ms（10ms 步进）；循环总时长 = 帧数 × 帧时长。提示词写明「末帧平滑回到首帧」可生成无缝循环
+									{{ $t('playground.image.gifHint') }}
 								</p>
 							</div>
 							<div v-else-if="outputFormat === 'svg'" class="mt-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
 								<div class="mb-1.5 flex items-center gap-1.5">
 									<Icon name="infoCircle" size="xs" class="text-primary-600" />
-									<span class="text-xs font-semibold text-ink-2">SVG 矢量输出</span>
+									<span class="text-xs font-semibold text-ink-2">{{ $t('playground.image.svgOutput') }}</span>
 								</div>
 								<p class="text-[11px] leading-relaxed text-ink-3">
-									输出可二次编辑的矢量图形（路径 / 形状 / 颜色），适合图标、logo 与印刷；仅支持单图（n=1），不支持流式返回
+									{{ $t('playground.image.svgHint') }}
 								</p>
 							</div>
 						</div>
@@ -886,7 +891,7 @@ function closeZoom() {
 						<div class="border-t border-line-soft pt-4">
 							<div class="mb-3 flex items-center justify-between gap-2">
 								<div class="flex items-center gap-2">
-									<span class="text-xs font-semibold text-ink-3">自定义参数</span>
+									<span class="text-xs font-semibold text-ink-3">{{ $t('playground.image.customParams') }}</span>
 									<span v-if="validParamsCount > 0" class="badge badge-primary">{{ validParamsCount }}</span>
 								</div>
 								<div class="flex items-center gap-1">
@@ -895,14 +900,14 @@ function closeZoom() {
 										class="rounded-md px-2 py-1 text-[11px] text-primary-600 transition-colors duration-150 hover:bg-primary-50"
 										@click="applyPreset"
 									>
-										重置预设
+										{{ $t('playground.image.resetPreset') }}
 									</button>
 									<button
 										class="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-ink-2 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
 										@click="showParamRef = true"
 									>
 										<Icon name="bookOpen" size="xs" />
-										参数参考
+										{{ $t('playground.image.paramRef') }}
 									</button>
 								</div>
 							</div>
@@ -915,7 +920,7 @@ function closeZoom() {
 							>
 								<Icon name="plus" size="sm" class="mx-auto mb-2 text-ink-weak" />
 								<p class="text-xs text-ink-3">
-									点击添加自定义参数，透传给上游
+									{{ $t('playground.image.emptyCustomParams') }}
 								</p>
 							</div>
 
@@ -929,7 +934,7 @@ function closeZoom() {
 									<n-input
 										v-model:value="param.key"
 										class="flex-1"
-										placeholder="参数名"
+										:placeholder="$t('playground.image.paramName')"
 									/>
 									<n-input
 										v-model:value="param.value"
@@ -938,8 +943,8 @@ function closeZoom() {
 									/>
 									<button
 										class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-ink-weak transition-colors duration-150 hover:bg-red-50 hover:text-red-500"
-										title="删除该参数"
-										aria-label="删除该参数"
+										:title="$t('playground.image.deleteParam')"
+										:aria-label="$t('playground.image.deleteParam')"
 										@click="removeParam(param.id)"
 									>
 										<Icon name="x" size="sm" />
@@ -949,7 +954,7 @@ function closeZoom() {
 									class="w-full rounded-lg border border-dashed border-line py-1.5 text-xs text-ink-3 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600"
 									@click="addParam()"
 								>
-									+ 添加参数
+									{{ $t('playground.image.addParam') }}
 								</button>
 							</div>
 						</div>
@@ -963,7 +968,7 @@ function closeZoom() {
 					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="photo" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-ink">生成记录</h3>
+							<h3 class="text-sm font-semibold text-ink">{{ $t('playground.common.gallery') }}</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -975,12 +980,12 @@ function closeZoom() {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="photo" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-ink">开始创作</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ $t('playground.image.emptyTitle') }}</h3>
 							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，在下方描述想生成的图片
+									{{ $t('playground.image.emptyModelPrefix') }}<span class="font-medium text-ink-2">{{ selectedModelName }}</span>{{ $t('playground.image.emptyModelSuffix') }}
 								</template>
-								<template v-else>请先在左侧选择一个图片模型</template>
+								<template v-else>{{ $t('playground.image.emptyNoModel') }}</template>
 							</p>
 
 							<!-- 快捷提示词：点一下即填入输入框 -->
@@ -997,7 +1002,7 @@ function closeZoom() {
 
 							<p class="mt-7 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-700">
 								<Icon name="exclamationTriangle" size="xs" />
-								生成将真实调用模型并产生费用
+								{{ $t('playground.image.realCostNotice') }}
 							</p>
 						</div>
 
@@ -1034,7 +1039,7 @@ function closeZoom() {
 										<GenerationProgressCard
 											v-if="msg.status === 'generating'"
 											kind="image"
-											label="图片生成中..."
+											:label="$t('playground.image.generatingLabel')"
 											:since="msg.startAt"
 										/>
 
@@ -1042,7 +1047,7 @@ function closeZoom() {
 										<div v-else-if="msg.status === 'failed'" class="rounded-xl border border-red-200 bg-red-50 p-4">
 											<div class="flex items-center gap-2 text-red-700">
 												<Icon name="xCircle" size="sm" />
-												<span class="text-sm font-medium">生成失败</span>
+												<span class="text-sm font-medium">{{ $t('playground.image.generateFailed') }}</span>
 											</div>
 											<p v-if="msg.error" class="mt-2 break-all text-sm text-red-600">{{ msg.error }}</p>
 											<button
@@ -1051,7 +1056,7 @@ function closeZoom() {
 												@click="regenerate(msg)"
 											>
 												<Icon name="refresh" size="xs" />
-												重新生成
+												{{ $t('playground.common.regenerate') }}
 											</button>
 										</div>
 
@@ -1063,25 +1068,25 @@ function closeZoom() {
 													<div class="absolute right-2 top-2 flex items-center gap-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
 														<button
 															class="btn btn-sm border border-line bg-white/90 shadow-sm backdrop-blur-sm"
-															title="放大查看"
-															@click="openZoom(img)"
-														>
-															<Icon name="expand" size="sm" />
-															放大
-														</button>
-														<button
-															class="btn btn-sm border border-line bg-white/90 shadow-sm backdrop-blur-sm"
-															title="下载图片"
-															@click="downloadImage(img, idx)"
-														>
-															<Icon name="arrowDown" size="sm" />
-															下载
-														</button>
+														:title="$t('playground.image.zoomTitle')"
+														@click="openZoom(img)"
+													>
+														<Icon name="expand" size="sm" />
+														{{ $t('playground.image.zoomIn') }}
+													</button>
+													<button
+														class="btn btn-sm border border-line bg-white/90 shadow-sm backdrop-blur-sm"
+														:title="$t('playground.image.downloadTitle')"
+														@click="downloadImage(img, idx)"
+													>
+														<Icon name="arrowDown" size="sm" />
+														{{ $t('playground.image.download') }}
+													</button>
 													</div>
 													<p v-if="img.revised_prompt" class="border-t border-line-soft bg-surface p-3 text-xs text-ink-3">{{ img.revised_prompt }}</p>
 												</div>
 											</div>
-											<p v-else class="text-sm text-ink-3">(无图片返回)</p>
+											<p v-else class="text-sm text-ink-3">{{ $t('playground.image.noImages') }}</p>
 											<!-- 用量 + 重新生成 -->
 											<div class="flex items-center justify-between gap-3">
 												<div v-if="msg.totalTokens" class="flex items-center gap-4 text-xs text-ink-3">
@@ -1090,7 +1095,7 @@ function closeZoom() {
 												</div>
 												<button class="msg-action" :disabled="sending" @click="regenerate(msg)">
 													<Icon name="refresh" size="xs" />
-													重新生成
+													{{ $t('playground.common.regenerate') }}
 												</button>
 											</div>
 										</template>
@@ -1120,7 +1125,7 @@ function closeZoom() {
 									:attachments="attachmentList"
 									:accept="acceptTypes"
 									:max="attachmentMax"
-									click-hint="点击放大预览 {name}"
+									:click-hint="clickZoomHint"
 									@add="addAttachments"
 									@remove="removeAttachment"
 									@insert="previewAttachment"
@@ -1136,7 +1141,7 @@ function closeZoom() {
 									:mentions="false"
 									:max-rows="8"
 									:attachments="attachmentList"
-									placeholder="描述画面主体、风格与构图，可拖拽或粘贴参考图做图生图 / 编辑…"
+									:placeholder="$t('playground.image.promptPlaceholder')"
 									@submit="generate"
 									@paste="addAttachments"
 								/>
@@ -1147,22 +1152,22 @@ function closeZoom() {
 								<div class="flex min-w-0 items-center gap-0.5">
 									<button
 										class="input-tool"
-										title="添加参考图（图生图 / 图像编辑，也可拖拽到此处或直接粘贴）"
+										:title="$t('playground.image.addRefTitle')"
 										@mousedown.prevent
 										@click="openFilePicker"
 									>
 										<Icon name="paperclip" size="xs" />
-										参考图
+										{{ $t('playground.image.refImage') }}
 									</button>
 									<button
 										v-if="attachmentList.length"
 										class="input-tool"
-										title="清空已选参考图"
+										:title="$t('playground.image.clearRefTitle')"
 										@mousedown.prevent
 										@click="clearAllAttachments"
 									>
 										<Icon name="x" size="xs" />
-										清空
+										{{ $t('playground.image.clear') }}
 									</button>
 									<span v-if="attachmentList.length" class="ml-0.5 hidden truncate text-[11px] text-ink-3 sm:inline">
 										{{ attachmentList.length }}/{{ attachmentMax }} · {{ formatBytes(attachmentBytes) }}
@@ -1183,7 +1188,7 @@ function closeZoom() {
 								>
 									<span v-if="sending" class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
 									<Icon v-else name="photo" size="xs" />
-									{{ sending ? '生成中' : '生成' }}
+									{{ sending ? $t('playground.image.generating') : $t('playground.image.generate') }}
 									<span v-if="canGenerate" class="ml-0.5 text-[10px] opacity-70">↵</span>
 								</button>
 							</div>
@@ -1194,7 +1199,7 @@ function closeZoom() {
 								class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[1.35rem] bg-white/75 text-xs font-medium text-primary-600 backdrop-blur-[1px]"
 							>
 								<Icon name="paperclip" size="sm" class="mr-1.5" />
-								松开即可添加参考图（最多 {{ attachmentMax }} 张）
+								{{ $t('playground.image.dropHint', { max: attachmentMax }) }}
 							</div>
 						</div>
 					</div>
@@ -1211,11 +1216,11 @@ function closeZoom() {
 		<Transition name="modal">
 			<div v-if="zoomedSrc" class="modal-overlay" @click="closeZoom">
 				<div class="relative max-h-[90vh] max-w-[90vw]" @click.stop>
-					<img :src="zoomedSrc" class="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" alt="放大预览" />
+					<img :src="zoomedSrc" class="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" :alt="$t('playground.image.zoomAlt')" />
 					<button
 						class="absolute -top-3 -right-3 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-lg transition-colors hover:text-ink"
-						title="关闭"
-						aria-label="关闭预览"
+						:title="$t('playground.image.close')"
+						:aria-label="$t('playground.image.closePreviewAria')"
 						@click="closeZoom"
 					>
 						<Icon name="x" size="sm" />

@@ -317,7 +317,7 @@ func (s *sAdmin) SavePaymentChannel(ctx context.Context, req *v1.PaymentChannelS
 	// 校验 config JSON 是否合法
 	_, err := payment.ParseChannelConfig(req.Channel, req.Config)
 	if err != nil {
-		return nil, common.NewBadRequestError("配置 JSON 格式无效: " + err.Error())
+		return nil, common.NewBadRequestErrorf("配置 JSON 格式无效: %v", err)
 	}
 	if err := payment.SaveChannelConfig(ctx, req.Channel, req.Config); err != nil {
 		return nil, err

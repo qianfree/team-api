@@ -17,6 +17,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
 	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/logic/relay"
@@ -1205,7 +1206,7 @@ func (s *sTenant) ExportMembers(ctx context.Context, req *v1.TenantMemberExportR
 		{Field: "status", Header: "状态"},
 		{Field: "quota", Header: "额度限制"},
 		{Field: "model_count", Header: "可用模型"},
-		{Field: "month_cost", Header: "本月消费(" + moneyCurrency + ")"},
+		{Field: "month_cost", Header: fmt.Sprintf(i18n.T(ctx, "本月消费(%s)"), moneyCurrency)},
 		{Field: "created_at", Header: "加入时间"},
 		{Field: "updated_at", Header: "最后更新"},
 	}
@@ -1296,15 +1297,16 @@ func (s *sTenant) ExportMembers(ctx context.Context, req *v1.TenantMemberExportR
 
 			for _, u := range users {
 				// 额度限制：不限制 / 金额（周期性追加周期文案），与列表页渲染一致
-				quota := "不限制"
+				// 标签值按请求语言翻译（中文请求原样，英文请求查词典）
+				quota := i18n.T(ctx, "不限制")
 				if u.QuotaType != "" && u.QuotaType != "none" {
 					quota = formatMemberMoney(moneySym, u.QuotaLimit)
 					if u.QuotaType == "periodic" && u.QuotaPeriod != "" {
-						quota += "（" + memberPeriodLabels[u.QuotaPeriod] + "）"
+						quota += fmt.Sprintf(i18n.T(ctx, "（%s）"), i18n.T(ctx, memberPeriodLabels[u.QuotaPeriod]))
 					}
 				}
 				// 可用模型：无任何范围记录 = 不限，否则输出授权数量
-				modelCount := "不限"
+				modelCount := i18n.T(ctx, "不限")
 				if hasScopeMap[u.Id] {
 					modelCount = strconv.Itoa(modelCountMap[u.Id])
 				}
@@ -1313,8 +1315,8 @@ func (s *sTenant) ExportMembers(ctx context.Context, req *v1.TenantMemberExportR
 					"username":     u.Username,
 					"display_name": u.DisplayName,
 					"email":        u.Email,
-					"role":         memberRoleLabels[u.Role],
-					"status":       memberStatusLabels[u.Status],
+					"role":         i18n.T(ctx, memberRoleLabels[u.Role]),
+					"status":       i18n.T(ctx, memberStatusLabels[u.Status]),
 					"quota":        quota,
 					"model_count":  modelCount,
 					"month_cost":   formatMemberMoney(moneySym, monthCostMap[u.Id]),

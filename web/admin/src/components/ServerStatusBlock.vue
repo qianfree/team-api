@@ -13,6 +13,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { IconThunderbolt, IconArrowUp, IconArrowDown, IconRefresh } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { createPoller } from '@/composables/usePolling'
+import { tr } from '@/i18n'
 
 interface StatusSummary {
 	available: boolean
@@ -112,11 +113,11 @@ function fmtMemGB(mb: number): string {
 
 const memUsageText = computed(() => `${fmtMemGB(summary.mem_used_mb)}/${fmtMemGB(summary.mem_total_mb)}G`)
 
-const cpuTip = computed(() => `CPU 使用率 ${cpuPct.value}%`)
+const cpuTip = computed(() => tr('layout.serverStatus.cpuTip', { pct: cpuPct.value }))
 const memTip = computed(() => {
 	const used = (summary.mem_used_mb / 1024).toFixed(1)
 	const total = (summary.mem_total_mb / 1024).toFixed(1)
-	return `内存 ${used} / ${total} GB（${memPct.value}%）`
+	return tr('layout.serverStatus.memTip', { used, total, pct: memPct.value })
 })
 
 /**
@@ -136,7 +137,7 @@ function fmtRate(bytesPerSec: number, compact = false): string {
 }
 
 const blockTip = computed(() =>
-	summary.collected_at ? `快照时间 ${summary.collected_at}` : '服务启动后首次采集完成前暂无数据',
+	summary.collected_at ? tr('layout.serverStatus.snapshotAt', { time: summary.collected_at }) : tr('layout.serverStatus.noDataYet'),
 )
 
 /**
@@ -160,20 +161,20 @@ function fmtCompact(v: number): string {
 	return `${scaled.toFixed(1)}${units[idx]}`
 }
 
-const rpmTip = computed(() => `最近 60 秒请求数（全平台）：${(Number(summary.rpm) || 0).toLocaleString()} RPM`)
-const tpmTip = computed(() => `最近 60 秒 Token 数（全平台）：${(Number(summary.tpm) || 0).toLocaleString()} TPM`)
+const rpmTip = computed(() => tr('layout.serverStatus.rpmTip', { n: (Number(summary.rpm) || 0).toLocaleString() }))
+const tpmTip = computed(() => tr('layout.serverStatus.tpmTip', { n: (Number(summary.tpm) || 0).toLocaleString() }))
 </script>
 
 <template>
 	<div class="svstat" :class="{ 'svstat--collapsed': props.collapsed }" :title="blockTip">
 		<div class="svstat__head">
-			<span class="svstat__head-label">服务器状态</span>
+				<span class="svstat__head-label">{{ tr('layout.serverStatus.title') }}</span>
 			<span class="svstat__head-right">
 				<button
 					type="button"
 					class="svstat__refresh"
 					:class="{ 'svstat__refresh--spinning': refreshing }"
-					title="手动刷新"
+					:title="tr('layout.serverStatus.refresh')"
 					:disabled="refreshing"
 					@click="manualRefresh"
 				>
@@ -252,17 +253,17 @@ const tpmTip = computed(() => `最近 60 秒 Token 数（全平台）：${(Numbe
 
 			<!-- 第三排：网速上下行双色单元 -->
 			<div class="svstat__net">
-				<div class="svstat__net-cell" title="上行速率">
+				<div class="svstat__net-cell" :title="tr('layout.serverStatus.netUp')">
 					<IconArrowUp class="svstat__net-icon svstat__net-icon--up" />
 					<span class="svstat__net-val">{{ fmtRate(summary.net_sent_per_sec, props.collapsed) }}</span>
 				</div>
-				<div class="svstat__net-cell" title="下行速率">
+				<div class="svstat__net-cell" :title="tr('layout.serverStatus.netDown')">
 					<IconArrowDown class="svstat__net-icon svstat__net-icon--down" />
 					<span class="svstat__net-val">{{ fmtRate(summary.net_recv_per_sec, props.collapsed) }}</span>
 				</div>
 			</div>
 		</template>
-		<div v-else class="svstat__empty">{{ props.collapsed ? '--' : '暂无数据' }}</div>
+			<div v-else class="svstat__empty">{{ props.collapsed ? '--' : tr('layout.serverStatus.empty') }}</div>
 	</div>
 </template>
 

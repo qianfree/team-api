@@ -1,6 +1,7 @@
 import { h } from 'vue'
 import { NTag } from 'naive-ui'
 import { formatMoney as formatMoneyWithCurrency } from '@/composables/useCurrency'
+import { currentLocale } from '@/i18n'
 
 /**
  * NDataTable 迁移公共渲染工具。
@@ -69,7 +70,8 @@ export function formatNumber(value: unknown): string {
 	if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1)}B`
 	if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`
 	if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`
-	return num.toLocaleString('zh-CN')
+	// 千位分隔跟随当前界面语言（切换语言整页刷新，无响应式诉求）
+	return num.toLocaleString(currentLocale())
 }
 
 /** Token 数量缩写：K / M */

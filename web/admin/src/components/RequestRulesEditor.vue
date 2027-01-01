@@ -18,6 +18,7 @@ import {
 	validateRule,
 	describeRule,
 } from '@/utils/requestRules'
+import { tr } from '@/i18n'
 
 // 请求规则编辑器（表达式计费的 formula_rules）：规则卡片列表 + 弹窗编辑，
 // 与表达式文本双向转换。表达式文本是唯一存储形态（v-model），可视化列表由其解析而来；
@@ -72,7 +73,7 @@ function onRawInput(v: string) {
 function switchToVisual() {
 	const res = parseRules(rawText.value)
 	if (!res.ok) {
-		Message.warning(`无法转换为可视化规则：${res.error}`)
+		Message.warning(tr('ai.requestRules.errNotVisualizable', { error: res.error }))
 		parseError.value = res.error
 		return
 	}
@@ -93,12 +94,14 @@ function removeRule(idx: number) {
 	commitRules()
 }
 
-function addTemplate(label: string | number | Record<string, any> | undefined) {
-	const tpl = RULE_TEMPLATES.find((t) => t.label === label)
+// 模板选择按数组下标定位（稳定标识）：下拉项的 value 曾用本地化 label，
+// 多语言下 label 会变，改为按下标匹配，避免按文案判断流程
+function addTemplate(index: string | number | Record<string, any> | undefined) {
+	const tpl = RULE_TEMPLATES[Number(index)]
 	if (!tpl) return
 	rules.value.push(cloneRule(tpl.rule))
 	commitRules()
-	Message.success(`已添加规则：${tpl.label}`)
+	Message.success(tr('ai.requestRules.templateAdded', { label: tpl.label }))
 }
 
 // 规则倍数的展示色：加价橙、折扣绿
@@ -113,10 +116,10 @@ const editingIndex = ref(-1) // -1 = 新增
 const draft = ref<RequestRule>({ multiplier: 2, timezone: '', conditions: [] })
 
 const kindOptions = [
-	{ label: '星期', value: 'weekday' },
-	{ label: '时间段', value: 'time' },
-	{ label: '请求参数', value: 'param' },
-	{ label: '请求头', value: 'header' },
+	{ label: tr('ai.requestRules.kindWeekday'), value: 'weekday' },
+	{ label: tr('ai.requestRules.kindTime'), value: 'time' },
+	{ label: tr('ai.requestRules.kindParam'), value: 'param' },
+	{ label: tr('ai.requestRules.kindHeader'), value: 'header' },
 ]
 const weekdayOptions = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ label: WEEKDAY_LABELS[d], value: d }))
 const paramOpOptions = Object.entries(PARAM_OP_LABELS).map(([value, label]) => ({ label, value }))
@@ -183,50 +186,50 @@ function confirmEdit(done: (closed: boolean) => void) {
 			<template v-if="mode === 'visual'">
 				<AButton size="small" type="outline" @click="openCreate">
 					<template #icon><IconPlus /></template>
-					添加规则
+					{{ $t('ai.requestRules.addRule') }}
 				</AButton>
 				<ADropdown trigger="click" @select="addTemplate">
 					<AButton size="small">
-						常用模板
+						{{ $t('ai.requestRules.templates') }}
 						<IconDown class="rr-down" />
 					</AButton>
 					<template #content>
-						<ADoption v-for="tpl in RULE_TEMPLATES" :key="tpl.label" :value="tpl.label">{{ tpl.label }}</ADoption>
+						<ADoption v-for="(tpl, ti) in RULE_TEMPLATES" :key="ti" :value="ti">{{ tpl.label }}</ADoption>
 					</template>
 				</ADropdown>
 			</template>
 			<ALink class="rr-mode-link" @click="mode === 'visual' ? switchToRaw() : switchToVisual()">
-				{{ mode === 'visual' ? '表达式编辑' : '返回可视化编辑' }}
+				{{ mode === 'visual' ? $t('ai.requestRules.modeRaw') : $t('ai.requestRules.modeVisual') }}
 			</ALink>
 		</div>
 
 		<!-- 可视化：规则卡片列表 -->
 		<template v-if="mode === 'visual'">
-			<div v-if="rules.length === 0" class="rr-empty">暂无请求规则，所有请求按基础公式计价</div>
+			<div v-if="rules.length === 0" class="rr-empty">{{ $t('ai.requestRules.empty') }}</div>
 			<div v-else class="rr-list">
 				<div v-for="(rule, idx) in rules" :key="idx" class="rr-card">
 					<span class="rr-mult" :class="multiplierClass(rule.multiplier)">×{{ rule.multiplier }}</span>
 					<span class="rr-desc">{{ describeRule(rule) }}</span>
 					<span class="rr-ops">
 						<AButton size="mini" type="text" @click="openEdit(idx)"><template #icon><IconEdit /></template></AButton>
-						<APopconfirm content="删除这条规则？" @ok="removeRule(idx)">
+						<APopconfirm :content="$t('ai.requestRules.confirmDelete')" @ok="removeRule(idx)">
 							<AButton size="mini" type="text" status="danger"><template #icon><IconDelete /></template></AButton>
 						</APopconfirm>
 					</span>
 				</div>
-				<div class="rr-hint">同时命中的规则连乘（如 ×2 与 ×0.8 同时命中 = ×1.6），未命中的规则按 ×1</div>
+				<div class="rr-hint">{{ $t('ai.requestRules.multiplyHint') }}</div>
 			</div>
 		</template>
 
 		<!-- 表达式模式 -->
 		<template v-else>
 			<AAlert v-if="parseError" type="warning" class="rr-alert">
-				当前表达式无法用可视化编辑器表示（{{ parseError }}），请直接编辑表达式
+				{{ $t('ai.requestRules.rawAlert', { error: parseError }) }}
 			</AAlert>
 			<ATextarea
 				:model-value="rawText"
 				:auto-size="{ minRows: 2, maxRows: 8 }"
-				placeholder="每条规则写成 (条件 ? 倍数 : 1)，多条用 * 连乘，如 (param(&quot;service_tier&quot;) == &quot;priority&quot; ? 2 : 1) * (hour() >= 23 || hour() < 8 ? 0.8 : 1)；留空 = 无请求规则"
+				:placeholder="$t('ai.requestRules.rawPlaceholder')"
 				class="rr-textarea"
 				@update:model-value="onRawInput"
 			/>
@@ -237,7 +240,7 @@ function confirmEdit(done: (closed: boolean) => void) {
 		     条件再多也不挤压其余字段、不产生横向滚动条 -->
 		<AModal
 			v-model:visible="editorVisible"
-			:title="editingIndex < 0 ? '添加请求规则' : '编辑请求规则'"
+			:title="editingIndex < 0 ? $t('ai.requestRules.createTitle') : $t('ai.requestRules.editTitle')"
 			:width="'min(720px, calc(100vw - 32px))'"
 			:on-before-ok="confirmEdit"
 			:body-style="{ maxHeight: '62vh', overflowY: 'auto' }"
@@ -247,15 +250,15 @@ function confirmEdit(done: (closed: boolean) => void) {
 				<!-- 倍数与时区按可用宽度自动并排/堆叠（无时区条件时倍数独占整行），压缩纵向空间 -->
 				<div class="rr-row2">
 					<div class="rr-field">
-						<div class="rr-label">倍数</div>
+						<div class="rr-label">{{ $t('ai.requestRules.fieldMultiplier') }}</div>
 						<div class="rr-inline">
 							<AInputNumber v-model="draft.multiplier" :min="0" :step="0.1" class="rr-mult-input" />
-							<span class="rr-sub">大于 1 加价 · 小于 1 折扣</span>
+							<span class="rr-sub">{{ $t('ai.requestRules.multiplierHint') }}</span>
 						</div>
 					</div>
 					<div v-if="draftHasTime" class="rr-field">
-						<div class="rr-label">时区</div>
-						<ASelect v-model="draft.timezone" allow-clear allow-create allow-search placeholder="平台计费时区（默认）" class="rr-tz">
+						<div class="rr-label">{{ $t('ai.requestRules.fieldTimezone') }}</div>
+						<ASelect v-model="draft.timezone" allow-clear allow-create allow-search :placeholder="$t('ai.requestRules.timezonePlaceholder')" class="rr-tz">
 							<AOption v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }}</AOption>
 						</ASelect>
 					</div>
@@ -264,11 +267,11 @@ function confirmEdit(done: (closed: boolean) => void) {
 				<div class="rr-field">
 					<!-- 添加入口收进标题行，省掉整行虚线按钮 -->
 					<div class="rr-conds-head">
-						<span class="rr-label">条件（需同时满足）</span>
+						<span class="rr-label">{{ $t('ai.requestRules.conditionsLabel') }}</span>
 						<ADropdown trigger="click" @select="addCondition">
 							<AButton size="mini" type="text">
 								<template #icon><IconPlus /></template>
-								添加条件
+								{{ $t('ai.requestRules.addCondition') }}
 							</AButton>
 							<template #content>
 								<ADoption v-for="k in kindOptions" :key="k.value" :value="k.value">{{ k.label }}</ADoption>
@@ -276,7 +279,7 @@ function confirmEdit(done: (closed: boolean) => void) {
 						</ADropdown>
 					</div>
 					<div class="rr-conds">
-						<div v-if="draft.conditions.length === 0" class="rr-empty-cond">尚无条件，规则至少需要一个条件</div>
+						<div v-if="draft.conditions.length === 0" class="rr-empty-cond">{{ $t('ai.requestRules.emptyCond') }}</div>
 						<div
 							v-for="(cond, idx) in draft.conditions"
 							:key="idx"
@@ -294,27 +297,27 @@ function confirmEdit(done: (closed: boolean) => void) {
 								<ACheckboxGroup v-if="cond.kind === 'weekday'" v-model="cond.days" :options="weekdayOptions" class="rr-weekdays" />
 								<template v-else-if="cond.kind === 'time'">
 									<ATimePicker v-model="cond.start" format="HH:mm" size="small" :allow-clear="false" class="rr-time" />
-									<span class="rr-dash">至</span>
+									<span class="rr-dash">{{ $t('ai.requestRules.timeSep') }}</span>
 									<ATimePicker v-model="cond.end" format="HH:mm" size="small" :allow-clear="false" class="rr-time" />
-									<ATooltip content="结束早于开始 = 跨午夜时段；结束选 00:00 = 到当天结束">
+									<ATooltip :content="$t('ai.requestRules.timeTooltip')">
 										<span class="rr-tip"><IconQuestionCircle /></span>
 									</ATooltip>
 								</template>
 								<template v-else-if="cond.kind === 'param'">
-									<AInput v-model="cond.path" size="small" placeholder="参数路径，如 service_tier" class="rr-grow" />
+									<AInput v-model="cond.path" size="small" :placeholder="$t('ai.requestRules.paramPathPlaceholder')" class="rr-grow" />
 									<ASelect v-model="cond.op" :options="paramOpOptions" size="small" class="rr-op" />
 									<AInput
 										v-if="cond.op !== 'exists'"
 										v-model="cond.value"
 										size="small"
-										:placeholder="isNumericOp(cond) ? '数字' : '比对值'"
+										:placeholder="isNumericOp(cond) ? $t('ai.requestRules.numericPlaceholder') : $t('ai.requestRules.valuePlaceholder')"
 										class="rr-grow"
 									/>
 								</template>
 								<template v-else-if="cond.kind === 'header'">
-									<AInput v-model="cond.name" size="small" placeholder="请求头名，如 anthropic-beta" class="rr-grow" />
+									<AInput v-model="cond.name" size="small" :placeholder="$t('ai.requestRules.headerNamePlaceholder')" class="rr-grow" />
 									<ASelect v-model="cond.op" :options="headerOpOptions" size="small" class="rr-op" />
-									<AInput v-if="cond.op !== 'exists'" v-model="cond.value" size="small" placeholder="比对值" class="rr-grow" />
+									<AInput v-if="cond.op !== 'exists'" v-model="cond.value" size="small" :placeholder="$t('ai.requestRules.valuePlaceholder')" class="rr-grow" />
 								</template>
 							</div>
 							<AButton size="mini" type="text" status="danger" class="rr-del" @click="removeCondition(idx)">
@@ -322,12 +325,12 @@ function confirmEdit(done: (closed: boolean) => void) {
 							</AButton>
 						</div>
 					</div>
-				</div>
 
-				<div class="rr-field">
-					<div class="rr-label">生成的表达式</div>
-					<code v-if="draftPreview" class="rr-preview">{{ draftPreview }}</code>
-					<div v-else class="rr-preview rr-preview--error">{{ draftError }}</div>
+					<div class="rr-field">
+						<div class="rr-label">{{ $t('ai.requestRules.previewLabel') }}</div>
+						<code v-if="draftPreview" class="rr-preview">{{ draftPreview }}</code>
+						<div v-else class="rr-preview rr-preview--error">{{ draftError }}</div>
+					</div>
 				</div>
 			</div>
 		</AModal>

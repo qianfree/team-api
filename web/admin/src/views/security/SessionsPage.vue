@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -29,7 +30,7 @@ const searchForm = reactive({
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 80 },
   {
-    title: '用户',
+    title: tr('tenant.tx.colUser'),
     dataIndex: 'username',
     width: 160,
     render({ record }) {
@@ -41,35 +42,35 @@ const columns: TableColumnData[] = [
       ])
     },
   },
-  { title: 'IP 地址', dataIndex: 'ip_address', width: 140 },
+  { title: tr('security.loginCommon.colIp'), dataIndex: 'ip_address', width: 140 },
   {
-    title: '设备/浏览器',
+    title: tr('security.sessions.colDeviceBrowser'),
     dataIndex: 'device_info',
     ellipsis: true,
     render({ record }) {
       try {
         const info = JSON.parse(record.device_info || '{}')
-        return info.user_agent || record.device_info || '未知'
+        return info.user_agent || record.device_info || tr('security.sessions.unknown')
       } catch {
-        return record.device_info || '未知'
+        return record.device_info || tr('security.sessions.unknown')
       }
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'is_current',
     width: 100,
     render({ record }) {
       if (record.is_current) {
-        return h(Tag, { color: 'green', size: 'small' }, () => '当前')
+        return h(Tag, { color: 'green', size: 'small' }, () => tr('security.sessions.statusCurrent'))
       }
-      return h(Tag, { size: 'small' }, () => '活跃')
+      return h(Tag, { size: 'small' }, () => tr('security.sessions.statusActive'))
     },
   },
-  { title: '创建时间', dataIndex: 'created_at', width: 180 },
-  { title: '过期时间', dataIndex: 'expires_at', width: 180 },
+  { title: tr('security.common.colCreatedAt'), dataIndex: 'created_at', width: 180 },
+  { title: tr('security.sessions.colExpiresAt'), dataIndex: 'expires_at', width: 180 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 100,
     fixed: 'right',
@@ -78,9 +79,9 @@ const columns: TableColumnData[] = [
       // 超管会话仅账号本人可撤销（后端 assertCanOperateSessions 同规则兜底），其他人只能查看
       if (record.role === 'super_admin' && record.user_id !== authStore.user?.id) return null
       return h(Popconfirm, {
-        content: '确定撤销该会话？',
+        content: tr('security.sessions.revokeConfirm'),
         onOk: () => revokeSession(record.id),
-      }, () => h(Button, { size: 'small', status: 'danger' }, () => '撤销'))
+      }, () => h(Button, { size: 'small', status: 'danger' }, () => tr('security.sessions.revoke')))
     },
   },
 ]
@@ -110,7 +111,7 @@ async function fetchSessions() {
 async function revokeSession(sessionId: number) {
   try {
     await request.delete(`/admin/auth/sessions/${sessionId}`)
-    Message.success('会话已撤销')
+    Message.success(tr('security.sessions.revokedMsg'))
     fetchSessions()
   } catch {
     // error toast shown by interceptor
@@ -155,24 +156,24 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="会话管理" description="查看和管理所有管理员的活跃会话">
+    <PageHeader :title="$t('route.sessions')" :description="$t('security.sessions.desc')">
       <template #actions>
-        <AButton size="small" @click="fetchSessions">刷新</AButton>
+        <AButton size="small" @click="fetchSessions">{{ $t('security.common.refresh') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false" style="margin-bottom: 16px">
       <AForm :model="searchForm" layout="inline" @submit="onSearch">
-        <AFormItem label="用户名">
-          <AInput v-model="searchForm.username" placeholder="搜索用户名" allow-clear style="width: 160px" />
+        <AFormItem :label="$t('security.sessions.labelUsername')">
+          <AInput v-model="searchForm.username" :placeholder="$t('security.loginCommon.usernamePlaceholder')" allow-clear style="width: 160px" />
         </AFormItem>
-        <AFormItem label="IP 地址">
-          <AInput v-model="searchForm.ip_address" placeholder="搜索 IP" allow-clear style="width: 160px" />
+        <AFormItem :label="$t('security.loginCommon.colIp')">
+          <AInput v-model="searchForm.ip_address" :placeholder="$t('security.loginCommon.ipPlaceholder')" allow-clear style="width: 160px" />
         </AFormItem>
         <AFormItem class="filter-actions-item">
           <ASpace>
-            <AButton type="primary" html-type="submit"><template #icon><IconSearch /></template>搜索</AButton>
-            <AButton @click="onReset">重置</AButton>
+            <AButton type="primary" html-type="submit"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+            <AButton @click="onReset">{{ $t('monitor.action.reset') }}</AButton>
           </ASpace>
         </AFormItem>
       </AForm>

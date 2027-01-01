@@ -7,6 +7,7 @@ import Icon from '@/components/common/Icon.vue'
 import BaseSelect from '../../components/common/BaseSelect.vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 interface FeedbackItem {
 	id: number
@@ -43,26 +44,26 @@ const detailLoading = ref(false)
 const detailFeedback = ref<FeedbackItem | null>(null)
 
 const categoryOptions = [
-	{ label: 'Bug 报告', value: 'bug_report' },
-	{ label: '功能建议', value: 'feature_request' },
-	{ label: '改进建议', value: 'suggestion' },
-	{ label: '投诉', value: 'complaint' },
+	{ label: tr('support.feedback.category.bugReport'), value: 'bug_report' },
+	{ label: tr('support.feedback.category.featureRequest'), value: 'feature_request' },
+	{ label: tr('support.feedback.category.suggestion'), value: 'suggestion' },
+	{ label: tr('support.feedback.category.complaint'), value: 'complaint' },
 ]
 
 const statusOptions = [
-	{ label: '待处理', value: 'pending' },
-	{ label: '已确认', value: 'acknowledged' },
-	{ label: '处理中', value: 'in_progress' },
-	{ label: '已解决', value: 'resolved' },
-	{ label: '已关闭', value: 'closed' },
+	{ label: tr('support.feedback.status.pending'), value: 'pending' },
+	{ label: tr('support.feedback.status.acknowledged'), value: 'acknowledged' },
+	{ label: tr('support.feedback.status.inProgress'), value: 'in_progress' },
+	{ label: tr('support.feedback.status.resolved'), value: 'resolved' },
+	{ label: tr('support.feedback.status.closed'), value: 'closed' },
 ]
 
 const statusLabel: Record<string, string> = {
-	pending: '待处理',
-	acknowledged: '已确认',
-	in_progress: '处理中',
-	resolved: '已解决',
-	closed: '已关闭',
+	pending: tr('support.feedback.status.pending'),
+	acknowledged: tr('support.feedback.status.acknowledged'),
+	in_progress: tr('support.feedback.status.inProgress'),
+	resolved: tr('support.feedback.status.resolved'),
+	closed: tr('support.feedback.status.closed'),
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -74,10 +75,10 @@ const statusBadgeClass: Record<string, string> = {
 }
 
 const categoryLabel: Record<string, string> = {
-	bug_report: 'Bug 报告',
-	feature_request: '功能建议',
-	suggestion: '改进建议',
-	complaint: '投诉',
+	bug_report: tr('support.feedback.category.bugReport'),
+	feature_request: tr('support.feedback.category.featureRequest'),
+	suggestion: tr('support.feedback.category.suggestion'),
+	complaint: tr('support.feedback.category.complaint'),
 }
 
 const categoryIcon: Record<string, string> = {
@@ -87,8 +88,8 @@ const categoryIcon: Record<string, string> = {
 	complaint: 'exclamationCircle',
 }
 
-const filterStatusOptions = computed(() => [{value:'',label:'全部状态'}, ...statusOptions])
-const filterCategoryOptions = computed(() => [{value:'',label:'全部类型'}, ...categoryOptions])
+const filterStatusOptions = computed(() => [{value:'',label:tr('support.feedback.filter.allStatus')}, ...statusOptions])
+const filterCategoryOptions = computed(() => [{value:'',label:tr('support.feedback.filter.allType')}, ...categoryOptions])
 
 async function fetchFeedbacks() {
 	loading.value = true
@@ -109,8 +110,8 @@ async function fetchFeedbacks() {
 }
 
 async function createFeedback() {
-	if (!createForm.title.trim()) { toast.warning('请输入标题'); return }
-	if (!createForm.description.trim()) { toast.warning('请输入描述'); return }
+	if (!createForm.title.trim()) { toast.warning(tr('support.feedback.errTitleRequired')); return }
+	if (!createForm.description.trim()) { toast.warning(tr('support.feedback.errDescRequired')); return }
 	createLoading.value = true
 	try {
 		await request.post('/tenant/feedbacks', {
@@ -118,7 +119,7 @@ async function createFeedback() {
 			title: createForm.title,
 			description: createForm.description,
 		})
-		toast.success('反馈提交成功')
+		toast.success(tr('support.feedback.created'))
 		showCreateModal.value = false
 		createForm.category = 'suggestion'
 		createForm.title = ''
@@ -164,12 +165,12 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header flex items-center justify-between">
 			<div>
-				<h1 class="page-title">意见反馈</h1>
-				<p class="page-description">提交 Bug 报告、功能建议或改进意见</p>
+				<h1 class="page-title">{{ $t('support.feedback.title') }}</h1>
+				<p class="page-description">{{ $t('support.feedback.description') }}</p>
 			</div>
 			<button class="btn btn-primary" @click="showCreateModal = true">
 				<Icon name="plus" size="sm" />
-				提交反馈
+				{{ $t('support.feedback.submit') }}
 			</button>
 		</div>
 
@@ -183,7 +184,7 @@ onMounted(() => {
 					class="btn btn-ghost btn-sm"
 					@click="filterStatus = ''; filterCategory = ''; handleFilter()"
 				>
-					清除筛选
+					{{ $t('support.feedback.filter.clear') }}
 				</button>
 			</div>
 		</div>
@@ -191,17 +192,17 @@ onMounted(() => {
 		<!-- Loading -->
 		<div v-if="loading" class="card p-8 text-center">
 			<div class="spinner mx-auto mb-3"></div>
-			<p class="text-sm text-ink-3">加载中...</p>
+			<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 		</div>
 
 		<!-- Empty -->
 		<div v-else-if="feedbacks.length === 0" class="empty-state card">
 			<Icon name="chat" size="xl" class="empty-state-icon text-ink-weak" />
-			<p class="empty-state-title">暂无反馈记录</p>
-			<p class="empty-state-description">有什么想法或建议？提交一条反馈告诉我们</p>
+			<p class="empty-state-title">{{ $t('support.feedback.empty.title') }}</p>
+			<p class="empty-state-description">{{ $t('support.feedback.empty.desc') }}</p>
 			<button class="btn btn-primary mt-4" @click="showCreateModal = true">
 				<Icon name="plus" size="sm" />
-				提交反馈
+				{{ $t('support.feedback.submit') }}
 			</button>
 		</div>
 
@@ -243,13 +244,13 @@ onMounted(() => {
 					<Icon name="chevronRight" size="sm" class="text-ink-weak flex-shrink-0 mt-1" />
 				</div>
 				<!-- Admin reply preview -->
-				<div v-if="fb.admin_reply" class="mt-3 ml-12 p-3 bg-primary-50/50 rounded-xl border border-primary-100">
-					<div class="flex items-center gap-1.5 mb-1">
-						<Icon name="checkCircle" size="xs" class="text-primary-500" />
-						<span class="text-xs font-medium text-primary-600">管理员回复</span>
+					<div v-if="fb.admin_reply" class="mt-3 ml-12 p-3 bg-primary-50/50 rounded-xl border border-primary-100">
+						<div class="flex items-center gap-1.5 mb-1">
+							<Icon name="checkCircle" size="xs" class="text-primary-500" />
+							<span class="text-xs font-medium text-primary-600">{{ $t('support.feedback.adminReply') }}</span>
+						</div>
+						<p class="text-xs text-ink-2 truncate">{{ fb.admin_reply }}</p>
 					</div>
-					<p class="text-xs text-ink-2 truncate">{{ fb.admin_reply }}</p>
-				</div>
 			</div>
 
 			<!-- Pagination -->
@@ -259,13 +260,13 @@ onMounted(() => {
 		<!-- Create Feedback Modal -->
 		<BaseModal
 			:show="showCreateModal"
-			title="提交反馈"
+			:title="$t('support.feedback.submit')"
 			width="wide"
 			@close="showCreateModal = false"
 		>
 			<div class="space-y-4">
 				<div>
-					<label class="input-label">反馈类型</label>
+					<label class="input-label">{{ $t('support.feedback.form.typeLabel') }}</label>
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 						<button
 							v-for="opt in categoryOptions"
@@ -282,21 +283,21 @@ onMounted(() => {
 					</div>
 				</div>
 				<div>
-					<label class="input-label">标题 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('support.feedback.form.titleLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="createForm.title"
 						type="text"
-						placeholder="一句话概括您的反馈"
+						:placeholder="$t('support.feedback.form.titlePlaceholder')"
 						:maxlength="200"
 					/>
 				</div>
 				<div>
-					<label class="input-label">详细描述 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('support.feedback.form.descLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="createForm.description"
 						type="textarea"
 						:rows="5"
-						placeholder="请详细描述您遇到的问题或建议，包括相关的操作步骤、截图等信息"
+						:placeholder="$t('support.feedback.form.descPlaceholder')"
 						:maxlength="5000"
 					/>
 					<p class="input-hint">{{ createForm.description.length }} / 5000</p>
@@ -304,13 +305,13 @@ onMounted(() => {
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showCreateModal = false; resetCreateForm()">取消</button>
+					<button class="btn btn-secondary" @click="showCreateModal = false; resetCreateForm()">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="createLoading || !createForm.title.trim() || !createForm.description.trim()"
 						@click="createFeedback"
 					>
-						{{ createLoading ? '提交中...' : '提交反馈' }}
+						{{ createLoading ? $t('support.feedback.submitting') : $t('support.feedback.submit') }}
 					</button>
 				</div>
 			</template>
@@ -319,13 +320,13 @@ onMounted(() => {
 		<!-- Detail Modal -->
 		<BaseModal
 			:show="showDetailModal"
-			:title="'反馈 #' + (detailFeedback?.id || '')"
+			:title="$t('support.feedback.detail.title', { id: detailFeedback?.id || '' })"
 			width="wide"
 			@close="showDetailModal = false"
 		>
 			<div v-if="detailLoading" class="text-center py-8">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-ink-3">加载中...</p>
+				<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 			</div>
 			<div v-else-if="detailFeedback" class="space-y-5">
 				<!-- Header Info -->
@@ -356,15 +357,15 @@ onMounted(() => {
 
 				<!-- Description -->
 				<div class="p-4 bg-surface-2 rounded-xl">
-					<h4 class="text-xs font-medium text-ink-3 uppercase tracking-wider mb-2">描述</h4>
+					<h4 class="text-xs font-medium text-ink-3 uppercase tracking-wider mb-2">{{ $t('support.feedback.detail.descHeading') }}</h4>
 					<p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.description }}</p>
 				</div>
 
 				<!-- Timestamps -->
 				<div class="flex items-center gap-4 text-xs text-ink-3">
-					<span>提交于 {{ detailFeedback.created_at ? new Date(detailFeedback.created_at).toLocaleString() : '-' }}</span>
+					<span>{{ $t('support.feedback.detail.submittedAt', { time: detailFeedback.created_at ? new Date(detailFeedback.created_at).toLocaleString() : '-' }) }}</span>
 					<span v-if="detailFeedback.updated_at && detailFeedback.updated_at !== detailFeedback.created_at">
-						更新于 {{ new Date(detailFeedback.updated_at).toLocaleString() }}
+						{{ $t('support.feedback.detail.updatedAt', { time: new Date(detailFeedback.updated_at).toLocaleString() }) }}
 					</span>
 				</div>
 
@@ -372,10 +373,10 @@ onMounted(() => {
 				<div v-if="detailFeedback.admin_reply" class="p-4 bg-primary-50/50 rounded-xl border border-primary-100">
 					<div class="flex items-center gap-2 mb-3">
 						<div class="h-7 w-7 rounded-full bg-gradient-to-r from-primary-500 to-primary-600 flex items-center justify-center text-white text-xs font-medium">
-							管
+							{{ $t('support.feedback.detail.adminAvatar') }}
 						</div>
 						<div>
-							<span class="text-sm font-medium text-primary-600">管理员回复</span>
+							<span class="text-sm font-medium text-primary-600">{{ $t('support.feedback.adminReply') }}</span>
 						</div>
 					</div>
 					<p class="text-sm text-ink-2 whitespace-pre-wrap leading-relaxed">{{ detailFeedback.admin_reply }}</p>
@@ -385,7 +386,7 @@ onMounted(() => {
 				<div v-if="detailFeedback.resolution" class="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100">
 					<div class="flex items-center gap-2 mb-2">
 						<Icon name="checkCircle" size="sm" class="text-emerald-500" />
-						<span class="text-sm font-medium text-emerald-600">处理结果</span>
+						<span class="text-sm font-medium text-emerald-600">{{ $t('support.feedback.detail.resolution') }}</span>
 					</div>
 					<p class="text-sm text-ink-2 whitespace-pre-wrap">{{ detailFeedback.resolution }}</p>
 				</div>

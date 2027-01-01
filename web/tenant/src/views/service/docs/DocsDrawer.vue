@@ -30,10 +30,10 @@ const emit = defineEmits<{
 		<div v-if="open" class="docs-drawer-mask" @click="emit('update:open', false)"></div>
 	</Transition>
 	<Transition name="docs-drawer">
-		<div v-if="open" class="docs-drawer" role="dialog" aria-label="文档目录">
+		<div v-if="open" class="docs-drawer" role="dialog" :aria-label="$t('docs.drawer.aria')">
 			<div class="docs-drawer-head">
-				<span class="text-sm font-semibold text-ink">文档目录</span>
-				<button class="btn-icon btn-ghost" aria-label="关闭目录" @click="emit('update:open', false)">
+				<span class="text-sm font-semibold text-ink">{{ $t('docs.drawer.title') }}</span>
+				<button class="btn-icon btn-ghost" :aria-label="$t('docs.drawer.closeAria')" @click="emit('update:open', false)">
 					<Icon name="x" size="md" />
 				</button>
 			</div>

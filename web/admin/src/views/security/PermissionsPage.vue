@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { isSuperAdmin } from '@/utils/permission'
 
 interface TierOption {
@@ -147,7 +148,7 @@ function openCreate(copyFrom?: RoleItem) {
   resetForm()
   editingId.value = null
   if (copyFrom) {
-    form.name = copyFrom.name + ' 副本'
+    form.name = copyFrom.name + ' ' + tr('security.permissions.copySuffix')
     form.sort = copyFrom.sort
     // 复制是新建角色的主路径：建「实习运营」就是复制「运营」再收掉几个模块
     loadRolePermissions(copyFrom.id)
@@ -176,7 +177,7 @@ async function openEdit(row: RoleItem) {
     originalPerms.value = new Set<string>(data.permissions || [])
     editorVisible.value = true
   } catch {
-    Message.error('加载角色详情失败')
+    Message.error(tr('security.permissions.loadFailed'))
   }
 }
 
@@ -187,21 +188,22 @@ function newlyGrantedDangerous(): string[] {
 
 async function save() {
   if (!form.name.trim()) {
-    Message.warning('请输入角色名称')
+    Message.warning(tr('security.permissions.nameRequired'))
     return
   }
   if (isCreating.value && !form.code.trim()) {
-    Message.warning('请输入角色标识')
+    Message.warning(tr('security.permissions.codeRequired'))
     return
   }
 
   const risky = newlyGrantedDangerous()
   if (risky.length > 0) {
     Modal.confirm({
-      title: '确认授予高危权限',
-      content: `本次将授予以下权限：\n\n${risky.map(p => `· ${p} —— ${dangerous.value[p]}`).join('\n')}`,
-      okText: '确认授予',
-      cancelText: '再想想',
+      title: tr('security.permissions.dangerousTitle'),
+      // 权限编码与高危说明来自后端注册表（数据），仅外层提示语走词典
+      content: `${tr('security.permissions.dangerousContent')}\n\n${risky.map(p => `· ${p} —— ${dangerous.value[p]}`).join('\n')}`,
+      okText: tr('security.permissions.dangerousOk'),
+      cancelText: tr('security.permissions.dangerousCancel'),
       onOk: doSave,
     })
     return
@@ -221,7 +223,7 @@ async function doSave() {
         sort: form.sort,
         permissions,
       })
-      Message.success('角色已创建')
+      Message.success(tr('security.permissions.createdMsg'))
     } else {
       await request.put(`/admin/roles/${editingId.value}`, {
         name: form.name.trim(),
@@ -229,12 +231,12 @@ async function doSave() {
         sort: form.sort,
         permissions,
       })
-      Message.success('角色已保存')
+      Message.success(tr('security.permissions.savedMsg'))
     }
     editorVisible.value = false
     await fetchRoles()
   } catch (e: any) {
-    Message.error(e?.response?.data?.message || '保存失败')
+    Message.error(e?.response?.data?.message || tr('security.permissions.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -244,30 +246,30 @@ async function toggleStatus(row: RoleItem) {
   const next = !row.is_enabled
   try {
     await request.put(`/admin/roles/${row.id}/status`, { is_enabled: next })
-    Message.success(next ? '角色已启用' : '角色已禁用，其权限对关联账号立即失效')
+    Message.success(next ? tr('security.permissions.enabledMsg') : tr('security.permissions.disabledMsg'))
     await fetchRoles()
   } catch (e: any) {
-    Message.error(e?.response?.data?.message || '操作失败')
+    Message.error(e?.response?.data?.message || tr('security.permissions.opFailed'))
   }
 }
 
 function confirmDelete(row: RoleItem) {
   const affected = row.user_count
   Modal.confirm({
-    title: `删除角色「${row.name}」`,
+    title: tr('security.permissions.deleteTitle', { name: row.name }),
     content: affected > 0
-      ? `该角色下有 ${affected} 个账号，删除后他们将失去由此角色获得的全部权限。此操作不可撤销。`
-      : '该角色当前没有关联账号。此操作不可撤销。',
-    okText: '确认删除',
-    cancelText: '取消',
+      ? tr('security.permissions.deleteContentWithUsers', { count: affected })
+      : tr('security.permissions.deleteContentEmpty'),
+    okText: tr('security.permissions.deleteOk'),
+    cancelText: tr('common.action.cancel'),
     okButtonProps: { status: 'danger' },
     onOk: async () => {
       try {
         await request.delete(`/admin/roles/${row.id}`)
-        Message.success('角色已删除')
+        Message.success(tr('security.permissions.deletedMsg'))
         await fetchRoles()
       } catch (e: any) {
-        Message.error(e?.response?.data?.message || '删除失败')
+        Message.error(e?.response?.data?.message || tr('security.permissions.deleteFailed'))
       }
     },
   })
@@ -275,18 +277,18 @@ function confirmDelete(row: RoleItem) {
 
 function confirmReset(row: RoleItem) {
   Modal.confirm({
-    title: `恢复「${row.name}」的默认权限`,
-    content: '将把该预置角色的权限重置为系统出厂值，当前的自定义修改会丢失。',
-    okText: '恢复默认',
-    cancelText: '取消',
+    title: tr('security.permissions.resetTitle', { name: row.name }),
+    content: tr('security.permissions.resetContent'),
+    okText: tr('security.permissions.resetDefault'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.post(`/admin/roles/${row.id}/reset`)
-        Message.success('已恢复默认权限')
+        Message.success(tr('security.permissions.resetMsg'))
         await fetchRoles()
         if (editingId.value === row.id) editorVisible.value = false
       } catch (e: any) {
-        Message.error(e?.response?.data?.message || '恢复失败')
+        Message.error(e?.response?.data?.message || tr('security.permissions.resetFailed'))
       }
     },
   })
@@ -299,8 +301,8 @@ const selectedCount = computed(() => selected.value.size)
 const SUPER_ADMIN_ROW: any = {
   id: -1,
   code: 'super_admin',
-  name: '超级管理员',
-  description: '拥有全部权限，由账号属性直接判定，不通过角色授予',
+  get name() { return tr('security.permissions.superAdminName') },
+  get description() { return tr('security.permissions.superAdminDesc') },
   is_builtin: true,
   is_enabled: true,
   sort: -1,
@@ -313,7 +315,7 @@ const tableData = computed<any[]>(() => [SUPER_ADMIN_ROW, ...roles.value])
 
 const columns: TableColumnData[] = [
   {
-    title: '角色',
+    title: tr('security.permissions.colRole'),
     dataIndex: 'name',
     width: 200,
     render({ record }) {
@@ -323,31 +325,31 @@ const columns: TableColumnData[] = [
       ])
     },
   },
-  { title: '说明', dataIndex: 'description', ellipsis: true, tooltip: true },
+  { title: tr('security.permissions.colDescription'), dataIndex: 'description', ellipsis: true, tooltip: true },
   {
-    title: '类型',
+    title: tr('monitor.col.type'),
     dataIndex: 'is_builtin',
     width: 100,
     render({ record }) {
-      if (record.__fixed) return h(Tag, { color: 'red', size: 'small' }, () => '系统内置')
+      if (record.__fixed) return h(Tag, { color: 'red', size: 'small' }, () => tr('security.permissions.typeFixed'))
       return record.is_builtin
-        ? h(Tag, { color: 'arcoblue', size: 'small' }, () => '预置')
-        : h(Tag, { size: 'small' }, () => '自定义')
+        ? h(Tag, { color: 'arcoblue', size: 'small' }, () => tr('security.permissions.typeBuiltin'))
+        : h(Tag, { size: 'small' }, () => tr('security.permissions.typeCustom'))
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'is_enabled',
     width: 90,
     render({ record }) {
       if (record.__fixed) return h('span', { class: 'text-muted' }, '—')
       return record.is_enabled
-        ? h(Tag, { color: 'green', size: 'small' }, () => '启用')
-        : h(Tag, { color: 'gray', size: 'small' }, () => '已禁用')
+        ? h(Tag, { color: 'green', size: 'small' }, () => tr('monitor.state.enabled'))
+        : h(Tag, { color: 'gray', size: 'small' }, () => tr('security.permissions.stateDisabled'))
     },
   },
   {
-    title: '账号数',
+    title: tr('security.permissions.colUserCount'),
     dataIndex: 'user_count',
     width: 90,
     render({ record }) {
@@ -356,27 +358,27 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '权限数',
+    title: tr('security.permissions.colPermCount'),
     dataIndex: 'perm_count',
     width: 90,
     render({ record }) {
-      if (record.__fixed) return h('span', { class: 'text-muted' }, '全部')
+      if (record.__fixed) return h('span', { class: 'text-muted' }, tr('security.permissions.allPerms'))
       return h('span', {}, String(record.perm_count))
     },
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 180,
     fixed: 'right',
     render({ record }) {
       // 超管行不可配置：它的权限不来自角色表，改不了也没有可改的东西
       if (record.__fixed) {
-        return h('span', { class: 'text-muted' }, '不可配置')
+        return h('span', { class: 'text-muted' }, tr('security.permissions.notConfigurable'))
       }
 
       const primary = h(Button, { size: 'small', type: 'primary', onClick: () => openEdit(record) },
-        () => canManage.value ? '配置权限' : '查看权限')
+        () => canManage.value ? tr('security.permissions.configurePerms') : tr('security.permissions.viewPerms'))
       if (!canManage.value) {
         return primary
       }
@@ -384,20 +386,20 @@ const columns: TableColumnData[] = [
       // 「配置权限」是日常操作，常驻；复制/启停/恢复默认/删除都是低频动作，收进「更多」，
       // 免得五个按钮把操作列撑到换行
       const items = [
-        h(Doption, { onClick: () => openCreate(record) }, () => '复制'),
+        h(Doption, { onClick: () => openCreate(record) }, () => tr('security.permissions.duplicate')),
         h(Doption, { onClick: () => toggleStatus(record) },
-          () => record.is_enabled ? '禁用' : '启用'),
+          () => record.is_enabled ? tr('monitor.state.disabled') : tr('monitor.state.enabled')),
       ]
       if (record.is_builtin) {
-        items.push(h(Doption, { onClick: () => confirmReset(record) }, () => '恢复默认'))
+        items.push(h(Doption, { onClick: () => confirmReset(record) }, () => tr('security.permissions.resetDefault')))
       }
       // 删除会连带清掉该角色下所有账号的权限，标红
-      items.push(h(Doption, { class: 'doption-danger', onClick: () => confirmDelete(record) }, () => '删除'))
+      items.push(h(Doption, { class: 'doption-danger', onClick: () => confirmDelete(record) }, () => tr('monitor.action.del')))
 
       return h(Space, { size: 4 }, () => [
         primary,
         h(Dropdown, { trigger: 'click' }, {
-          default: () => h(Button, { size: 'small' }, () => '更多'),
+          default: () => h(Button, { size: 'small' }, () => tr('security.permissions.more')),
           content: () => items,
         }),
       ])
@@ -408,11 +410,11 @@ const columns: TableColumnData[] = [
 
 <template>
   <div class="page-table">
-    <PageHeader title="角色权限" description="按岗位分配后台权限。预置角色只是初始值，可自由修改、新建或删除">
+    <PageHeader :title="$t('route.permissions')" :description="$t('security.permissions.desc')">
       <template #actions>
         <ASpace>
-          <AButton size="small" @click="fetchRoles">刷新</AButton>
-          <AButton v-if="canManage" type="primary" size="small" @click="openCreate()">新建角色</AButton>
+          <AButton size="small" @click="fetchRoles">{{ $t('security.common.refresh') }}</AButton>
+          <AButton v-if="canManage" type="primary" size="small" @click="openCreate()">{{ $t('security.permissions.create') }}</AButton>
         </ASpace>
       </template>
     </PageHeader>
@@ -433,9 +435,9 @@ const columns: TableColumnData[] = [
       />
       <div class="table-footer">
         <TableStats :total="tableData.length">
-          <span>含 1 个系统内置</span>
+          <span>{{ $t('security.permissions.containsOneBuiltin') }}</span>
           <span class="table-stats__divider" />
-          <span>{{ roles.filter(r => r.is_enabled).length }} / {{ roles.length }} 个可配置角色已启用</span>
+          <span>{{ $t('security.permissions.enabledConfigurable', { enabled: roles.filter(r => r.is_enabled).length, total: roles.length }) }}</span>
         </TableStats>
       </div>
     </ACard>
@@ -443,46 +445,46 @@ const columns: TableColumnData[] = [
     <!-- 权限配置 -->
     <AModal
       v-model:visible="editorVisible"
-      :title="isCreating ? '新建角色' : `配置角色：${form.name}`"
+      :title="isCreating ? $t('security.permissions.create') : $t('security.permissions.editorTitleEdit', { name: form.name })"
       :width="760"
       :ok-loading="saving"
       :ok-button-props="{ disabled: !canManage }"
-      ok-text="保存"
-      cancel-text="取消"
+      :ok-text="$t('security.permissions.okText')"
+      :cancel-text="$t('common.action.cancel')"
       @ok="save"
     >
       <AForm :model="form" layout="vertical">
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="角色标识">
+            <AFormItem :label="$t('security.permissions.labelCode')">
               <AInput
                 v-model="form.code"
                 :disabled="!isCreating"
-                placeholder="小写字母开头，如 ops_l2"
+                :placeholder="$t('security.permissions.codePlaceholder')"
               />
               <template #extra>
-                <span v-if="!isCreating">标识创建后不可修改（它是权限缓存与审计日志的稳定标识）</span>
+                <span v-if="!isCreating">{{ $t('security.permissions.codeImmutableExtra') }}</span>
               </template>
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="角色名称">
-              <AInput v-model="form.name" placeholder="如 客户运营" :disabled="!canManage" />
+            <AFormItem :label="$t('security.permissions.labelName')">
+              <AInput v-model="form.name" :placeholder="$t('security.permissions.namePlaceholder')" :disabled="!canManage" />
             </AFormItem>
           </ACol>
         </ARow>
-        <AFormItem label="角色说明">
-          <AInput v-model="form.description" placeholder="这个角色负责什么" :disabled="!canManage" />
+        <AFormItem :label="$t('security.permissions.labelDescription')">
+          <AInput v-model="form.description" :placeholder="$t('security.permissions.descPlaceholder')" :disabled="!canManage" />
         </AFormItem>
       </AForm>
 
       <ADivider orientation="left" style="margin: 8px 0 12px">
-        权限配置
-        <ATag size="small" style="margin-left: 8px">已选 {{ selectedCount }} 项</ATag>
+        {{ $t('security.permissions.permSection') }}
+        <ATag size="small" style="margin-left: 8px">{{ $t('security.permissions.selectedCount', { count: selectedCount }) }}</ATag>
       </ADivider>
 
       <div class="perm-toolbar">
-        <ACheckbox v-model="advancedMode">高级模式：按权限点逐个勾选</ACheckbox>
+        <ACheckbox v-model="advancedMode">{{ $t('security.permissions.advancedMode') }}</ACheckbox>
       </div>
 
       <!-- 档位视图：每个模块一行单选，只渲染该模块实际存在差异的档位 -->
@@ -500,7 +502,7 @@ const columns: TableColumnData[] = [
                 <span class="danger-mark">⚠</span>
               </ATooltip>
             </ARadio>
-            <ARadio v-if="currentTier(mod) === ''" value="" disabled>自定义</ARadio>
+            <ARadio v-if="currentTier(mod) === ''" value="" disabled>{{ $t('security.permissions.typeCustom') }}</ARadio>
           </ARadioGroup>
         </div>
       </div>

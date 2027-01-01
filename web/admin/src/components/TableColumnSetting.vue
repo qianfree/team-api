@@ -9,6 +9,7 @@ import {
   IconToRight,
 } from '@arco-design/web-vue/es/icon'
 import type { ColumnSettingItem, TableColumnFixed, TableDensity } from '@/composables/useTableColumns'
+import { tr } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -28,7 +29,7 @@ const props = withDefaults(
     customized: false,
     showDensity: true,
     showResizable: true,
-    label: '表格设置',
+    label: '',
     buttonType: 'secondary',
     buttonSize: 'medium',
   },
@@ -44,11 +45,14 @@ const emit = defineEmits<{
   reset: []
 }>()
 
+// 按钮文案：未显式传 label 时用默认词条（语言切换为整页刷新，setup 期求值即可）
+const buttonLabel = computed(() => props.label || tr('common.tableSettings.title'))
+
 const densityOptions: Array<{ label: string; value: TableDensity }> = [
-  { label: '紧凑', value: 'mini' },
-  { label: '偏小', value: 'small' },
-  { label: '默认', value: 'medium' },
-  { label: '宽松', value: 'large' },
+  { label: tr('common.tableSettings.densityMini'), value: 'mini' },
+  { label: tr('common.tableSettings.densitySmall'), value: 'small' },
+  { label: tr('common.tableSettings.densityMedium'), value: 'medium' },
+  { label: tr('common.tableSettings.densityLarge'), value: 'large' },
 ]
 
 const unlockedItems = computed(() => props.items.filter((item) => !item.locked))
@@ -111,7 +115,7 @@ function moveDown(index: number) {
 </script>
 
 <template>
-  <APopover trigger="click" position="br" :content-style="{ padding: '12px', width: '260px' }">
+  <APopover trigger="click" position="br" :content-style="{ padding: '12px', width: '300px' }">
     <AButton
       :type="buttonType"
       :size="buttonSize"
@@ -121,7 +125,7 @@ function moveDown(index: number) {
       <template #icon>
         <IconSettings />
       </template>
-      <template v-if="label">{{ label }}</template>
+      <template v-if="buttonLabel">{{ buttonLabel }}</template>
       <span
         v-if="customized"
         class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[rgb(var(--primary-6))]"
@@ -132,19 +136,19 @@ function moveDown(index: number) {
       <div class="select-none space-y-3">
         <!-- 顶部标题与重置 -->
         <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-[var(--color-text-1)]">表格设置</span>
-          <ALink class="text-xs" @click="emit('reset')">重置</ALink>
+          <span class="text-sm font-medium text-[var(--color-text-1)]">{{ tr('common.tableSettings.title') }}</span>
+          <ALink class="text-xs" @click="emit('reset')">{{ tr('common.tableSettings.reset') }}</ALink>
         </div>
 
         <!-- 表格密度切换 -->
         <div v-if="showDensity" class="space-y-1.5">
-          <div class="text-xs text-[var(--color-text-3)]">表格密度</div>
+          <div class="text-xs text-[var(--color-text-3)]">{{ tr('common.tableSettings.density') }}</div>
           <div class="grid grid-cols-4 gap-1 rounded bg-[var(--color-fill-2)] p-0.5">
             <button
               v-for="opt in densityOptions"
               :key="opt.value"
               type="button"
-              class="rounded py-1 text-xs transition-colors"
+              class="whitespace-nowrap rounded py-1 text-xs transition-colors"
               :class="
                 size === opt.value
                   ? 'bg-[var(--color-bg-2)] font-medium text-[rgb(var(--primary-6))] shadow-xs'
@@ -159,7 +163,7 @@ function moveDown(index: number) {
 
         <!-- 允许调整列宽 -->
         <div v-if="showResizable" class="flex items-center justify-between">
-          <span class="text-xs text-[var(--color-text-2)]">允许调整列宽</span>
+          <span class="text-xs text-[var(--color-text-2)]">{{ tr('common.tableSettings.resizable') }}</span>
           <ASwitch
             size="small"
             :model-value="resizable"
@@ -177,9 +181,9 @@ function moveDown(index: number) {
               :indeterminate="indeterminate"
               @change="(val: any) => emit('toggle-all', Boolean(val))"
             >
-              <span class="text-xs text-[var(--color-text-2)]">列展示与排序</span>
+              <span class="text-xs text-[var(--color-text-2)]">{{ tr('common.tableSettings.columns') }}</span>
             </ACheckbox>
-            <span class="text-xs text-[var(--color-text-4)]">拖拽调序</span>
+            <span class="text-xs text-[var(--color-text-4)]">{{ tr('common.tableSettings.dragHint') }}</span>
           </div>
 
           <div class="max-h-72 space-y-0.5 overflow-y-auto pr-0.5">
@@ -227,7 +231,7 @@ function moveDown(index: number) {
                       ? 'text-[rgb(var(--primary-6))]'
                       : 'text-[var(--color-text-3)] hover:text-[var(--color-text-1)]'
                   "
-                  :title="item.fixed === 'left' ? '取消左侧固定' : '固定到左侧'"
+                  :title="item.fixed === 'left' ? tr('common.tableSettings.unpinLeft') : tr('common.tableSettings.pinLeft')"
                   @click.stop="emit('toggle-fixed', item.key, item.fixed === 'left' ? undefined : 'left')"
                 >
                   <IconToLeft class="text-[11px]" />
@@ -240,7 +244,7 @@ function moveDown(index: number) {
                       ? 'text-[rgb(var(--primary-6))]'
                       : 'text-[var(--color-text-3)] hover:text-[var(--color-text-1)]'
                   "
-                  :title="item.fixed === 'right' ? '取消右侧固定' : '固定到右侧'"
+                  :title="item.fixed === 'right' ? tr('common.tableSettings.unpinRight') : tr('common.tableSettings.pinRight')"
                   @click.stop="emit('toggle-fixed', item.key, item.fixed === 'right' ? undefined : 'right')"
                 >
                   <IconToRight class="text-[11px]" />
@@ -249,7 +253,7 @@ function moveDown(index: number) {
                   type="button"
                   class="rounded p-0.5 text-[var(--color-text-3)] hover:bg-[var(--color-fill-3)] hover:text-[var(--color-text-1)] disabled:opacity-30"
                   :disabled="index === 0 || items[index - 1]?.locked"
-                  title="上移"
+                  :title="tr('common.tableSettings.moveUp')"
                   @click.stop="moveUp(index)"
                 >
                   <IconArrowUp class="text-[11px]" />
@@ -258,7 +262,7 @@ function moveDown(index: number) {
                   type="button"
                   class="rounded p-0.5 text-[var(--color-text-3)] hover:bg-[var(--color-fill-3)] hover:text-[var(--color-text-1)] disabled:opacity-30"
                   :disabled="index === items.length - 1 || items[index + 1]?.locked"
-                  title="下移"
+                  :title="tr('common.tableSettings.moveDown')"
                   @click.stop="moveDown(index)"
                 >
                   <IconArrowDown class="text-[11px]" />

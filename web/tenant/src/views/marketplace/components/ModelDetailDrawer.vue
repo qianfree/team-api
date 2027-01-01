@@ -7,6 +7,7 @@ import VendorLogo from '@/components/common/VendorLogo.vue'
 import type { MarketplaceModel } from '@/api/marketplace'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { displayCurrency } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 import {
 	billingModeLabel,
 	formatPrice,
@@ -45,17 +46,17 @@ const priceTiles = computed(() => {
 	const model = props.model
 	if (!model) return []
 	if (model.billing_mode === 'per_request') {
-		return [{ label: '单次调用', value: formatPrice(model.per_request_price), unit: `${displayCurrency.value} / 次`, primary: true, wide: true }]
+		return [{ label: tr('marketplace.drawer.perRequestTile'), value: formatPrice(model.per_request_price), unit: tr('marketplace.drawer.perRequestUnit', { currency: displayCurrency.value }), primary: true, wide: true }]
 	}
 	const tiles = [
-		{ label: '输入', value: formatPrice(model.input_price), unit: `${displayCurrency.value} / 1M tokens`, primary: true, wide: false },
-		{ label: '输出', value: formatPrice(model.output_price), unit: `${displayCurrency.value} / 1M tokens`, primary: false, wide: false },
+		{ label: tr('service.common.input'), value: formatPrice(model.input_price), unit: tr('marketplace.drawer.perMillionUnit', { currency: displayCurrency.value }), primary: true, wide: false },
+		{ label: tr('service.common.output'), value: formatPrice(model.output_price), unit: tr('marketplace.drawer.perMillionUnit', { currency: displayCurrency.value }), primary: false, wide: false },
 	]
 	if (model.cache_read_price) {
-		tiles.push({ label: '缓存读取', value: formatPrice(model.cache_read_price), unit: `${displayCurrency.value} / 1M tokens`, primary: false, wide: false })
+		tiles.push({ label: tr('service.common.cacheRead'), value: formatPrice(model.cache_read_price), unit: tr('marketplace.drawer.perMillionUnit', { currency: displayCurrency.value }), primary: false, wide: false })
 	}
 	if (model.cache_creation_price) {
-		tiles.push({ label: '缓存创建', value: formatPrice(model.cache_creation_price), unit: `${displayCurrency.value} / 1M tokens`, primary: false, wide: false })
+		tiles.push({ label: tr('service.common.cacheCreation'), value: formatPrice(model.cache_creation_price), unit: tr('marketplace.drawer.perMillionUnit', { currency: displayCurrency.value }), primary: false, wide: false })
 	}
 	return tiles
 })
@@ -103,7 +104,7 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 							<h2 class="mp-drawer-name">{{ displayName }}</h2>
 							<span v-if="badge" class="mp-drawer-badge" :class="`is-${badge.type}`">{{ badge.text }}</span>
 						</div>
-						<button type="button" class="group mt-0.5 flex max-w-full items-center gap-1.5" title="复制模型 ID" :aria-label="`复制模型 ID ${model.model_id}`" @click="emit('copy', model.model_id)">
+						<button type="button" class="group mt-0.5 flex max-w-full items-center gap-1.5" :title="$t('marketplace.card.copyId')" :aria-label="$t('marketplace.card.copyIdAria', { id: model.model_id })" @click="emit('copy', model.model_id)">
 							<code class="truncate font-mono text-xs text-[var(--mp-text-dim)]">{{ model.model_id }}</code>
 							<Icon name="copy" size="xs" class="shrink-0 text-[var(--mp-text-mute)] transition-colors group-hover:text-[var(--mp-brand)]" />
 						</button>
@@ -114,23 +115,23 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 
 			<div class="mp-drawer-body">
 				<p v-if="loading" class="flex items-center gap-2 text-xs text-[var(--mp-text-mute)]">
-					<span class="mp-spinner" />正在加载完整模型信息...
+					<span class="mp-spinner" />{{ $t('marketplace.drawer.loading') }}
 				</p>
 
 				<!-- 模型简介 -->
 				<section>
-					<h3 class="mp-section-title"><Icon name="document" size="sm" />模型简介</h3>
-					<p class="text-sm leading-relaxed text-[var(--mp-text-dim)]">{{ model.description || '暂无模型描述。' }}</p>
+					<h3 class="mp-section-title"><Icon name="document" size="sm" />{{ $t('marketplace.drawer.intro') }}</h3>
+					<p class="text-sm leading-relaxed text-[var(--mp-text-dim)]">{{ model.description || $t('marketplace.drawer.noDesc') }}</p>
 					<p v-if="model.created_at" class="mt-2 text-xs text-[var(--mp-text-mute)]">
-						上架于 {{ model.created_at }}<template v-if="relativeCreatedAt(model.created_at)"> · {{ relativeCreatedAt(model.created_at) }}</template>
+						{{ $t('marketplace.drawer.listedAt', { date: model.created_at }) }}<template v-if="relativeCreatedAt(model.created_at)"> · {{ relativeCreatedAt(model.created_at) }}</template>
 					</p>
 				</section>
 
 				<!-- 计费信息 -->
 				<section>
 					<h3 class="mp-section-title">
-						<Icon name="creditCard" size="sm" />计费信息
-						<span v-if="model.billing_mode === 'tiered'" class="mp-drawer-note">阶梯计费 · 以下为首档起价</span>
+						<Icon name="creditCard" size="sm" />{{ $t('marketplace.drawer.billingTitle') }}
+						<span v-if="model.billing_mode === 'tiered'" class="mp-drawer-note">{{ $t('marketplace.drawer.tieredNote') }}</span>
 					</h3>
 					<div class="mp-price-panel">
 						<div class="grid grid-cols-2 gap-2.5">
@@ -145,13 +146,13 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 
 						<!-- 按秒计费矩阵 -->
 						<div v-if="perSecondRows.length" class="mt-3 border-t border-[var(--mp-line)] pt-3">
-							<p class="mb-1.5 text-xs font-medium text-[var(--mp-text-dim)]">规格单价（按秒计费）</p>
+							<p class="mb-1.5 text-xs font-medium text-[var(--mp-text-dim)]">{{ $t('marketplace.drawer.specPriceTitle') }}</p>
 							<div class="space-y-1">
 								<div v-for="row in perSecondRows" :key="row.spec" class="flex items-center justify-between gap-3 text-xs">
 									<span class="font-mono text-[var(--mp-text-dim)]">
-										{{ row.spec === '*' ? '默认' : row.spec }}
+										{{ row.spec === '*' ? $t('marketplace.drawer.specDefault') : row.spec }}
 									</span>
-									<strong class="font-mono font-semibold tabular-nums text-[var(--mp-text)]">{{ row.price }}{{ displayCurrency }} / 秒</strong>
+									<strong class="font-mono font-semibold tabular-nums text-[var(--mp-text)]">{{ row.price }}{{ displayCurrency }}{{ $t('marketplace.drawer.perSecondSuffix') }}</strong>
 								</div>
 							</div>
 						</div>
@@ -159,8 +160,8 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 						<!-- 分时段价目 -->
 						<div v-if="model.time_prices?.length" class="mt-3 border-t border-[var(--mp-line)] pt-3">
 							<p class="mb-1 text-xs font-medium text-[var(--mp-text-dim)]">
-								分时段价格
-								<small class="ml-1 font-normal text-[var(--mp-text-mute)]">命中时段按下方价格计费，未命中按默认价</small>
+								{{ $t('marketplace.drawer.timeTitle') }}
+								<small class="ml-1 font-normal text-[var(--mp-text-mute)]">{{ $t('marketplace.drawer.timeHint') }}</small>
 							</p>
 							<div v-for="(tp, index) in model.time_prices" :key="index" class="flex items-center justify-between gap-3 py-1.5">
 								<span class="min-w-0 text-xs text-[var(--mp-text-dim)]">
@@ -179,7 +180,7 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 
 				<!-- 快速接入 -->
 				<section>
-					<h3 class="mp-section-title"><Icon name="terminal" size="sm" />快速接入</h3>
+					<h3 class="mp-section-title"><Icon name="terminal" size="sm" />{{ $t('marketplace.drawer.quickTitle') }}</h3>
 					<div class="mp-snippet">
 						<div class="flex items-center justify-between">
 							<div class="flex gap-1">
@@ -196,32 +197,32 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 								</button>
 							</div>
 							<button type="button" class="mp-snippet-copy" @click="emit('copySnippet', activeSnippet)">
-								<Icon name="copy" size="xs" />复制
+								<Icon name="copy" size="xs" />{{ $t('marketplace.drawer.copy') }}
 							</button>
 						</div>
 						<pre class="mp-snippet-code"><code>{{ activeSnippet }}</code></pre>
-						<p class="mt-1.5 text-[11px] text-[var(--mp-text-mute)]">在控制台创建 API Key 后替换 $API_KEY 即可调用</p>
+						<p class="mt-1.5 text-[11px] text-[var(--mp-text-mute)]">{{ $t('marketplace.drawer.quickHint') }}</p>
 					</div>
 				</section>
 
 				<!-- 技术规格 -->
 				<section>
-					<h3 class="mp-section-title"><Icon name="cog" size="sm" />技术规格</h3>
+					<h3 class="mp-section-title"><Icon name="cog" size="sm" />{{ $t('marketplace.drawer.techSpecsTitle') }}</h3>
 					<div class="mp-spec-table">
 						<div class="mp-spec-row">
-							<span><Icon name="document" size="sm" />最大上下文</span>
+							<span><Icon name="document" size="sm" />{{ $t('marketplace.drawer.specContext') }}</span>
 							<strong class="font-mono tabular-nums">{{ formatTokens(model.max_context_tokens) }} tokens</strong>
 						</div>
 						<div class="mp-spec-row">
-							<span><Icon name="expand" size="sm" />最大输出</span>
+							<span><Icon name="expand" size="sm" />{{ $t('marketplace.drawer.specOutput') }}</span>
 							<strong class="font-mono tabular-nums">{{ formatTokens(model.max_output_tokens) }} tokens</strong>
 						</div>
 						<div class="mp-spec-row">
-							<span><Icon name="grid" size="sm" />模型类别</span>
+							<span><Icon name="grid" size="sm" />{{ $t('marketplace.drawer.specCategory') }}</span>
 							<strong>{{ meta.label }}</strong>
 						</div>
 						<div class="mp-spec-row">
-							<span><Icon name="creditCard" size="sm" />计费模式</span>
+							<span><Icon name="creditCard" size="sm" />{{ $t('marketplace.drawer.specBilling') }}</span>
 							<strong>{{ billingModeLabel(model.billing_mode) }}</strong>
 						</div>
 					</div>
@@ -229,22 +230,22 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 
 				<!-- 能力支持 -->
 				<section>
-					<h3 class="mp-section-title"><Icon name="checkCircle" size="sm" />能力支持</h3>
+					<h3 class="mp-section-title"><Icon name="checkCircle" size="sm" />{{ $t('marketplace.drawer.capTitle') }}</h3>
 					<div class="flex flex-wrap gap-1.5">
 						<span v-for="item in capabilities" :key="item" class="mp-cap-chip">
 							<Icon name="checkCircle" size="xs" />{{ item }}
 						</span>
-						<span v-if="capabilities.length === 0" class="text-xs text-[var(--mp-text-mute)]">标准 API 接入</span>
+						<span v-if="capabilities.length === 0" class="text-xs text-[var(--mp-text-mute)]">{{ $t('marketplace.drawer.capEmpty') }}</span>
 					</div>
 					<!-- 规格支持：渠道能力声明并集（分辨率/时长/宽高比），生成类模型展示 -->
 					<p v-if="specSupport" class="mt-2 text-xs leading-relaxed text-[var(--mp-text-mute)]">
-						规格支持：{{ specSupport }}（各维度组合可能进一步受限）
+						{{ $t('marketplace.drawer.specSupport', { text: specSupport }) }}
 					</p>
 				</section>
 
 				<!-- 模型标签 -->
 				<section v-if="tags.length">
-					<h3 class="mp-section-title"><Icon name="link" size="sm" />模型标签</h3>
+					<h3 class="mp-section-title"><Icon name="link" size="sm" />{{ $t('marketplace.drawer.tagsTitle') }}</h3>
 					<div class="flex flex-wrap gap-1.5">
 						<span v-for="tag in tags" :key="tag" class="mp-tag-chip">{{ tag }}</span>
 					</div>
@@ -253,9 +254,9 @@ const drawerWidth = computed(() => (isMobile.value ? '100%' : 560))
 
 			<template #footer>
 				<div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<p class="text-xs text-[var(--mp-text-mute)]">实际可用范围以账户套餐与 API 密钥权限为准</p>
+					<p class="text-xs text-[var(--mp-text-mute)]">{{ $t('marketplace.drawer.footerNote') }}</p>
 					<router-link :to="primaryActionRoute" class="mp-cta" @click="emit('update:show', false)">
-						{{ isLoggedIn ? '前往使用' : '免费开始' }}
+						{{ isLoggedIn ? $t('marketplace.cta.goUse') : $t('marketplace.cta.freeStart') }}
 						<Icon name="arrowRight" size="sm" />
 					</router-link>
 				</div>

@@ -14,6 +14,7 @@ import (
 
 	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	do "github.com/qianfree/team-api/internal/model/do"
 )
 
@@ -40,8 +41,7 @@ func SendVerifyCode(ctx context.Context, email string, purpose VerifyPurpose) er
 	if err == nil && !cooldownVal.IsNil() {
 		remaining, _ := g.Redis().Do(ctx, "TTL", cooldownKey)
 		secs := remaining.Int()
-		return NewBusinessError(consts.CodeRateLimitExceeded,
-			fmt.Sprintf("请 %d 秒后再试", secs))
+		return NewBusinessErrorf(consts.CodeRateLimitExceeded, "请 %d 秒后再试", secs)
 	}
 
 	// Rate limit: max 5 per hour (atomic Lua: INCR + first-time EXPIRE)
@@ -94,12 +94,7 @@ func SendVerifyCode(ctx context.Context, email string, purpose VerifyPurpose) er
 			return
 		}
 		sender := NewEmailSender(emailCfg)
-		subject := fmt.Sprintf("验证码：%s", code)
-		body := fmt.Sprintf(
-			`<p>您的验证码是：<strong style="font-size:24px;letter-spacing:4px;">%s</strong></p>
-			<p>验证码 10 分钟内有效。如非本人操作，请忽略此邮件。</p>`,
-			code,
-		)
+		subject, body := verifyCodeEmailText(bgCtx, code)
 		err = sender.Send(bgCtx, &EmailMessage{
 			To:       email,
 			Subject:  subject,
@@ -118,6 +113,23 @@ func SendVerifyCode(ctx context.Context, email string, purpose VerifyPurpose) er
 // maxVerifyAttempts 单个邮箱+用途在验证码有效期内允许的最大验证失败次数，
 // 超过后需重新获取验证码。用于防止 6 位数字验证码在 10 分钟窗口内被暴力枚举。
 const maxVerifyAttempts = 5
+
+// verifyCodeEmailText 按请求语言返回验证码邮件的主题与正文。
+// bgCtx 由 WithoutCancel 派生，语言随请求 ctx 保留；未携带语言（如后台任务）默认中文。
+func verifyCodeEmailText(ctx context.Context, code string) (subject, body string) {
+	if i18n.FromCtx(ctx) != i18n.EnUS {
+		return fmt.Sprintf("验证码：%s", code), fmt.Sprintf(
+			`<p>您的验证码是：<strong style="font-size:24px;letter-spacing:4px;">%s</strong></p>
+			<p>验证码 10 分钟内有效。如非本人操作，请忽略此邮件。</p>`,
+			code,
+		)
+	}
+	return fmt.Sprintf("Verification code: %s", code), fmt.Sprintf(
+		`<p>Your verification code is: <strong style="font-size:24px;letter-spacing:4px;">%s</strong></p>
+		<p>The code is valid for 10 minutes. If you did not request it, please ignore this email.</p>`,
+		code,
+	)
+}
 
 // VerifyCode checks if a verification code is valid.
 func VerifyCode(ctx context.Context, email, code, purpose string) error {

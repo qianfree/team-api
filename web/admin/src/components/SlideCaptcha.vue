@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { useCaptcha } from '@/composables/useCaptcha'
+import { tr } from '@/i18n'
 
 const THUMB_SIZE = 44
 
@@ -254,9 +255,9 @@ function delay(ms: number) {
 			<div v-show="activated" ref="popupRef" class="sc-popup" :style="popupStyle">
 				<!-- Header -->
 				<div class="sc-popup-hd">
-					<span class="sc-popup-title">请完成安全验证</span>
+					<span class="sc-popup-title">{{ tr('layout.captcha.title') }}</span>
 					<div class="sc-popup-actions">
-						<button v-if="captchaData && status !== 'success'" type="button" class="sc-popup-refresh" title="换一张" @click="resetCaptcha">
+						<button v-if="captchaData && status !== 'success'" type="button" class="sc-popup-refresh" :title="tr('layout.captcha.refresh')" @click="resetCaptcha">
 							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
 						</button>
 						<button type="button" class="sc-popup-close" @click="deactivate">
@@ -268,13 +269,13 @@ function delay(ms: number) {
 				<!-- Loading inside popup -->
 				<div v-if="loading" class="sc-popup-center">
 					<div class="sc-spinner" />
-					<span>加载验证码...</span>
+					<span>{{ tr('layout.captcha.loading') }}</span>
 				</div>
 
 				<!-- Error inside popup -->
 				<div v-else-if="error" class="sc-popup-center sc-popup-center--err">
 					<span>{{ error }}</span>
-					<button type="button" class="sc-popup-retry" @click="resetCaptcha">重试</button>
+					<button type="button" class="sc-popup-retry" @click="resetCaptcha">{{ tr('layout.captcha.retry') }}</button>
 				</div>
 
 				<!-- Captcha content -->
@@ -298,7 +299,7 @@ function delay(ms: number) {
 						<div class="sc-track">
 							<div class="sc-track-fill" :class="{ 'sc-track-fill--ok': status === 'success' }" :style="{ width: fillWidth }" />
 							<span class="sc-track-text" :class="{ 'sc-track-text--fade': sliderLeft > 10, 'sc-track-text--ok': status === 'success' }">
-								{{ status === 'success' ? '验证成功' : '向右滑动完成验证' }}
+								{{ status === 'success' ? tr('layout.captcha.success') : tr('layout.captcha.slideHint') }}
 							</span>
 						</div>
 						<div
@@ -328,19 +329,19 @@ function delay(ms: number) {
 		>
 			<template v-if="status === 'success'">
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-				<span>验证成功</span>
+				<span>{{ tr('layout.captcha.success') }}</span>
 			</template>
 			<template v-else-if="loading && !activated">
 				<div class="sc-spin-sm" />
-				<span>加载中...</span>
+				<span>{{ tr('layout.captcha.loadingShort') }}</span>
 			</template>
 			<template v-else-if="error">
-				<span>加载失败</span>
-				<button type="button" class="sc-trigger-retry" @click.stop="resetCaptcha">重试</button>
+				<span>{{ tr('layout.captcha.loadFailed') }}</span>
+				<button type="button" class="sc-trigger-retry" @click.stop="resetCaptcha">{{ tr('layout.captcha.retry') }}</button>
 			</template>
 			<template v-else>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-				<span>点击进行验证</span>
+				<span>{{ tr('layout.captcha.clickToVerify') }}</span>
 			</template>
 		</div>
 	</div>

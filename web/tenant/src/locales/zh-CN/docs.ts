@@ -1,0 +1,110 @@
+// docs 模块词条：接口文档页界面文案（catalog/*.ts 数据文件使用就地双语函数 L()，不进词典）
+export default {
+	// 通用：复制按钮状态
+	common: {
+		copy: '复制',
+		copied: '已复制',
+	},
+	// 页面骨架（DocsPage.vue）
+	page: {
+		title: 'API 文档',
+		here: '当前位置',
+		toc: '目录',
+		testOnline: '在线测试',
+		fallback: '文档',
+	},
+	// 目录树（DocsNav.vue）
+	nav: {
+		searchPlaceholder: '搜索接口或路径',
+		searchAria: '搜索接口',
+		clearSearchAria: '清空搜索',
+		tocAria: '文档目录',
+		navAria: '文档目录',
+		label: '文档',
+		apiReference: 'API 参考',
+		noMatch: '没有匹配的接口',
+	},
+	// 移动端抽屉（DocsDrawer.vue）
+	drawer: {
+		aria: '文档目录',
+		title: '文档目录',
+		closeAria: '关闭目录',
+	},
+	// 快速入门（QuickStartSection.vue）
+	quickstart: {
+		authMethod: '认证方式',
+		compatibleProtocols: '兼容协议',
+		step1Title: '获取 API Key',
+		step1Sub: '密钥可限定模型与速率，请勿提交到版本控制',
+		manageKeys: '管理密钥',
+		step1BodyPrefix: '在控制台的',
+		step1BodyLink: 'API 密钥',
+		step1BodySuffix: '页面创建新密钥。每个密钥可限定特定模型并配置速率限制。请妥善保管——不要分享或提交到版本控制中。',
+		step2Title: '发起第一次请求',
+		step2Sub: '兼容 OpenAI SDK，只需替换 base_url 与 API Key',
+		step3Title: '探索与测试',
+		step3Sub: '多协议并行可用，模型列表以接口返回为准',
+		step3BodyPrefix: '使用 Playground 在线调试不同参数组合，或通过',
+		step3BodySuffix: '接口查询当前密钥可用的完整模型列表。',
+		openPlayground: '打开 Playground',
+		viewApiReference: '查看 API 参考',
+		compatOpenai: 'OpenAI 协议',
+		compatClaude: 'Claude 协议',
+		compatGemini: 'Gemini 协议',
+	},
+	// API 参考总览（ApiOverviewSection.vue）
+	overview: {
+		matchedPrefix: '匹配 ',
+		matchedSuffix: ' 个端点，共 {total} 个。',
+		totalPrefix: '共 ',
+		totalSuffix: ' 个端点。从左侧目录选择接口查看参数与示例，点击任意一行进入详情。',
+		empty: '没有匹配「{query}」的接口或路径',
+		clearSearch: '清空搜索',
+	},
+	// 端点详情（EndpointDetail.vue）
+	detail: {
+		backToAll: '全部接口',
+		colField: '字段',
+		colType: '类型',
+		colRequired: '必填',
+		colDesc: '说明',
+		required: '必填',
+		optional: '可选',
+		copyPathAria: '复制路径 {path}',
+		paramsTitle: '请求参数',
+		authHintPrefix: '所有请求需携带',
+		authHintSuffix: '头',
+		reqExamplesTabbed: '请求示例（按场景切换）',
+		reqExample: '请求示例',
+		respExample: '响应示例',
+		footDebuggable: '可在 Playground 中直接调试该端点',
+		footReadonly: '该端点为只读查询或任务操作，无需额外配置',
+		testInPlayground: '在 Playground 中测试',
+		pagerAria: '接口翻页',
+		prev: '上一个',
+		next: '下一个',
+	},
+	// 代码示例章节（CodeExamplesSection.vue）
+	examples: {
+		introPrefix: 'Team API 兼容 OpenAI / Anthropic / Gemini SDK，只需修改 ',
+		introSuffix: ' 即可无缝切换。代码块可直接复制使用。',
+	},
+	// 错误码章节（ErrorCodesSection.vue）
+	errors: {
+		introPrefix: '中继端点（',
+		introJoiner: '、',
+		introRelayNote: '）使用 OpenAI 兼容错误格式，其中 ',
+		introClaudeNote: '（Claude 协议）单独使用 Claude 原生格式；管理类端点（',
+		introSuffix: '）使用统一响应格式。',
+		relayFormatTitle: 'OpenAI 兼容错误格式',
+		relayFormatSub: '/v1/* 与 /v1beta/* 端点；code / param 恒为 null',
+		claudeFormatTitle: 'Claude 错误格式',
+		claudeFormatSub: '仅 /v1/messages；type 取 Claude 官方词表，附 x-should-retry 头',
+		mgmtFormatTitle: '管理类端点错误格式',
+		mgmtFormatSub: '/api/* 端点；业务码 ≥ 10000 映射 HTTP 422，成功响应同结构（code 为 0）',
+		relayCodesTitle: '中继端点错误码一览',
+		colStatus: 'HTTP 状态码',
+		colDesc: '说明',
+		colExample: '示例消息',
+	},
+}

@@ -2,6 +2,7 @@
 import type { Component } from 'vue'
 import { ref, reactive, watch, computed } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import { IconCloudDownload, IconRefresh } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { displayCurrency, currencySymbol, formatBilling, cnyToUsd } from '@/composables/useCurrency'
@@ -20,6 +21,7 @@ import PerSecondMatrixEditor, {
 } from './PerSecondMatrixEditor.vue'
 import FormulaPricingEditor from './FormulaPricingEditor.vue'
 import { availableSchemeOptions, resolvePricingSchemeEditor } from './pricingSchemeEditors'
+import { tr } from '@/i18n'
 
 // 本位币符号：定价输入控件后缀跟随本位币，输入值仍为 bil 层存储原值不折算
 
@@ -62,11 +64,11 @@ const editorDiscountLabel = ref('')
 const editorPriceChangeNote = ref('')
 
 const billingModeOptions = [
-	{ label: '按量计费 (Token)', value: 'token' },
-	{ label: '按次计费', value: 'per_request' },
-	{ label: '阶梯计费', value: 'tiered' },
-	{ label: '按秒计费 (视频)', value: 'per_second' },
-	{ label: '表达式计费', value: 'formula' },
+	{ label: tr('ai.pricing.modeToken'), value: 'token' },
+	{ label: tr('ai.pricing.modePerRequest'), value: 'per_request' },
+	{ label: tr('ai.pricing.modeTiered'), value: 'tiered' },
+	{ label: tr('ai.pricing.modePerSecond'), value: 'per_second' },
+	{ label: tr('ai.pricing.modeFormula'), value: 'formula' },
 ]
 
 // 表达式计费（formula）：公式文本与编辑器引用（保存前调编辑器自治校验）
@@ -220,7 +222,7 @@ async function fetchOfficialPricing() {
 		const res: any = await request.get(`/admin/models/${props.modelId}/official-pricing`)
 		officialData.value = res.data?.data
 	} catch {
-		officialError.value = '获取官方定价失败'
+		officialError.value = tr('ai.pricing.officialFetchError')
 	} finally {
 		officialLoading.value = false
 	}
@@ -241,10 +243,10 @@ const officialParamRules = reactive<ParamRuleRow[]>([])
 // （编辑器在二层弹窗内，Arco Modal 关闭即卸载，ref 不可靠）
 
 const officialBillingModeOptions = [
-	{ label: '按量 (Token)', value: 'token' },
-	{ label: '按次', value: 'per_request' },
-	{ label: '阶梯计费', value: 'tiered' },
-	{ label: '按秒', value: 'per_second' },
+	{ label: tr('ai.pricing.officialModeToken'), value: 'token' },
+	{ label: tr('ai.pricing.officialModePerRequest'), value: 'per_request' },
+	{ label: tr('ai.pricing.modeTiered'), value: 'tiered' },
+	{ label: tr('ai.pricing.officialModePerSecond'), value: 'per_second' },
 ]
 
 // 官方定价首行（单行模式取价用；tiered 的档位价在 officialItems 各行）
@@ -279,12 +281,16 @@ const hasOfficialPricing = computed(() => {
 const officialQuickTitle = computed(() => {
 	if (editorBillingMode.value === 'formula') {
 		return hasOfficialPricing.value
-			? '官方价基准已设置（非计费依据）；表达式计费价格由公式决定，不参与折扣换算'
-			: '官方价基准未设置；表达式计费价格由公式决定，官方价仅用于「现价几折」展示'
+			? tr('ai.pricing.officialQuickFormulaSet')
+			: tr('ai.pricing.officialQuickFormulaUnset')
 	}
-	return hasOfficialPricing.value
-		? `官方价基准已设置（非计费依据）${officialFoldSummary() ? '，' + officialFoldSummary() : ''}；点击标签可修改`
-		: '官方价基准未设置；点击标签设置后可按折扣一键生成我方定价'
+	if (hasOfficialPricing.value) {
+		const summary = officialFoldSummary()
+		return summary
+			? tr('ai.pricing.officialQuickSetWithSummary', { summary })
+			: tr('ai.pricing.officialQuickSetBase')
+	}
+	return tr('ai.pricing.officialQuickUnset')
 })
 
 function addOfficialPerSecondRow(spec = '') {
@@ -436,11 +442,11 @@ function officialParamRulesPayload(): any[] | null {
 function applySourceToOfficial(pricing: any) {
 	if (!pricing) return
 	if (officialBillingMode.value === 'per_second') {
-		Message.warning('官方定价当前为按秒模式，数据源无按秒价格，请手动填写')
+		Message.warning(tr('ai.pricing.officialSourcePerSecondSkip'))
 		return
 	}
 	if (officialBillingMode.value === 'tiered') {
-		Message.warning('官方定价当前为阶梯模式，数据源为平面价，请手动调整各档位')
+		Message.warning(tr('ai.pricing.officialSourceTieredSkip'))
 		return
 	}
 	if (officialItems.length === 0) {
@@ -459,7 +465,7 @@ function applySourceToOfficial(pricing: any) {
 		first.cache_read_price = toBasePrice(pricing.cache_read_price)
 		first.cache_creation_price = toBasePrice(pricing.cache_creation_price)
 	}
-	Message.success('已采用该数据源价格作为官方定价，请人工核对修正后保存')
+	Message.success(tr('ai.pricing.officialSourceApplied'))
 }
 
 // 派生比较：数据源价（USD）折本位币后与当前基准完全一致 → 该源即当前基准的来源
@@ -516,19 +522,19 @@ interface OfficialApplyPlan {
 function officialApplyPlan(): OfficialApplyPlan {
 	const plan: OfficialApplyPlan = { ok: false, reason: '', hint: '', rows: [], timeSegmentCount: 0, paramRuleCount: 0, target: 'token', tiers: [] }
 	if (!hasOfficialPricing.value) {
-		plan.reason = '官方定价尚未配置，请先从数据源采用或手动填写'
+		plan.reason = tr('ai.pricing.planNoOfficial')
 		return plan
 	}
 	const percent = Number(officialDiscountPercent.value)
 	if (!percent || percent <= 0) {
-		plan.reason = '请填写有效的折扣'
+		plan.reason = tr('ai.pricing.planInvalidDiscount')
 		return plan
 	}
 	const d = percent / 100
 	const mode = officialBillingMode.value
 	plan.target = mode as OfficialApplyPlan['target']
 	if (editorBillingMode.value === 'per_second' && mode !== 'per_second') {
-		plan.reason = '当前计费为按秒模式，官方定价需同为按秒才能换算填入'
+		plan.reason = tr('ai.pricing.planModeMismatchPerSecond')
 		return plan
 	}
 	const first: any = editorItems[0] || {}
@@ -547,23 +553,23 @@ function officialApplyPlan(): OfficialApplyPlan {
 			})
 		}
 		if (!plan.rows.some((r) => r.applied > 0)) {
-			plan.reason = '官方按秒定价矩阵中没有正价规格'
+			plan.reason = tr('ai.pricing.planNoPositivePerSecond')
 			return plan
 		}
-		plan.hint = '将整体替换我方按秒规格矩阵（规格随官方定价）'
+		plan.hint = tr('ai.pricing.hintReplacePerSecond')
 	} else if (mode === 'per_request') {
 		const official = Number(offFirst.per_request_price) || 0
 		plan.rows.push({
-			label: '按次单价',
+			label: tr('ai.pricing.labelPerRequestPrice'),
 			official,
 			applied: round4(official * d),
 			current: Number(first.per_request_price) || 0,
 		})
 		if (plan.rows[0].applied <= 0) {
-			plan.reason = '官方按次定价尚未配置单价'
+			plan.reason = tr('ai.pricing.planNoPerRequestPrice')
 			return plan
 		}
-		plan.hint = '将整体替换我方按次单价'
+		plan.hint = tr('ai.pricing.hintReplacePerRequest')
 	} else if (mode === 'tiered') {
 		// 阶梯：逐档 input/output/缓存价 ×折扣，整体重建我方阶梯
 		for (const [i, t] of officialItems.entries()) {
@@ -574,20 +580,20 @@ function officialApplyPlan(): OfficialApplyPlan {
 			// 1h TTL 价逐档参与换算：与计费按命中档取档内价的口径一致（档内为空则回退首档锚点）
 			const officialCacheCreation1h = Number(t.cache_creation_1h_price) || 0
 			plan.rows.push({
-				label: `档位 ${i + 1}（≥${Number(t.min_tokens) || 0} tokens）`,
+				label: tr('ai.pricing.rowTierInput', { index: i + 1, min: Number(t.min_tokens) || 0 }),
 				official: officialIn,
 				applied: round4(officialIn * d),
 				current: Number(editorItems[i]?.input_price) || 0,
 			})
 			plan.rows.push({
-				label: `档位 ${i + 1} 输出`,
+				label: tr('ai.pricing.rowTierOutput', { index: i + 1 }),
 				official: officialOut,
 				applied: round4(officialOut * d),
 				current: Number(editorItems[i]?.output_price) || 0,
 			})
 			if (officialCacheRead > 0) {
 				plan.rows.push({
-					label: `档位 ${i + 1} 缓存读取`,
+					label: tr('ai.pricing.rowTierCacheRead', { index: i + 1 }),
 					official: officialCacheRead,
 					applied: round4(officialCacheRead * d),
 					current: Number(editorItems[i]?.cache_read_price) || 0,
@@ -595,7 +601,7 @@ function officialApplyPlan(): OfficialApplyPlan {
 			}
 			if (officialCacheCreation > 0) {
 				plan.rows.push({
-					label: `档位 ${i + 1} 缓存创建`,
+					label: tr('ai.pricing.rowTierCacheCreate', { index: i + 1 }),
 					official: officialCacheCreation,
 					applied: round4(officialCacheCreation * d),
 					current: Number(editorItems[i]?.cache_creation_price) || 0,
@@ -603,7 +609,7 @@ function officialApplyPlan(): OfficialApplyPlan {
 			}
 			if (officialCacheCreation1h > 0) {
 				plan.rows.push({
-					label: `档位 ${i + 1} 长时缓存创建(1h/12h)`,
+					label: tr('ai.pricing.rowTierCache1h', { index: i + 1 }),
 					official: officialCacheCreation1h,
 					applied: round4(officialCacheCreation1h * d),
 					current: Number(editorItems[i]?.cache_creation_1h_price) || 0,
@@ -620,33 +626,33 @@ function officialApplyPlan(): OfficialApplyPlan {
 			})
 		}
 		if (!plan.tiers.some((t) => t.input_price > 0 || t.output_price > 0)) {
-			plan.reason = '官方阶梯定价中没有任何正价档位'
+			plan.reason = tr('ai.pricing.planNoPositiveTier')
 			return plan
 		}
-		plan.hint = '将按官方档位整体重建我方阶梯定价（逐档缓存价 ×折扣）'
+		plan.hint = tr('ai.pricing.hintRebuildTiered')
 	} else {
 		plan.target = 'token'
 		const dims: Array<[string, number, number]> = [
-			['输入价格', Number(offFirst.input_price) || 0, Number(first.input_price) || 0],
-			['输出价格', Number(offFirst.output_price) || 0, Number(first.output_price) || 0],
-			['缓存读取', Number(offFirst.cache_read_price) || 0, Number(first.cache_read_price) || 0],
-			['缓存创建', Number(offFirst.cache_creation_price) || 0, Number(first.cache_creation_price) || 0],
-			['长时缓存创建(1h/12h)', Number(offFirst.cache_creation_1h_price) || 0, Number(first.cache_creation_1h_price) || 0],
+			[tr('ai.pricing.labelInputPrice'), Number(offFirst.input_price) || 0, Number(first.input_price) || 0],
+			[tr('ai.pricing.labelOutputPrice'), Number(offFirst.output_price) || 0, Number(first.output_price) || 0],
+			[tr('ai.pricing.labelCacheRead'), Number(offFirst.cache_read_price) || 0, Number(first.cache_read_price) || 0],
+			[tr('ai.pricing.labelCacheCreate'), Number(offFirst.cache_creation_price) || 0, Number(first.cache_creation_price) || 0],
+			[tr('ai.pricing.rowCache1hLong'), Number(offFirst.cache_creation_1h_price) || 0, Number(first.cache_creation_1h_price) || 0],
 		]
 		for (const [label, official, current] of dims) {
 			plan.rows.push({ label, official, applied: round4(official * d), current })
 		}
 		if (!plan.rows.some((r) => r.applied > 0)) {
-			plan.reason = '官方定价尚未配置价格'
+			plan.reason = tr('ai.pricing.planNoPrice')
 			return plan
 		}
-		plan.hint = '将覆盖我方按量四项价格，保留 4 位小数'
+		plan.hint = tr('ai.pricing.hintReplaceToken')
 	}
 	// 时段与参数倍率原样复制（乘数是相对结构，不随折扣缩放）
 	plan.timeSegmentCount = officialTimeEnabled.value ? officialTimeSegments.length : 0
 	plan.paramRuleCount = officialParamRules.length
 	if (plan.timeSegmentCount > 0 || plan.paramRuleCount > 0) {
-		plan.hint += `；另将原样复制官方的 ${plan.timeSegmentCount} 条时段定价与 ${plan.paramRuleCount} 条参数倍率规则`
+		plan.hint += tr('ai.pricing.hintCopyStructures', { segments: plan.timeSegmentCount, rules: plan.paramRuleCount })
 	}
 	plan.ok = true
 	return plan
@@ -716,7 +722,7 @@ function applyOfficialToPricing() {
 		paramRules.length = 0
 		paramRules.push(...officialParamRules.map((r) => ({ ...r, conditions: r.conditions.map((c) => ({ ...c })) })))
 	}
-	Message.success(`已按官方价 ${foldLabel(Number(officialDiscountPercent.value))} 折填入（整体替换我方定价）`)
+	Message.success(tr('ai.pricing.appliedWithDiscount', { fold: foldLabel(Number(officialDiscountPercent.value)) }))
 }
 
 // 现价相对库内官方价的折扣摘要（营销口径自动计算，替代手算几折）。
@@ -739,20 +745,20 @@ function officialFoldSummary(): string | null {
 	const parts: string[] = []
 	if (officialBillingMode.value === 'per_second' && editorBillingMode.value === 'per_second') {
 		const fold = foldText(officialPerSecondBasePrice(), perSecondBasePrice())
-		if (fold) parts.push(`单价 ${fold} 折`)
+		if (fold) parts.push(tr('ai.pricing.foldUnitPrice', { fold }))
 	} else if (officialBillingMode.value === 'per_request' && editorBillingMode.value === 'per_request') {
 		const fold = foldText(Number(offFirst.per_request_price) || 0, Number(first.per_request_price) || 0)
-		if (fold) parts.push(`单价 ${fold} 折`)
+		if (fold) parts.push(tr('ai.pricing.foldUnitPrice', { fold }))
 	} else if (officialBillingMode.value === 'tiered' && editorBillingMode.value === 'tiered') {
 		// 阶梯对阶梯：取首档（min_tokens=0）输入价比较
 		const offEntry = officialItems.find((t: any) => (Number(t.min_tokens) || 0) === 0) || officialItems[0] || {}
 		const fold = foldText(Number(offEntry.input_price) || 0, Number(first.input_price) || 0)
-		if (fold) parts.push(`首档 ${fold} 折`)
+		if (fold) parts.push(tr('ai.pricing.foldFirstTier', { fold }))
 	} else if (officialBillingMode.value === 'token' && (editorBillingMode.value === 'token' || editorBillingMode.value === 'tiered')) {
 		const fi = foldText(Number(offFirst.input_price) || 0, Number(first.input_price) || 0)
 		const fo = foldText(Number(offFirst.output_price) || 0, Number(first.output_price) || 0)
-		if (fi) parts.push(`输入 ${fi} 折`)
-		if (fo) parts.push(`输出 ${fo} 折`)
+		if (fi) parts.push(tr('ai.pricing.foldInput', { fold: fi }))
+		if (fo) parts.push(tr('ai.pricing.foldOutput', { fold: fo }))
 	}
 	return parts.length ? parts.join(' · ') : null
 }
@@ -993,7 +999,7 @@ async function savePricing() {
 			discount_label: editorDiscountLabel.value.trim(),
 			price_change_note: editorPriceChangeNote.value.trim(),
 		})
-		Message.success('定价已保存')
+		Message.success(tr('ai.pricing.saved'))
 		emit('update:visible', false)
 		emit('saved')
 	} catch {
@@ -1011,7 +1017,7 @@ async function onSave() {
 		try {
 			const ok = await schemeEditorRef.value?.save()
 			if (ok) {
-				Message.success('定价已保存')
+				Message.success(tr('ai.pricing.saved'))
 				emit('update:visible', false)
 				emit('saved')
 			}
@@ -1023,7 +1029,7 @@ async function onSave() {
 		return
 	}
 	if (panelMode.value !== 'generic' && !activeSchemeEditor.value) {
-		Message.warning('该特殊计费方案暂无前端编辑器支持，请联系管理员')
+		Message.warning(tr('ai.pricing.schemeNoEditor'))
 		return
 	}
 	await savePricing()
@@ -1053,7 +1059,7 @@ watch(() => props.visible, (val) => {
 <template>
 	<AModal
 		:visible="visible"
-		:title="modelId ? `定价设置 - ${modelIdStr}` : '定价设置'"
+		:title="modelId ? $t('ai.pricing.titleWithModel', { model: modelIdStr }) : $t('ai.pricing.title')"
 		:width="'min(880px, 96vw)'"
 		:mask-closable="false"
 		:esc-to-close="false"
@@ -1071,13 +1077,13 @@ watch(() => props.visible, (val) => {
 					class="pricing-mode-select"
 					:style="{ width: '150px', flexShrink: 0 }"
 				>
-					<AOption value="generic">通用计费</AOption>
+					<AOption value="generic">{{ $t('ai.pricing.schemeGeneric') }}</AOption>
 					<AOption v-for="opt in schemeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</AOption>
 				</ASelect>
 				<span v-else class="pricing-footer-placeholder" />
 				<div class="pricing-footer-actions">
-					<AButton @click="emit('update:visible', false)">取消</AButton>
-					<AButton type="primary" :loading="editorSaving" @click="onSave">保存定价</AButton>
+					<AButton @click="emit('update:visible', false)">{{ $t('common.action.cancel') }}</AButton>
+					<AButton type="primary" :loading="editorSaving" @click="onSave">{{ $t('ai.pricing.saveButton') }}</AButton>
 				</div>
 			</div>
 		</template>
@@ -1096,12 +1102,12 @@ watch(() => props.visible, (val) => {
 				<!-- Billing Mode：标题行右挂官方价工具，模式单选独占一行（5 个选项 + 工具挤一行会顶到换行） -->
 				<div class="editor-section">
 					<div class="editor-section-header">
-						<h3>计费模式</h3>
+						<h3>{{ $t('ai.pricing.sectionMode') }}</h3>
 						<div class="billing-mode-tools">
 							<!-- 官方价状态：颜色区分是否配置；点击标签进二层弹窗设置。已配置时右侧直接给快速折扣录入 -->
 							<div class="official-quick" :title="officialQuickTitle">
 								<ATag :color="hasOfficialPricing ? 'green' : 'gray'" class="official-quick-tag" @click="openOfficialModal">
-									{{ hasOfficialPricing ? '官方价已设置' : '官方价未设置' }}
+									{{ hasOfficialPricing ? $t('ai.pricing.officialTagSet') : $t('ai.pricing.officialTagUnset') }}
 								</ATag>
 								<!-- 表达式计费的价格由公式决定，折扣换算无意义：只留状态标签，避免按官方价填入把模式改走 -->
 								<template v-if="hasOfficialPricing && editorBillingMode !== 'formula'">
@@ -1113,13 +1119,13 @@ watch(() => props.visible, (val) => {
 										:precision="1"
 										size="small"
 										class="official-quick-input"
-										title="官方价 × 折扣 → 填入我方定价"
+										:title="$t('ai.pricing.officialQuickInputTitle')"
 									>
 										<template #suffix>%</template>
 									</AInputNumber>
-									<AButton size="small" type="primary" @click="applyOfficialToPricing">按官方价填入</AButton>
+									<AButton size="small" type="primary" @click="applyOfficialToPricing">{{ $t('ai.pricing.officialApplyButton') }}</AButton>
 								</template>
-								<span v-else-if="hasOfficialPricing" class="official-quick-note">仅作折数基准</span>
+								<span v-else-if="hasOfficialPricing" class="official-quick-note">{{ $t('ai.pricing.officialNoteOnlyBaseline') }}</span>
 							</div>
 						</div>
 					</div>
@@ -1132,18 +1138,18 @@ watch(() => props.visible, (val) => {
 				<template v-if="editorBillingMode === 'per_request' && editorItems.length > 0">
 					<div class="editor-section">
 						<div class="editor-section-header">
-							<h3>按次定价</h3>
+							<h3>{{ $t('ai.pricing.sectionPerRequest') }}</h3>
 						</div>
 						<div class="grid grid-cols-2 gap-x-4">
-							<AFormItem label="按次单价">
+							<AFormItem :label="$t('ai.pricing.labelPerRequestPrice')">
 								<AInputNumber
 									v-model="editorItems[0].per_request_price"
 									:min="0"
 									:precision="4"
-									placeholder="每次调用价格"
+									:placeholder="$t('ai.pricing.perRequestPlaceholder')"
 									class="w-full"
 								>
-									<template #suffix>{{ currencySymbol }} / 次</template>
+									<template #suffix>{{ $t('ai.pricing.suffixPerRequest', { symbol: currencySymbol }) }}</template>
 								</AInputNumber>
 							</AFormItem>
 						</div>
@@ -1154,8 +1160,12 @@ watch(() => props.visible, (val) => {
 				<template v-else-if="editorBillingMode === 'per_second'">
 					<div class="editor-section">
 						<div class="editor-section-header">
-							<h3>按秒定价</h3>
-							<span class="section-hint">按视频时长（秒）计费，费用 = 命中规格单价 × 秒数；<code>*</code> 为兜底价（请求规格未命中时使用）</span>
+							<h3>{{ $t('ai.pricing.sectionPerSecond') }}</h3>
+							<span class="section-hint">
+								<I18nT keypath="ai.pricing.perSecondHint" tag="span" scope="global">
+									<template #code><code>*</code></template>
+								</I18nT>
+							</span>
 						</div>
 						<PerSecondMatrixEditor :rows="perSecondRows" />
 					</div>
@@ -1172,12 +1182,12 @@ watch(() => props.visible, (val) => {
 				<template v-else-if="editorBillingMode === 'token' && editorItems.length > 0">
 					<div class="editor-section">
 						<div class="editor-section-header">
-							<h3>按量定价</h3>
-							<span class="section-hint">价格单位为 {{ currencySymbol }}/1M Token</span>
+							<h3>{{ $t('ai.pricing.sectionToken') }}</h3>
+							<span class="section-hint">{{ $t('ai.pricing.tokenUnitHint', { symbol: currencySymbol }) }}</span>
 						</div>
 						<!-- 价格按 6 列栅格等分（每项占 2 列）：列宽随弹窗自适应，各输入框严格等宽对齐 -->
 						<div class="price-grid">
-							<AFormItem label="输入价格">
+							<AFormItem :label="$t('ai.pricing.labelInputPrice')">
 								<AInputNumber
 									v-model="editorItems[0].input_price"
 									:min="0"
@@ -1188,7 +1198,7 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="输出价格">
+							<AFormItem :label="$t('ai.pricing.labelOutputPrice')">
 								<AInputNumber
 									v-model="editorItems[0].output_price"
 									:min="0"
@@ -1201,7 +1211,7 @@ watch(() => props.visible, (val) => {
 							</AFormItem>
 						</div>
 						<div class="price-grid">
-							<AFormItem label="缓存读取">
+							<AFormItem :label="$t('ai.pricing.labelCacheRead')">
 								<AInputNumber
 									v-model="editorItems[0].cache_read_price"
 									:min="0"
@@ -1212,7 +1222,7 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="缓存创建">
+							<AFormItem :label="$t('ai.pricing.labelCacheCreate')">
 								<AInputNumber
 									v-model="editorItems[0].cache_creation_price"
 									:min="0"
@@ -1223,21 +1233,19 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="长时缓存创建">
+							<AFormItem :label="$t('ai.pricing.labelCache1h')">
 								<AInputNumber
 									v-model="editorItems[0].cache_creation_1h_price"
 									:min="0"
 									:precision="4"
-									placeholder="留空自动推导"
+									:placeholder="$t('ai.pricing.cache1hPlaceholder')"
 									class="w-full"
 								>
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
 						</div>
-						<p class="section-footnote">
-							「缓存创建」为短 TTL 桶（Claude 5m / GPT 30m），「长时缓存创建」为长 TTL 桶（Claude 1h / GPT 12h），后者留空按基准价 ×1.6 推导，GPT 官方为 2.5× 输入价，建议显式填写。
-						</p>
+						<p class="section-footnote">{{ $t('ai.pricing.tokenFootnote') }}</p>
 					</div>
 				</template>
 
@@ -1245,19 +1253,19 @@ watch(() => props.visible, (val) => {
 				<template v-else>
 					<div class="editor-section">
 						<div class="editor-section-header">
-							<h3>阶梯定价</h3>
-							<span class="section-hint">按 Token 用量分段设置不同价格</span>
+							<h3>{{ $t('ai.pricing.sectionTiered') }}</h3>
+							<span class="section-hint">{{ $t('ai.pricing.tieredHint') }}</span>
 						</div>
 						<div v-for="(tier, index) in editorItems" :key="index" class="tier-card">
 							<!-- Token 区间内联在档位标题行：标题行管区间划分，下方网格只管本档价格 -->
 							<div class="tier-header">
 								<div class="tier-range">
-									<span class="tier-label">第 {{ index + 1 }} 梯</span>
+									<span class="tier-label">{{ $t('ai.pricing.tierLabel', { index: index + 1 }) }}</span>
 									<AInputNumber
 										v-model="tier.min_tokens"
 										:min="0"
 										:step="1000"
-										placeholder="起始"
+										:placeholder="$t('ai.pricing.tierStart')"
 										size="small"
 										class="tier-range-input"
 									/>
@@ -1267,11 +1275,11 @@ watch(() => props.visible, (val) => {
 										v-model="tier.max_tokens"
 										:min="0"
 										:step="1000"
-										placeholder="上限"
+										:placeholder="$t('ai.pricing.tierMax')"
 										size="small"
 										class="tier-range-input"
 									/>
-									<span v-else class="tier-range-unlimited" title="末档无上限">无上限</span>
+									<span v-else class="tier-range-unlimited" :title="$t('ai.pricing.tierUnlimitedTitle')">{{ $t('ai.pricing.tierUnlimited') }}</span>
 									<span class="tier-range-unit">tokens</span>
 								</div>
 								<AButton
@@ -1279,40 +1287,40 @@ watch(() => props.visible, (val) => {
 									size="mini"
 									status="danger"
 									@click="removeTier(index)"
-								>删除</AButton>
+								>{{ $t('monitor.action.del') }}</AButton>
 							</div>
 							<!-- 价格字段按 6 列栅格排布（每项占 2 列）：跨档、跨行严格等宽，留空语义统一走区块脚注，
 							     不再逐字段挂 extra 长文案（长短不一的灰字会把网格撑得参差） -->
 							<div class="price-grid">
-								<AFormItem label="输入价格">
+								<AFormItem :label="$t('ai.pricing.labelInputPrice')">
 									<AInputNumber v-model="tier.input_price" :min="0" :precision="4" class="w-full">
 										<template #suffix>{{ currencySymbol }}/1M</template>
 									</AInputNumber>
 								</AFormItem>
-								<AFormItem label="输出价格">
+								<AFormItem :label="$t('ai.pricing.labelOutputPrice')">
 									<AInputNumber v-model="tier.output_price" :min="0" :precision="4" class="w-full">
 										<template #suffix>{{ currencySymbol }}/1M</template>
 									</AInputNumber>
 								</AFormItem>
 							</div>
 							<div class="price-grid">
-								<AFormItem label="缓存读取">
+								<AFormItem :label="$t('ai.pricing.labelCacheRead')">
 									<AInputNumber v-model="tier.cache_read_price" :min="0" :precision="4" class="w-full">
 										<template #suffix>{{ currencySymbol }}/1M</template>
 									</AInputNumber>
 								</AFormItem>
-								<AFormItem label="缓存创建">
+								<AFormItem :label="$t('ai.pricing.labelCacheCreate')">
 									<AInputNumber v-model="tier.cache_creation_price" :min="0" :precision="4" class="w-full">
 										<template #suffix>{{ currencySymbol }}/1M</template>
 									</AInputNumber>
 								</AFormItem>
 								<!-- 缓存价逐档配置：档内填了按命中档生效，留空回退首档锚点价（与计费侧 effectiveCachePrices 同口径） -->
-								<AFormItem label="长时缓存创建">
+								<AFormItem :label="$t('ai.pricing.labelCache1h')">
 									<AInputNumber
 										v-model="tier.cache_creation_1h_price"
 										:min="0"
 										:precision="4"
-										placeholder="留空自动推导"
+										:placeholder="$t('ai.pricing.cache1hPlaceholder')"
 										class="w-full"
 									>
 										<template #suffix>{{ currencySymbol }}/1M</template>
@@ -1320,10 +1328,8 @@ watch(() => props.visible, (val) => {
 								</AFormItem>
 							</div>
 					</div>
-					<AButton type="dashed" long @click="addTier" class="mt-3">+ 添加梯度</AButton>
-					<p class="section-footnote">
-						缓存三项留空时回退第 1 梯价格；「缓存创建」为短 TTL 桶（Claude 5m / GPT 30m），「长时缓存创建」为长 TTL 桶（Claude 1h / GPT 12h），后者留空按首档基准价 ×1.6 推导，GPT 官方为 2.5× 输入价，建议显式填写。
-					</p>
+					<AButton type="dashed" long @click="addTier" class="mt-3">{{ $t('ai.pricing.addTier') }}</AButton>
+					<p class="section-footnote">{{ $t('ai.pricing.tieredFootnote') }}</p>
 				</div>
 			</template>
 
@@ -1344,23 +1350,23 @@ watch(() => props.visible, (val) => {
 				<!-- 展示信息（折扣标签 / 价格调整说明对外展示，价格说明仅内部可见） -->
 				<div class="editor-section">
 					<div class="editor-section-header">
-						<h3>展示信息</h3>
-						<span class="section-hint">折扣标签与调整说明会展示给租户；价格说明仅管理后台可见</span>
+						<h3>{{ $t('ai.pricing.sectionDisplay') }}</h3>
+						<span class="section-hint">{{ $t('ai.pricing.displayHint') }}</span>
 					</div>
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-						<AFormItem label="折扣标签（对外展示）">
-							<AInput v-model="editorDiscountLabel" :maxlength="50" placeholder="如：7折起、限时5折" allow-clear />
+						<AFormItem :label="$t('ai.pricing.labelDiscountLabel')">
+							<AInput v-model="editorDiscountLabel" :maxlength="50" :placeholder="$t('ai.pricing.discountLabelPlaceholder')" allow-clear />
 						</AFormItem>
-						<AFormItem label="价格调整说明（对外展示）">
-							<AInput v-model="editorPriceChangeNote" :maxlength="200" placeholder="如：9月1日起输入价下调 20%" allow-clear />
+						<AFormItem :label="$t('ai.pricing.labelPriceChangeNote')">
+							<AInput v-model="editorPriceChangeNote" :maxlength="200" :placeholder="$t('ai.pricing.priceChangeNotePlaceholder')" allow-clear />
 						</AFormItem>
 					</div>
-					<AFormItem label="价格说明（仅内部可见）">
+					<AFormItem :label="$t('ai.pricing.labelPriceNote')">
 						<ATextarea
 							v-model="editorPriceNote"
 							:max-length="500"
 							:auto-size="{ minRows: 2, maxRows: 4 }"
-							placeholder="调价背景、渠道成本等内部备注，不对外展示"
+							:placeholder="$t('ai.pricing.priceNotePlaceholder')"
 						/>
 					</AFormItem>
 				</div>
@@ -1374,7 +1380,7 @@ watch(() => props.visible, (val) => {
 	     误关无损失：官方价改动留在组件 reactive 里，随主弹窗「保存定价」落库才生效 -->
 	<AModal
 		:visible="officialModalVisible"
-		:title="`官方定价基准 - ${modelIdStr}`"
+		:title="$t('ai.pricing.officialTitle', { model: modelIdStr })"
 		:width="'min(880px, 96vw)'"
 		:body-style="{ maxHeight: '72vh', overflowY: 'auto' }"
 		@cancel="officialModalVisible = false"
@@ -1384,8 +1390,8 @@ watch(() => props.visible, (val) => {
 		     数据源参考价为浮窗（APopover 挂在标题行按钮上），不混入页面内容 -->
 		<div class="official-modal-section">
 			<div class="official-modal-section-head">
-				<h4>官方定价（基准）</h4>
-				<span class="official-modal-section-hint">单位随本位币（{{ currencySymbol }}）</span>
+				<h4>{{ $t('ai.pricing.officialSectionTitle') }}</h4>
+				<span class="official-modal-section-hint">{{ $t('ai.pricing.officialUnitHint', { symbol: currencySymbol }) }}</span>
 				<APopover
 					trigger="click"
 					position="bottom"
@@ -1394,20 +1400,20 @@ watch(() => props.visible, (val) => {
 				>
 					<AButton size="mini" class="official-sources-trigger">
 						<template #icon><IconCloudDownload /></template>
-						数据源参考价
+						{{ $t('ai.pricing.officialSources') }}
 					</AButton>
 					<template #content>
 						<div class="official-sources-panel">
 							<div class="official-sources-panel-head">
-								<span class="official-sources-panel-title">数据源参考价</span>
+								<span class="official-sources-panel-title">{{ $t('ai.pricing.officialSources') }}</span>
 								<AButton size="mini" :loading="officialLoading" @click="fetchOfficialPricing">
 									<template #icon><IconRefresh /></template>
-									重新拉取
+									{{ $t('ai.pricing.officialRefetch') }}
 								</AButton>
 							</div>
 							<div v-if="officialLoading && !officialData" class="official-reference-state">
 								<ASpin />
-								<span class="official-loading-text">正在拉取 4 个数据源…</span>
+								<span class="official-loading-text">{{ $t('ai.pricing.officialLoading') }}</span>
 							</div>
 							<AAlert v-else-if="officialError" type="error" :title="officialError" />
 							<div v-else-if="officialData" class="official-source-grid">
@@ -1419,29 +1425,29 @@ watch(() => props.visible, (val) => {
 										<template v-if="src.found && src.pricing">
 											<ATag v-if="src.provider" size="small" color="orangered">{{ src.provider }}</ATag>
 											<ATag v-if="src.mode" size="small">{{ src.mode }}</ATag>
-											<ATag v-if="isCurrentBaseline(src)" size="small" color="green">已是当前基准</ATag>
+											<ATag v-if="isCurrentBaseline(src)" size="small" color="green">{{ $t('ai.pricing.officialIsBaseline') }}</ATag>
 										</template>
 									</div>
 									<template v-if="src.found && src.pricing">
 										<div v-if="src.max_context_tokens || src.max_output_tokens" class="official-source-meta">
-											<span v-if="src.max_context_tokens">上下文 {{ (src.max_context_tokens / 1000).toFixed(0) }}K</span>
-											<span v-if="src.max_output_tokens">输出 {{ (src.max_output_tokens / 1000).toFixed(0) }}K</span>
+											<span v-if="src.max_context_tokens">{{ $t('ai.pricing.officialContextK', { k: (src.max_context_tokens / 1000).toFixed(0) }) }}</span>
+											<span v-if="src.max_output_tokens">{{ $t('ai.pricing.officialOutputK', { k: (src.max_output_tokens / 1000).toFixed(0) }) }}</span>
 										</div>
 										<div class="official-prices">
 											<div class="official-price-row">
-												<span class="official-price-label">输入价格</span>
+												<span class="official-price-label">{{ $t('ai.pricing.labelInputPrice') }}</span>
 												<span class="official-price-value">{{ formatOfficialPrice(src.pricing.input_price) }} / 1M</span>
 											</div>
 											<div class="official-price-row">
-												<span class="official-price-label">输出价格</span>
+												<span class="official-price-label">{{ $t('ai.pricing.labelOutputPrice') }}</span>
 												<span class="official-price-value">{{ formatOfficialPrice(src.pricing.output_price) }} / 1M</span>
 											</div>
 											<div class="official-price-row">
-												<span class="official-price-label">缓存读取</span>
+												<span class="official-price-label">{{ $t('ai.pricing.labelCacheRead') }}</span>
 												<span class="official-price-value">{{ src.pricing.cache_read_price ? formatOfficialPrice(src.pricing.cache_read_price) + ' / 1M' : '—' }}</span>
 											</div>
 											<div class="official-price-row">
-												<span class="official-price-label">缓存创建</span>
+												<span class="official-price-label">{{ $t('ai.pricing.labelCacheCreate') }}</span>
 												<span class="official-price-value">{{ src.pricing.cache_creation_price ? formatOfficialPrice(src.pricing.cache_creation_price) + ' / 1M' : '—' }}</span>
 											</div>
 										</div>
@@ -1450,12 +1456,12 @@ watch(() => props.visible, (val) => {
 											size="small"
 											long
 											:disabled="officialBillingMode === 'per_second'"
-											:title="officialBillingMode === 'per_second' ? '官方定价当前为按秒模式，数据源无按秒价格' : ''"
+											:title="officialBillingMode === 'per_second' ? $t('ai.pricing.officialSourcePerSecondMode') : ''"
 											@click="applySourceToOfficial(src.pricing)"
-										>采用为官方价</AButton>
+										>{{ $t('ai.pricing.officialAdopt') }}</AButton>
 									</template>
 									<div v-else class="official-not-found" :class="{ 'official-not-found--error': src.error }">
-										{{ src.error ? '数据源暂时不可用' : '未找到该模型' }}
+										{{ src.error ? $t('ai.pricing.sourceUnavailable') : $t('ai.pricing.sourceNotFound') }}
 									</div>
 								</div>
 							</div>
@@ -1475,15 +1481,15 @@ watch(() => props.visible, (val) => {
 			<!-- 官方按次定价 -->
 			<template v-if="officialBillingMode === 'per_request'">
 				<div class="grid grid-cols-2 gap-x-4">
-					<AFormItem label="官方按次单价">
+					<AFormItem :label="$t('ai.pricing.officialPerRequestPrice')">
 						<AInputNumber
 							v-model="officialItems[0].per_request_price"
 							:min="0"
 							:precision="4"
-							placeholder="官方每次调用价格"
+							:placeholder="$t('ai.pricing.officialPerRequestPlaceholder')"
 							class="w-full"
 						>
-							<template #suffix>{{ currencySymbol }} / 次</template>
+							<template #suffix>{{ $t('ai.pricing.suffixPerRequest', { symbol: currencySymbol }) }}</template>
 						</AInputNumber>
 					</AFormItem>
 				</div>
@@ -1502,11 +1508,11 @@ watch(() => props.visible, (val) => {
 					<div v-for="(tier, index) in officialItems" :key="index" class="tier-card">
 						<div class="tier-header">
 							<div class="tier-range">
-								<span class="tier-label">第 {{ index + 1 }} 档</span>
-								<AInputNumber v-model="tier.min_tokens" :min="0" :precision="0" placeholder="起始" size="small" class="tier-range-input" />
+								<span class="tier-label">{{ $t('ai.pricing.officialTierLabel', { index: index + 1 }) }}</span>
+								<AInputNumber v-model="tier.min_tokens" :min="0" :precision="0" :placeholder="$t('ai.pricing.tierStart')" size="small" class="tier-range-input" />
 								<span class="tier-range-sep">~</span>
-								<AInputNumber v-if="index < officialItems.length - 1" v-model="tier.max_tokens" :min="0" :precision="0" placeholder="上限" size="small" class="tier-range-input" />
-								<span v-else class="tier-range-unlimited" title="末档无上限">无上限</span>
+								<AInputNumber v-if="index < officialItems.length - 1" v-model="tier.max_tokens" :min="0" :precision="0" :placeholder="$t('ai.pricing.tierMax')" size="small" class="tier-range-input" />
+								<span v-else class="tier-range-unlimited" :title="$t('ai.pricing.tierUnlimitedTitle')">{{ $t('ai.pricing.tierUnlimited') }}</span>
 								<span class="tier-range-unit">tokens</span>
 							</div>
 							<AButton
@@ -1514,10 +1520,10 @@ watch(() => props.visible, (val) => {
 								status="danger"
 								:disabled="officialItems.length <= 1"
 								@click="removeOfficialTier(index)"
-							>删除</AButton>
+							>{{ $t('monitor.action.del') }}</AButton>
 						</div>
 						<div class="price-grid">
-							<AFormItem label="输入价格">
+							<AFormItem :label="$t('ai.pricing.labelInputPrice')">
 								<AInputNumber
 									v-model="tier.input_price"
 									:min="0"
@@ -1528,7 +1534,7 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="输出价格">
+							<AFormItem :label="$t('ai.pricing.labelOutputPrice')">
 								<AInputNumber
 									v-model="tier.output_price"
 									:min="0"
@@ -1541,7 +1547,7 @@ watch(() => props.visible, (val) => {
 							</AFormItem>
 						</div>
 						<div class="price-grid">
-							<AFormItem label="缓存读取价格">
+							<AFormItem :label="$t('ai.pricing.officialLabelCacheReadPrice')">
 								<AInputNumber
 									v-model="tier.cache_read_price"
 									:min="0"
@@ -1551,7 +1557,7 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="缓存创建价格">
+							<AFormItem :label="$t('ai.pricing.officialLabelCacheCreatePrice')">
 								<AInputNumber
 									v-model="tier.cache_creation_price"
 									:min="0"
@@ -1561,12 +1567,12 @@ watch(() => props.visible, (val) => {
 									<template #suffix>{{ currencySymbol }}/1M</template>
 								</AInputNumber>
 							</AFormItem>
-							<AFormItem label="长时缓存创建" extra="仅 Claude 1h 缓存生效">
+							<AFormItem :label="$t('ai.pricing.labelCache1h')" :extra="$t('ai.pricing.officialCache1hExtra')">
 								<AInputNumber
 									v-model="tier.cache_creation_1h_price"
 									:min="0"
 									:precision="4"
-									placeholder="留空自动推导"
+									:placeholder="$t('ai.pricing.cache1hPlaceholder')"
 									class="w-full"
 								>
 									<template #suffix>{{ currencySymbol }}/1M</template>
@@ -1575,14 +1581,14 @@ watch(() => props.visible, (val) => {
 						</div>
 					</div>
 				</AForm>
-				<AButton type="dashed" long class="mt-1" @click="addOfficialTier">+ 添加档位</AButton>
+				<AButton type="dashed" long class="mt-1" @click="addOfficialTier">{{ $t('ai.pricing.officialAddTier') }}</AButton>
 			</template>
 
 			<!-- 官方按量定价 -->
 			<template v-else>
 				<AForm :model="{}" layout="vertical" class="official-token-pricing-form">
 					<div class="price-grid">
-						<AFormItem label="输入价格">
+						<AFormItem :label="$t('ai.pricing.labelInputPrice')">
 							<AInputNumber
 								v-model="officialItems[0].input_price"
 								:min="0"
@@ -1593,7 +1599,7 @@ watch(() => props.visible, (val) => {
 								<template #suffix>{{ currencySymbol }}/1M</template>
 							</AInputNumber>
 						</AFormItem>
-						<AFormItem label="输出价格">
+						<AFormItem :label="$t('ai.pricing.labelOutputPrice')">
 							<AInputNumber
 								v-model="officialItems[0].output_price"
 								:min="0"
@@ -1606,7 +1612,7 @@ watch(() => props.visible, (val) => {
 						</AFormItem>
 					</div>
 					<div class="price-grid">
-						<AFormItem label="缓存读取">
+						<AFormItem :label="$t('ai.pricing.labelCacheRead')">
 							<AInputNumber
 								v-model="officialItems[0].cache_read_price"
 								:min="0"
@@ -1617,7 +1623,7 @@ watch(() => props.visible, (val) => {
 								<template #suffix>{{ currencySymbol }}/1M</template>
 							</AInputNumber>
 						</AFormItem>
-						<AFormItem label="缓存创建">
+						<AFormItem :label="$t('ai.pricing.labelCacheCreate')">
 							<AInputNumber
 								v-model="officialItems[0].cache_creation_price"
 								:min="0"
@@ -1628,12 +1634,12 @@ watch(() => props.visible, (val) => {
 								<template #suffix>{{ currencySymbol }}/1M</template>
 							</AInputNumber>
 						</AFormItem>
-						<AFormItem label="长时缓存创建" extra="仅 Claude 1h 缓存生效，其他模型忽略">
+						<AFormItem :label="$t('ai.pricing.labelCache1h')" :extra="$t('ai.pricing.officialCache1hExtraAll')">
 							<AInputNumber
 								v-model="officialItems[0].cache_creation_1h_price"
 								:min="0"
 								:precision="4"
-								placeholder="留空自动推导"
+								:placeholder="$t('ai.pricing.cache1hPlaceholder')"
 								class="w-full"
 							>
 								<template #suffix>{{ currencySymbol }}/1M</template>
@@ -1649,13 +1655,13 @@ watch(() => props.visible, (val) => {
 				v-model:enabled="officialTimeEnabled"
 				:segments="officialTimeSegments"
 				:preview-base="officialPreviewBase"
-				title="时段定价（基准）"
-				hint="随折扣填入时原样复制到主定价（乘数不缩放）"
+				:title="$t('ai.pricing.officialSegTitle')"
+				:hint="$t('ai.pricing.officialCopyHint')"
 			/>
 			<PricingParamRulesEditor
 				:rules="officialParamRules"
-				title="参数倍率（基准）"
-				hint="随折扣填入时原样复制到主定价（乘数不缩放）"
+				:title="$t('ai.pricing.officialRulesTitle')"
+				:hint="$t('ai.pricing.officialCopyHint')"
 			/>
 		</div>
 
@@ -1663,9 +1669,9 @@ watch(() => props.visible, (val) => {
 			<!-- 底部提示占用现有 footer 插槽：左下角说明文字 + 右侧完成按钮 -->
 			<div class="official-modal-footer">
 				<span class="official-modal-footer-hint">
-					官方价不是计费依据，仅作折扣换算基准与「现价几折」展示；人工核对修正后随主弹窗「保存定价」一并落库。
+					{{ $t('ai.pricing.officialFooterHint') }}
 				</span>
-				<AButton type="primary" @click="officialModalVisible = false">完成</AButton>
+				<AButton type="primary" @click="officialModalVisible = false">{{ $t('ai.pricing.officialDone') }}</AButton>
 			</div>
 		</template>
 	</AModal>

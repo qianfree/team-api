@@ -4,6 +4,7 @@ import { NInput } from 'naive-ui'
 import { createPlaygroundApi } from '@/utils/playgroundApi'
 import Icon from '@/components/common/Icon.vue'
 import BaseSelect from '../../../components/common/BaseSelect.vue'
+import { tr } from '@/i18n'
 
 interface ModelItem {
 	model_id: string
@@ -44,9 +45,9 @@ const selectedModelName = computed(() => {
 
 // 结果卡右上角的状态徽标（无任务且无错误时不渲染）
 const resultStatus = computed<{ label: string; cls: string } | null>(() => {
-	if (errorMessage.value) return { label: '失败', cls: 'badge-danger' }
-	if (sending.value) return { label: '合成中', cls: 'badge-primary' }
-	if (audioBase64.value) return { label: '已完成', cls: 'badge-success' }
+	if (errorMessage.value) return { label: tr('playground.common.failed'), cls: 'badge-danger' }
+	if (sending.value) return { label: tr('playground.audio.statusSynthesizing'), cls: 'badge-primary' }
+	if (audioBase64.value) return { label: tr('playground.common.completed'), cls: 'badge-success' }
 	return null
 })
 
@@ -83,7 +84,7 @@ async function synthesize() {
 		contentType.value = String(res.headers['content-type'] || 'audio/mpeg')
 	} catch (e) {
 		console.error(e)
-		errorMessage.value = (e as any)?.message || '请求失败，请重试'
+		errorMessage.value = (e as any)?.message || tr('playground.common.requestFailedRetry')
 	} finally {
 		sending.value = false
 	}
@@ -99,36 +100,36 @@ async function synthesize() {
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
 					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="musicalNote" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-ink">语音合成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">{{ $t('playground.audio.title') }}</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">模型</label>
-								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.common.model') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('playground.common.available', { n: models.length }) }}</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
 
 						<!-- 文本 -->
 						<div class="border-t border-line-soft pt-4">
-							<label class="mb-2 block text-xs font-semibold text-ink-3">文本内容</label>
-							<n-input v-model:value="inputText" type="textarea" :rows="5" placeholder="输入要合成的文本..." />
+							<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.audio.textLabel') }}</label>
+							<n-input v-model:value="inputText" type="textarea" :rows="5" :placeholder="$t('playground.audio.textPlaceholder')" />
 						</div>
 
 						<!-- 输出参数 -->
 						<div class="space-y-4 border-t border-line-soft pt-4">
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-ink-3">音色</label>
-								<n-input v-model:value="voice" placeholder="如 alloy、zh_male_shaonianzixin_moon_bigtts" />
-								<p class="mt-1.5 text-[11px] text-ink-3">音色 ID 由模型供应商定义，请参考对应文档</p>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.audio.voice') }}</label>
+								<n-input v-model:value="voice" :placeholder="$t('playground.audio.voicePlaceholder')" />
+								<p class="mt-1.5 text-[11px] text-ink-3">{{ $t('playground.audio.voiceNote') }}</p>
 							</div>
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-ink-3">格式</label>
-								<n-input v-model:value="responseFormat" placeholder="如 mp3、wav、opus、pcm" />
-								<p class="mt-1.5 text-[11px] text-ink-3">可选值依供应商而异，默认 mp3 通用性最好</p>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.audio.formatLabel') }}</label>
+								<n-input v-model:value="responseFormat" :placeholder="$t('playground.audio.formatPlaceholder')" />
+								<p class="mt-1.5 text-[11px] text-ink-3">{{ $t('playground.audio.formatNote') }}</p>
 							</div>
 						</div>
 					</div>
@@ -137,7 +138,7 @@ async function synthesize() {
 					<div class="shrink-0 border-t border-line-soft px-4 py-3">
 						<button class="btn btn-primary w-full" :disabled="sending || !inputText.trim() || !voice.trim()" @click="synthesize">
 							<Icon name="play" size="sm" />
-							{{ sending ? '合成中...' : '合成语音' }}
+							{{ sending ? $t('playground.audio.synthesizing') : $t('playground.audio.synthesize') }}
 						</button>
 					</div>
 				</div>
@@ -149,7 +150,7 @@ async function synthesize() {
 					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="musicalNote" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-ink">合成结果</h3>
+							<h3 class="text-sm font-semibold text-ink">{{ $t('playground.audio.resultTitle') }}</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -162,7 +163,7 @@ async function synthesize() {
 						>
 							<div class="flex items-center gap-2 text-red-700">
 								<Icon name="xCircle" size="sm" />
-								<span class="text-sm font-medium">合成失败</span>
+								<span class="text-sm font-medium">{{ $t('playground.audio.synthesizeFailed') }}</span>
 							</div>
 							<p class="mt-2 text-sm text-red-600">{{ errorMessage }}</p>
 						</div>
@@ -172,35 +173,35 @@ async function synthesize() {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="musicalNote" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-ink">等待合成</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ $t('playground.audio.emptyTitle') }}</h3>
 							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，输入文本后点击「合成语音」
+									{{ $t('playground.audio.emptyModelPrefix') }}<span class="font-medium text-ink-2">{{ selectedModelName }}</span>{{ $t('playground.audio.emptyModelSuffix') }}
 								</template>
-								<template v-else>请先在左侧选择一个语音模型</template>
+								<template v-else>{{ $t('playground.audio.emptyNoModel') }}</template>
 							</p>
 							<p class="mt-6 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-700">
 								<Icon name="exclamationTriangle" size="xs" />
-								合成将真实调用模型并产生费用
+								{{ $t('playground.audio.realCostNotice') }}
 							</p>
 						</div>
 
 						<!-- 合成中 -->
 						<div v-if="sending" class="flex h-full min-h-[320px] flex-col items-center justify-center gap-3">
 							<div class="spinner h-8 w-8 text-primary-600"></div>
-							<span class="text-sm text-ink-3">语音合成中...</span>
+							<span class="text-sm text-ink-3">{{ $t('playground.audio.synthesizingLabel') }}</span>
 						</div>
 
 						<!-- 结果：播放器放进卡片容器，与其它 Tab 的结果区块观感一致 -->
 						<div v-if="audioBase64" class="space-y-3">
 							<div class="flex items-center gap-2">
-								<span class="badge badge-success">合成完成</span>
+								<span class="badge badge-success">{{ $t('playground.audio.doneBadge') }}</span>
 								<span class="text-xs text-ink-3">{{ contentType }}</span>
 							</div>
 							<div class="rounded-xl border border-line bg-surface-2 p-4">
 								<audio controls class="w-full" :src="'data:' + contentType + ';base64,' + audioBase64" />
 							</div>
-							<p class="text-xs text-ink-3">音频以 base64 内嵌在响应中，可直接播放或右键另存</p>
+							<p class="text-xs text-ink-3">{{ $t('playground.audio.base64Note') }}</p>
 						</div>
 					</div>
 				</div>

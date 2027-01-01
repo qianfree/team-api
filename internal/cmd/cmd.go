@@ -24,6 +24,7 @@ import (
 	settingsController "github.com/qianfree/team-api/internal/controller/settings"
 	tenantController "github.com/qianfree/team-api/internal/controller/tenant"
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/admin"
 	"github.com/qianfree/team-api/internal/logic/aianalysis"
 	"github.com/qianfree/team-api/internal/logic/billing"
@@ -211,6 +212,9 @@ var (
 			s.Use(middleware.ServiceName)
 			// 全局安全响应头（CSP/XFO/nosniff/Referrer-Policy/HSTS），覆盖 API 与前端静态资源
 			s.Use(middleware.SecurityHeaders)
+			// 请求语言解析（仅 /api/ 且排除 /api/open/）：写入 ctx 供 response 出口翻译，
+			// 并下发 Vary: Accept-Language
+			s.Use(middleware.Locale)
 
 			// IP 黑名单：业务链路第一道闸门（Recovery/RequestId/ServiceName 就绪之后、
 			// setup 守卫与所有路由组之前），命中黑名单的请求在任何路由之前直接 403
@@ -241,7 +245,7 @@ var (
 				} else {
 					r.Response.WriteJson(g.Map{
 						"code":       consts.CodeSetupNotInitialized,
-						"message":    consts.MsgSetupNotInitialized,
+						"message":    i18n.T(r.Context(), consts.MsgSetupNotInitialized),
 						"data":       nil,
 						"request_id": r.GetCtxVar("RequestId"),
 					})

@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 interface ChannelPrefs {
   email: boolean
@@ -22,30 +23,30 @@ const userPrefs = reactive<CategoryPrefs>({})
 
 const categoryMeta: Record<string, { label: string; icon: string; description: string; lockable?: boolean }> = {
   security: {
-    label: '安全通知',
+    label: tr('notification.prefs.security.label'),
     icon: 'shield',
-    description: '登录异常、密码修改、API Key 变更等',
+    description: tr('notification.prefs.security.desc'),
     lockable: true,
   },
   billing: {
-    label: '账单通知',
+    label: tr('notification.prefs.billing.label'),
     icon: 'creditCard',
-    description: '扣费提醒、余额不足、充值成功等',
+    description: tr('notification.prefs.billing.desc'),
   },
   system: {
-    label: '系统通知',
+    label: tr('notification.prefs.system.label'),
     icon: 'cog',
-    description: '系统维护、版本更新、服务状态变更等',
+    description: tr('notification.prefs.system.desc'),
   },
   member: {
-    label: '成员通知',
+    label: tr('notification.prefs.member.label'),
     icon: 'users',
-    description: '新成员加入、角色变更、成员移除等',
+    description: tr('notification.prefs.member.desc'),
   },
   project: {
-    label: '项目通知',
+    label: tr('notification.prefs.project.label'),
     icon: 'grid',
-    description: '项目创建、配置变更、额度预警等',
+    description: tr('notification.prefs.project.desc'),
   },
 }
 
@@ -128,7 +129,7 @@ async function savePreferences() {
       scope: activeTab.value,
       preferences: prefs,
     })
-    toast.success('保存成功')
+    toast.success(tr('notification.prefs.saved'))
   } catch {
   } finally {
     saving.value = false
@@ -145,30 +146,30 @@ onMounted(() => {
     <!-- Page Header -->
     <div class="page-header flex items-center justify-between">
       <div>
-        <h1 class="page-title">通知偏好</h1>
-        <p class="page-description">管理您接收通知的方式和类型</p>
+        <h1 class="page-title">{{ $t('notification.prefs.title') }}</h1>
+        <p class="page-description">{{ $t('notification.prefs.description') }}</p>
       </div>
       <button class="btn btn-primary" :disabled="saving" @click="savePreferences">
         <div v-if="saving" class="spinner h-4 w-4"></div>
         <Icon v-else name="check" size="sm" />
-        {{ saving ? '保存中...' : '保存设置' }}
+        {{ saving ? $t('notification.prefs.saving') : $t('notification.prefs.save') }}
       </button>
     </div>
 
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab" :class="{ 'tab-active': activeTab === 'user' }" @click="activeTab = 'user'">
-        个人偏好
+        {{ $t('notification.prefs.tabUser') }}
       </button>
       <button class="tab" :class="{ 'tab-active': activeTab === 'org' }" @click="activeTab = 'org'">
-        组织偏好
+        {{ $t('notification.prefs.tabOrg') }}
       </button>
     </div>
 
     <!-- Loading -->
     <div v-if="loading" class="card p-8 text-center">
       <div class="spinner mx-auto mb-3"></div>
-      <p class="text-sm text-ink-3">加载中...</p>
+      <p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
     </div>
 
     <template v-else>
@@ -194,7 +195,7 @@ onMounted(() => {
                 <div>
                   <div class="flex items-center gap-2">
                     <h3 class="text-sm font-semibold text-ink">{{ meta.label }}</h3>
-                    <span v-if="meta.lockable" class="badge badge-danger text-[10px]">不可完全关闭</span>
+                    <span v-if="meta.lockable" class="badge badge-danger text-[10px]">{{ $t('notification.prefs.cannotDisable') }}</span>
                   </div>
                   <p class="text-xs text-ink-3 mt-0.5">{{ meta.description }}</p>
                 </div>
@@ -204,7 +205,7 @@ onMounted(() => {
               <div class="flex items-center gap-6 flex-shrink-0">
                 <!-- Email -->
                 <label class="flex items-center gap-2 cursor-pointer select-none">
-                  <span class="text-xs text-ink-3">邮件</span>
+                  <span class="text-xs text-ink-3">{{ $t('notification.prefs.channelEmail') }}</span>
                   <button
                     class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
                     :class="getChannel(key, 'email') ? 'bg-primary-500' : 'bg-surface-3'"
@@ -219,7 +220,7 @@ onMounted(() => {
 
                 <!-- In-App -->
                 <label class="flex items-center gap-2 cursor-pointer select-none">
-                  <span class="text-xs text-ink-3">站内信</span>
+                  <span class="text-xs text-ink-3">{{ $t('notification.prefs.channelInApp') }}</span>
                   <button
                     class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
                     :class="getChannel(key, 'in_app') ? 'bg-primary-500' : 'bg-surface-3'"
@@ -242,11 +243,11 @@ onMounted(() => {
         <div class="px-6 py-4 flex items-start gap-3">
           <Icon name="infoCircle" size="md" class="text-primary-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p class="text-sm font-medium text-primary-800">偏好说明</p>
+            <p class="text-sm font-medium text-primary-800">{{ $t('notification.prefs.infoTitle') }}</p>
             <ul class="mt-1 text-xs text-primary-700 space-y-1 list-disc list-inside">
-              <li><strong>组织偏好</strong>由管理员设置，对所有成员生效</li>
-              <li><strong>个人偏好</strong>覆盖组织级别的设置</li>
-              <li><strong>安全通知</strong>为重要告警，至少保留一个通知渠道</li>
+              <li v-html="$t('notification.prefs.noteOrg')"></li>
+              <li v-html="$t('notification.prefs.noteUser')"></li>
+              <li v-html="$t('notification.prefs.noteSecurity')"></li>
             </ul>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { compileVideoPrompt, stripMentions, type AttachmentPreview } from './att
 import { uploadVideoAttachments } from './relayFileUpload'
 import { usePublicSettings } from '@/composables/usePublicSettings'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 interface ModelItem {
 	model_id: string
@@ -55,12 +56,12 @@ const duration = ref(5)
 // 纯文本生成时的官方默认档一致，因此对现有请求语义无变化
 const aspectRatio = ref('16:9')
 const aspectRatioOptions = [
-	{ value: '16:9', label: '16:9 横屏' },
-	{ value: '9:16', label: '9:16 竖屏' },
-	{ value: '1:1', label: '1:1 方形' },
+	{ value: '16:9', label: tr('playground.video.aspect169') },
+	{ value: '9:16', label: tr('playground.video.aspect916') },
+	{ value: '1:1', label: tr('playground.video.aspect11') },
 	{ value: '4:3', label: '4:3' },
 	{ value: '3:4', label: '3:4' },
-	{ value: '21:9', label: '21:9 宽银幕' },
+	{ value: '21:9', label: tr('playground.video.aspect219') },
 ]
 
 // ── 参考素材 ──
@@ -186,23 +187,25 @@ const busy = computed(() => sending.value || polling.value)
 // 页面隐藏时暂停（任务在服务端继续执行），恢复可见时立即补拉
 const taskPoller = createPoller(pollLoop, 10_000, { immediate: true })
 
-const statusLabel: Record<string, string> = {
-	queued: '排队中',
-	in_progress: '生成中',
-	completed: '已完成',
-	failed: '失败',
+// 任务状态文案（词典化；未识别的状态原样回显）
+function statusText(status: string): string {
+	if (status === 'queued') return tr('playground.video.statusQueued')
+	if (status === 'in_progress') return tr('playground.video.statusInProgress')
+	if (status === 'completed') return tr('playground.video.statusCompleted')
+	if (status === 'failed') return tr('playground.video.statusFailed')
+	return status
 }
 
 // 头部状态徽标：取最近一条生成记录的状态（无记录时不渲染）
 const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 	const last = messages.value[messages.value.length - 1]
 	if (!last || last.role !== 'assistant') return null
-	if (last.phase) return { label: '提交中', cls: 'badge-warning' }
+	if (last.phase) return { label: tr('playground.video.statusSubmitting'), cls: 'badge-warning' }
 	switch (last.task?.status) {
-		case 'completed': return { label: '已完成', cls: 'badge-success' }
-		case 'failed': return { label: '失败', cls: 'badge-danger' }
-		case 'in_progress': return { label: '生成中', cls: 'badge-primary' }
-		case 'queued': return { label: '排队中', cls: 'badge-warning' }
+		case 'completed': return { label: tr('playground.video.statusCompleted'), cls: 'badge-success' }
+		case 'failed': return { label: tr('playground.video.statusFailed'), cls: 'badge-danger' }
+		case 'in_progress': return { label: tr('playground.video.statusInProgress'), cls: 'badge-primary' }
+		case 'queued': return { label: tr('playground.video.statusQueued'), cls: 'badge-warning' }
 	}
 	return null
 })
@@ -212,7 +215,7 @@ const sendingPhaseLabel = computed(() => {
 	if (!sending.value) return ''
 	const last = messages.value[messages.value.length - 1]
 	if (last?.role === 'assistant' && last.phase) {
-		return last.phase === 'uploading' ? '上传素材中...' : '提交中...'
+		return last.phase === 'uploading' ? tr('playground.video.uploadingPhase') : tr('playground.video.submittingPhase')
 	}
 	return ''
 })
@@ -220,8 +223,8 @@ const sendingPhaseLabel = computed(() => {
 // deferred 提示文案：区分「上传通道未启用」与「通道可用但上传失败」两种成因
 const deferredNotice = computed(() =>
 	uploadEnabled.value
-		? '视频素材需先上传对象存储后以 URL 引用，本次上传失败（或类型未被服务端允许），未随请求发送'
-		: '视频素材需以 URL 引用，当前服务端未启用对象存储上传通道，未随请求发送',
+		? tr('playground.video.deferredUploadFailed')
+		: tr('playground.video.deferredUploadDisabled'),
 )
 
 // 用量摘要（completed 时后端附带，字段随渠道而异、缺者不出现）
@@ -229,10 +232,10 @@ function usageText(task: VideoTaskInfo | null): string {
 	const u = task?.usage
 	if (!u) return ''
 	const parts: string[] = []
-	if (u.output_video_seconds != null) parts.push(`${u.output_video_seconds} 秒`)
+	if (u.output_video_seconds != null) parts.push(tr('playground.video.seconds', { n: u.output_video_seconds }))
 	if (u.resolution) parts.push(String(u.resolution))
 	if (u.total_tokens != null) parts.push(`${u.total_tokens} tokens`)
-	return parts.join(' · ')
+	return parts.join(tr('playground.common.joiner'))
 }
 
 // scrollToBottom / isNearBottom：与对话/图片 Tab 同一套滚动策略（40px 容差）
@@ -344,7 +347,7 @@ async function runGenerate(text: string, attachments: Attachment[], msg: VideoAs
 		if (attachments.length && uploadEnabled.value) {
 			fileIds = await uploadVideoAttachments(api, attachments)
 			if (fileIds.size < attachments.length) {
-				toast.warning('部分素材上传对象存储失败，图片/音频将以内联方式发送')
+				toast.warning(tr('playground.video.uploadFallbackNotice'))
 			}
 		}
 		msg.phase = 'submitting'
@@ -403,7 +406,7 @@ async function runGenerate(text: string, attachments: Attachment[], msg: VideoAs
 			status: 'failed',
 			progress: '',
 			model: msg.spec.model,
-			error: e?.message || '提交失败',
+			error: e?.message || tr('playground.video.submitFailed'),
 			createdAt: Math.floor(Date.now() / 1000),
 		}
 	} finally {
@@ -477,7 +480,7 @@ async function loadVideoContent(msg: VideoAssistantMsg) {
 	} catch {
 		// 拉取失败不改变任务状态，可经下载按钮重试
 		if (msg.task) {
-			msg.task = { ...msg.task, error: msg.task.error || '视频加载失败，可尝试下载' }
+			msg.task = { ...msg.task, error: msg.task.error || tr('playground.video.loadFailed') }
 		}
 	}
 }
@@ -518,7 +521,7 @@ async function downloadVideo(msg: VideoAssistantMsg) {
 		// 浏览器拿到 blob 引用后即可保存，延迟释放兜底极快场景下被过早回收
 		window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000)
 	} catch (e: any) {
-		toast.error(e?.message || '视频下载失败，请重试')
+		toast.error(e?.message || tr('playground.video.downloadFailed'))
 	} finally {
 		msg.downloading = false
 	}
@@ -550,15 +553,15 @@ onUnmounted(() => {
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
 					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="film" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-ink">视频生成参数</h3>
+						<h3 class="text-sm font-semibold text-ink">{{ $t('playground.video.title') }}</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">模型</label>
-								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.common.model') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('playground.common.available', { n: models.length }) }}</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
@@ -566,21 +569,21 @@ onUnmounted(() => {
 						<!-- 输出规格 -->
 						<div class="space-y-4 border-t border-line-soft pt-4">
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-ink-3">分辨率</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.video.resolution') }}</label>
 								<BaseSelect v-model="resolution" :options="resolutionOptions" />
-								<p class="mt-1 text-[11px] text-ink-3">档位经 size 字段透传，各模型支持范围以实际报错为准</p>
+								<p class="mt-1 text-[11px] text-ink-3">{{ $t('playground.video.resolutionNote') }}</p>
 							</div>
 
 							<div>
-								<label class="mb-2 block text-xs font-semibold text-ink-3">屏幕比例</label>
+								<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.video.aspectRatioLabel') }}</label>
 								<BaseSelect v-model="aspectRatio" :options="aspectRatioOptions" />
 							</div>
 
 							<div>
 								<div class="mb-2 flex items-center justify-between">
-									<label class="text-xs font-semibold text-ink-3">时长</label>
+									<label class="text-xs font-semibold text-ink-3">{{ $t('playground.video.duration') }}</label>
 									<span class="rounded-md bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary-600">
-										{{ duration }} 秒
+										{{ $t('playground.video.seconds', { n: duration }) }}
 									</span>
 								</div>
 								<!-- 1-30s 自由填写：档位校验交由上游，网关只透传 seconds -->
@@ -597,7 +600,7 @@ onUnmounted(() => {
 					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="film" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-ink">生成记录</h3>
+							<h3 class="text-sm font-semibold text-ink">{{ $t('playground.common.gallery') }}</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -609,16 +612,16 @@ onUnmounted(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="film" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-ink">开始生成</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ $t('playground.video.emptyTitle') }}</h3>
 							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，在下方输入提示词后点击「生成视频」
+									{{ $t('playground.video.emptyModelPrefix') }}<span class="font-medium text-ink-2">{{ selectedModelName }}</span>{{ $t('playground.video.emptyModelSuffix') }}
 								</template>
-								<template v-else>请先在左侧选择一个视频模型</template>
+								<template v-else>{{ $t('playground.video.emptyNoModel') }}</template>
 							</p>
 							<p class="mt-7 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-700">
 								<Icon name="exclamationTriangle" size="xs" />
-								生成将真实调用模型并产生费用
+								{{ $t('playground.video.realCostNotice') }}
 							</p>
 						</div>
 
@@ -662,10 +665,10 @@ onUnmounted(() => {
 											compact
 											:progress="msg.phase || !msg.task ? '' : msg.task.progress"
 											:label="msg.phase === 'uploading'
-												? '正在上传参考素材...'
+												? $t('playground.video.uploadingLabel')
 												: msg.phase === 'submitting'
-													? '正在提交生成任务...'
-													: (statusLabel[msg.task!.status] || msg.task!.status)"
+													? $t('playground.video.submittingLabel')
+													: statusText(msg.task!.status)"
 											:sublabel="!msg.phase && msg.task?.id ? 'task_id: ' + msg.task.id : ''"
 											:since="msg.startAt"
 										/>
@@ -676,11 +679,11 @@ onUnmounted(() => {
 											<div class="flex items-center gap-2">
 												<button class="btn btn-secondary btn-sm" :disabled="msg.downloading" @click="downloadVideo(msg)">
 													<Icon name="arrowDown" size="sm" />
-													{{ msg.downloading ? '下载中...' : '下载视频' }}
+													{{ msg.downloading ? $t('playground.video.downloading') : $t('playground.video.downloadVideo') }}
 												</button>
 												<button class="msg-action" :disabled="busy" @click="regenerate(msg)">
 													<Icon name="refresh" size="xs" />
-													重新生成
+													{{ $t('playground.common.regenerate') }}
 												</button>
 											</div>
 										</div>
@@ -690,14 +693,14 @@ onUnmounted(() => {
 											v-else-if="msg.task?.status === 'completed'"
 											kind="video"
 											compact
-											label="视频加载中..."
+											:label="$t('playground.video.loadingVideo')"
 										/>
 
 										<!-- 错误信息 -->
 										<div v-else-if="msg.task?.status === 'failed'" class="rounded-xl border border-red-200 bg-red-50 p-4">
 											<div class="flex items-center gap-2 text-red-700">
 												<Icon name="xCircle" size="sm" />
-												<span class="text-sm font-medium">生成失败</span>
+												<span class="text-sm font-medium">{{ $t('playground.video.generateFailed') }}</span>
 											</div>
 											<p v-if="msg.task.error" class="mt-2 break-all text-sm text-red-600">{{ msg.task.error }}</p>
 											<button
@@ -706,7 +709,7 @@ onUnmounted(() => {
 												@click="regenerate(msg)"
 											>
 												<Icon name="refresh" size="xs" />
-												重试
+												{{ $t('playground.common.retry') }}
 											</button>
 										</div>
 
@@ -714,22 +717,22 @@ onUnmounted(() => {
 										<div v-if="msg.deferredNames.length" class="rounded-xl border border-amber-200 bg-amber-50 p-3">
 											<div class="flex items-center gap-2 text-amber-700">
 												<Icon name="exclamationTriangle" size="sm" />
-												<span class="text-sm font-medium">部分素材未随本次请求发送</span>
+												<span class="text-sm font-medium">{{ $t('playground.video.deferredTitle') }}</span>
 											</div>
 											<p class="mt-1 text-xs text-amber-600">
-												{{ msg.deferredNames.join('、') }} — {{ deferredNotice }}
+												{{ msg.deferredNames.join($t('playground.common.joiner')) }} — {{ deferredNotice }}
 											</p>
 										</div>
 
 										<!-- 任务详情：参数快照 + 实际用量 -->
 										<div v-if="msg.task?.id" class="space-y-1 text-xs text-ink-3">
 											<div class="flex items-center justify-between gap-3">
-												<span class="min-w-0 truncate">任务 {{ msg.task.id }}</span>
+												<span class="min-w-0 truncate">{{ $t('playground.video.taskLabel', { id: msg.task.id }) }}</span>
 												<span class="shrink-0">{{ msg.spec.resolution }} · {{ msg.spec.aspectRatio }} · {{ msg.spec.duration }}s</span>
 											</div>
 											<div v-if="usageText(msg.task)" class="flex items-center justify-between gap-3">
-												<span class="min-w-0 truncate">用量 {{ usageText(msg.task) }}</span>
-												<span class="shrink-0">实际生成规格（多退少补计费）</span>
+												<span class="min-w-0 truncate">{{ $t('playground.video.usageLabel', { usage: usageText(msg.task) }) }}</span>
+												<span class="shrink-0">{{ $t('playground.video.actualSpec') }}</span>
 											</div>
 										</div>
 									</div>
@@ -767,7 +770,7 @@ onUnmounted(() => {
 								bare
 								:attachments="attachmentList"
 								:max-rows="3"
-								placeholder="描述你想生成的视频，输入 @ 引用已上传的素材..."
+								:placeholder="$t('playground.video.promptPlaceholder')"
 								@submit="generate"
 								@paste="addAttachments"
 							/>
@@ -777,33 +780,33 @@ onUnmounted(() => {
 								<div class="flex min-w-0 items-center gap-1">
 									<button
 										class="input-tool"
-										title="添加参考素材（图片/视频/音频，也可拖拽到此处或直接粘贴）"
+										:title="$t('playground.video.addMaterialTitle')"
 										@click="openFilePicker"
 									>
 										<Icon name="paperclip" size="xs" />
-										素材
+										{{ $t('playground.video.material') }}
 									</button>
 									<button
 										v-if="attachmentList.length"
 										class="input-tool"
-										title="清空已选素材"
+										:title="$t('playground.video.clearMaterialTitle')"
 										@click="clearAllAttachments"
 									>
 										<Icon name="x" size="xs" />
-										清空素材
+										{{ $t('playground.video.clearMaterial') }}
 									</button>
 									<span class="ml-1 hidden truncate text-[11px] text-ink-3 sm:inline">
-										Enter 生成 · Shift + Enter 换行<template v-if="attachmentList.length"> · 素材 {{ formatBytes(attachmentBytes) }}</template>
+										{{ $t('playground.video.enterHint') }}<template v-if="attachmentList.length"> · {{ $t('playground.video.materialBytes', { used: formatBytes(attachmentBytes) }) }}</template>
 									</span>
 								</div>
 								<div class="flex shrink-0 items-center gap-2">
 									<button v-if="messages.length" class="btn btn-ghost btn-sm text-ink-3" :disabled="busy" @click="clearHistory">
 										<Icon name="refresh" size="xs" />
-										清空对话
+										{{ $t('playground.common.clearChat') }}
 									</button>
 									<button class="btn btn-primary btn-sm px-4" :disabled="busy || !prompt.trim()" @click="generate">
 										<Icon name="play" size="xs" />
-										{{ sending ? (sendingPhaseLabel || '提交中...') : polling ? '生成中...' : '生成视频' }}
+										{{ sending ? (sendingPhaseLabel || $t('playground.video.submitting')) : polling ? $t('playground.video.generatingEllipsis') : $t('playground.video.generateVideo') }}
 									</button>
 								</div>
 							</div>

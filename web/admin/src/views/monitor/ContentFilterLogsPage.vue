@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
@@ -84,15 +85,15 @@ const modeColorMap: Record<string, string> = {
 	block: 'red',
 }
 const modeLabelMap: Record<string, string> = {
-	log: '仅记录',
-	replace: '替换',
-	block: '拦截',
+	log: tr('monitor.content.mode.log'),
+	replace: tr('monitor.content.mode.replace'),
+	block: tr('monitor.content.mode.block'),
 }
 
 const columns: TableColumnData[] = [
 	{ title: 'ID', dataIndex: 'id', width: 60 },
 	{
-		title: '过滤模式',
+		title: tr('monitor.content.colMode'),
 		dataIndex: 'filter_mode',
 		width: 90,
 		render: ({ record }: any) => {
@@ -101,31 +102,31 @@ const columns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '是否拦截',
+		title: tr('monitor.content.colBlocked'),
 		dataIndex: 'blocked',
 		width: 90,
 		render: ({ record }: any) => {
 			return record.blocked
-				? h(Tag, { color: 'red' }, () => '已拦截')
-				: h(Tag, { color: 'green' }, () => '通过')
+				? h(Tag, { color: 'red' }, () => tr('monitor.content.blocked'))
+				: h(Tag, { color: 'green' }, () => tr('monitor.content.passed'))
 		},
 	},
 	{
-		title: '租户',
+		title: tr('monitor.col.tenant'),
 		dataIndex: 'tenant_name',
 		width: 120,
 		ellipsis: true,
 		tooltip: true,
 	},
 	{
-		title: '用户',
+		title: tr('monitor.content.colUser'),
 		dataIndex: 'user_name',
 		width: 110,
 		ellipsis: true,
 		tooltip: true,
 	},
 	{
-		title: '项目',
+		title: tr('monitor.content.colProject'),
 		dataIndex: 'project_name',
 		width: 110,
 		ellipsis: true,
@@ -138,16 +139,16 @@ const columns: TableColumnData[] = [
 		ellipsis: true,
 		tooltip: true,
 	},
-	{ title: '请求方法', dataIndex: 'method', width: 80 },
+	{ title: tr('monitor.col.method'), dataIndex: 'method', width: 80 },
 	{
-		title: '请求路径',
+		title: tr('monitor.col.path'),
 		dataIndex: 'path',
 		width: 200,
 		ellipsis: true,
 		tooltip: true,
 	},
 	{
-		title: '命中敏感词',
+		title: tr('monitor.content.colMatched'),
 		dataIndex: 'matched_words',
 		width: 250,
 		render: ({ record }: any) => {
@@ -162,9 +163,9 @@ const columns: TableColumnData[] = [
 			)
 		},
 	},
-	{ title: '客户端IP', dataIndex: 'client_ip', width: 130 },
+	{ title: tr('monitor.content.colClientIp'), dataIndex: 'client_ip', width: 130 },
 	{
-		title: '时间',
+		title: tr('monitor.col.time'),
 		dataIndex: 'created_at',
 		width: 160,
 		render: ({ record }: any) => {
@@ -230,15 +231,15 @@ function handleReset() {
 // 清空全部拦截日志（硬删除）：日志大量堆积时快速释放数据库空间，需二次确认。
 function clearLogs() {
 	Modal.confirm({
-		title: '清空全部拦截日志',
-		content: '将硬删除全部内容过滤拦截日志记录，此操作不可恢复，确定继续？',
-		okText: '清空',
+		title: tr('monitor.content.clearTitle'),
+		content: tr('monitor.content.clearContent'),
+		okText: tr('monitor.action.clear'),
 		okButtonProps: { status: 'danger' },
-		cancelText: '取消',
+		cancelText: tr('common.action.cancel'),
 		onOk: async () => {
 			try {
 				await request.delete('/admin/audit/content-filter-logs/clear')
-				Message.success('拦截日志已清空')
+				Message.success(tr('monitor.content.cleared'))
 				pagination.current = 1
 				fetchData()
 			} catch {
@@ -269,31 +270,31 @@ onMounted(() => {
 
 <template>
 	<div class="page-table">
-		<PageHeader title="过滤拦截日志" description="查看内容过滤拦截记录，分析敏感词触发趋势">
+		<PageHeader :title="$t('monitor.content.pageTitle')" :description="$t('monitor.content.desc')">
 			<template #actions>
 				<a-button v-if="hasPermission('audit:clear')" status="danger" @click="clearLogs">
 					<template #icon><IconDelete /></template>
-					清空日志
+					{{ $t('monitor.chErrors.clearBtn') }}
 				</a-button>
 			</template>
 		</PageHeader>
 
 		<a-card :bordered="false" class="mb-4">
 			<div class="filter-bar">
-				<a-select v-model="filterMode" placeholder="过滤模式" allow-clear style="width: 130px">
-					<a-option value="log">仅记录</a-option>
-					<a-option value="replace">替换</a-option>
-					<a-option value="block">拦截</a-option>
+				<a-select v-model="filterMode" :placeholder="$t('monitor.content.colMode')" allow-clear style="width: 130px">
+					<a-option value="log">{{ $t('monitor.content.mode.log') }}</a-option>
+					<a-option value="replace">{{ $t('monitor.content.mode.replace') }}</a-option>
+					<a-option value="block">{{ $t('monitor.content.mode.block') }}</a-option>
 				</a-select>
-				<a-select v-model="filterBlocked" placeholder="拦截状态" allow-clear style="width: 130px">
-					<a-option value="true">已拦截</a-option>
-					<a-option value="false">未拦截</a-option>
+				<a-select v-model="filterBlocked" :placeholder="$t('monitor.content.filterBlocked')" allow-clear style="width: 130px">
+					<a-option value="true">{{ $t('monitor.content.blocked') }}</a-option>
+					<a-option value="false">{{ $t('monitor.content.notBlocked') }}</a-option>
 				</a-select>
 				<a-select
 					v-model="filterTenantId"
 					:options="tenantOptions"
 					:loading="tenantLoading"
-					placeholder="选择租户"
+					:placeholder="$t('monitor.content.selectTenant')"
 					allow-search
 					allow-clear
 					:filter-option="false"
@@ -303,10 +304,10 @@ onMounted(() => {
 					@popup-visible-change="(visible: boolean) => { if (visible) openTenantDropdown() }"
 				/>
 					<ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
-				<a-input v-model="filterKeyword" placeholder="搜索敏感词/路径" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
+				<a-input v-model="filterKeyword" :placeholder="$t('monitor.content.searchPlaceholder')" allow-clear style="width: 200px" @keydown.enter="handleSearch" />
 				<div class="filter-actions">
-					<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</a-button>
-					<a-button @click="handleReset"><template #icon><IconRefresh /></template>重置</a-button>
+					<a-button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
+					<a-button @click="handleReset"><template #icon><IconRefresh /></template>{{ $t('monitor.action.reset') }}</a-button>
 				</div>
 			</div>
 		</a-card>

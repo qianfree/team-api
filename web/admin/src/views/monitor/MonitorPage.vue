@@ -22,6 +22,7 @@ import {
   IconRight,
 } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { createPoller } from '@/composables/usePolling'
 import { useChartTheme, TONE_COLORS } from '@/utils/chartTheme'
 
@@ -46,7 +47,7 @@ function num(v: any, fallback = 0): number {
 }
 
 type Level = 'ok' | 'warn' | 'crit'
-const LEVEL_TEXT: Record<Level, string> = { ok: '正常', warn: '偏高', crit: '过高' }
+const LEVEL_TEXT: Record<Level, string> = { ok: tr('monitor.level.ok'), warn: tr('monitor.level.warn'), crit: tr('monitor.level.crit') }
 
 function level(v: any, warnAt: number, critAt: number): Level {
   const n = num(v)
@@ -89,8 +90,8 @@ function fmtTimeMin(ts: string) {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 }
 
-const updatedText = computed(() => (updatedAt.value ? `更新于 ${fmtTimeSec(updatedAt.value)}` : '加载中'))
-const rangeText = computed(() => (timeRange.value >= 60 ? '近 1 小时' : `近 ${timeRange.value} 分钟`))
+const updatedText = computed(() => (updatedAt.value ? tr('monitor.header.updated', { time: fmtTimeSec(updatedAt.value) }) : tr('monitor.header.loading')))
+const rangeText = computed(() => (timeRange.value >= 60 ? tr('monitor.rangeHour') : tr('monitor.rangeMinutes', { n: timeRange.value })))
 
 // ---------- 趋势卡 ----------
 
@@ -198,14 +199,14 @@ const trendCards = computed(() => {
   const memNow = num(sys.memory?.used_percent)
   const cards = [
     {
-      key: 'cpu', title: 'CPU 使用率', value: cpuNow.toFixed(1), unit: '%',
+      key: 'cpu', title: tr('monitor.trend.cpu'), value: cpuNow.toFixed(1), unit: '%',
       level: level(cpuNow, 60, 85) as Level | null,
-      meta: sys.cpu?.core_count ? `${sys.cpu.core_count} 核` : '',
+      meta: sys.cpu?.core_count ? tr('monitor.trend.cores', { n: sys.cpu.core_count }) : '',
       series: cpuSeries.value, fmt: fmtPct1,
       chart: { color: TONE_COLORS.teal, fmt: fmtPct1, yMax: 100, warn: 60, crit: 85 },
     },
     {
-      key: 'mem', title: '内存使用率', value: memNow.toFixed(0), unit: '%',
+      key: 'mem', title: tr('monitor.trend.memory'), value: memNow.toFixed(0), unit: '%',
       level: level(memNow, 60, 85) as Level | null,
       meta: sys.memory?.total_mb ? `${fmtMB(sys.memory?.used_mb)} / ${fmtMB(sys.memory?.total_mb)}` : '',
       series: memSeries.value, fmt: fmtPct0,
@@ -213,13 +214,13 @@ const trendCards = computed(() => {
     },
     {
       key: 'qps', title: 'QPS', value: num(api.qps).toFixed(2), unit: 'req/s',
-      level: null, meta: '请求 / 秒',
+      level: null, meta: tr('monitor.trend.qpsMeta'),
       series: qpsSeries.value, fmt: (v: number) => v.toFixed(2),
       chart: { color: TONE_COLORS.blue, fmt: (v: number) => `${v.toFixed(2)} req/s` },
     },
     {
       key: 'tpm', title: 'TPM', value: fmtCompact(api.tpm), unit: 'tokens',
-      level: null, meta: 'Token / 分钟',
+      level: null, meta: tr('monitor.trend.tpmMeta'),
       series: tpmSeries.value, fmt: (v: number) => fmtCompact(v),
       chart: { color: TONE_COLORS.violet, fmt: (v: number) => `${fmtCompact(v)} tokens` },
     },
@@ -310,16 +311,16 @@ const dispatchData = ref<any>(null)
 const dispatchWindow = computed(() => dispatchData.value?.window || dispatchData.value?.latest)
 
 const dispatchReasonLabels: Record<string, string> = {
-  bind: '绑定命中', hrw: '新选择', overflow: '溢出', probe: '熔断探测', cred_rotate: '凭证轮换',
+  bind: tr('monitor.dispatch.reason.bind'), hrw: tr('monitor.dispatch.reason.hrw'), overflow: tr('monitor.dispatch.reason.overflow'), probe: tr('monitor.dispatch.reason.probe'), cred_rotate: tr('monitor.dispatch.reason.cred_rotate'),
 }
 const dispatchSourceLabels: Record<string, string> = {
-  hdr: '显式头', anthropic: 'Claude 会话', openai: 'OpenAI 会话', ident: '身份级',
+  hdr: tr('monitor.dispatch.source.hdr'), anthropic: tr('monitor.dispatch.source.anthropic'), openai: tr('monitor.dispatch.source.openai'), ident: tr('monitor.dispatch.source.ident'),
 }
-const dispatchTierLabels: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
+const dispatchTierLabels: Record<string, string> = { primary: tr('monitor.dispatch.tier.primary'), secondary: tr('monitor.dispatch.tier.secondary'), reserve: tr('monitor.dispatch.tier.reserve') }
 const capabilityDimLabels: Record<string, string> = {
-  resolution: '分辨率', quality: '画质', count: '生成数量', format: '输出格式',
-  duration: '时长', smart_duration: '智能时长', aspect_ratio: '宽高比',
-  audio: '音频', transparent: '透明背景', reference_role: '参考素材角色', reference_count: '参考数量', profile: '组合约束',
+  resolution: tr('monitor.dispatch.dim.resolution'), quality: tr('monitor.dispatch.dim.quality'), count: tr('monitor.dispatch.dim.count'), format: tr('monitor.dispatch.dim.format'),
+  duration: tr('monitor.dispatch.dim.duration'), smart_duration: tr('monitor.dispatch.dim.smart_duration'), aspect_ratio: tr('monitor.dispatch.dim.aspect_ratio'),
+  audio: tr('monitor.dispatch.dim.audio'), transparent: tr('monitor.dispatch.dim.transparent'), reference_role: tr('monitor.dispatch.dim.reference_role'), reference_count: tr('monitor.dispatch.dim.reference_count'), profile: tr('monitor.dispatch.dim.profile'),
 }
 // no-match 键为 model|dim：拆开渲染为「模型 · 维度」
 function noMatchLabel(key: string) {
@@ -369,8 +370,8 @@ function buildMix(m: Record<string, number> | undefined, labelFn: (k: string) =>
 const dispatchMixes = computed(() => {
   const w = dispatchWindow.value || {}
   return [
-    { key: 'sel', label: '选择原因', ...buildMix(w.selections, selectionReasonLabel, REASON_COLORS) },
-    { key: 'src', label: '会话来源', ...buildMix(w.session_sources, sessionSourceLabel, SOURCE_COLORS) },
+    { key: 'sel', label: tr('monitor.dispatch.mixSel'), ...buildMix(w.selections, selectionReasonLabel, REASON_COLORS) },
+    { key: 'src', label: tr('monitor.dispatch.mixSrc'), ...buildMix(w.session_sources, sessionSourceLabel, SOURCE_COLORS) },
   ]
 })
 
@@ -400,11 +401,11 @@ const dispatchDetails = computed<DetailGroup[]>(() => {
     const items = Object.entries(m || {}).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => ({ k, text: fmt(k), cnt }))
     if (items.length) groups.push({ key, label, tone, note, items })
   }
-  push('ovf', '溢出流向', w.overflow_by_tier, k => '→ ' + tierLabel(k), 'orange')
-  push('rt', '重试决策', w.retries, k => k, 'gray')
-  push('lvf', '本地校验换选', w.local_validate_failovers, k => k, 'green', '声明漏配兜底：候选被适配器/插件校验拒绝后无成本换选')
-  push('cex', '能力排除', w.capability_excluded, k => k, 'orange', '候选因规格超出渠道能力声明被硬排除（正常分流，不计健康）')
-  push('cnm', '规格无匹配', w.capability_no_match, noMatchLabel, 'red', '全候选不支持该规格（400 unsupported_parameters），频繁出现建议核对渠道声明')
+  push('ovf', tr('monitor.dispatch.detailOverflow'), w.overflow_by_tier, k => '→ ' + tierLabel(k), 'orange')
+  push('rt', tr('monitor.dispatch.detailRetry'), w.retries, k => k, 'gray')
+  push('lvf', tr('monitor.dispatch.detailFailover'), w.local_validate_failovers, k => k, 'green', tr('monitor.dispatch.noteFailover'))
+  push('cex', tr('monitor.dispatch.detailExcluded'), w.capability_excluded, k => k, 'orange', tr('monitor.dispatch.noteExcluded'))
+  push('cnm', tr('monitor.dispatch.detailNoMatch'), w.capability_no_match, noMatchLabel, 'red', tr('monitor.dispatch.noteNoMatch'))
   return groups
 })
 // 收起时仍需提醒的异常：规格无匹配次数挂在展开按钮上
@@ -487,31 +488,31 @@ onUnmounted(() => {
     <!-- 页头：标题 + 告警状态 + 时间窗 -->
     <div class="mon-header">
       <div>
-        <h1 class="mon-header__title">系统监控</h1>
-        <p class="mon-header__desc">主机资源、API 流量与基础设施的全局运行状态</p>
+        <h1 class="mon-header__title">{{ $t('route.monitor') }}</h1>
+        <p class="mon-header__desc">{{ $t('monitor.header.desc') }}</p>
       </div>
       <div class="mon-header__ops">
         <router-link :to="{ name: 'AdminAlertEvents' }" class="alert-pill" :class="alerts.firing > 0 ? 'is-crit' : 'is-ok'">
           <IconExclamationCircleFill v-if="alerts.firing > 0" />
           <IconCheckCircleFill v-else />
           <template v-if="alerts.firing > 0">
-            <span><b>{{ alerts.firing }}</b> 条告警触发中</span>
-            <em>严重 {{ alerts.critical }} · 警告 {{ alerts.warning }}</em>
+            <span><b>{{ alerts.firing }}</b> {{ $t('monitor.header.firingSuffix') }}</span>
+            <em>{{ $t('monitor.header.critWarn', { critical: alerts.critical, warning: alerts.warning }) }}</em>
           </template>
           <template v-else>
-            <span>无告警触发</span>
-            <em v-if="alerts.ack > 0">已确认 {{ alerts.ack }}</em>
+            <span>{{ $t('monitor.header.noFiring') }}</span>
+            <em v-if="alerts.ack > 0">{{ $t('monitor.header.acknowledged', { count: alerts.ack }) }}</em>
           </template>
           <IconRight class="alert-pill__arrow" />
         </router-link>
-        <span class="mon-live">{{ updatedText }} · 每 {{ POLL_MS / 1000 }}s</span>
+        <span class="mon-live">{{ updatedText }} · {{ $t('monitor.header.everySec', { n: POLL_MS / 1000 }) }}</span>
         <a-radio-group v-model="timeRange" type="button" size="small" @change="() => fetchAll()">
-          <a-radio :value="5">5分钟</a-radio>
-          <a-radio :value="15">15分钟</a-radio>
-          <a-radio :value="30">30分钟</a-radio>
-          <a-radio :value="60">1小时</a-radio>
+          <a-radio :value="5">{{ $t('monitor.header.m5') }}</a-radio>
+          <a-radio :value="15">{{ $t('monitor.header.m15') }}</a-radio>
+          <a-radio :value="30">{{ $t('monitor.header.m30') }}</a-radio>
+          <a-radio :value="60">{{ $t('monitor.header.m60') }}</a-radio>
         </a-radio-group>
-        <a-tooltip content="立即刷新">
+        <a-tooltip :content="$t('monitor.header.refreshNow')">
           <a-button size="small" @click="() => fetchAll()">
             <template #icon><IconRefresh /></template>
           </a-button>
@@ -539,13 +540,13 @@ onUnmounted(() => {
               {{ c.value }}<small>{{ c.unit }}</small>
             </span>
             <span v-if="c.stats" class="tcard__stats">
-              峰值 <b>{{ c.fmt(c.stats.peak) }}</b>
+              {{ $t('monitor.trend.peak') }} <b>{{ c.fmt(c.stats.peak) }}</b>
               <i />
-              均值 <b>{{ c.fmt(c.stats.avg) }}</b>
+              {{ $t('monitor.trend.avg') }} <b>{{ c.fmt(c.stats.avg) }}</b>
             </span>
           </div>
           <VChart v-if="c.option" :option="c.option" :theme="chartTheme" class="tcard__chart" autoresize />
-          <div v-else class="tcard__chart tcard__empty">{{ rangeText }}暂无数据</div>
+          <div v-else class="tcard__chart tcard__empty">{{ $t('monitor.trend.empty', { range: rangeText }) }}</div>
         </section>
       </div>
 
@@ -554,20 +555,20 @@ onUnmounted(() => {
         <!-- 服务质量 -->
         <section class="card panel">
           <header class="panel__head">
-            <span class="panel__title">服务质量</span>
+            <span class="panel__title">{{ $t('monitor.panel.quality') }}</span>
             <span class="panel__meta">{{ rangeText }}</span>
           </header>
           <div class="panel__primary">
             <div class="big">
-              <span class="big__label">P99 延迟</span>
+              <span class="big__label">{{ $t('monitor.quality.p99') }}</span>
               <span class="big__value">{{ quality.p99.toFixed(0) }}<small>ms</small></span>
             </div>
             <div class="big big--end">
-              <span class="big__label">错误率</span>
+              <span class="big__label">{{ $t('monitor.quality.errorRate') }}</span>
               <span class="big__value" :class="quality.errLevel ? 'tx-' + quality.errLevel : ''">{{ quality.err.toFixed(2) }}<small>%</small></span>
             </div>
           </div>
-          <a-tooltip :content="`成功 ${quality.successPct.toFixed(2)}% · 失败 ${quality.err.toFixed(2)}%`">
+          <a-tooltip :content="$t('monitor.quality.meterTip', { ok: quality.successPct.toFixed(2), err: quality.err.toFixed(2) })">
             <div class="meter">
               <i v-if="quality.successPct > 0" class="bg-ok" :style="{ width: quality.successPct + '%' }" />
               <i v-if="quality.err > 0" class="bg-crit" :style="{ width: Math.max(1, 100 - quality.successPct) + '%' }" />
@@ -584,42 +585,42 @@ onUnmounted(() => {
         <!-- 数据库连接池 -->
         <section class="card panel">
           <header class="panel__head">
-            <span class="panel__title">数据库连接池</span>
-            <span class="chip" :class="'is-' + dbPool.usageLevel">使用 {{ dbPool.usage.toFixed(0) }}%</span>
+            <span class="panel__title">{{ $t('monitor.panel.dbPool') }}</span>
+            <span class="chip" :class="'is-' + dbPool.usageLevel">{{ $t('monitor.db.usageChip', { pct: dbPool.usage.toFixed(0) }) }}</span>
           </header>
           <div class="panel__primary">
             <div class="big">
-              <span class="big__label">已建连接</span>
+              <span class="big__label">{{ $t('monitor.db.established') }}</span>
               <span class="big__value">{{ dbPool.total }}<small>/ {{ dbPool.max || '—' }}</small></span>
             </div>
             <div class="big big--end">
-              <span class="big__label">等待查询</span>
+              <span class="big__label">{{ $t('monitor.db.waiting') }}</span>
               <span class="big__value" :class="{ 'tx-warn': dbPool.waiting > 0 }">{{ dbPool.waiting }}</span>
             </div>
           </div>
-          <a-tooltip :content="`活跃 ${dbPool.active} · 空闲 ${dbPool.idle} · 上限 ${dbPool.max}`">
+          <a-tooltip :content="$t('monitor.db.meterTip', { active: dbPool.active, idle: dbPool.idle, max: dbPool.max })">
             <div class="meter">
               <i v-if="dbPool.activePct > 0" :style="{ width: dbPool.activePct + '%', background: TONE_COLORS.teal }" />
               <i v-if="dbPool.idlePct > 0" :style="{ width: dbPool.idlePct + '%', background: TONE_COLORS.teal + '55' }" />
             </div>
           </a-tooltip>
           <div class="kv">
-            <div><span><em class="dot" :style="{ background: TONE_COLORS.teal }" />活跃</span><b>{{ dbPool.active }}</b></div>
-            <div><span><em class="dot" :style="{ background: TONE_COLORS.teal + '55' }" />空闲</span><b>{{ dbPool.idle }}</b></div>
-            <div><span>上限</span><b>{{ dbPool.max }}</b></div>
-            <div><span>余量</span><b>{{ Math.max(0, dbPool.max - dbPool.total) }}</b></div>
+            <div><span><em class="dot" :style="{ background: TONE_COLORS.teal }" />{{ $t('monitor.db.active') }}</span><b>{{ dbPool.active }}</b></div>
+            <div><span><em class="dot" :style="{ background: TONE_COLORS.teal + '55' }" />{{ $t('monitor.db.idle') }}</span><b>{{ dbPool.idle }}</b></div>
+            <div><span>{{ $t('monitor.panel.max') }}</span><b>{{ dbPool.max }}</b></div>
+            <div><span>{{ $t('monitor.db.headroom') }}</span><b>{{ Math.max(0, dbPool.max - dbPool.total) }}</b></div>
           </div>
         </section>
 
         <!-- Redis -->
         <section class="card panel">
           <header class="panel__head">
-            <span class="panel__title">Redis 缓存</span>
-            <span class="panel__meta">{{ redis.clients }} 个连接</span>
+            <span class="panel__title">{{ $t('monitor.panel.redis') }}</span>
+            <span class="panel__meta">{{ $t('monitor.redis.connections', { count: redis.clients }) }}</span>
           </header>
           <div class="panel__primary">
             <div class="big">
-              <span class="big__label">命中率</span>
+              <span class="big__label">{{ $t('monitor.redis.hitRate') }}</span>
               <span class="big__value">{{ redis.hitRate.toFixed(1) }}<small>%</small></span>
             </div>
             <div class="big big--end">
@@ -627,32 +628,32 @@ onUnmounted(() => {
               <span class="big__value">{{ fmtCompact(redis.ops) }}</span>
             </div>
           </div>
-          <a-tooltip :content="`命中 ${redis.hits.toLocaleString()} · 未命中 ${redis.misses.toLocaleString()}`">
+          <a-tooltip :content="$t('monitor.redis.meterTip', { hits: redis.hits.toLocaleString(), misses: redis.misses.toLocaleString() })">
             <div class="meter">
               <i v-if="redis.hitRate > 0" :style="{ width: Math.min(100, redis.hitRate) + '%', background: TONE_COLORS.blue }" />
             </div>
           </a-tooltip>
           <div class="kv">
-            <div><span>内存</span><b>{{ fmtMB(redis.memMB) }}</b></div>
-            <div><span>上限</span><b>{{ redis.maxMemMB > 0 ? fmtMB(redis.maxMemMB) : '不限' }}</b></div>
-            <div><span>命中</span><b>{{ fmtCompact(redis.hits) }}</b></div>
-            <div><span>未命中</span><b>{{ fmtCompact(redis.misses) }}</b></div>
+            <div><span>{{ $t('monitor.redis.memory') }}</span><b>{{ fmtMB(redis.memMB) }}</b></div>
+            <div><span>{{ $t('monitor.panel.max') }}</span><b>{{ redis.maxMemMB > 0 ? fmtMB(redis.maxMemMB) : $t('monitor.redis.unlimited') }}</b></div>
+            <div><span>{{ $t('monitor.redis.hit') }}</span><b>{{ fmtCompact(redis.hits) }}</b></div>
+            <div><span>{{ $t('monitor.redis.miss') }}</span><b>{{ fmtCompact(redis.misses) }}</b></div>
           </div>
         </section>
 
         <!-- 主机与运行时 -->
         <section class="card panel">
           <header class="panel__head">
-            <span class="panel__title">主机与运行时</span>
-            <span class="chip" :class="'is-' + host.diskLevel">磁盘{{ LEVEL_TEXT[host.diskLevel] }}</span>
+            <span class="panel__title">{{ $t('monitor.panel.host') }}</span>
+            <span class="chip" :class="'is-' + host.diskLevel">{{ $t('monitor.host.diskChip', { level: LEVEL_TEXT[host.diskLevel] }) }}</span>
           </header>
           <div class="panel__primary">
             <div class="big">
-              <span class="big__label">磁盘使用</span>
+              <span class="big__label">{{ $t('monitor.host.diskUsage') }}</span>
               <span class="big__value" :class="host.diskLevel !== 'ok' ? 'tx-' + host.diskLevel : ''">{{ host.disk.toFixed(1) }}<small>%</small></span>
             </div>
             <div class="big big--end">
-              <span class="big__label">容量</span>
+              <span class="big__label">{{ $t('monitor.host.capacity') }}</span>
               <span class="big__value big__value--sm">{{ host.diskUsed.toFixed(0) }}<small>/ {{ host.diskTotal.toFixed(0) }} GB</small></span>
             </div>
           </div>
@@ -662,8 +663,8 @@ onUnmounted(() => {
           <div class="kv">
             <div><span>Goroutine</span><b>{{ fmtCompact(host.goroutines) }}</b></div>
             <div><span>Heap</span><b>{{ fmtMB(host.heap) }}</b></div>
-            <div><span>上行</span><b>{{ fmtBytesRate(host.sent) }}</b></div>
-            <div><span>下行</span><b>{{ fmtBytesRate(host.recv) }}</b></div>
+            <div><span>{{ $t('monitor.host.up') }}</span><b>{{ fmtBytesRate(host.sent) }}</b></div>
+            <div><span>{{ $t('monitor.host.down') }}</span><b>{{ fmtBytesRate(host.recv) }}</b></div>
           </div>
         </section>
       </div>
@@ -671,17 +672,17 @@ onUnmounted(() => {
       <!-- 调度引擎 -->
       <section class="card dsp">
         <header class="panel__head">
-          <span class="panel__title">调度引擎</span>
-          <span v-if="dispatchData?.available" class="panel__meta">窗口内增量 · 最新快照 {{ dispatchData.collected_at }}</span>
+          <span class="panel__title">{{ $t('monitor.dispatch.title') }}</span>
+          <span v-if="dispatchData?.available" class="panel__meta">{{ $t('monitor.dispatch.meta', { time: dispatchData.collected_at }) }}</span>
           <button
             v-if="dispatchData?.available && dispatchDetails.length"
             type="button"
             class="dsp__toggle"
             @click="toggleDispatch"
           >
-            {{ dispatchExpanded ? '收起明细' : '更多明细' }}
+            {{ dispatchExpanded ? $t('monitor.dispatch.collapse') : $t('monitor.dispatch.expand') }}
             <span v-if="!dispatchExpanded" class="dsp__count">{{ dispatchDetails.length }}</span>
-            <span v-if="!dispatchExpanded && dispatchNoMatchCount > 0" class="dsp__alert">无匹配 {{ dispatchNoMatchCount }}</span>
+            <span v-if="!dispatchExpanded && dispatchNoMatchCount > 0" class="dsp__alert">{{ $t('monitor.dispatch.noMatchBadge', { count: dispatchNoMatchCount }) }}</span>
             <IconDown class="dsp__arrow" :class="{ 'is-open': dispatchExpanded }" />
           </button>
         </header>
@@ -689,19 +690,19 @@ onUnmounted(() => {
         <div v-if="dispatchData?.available" class="dsp__body">
           <div class="dsp__stats">
             <div class="stat">
-              <span>选择次数</span>
+              <span>{{ $t('monitor.dispatch.selections') }}</span>
               <b>{{ fmtCompact(dispatchStats.selections) }}</b>
             </div>
             <div class="stat">
-              <span>绑定命中率</span>
+              <span>{{ $t('monitor.dispatch.bindRate') }}</span>
               <b>{{ dispatchStats.bindRate.toFixed(1) }}<small>%</small></b>
             </div>
             <div class="stat" :class="{ 'is-warn': dispatchStats.breakerOpens > 0 }">
-              <span>熔断打开</span>
+              <span>{{ $t('monitor.dispatch.breakerOpens') }}</span>
               <b>{{ dispatchStats.breakerOpens }}</b>
             </div>
             <div class="stat" :class="{ 'is-crit': dispatchStats.noCandidate > 0 }">
-              <span>无可用渠道</span>
+              <span>{{ $t('monitor.dispatch.noCandidate') }}</span>
               <b>{{ dispatchStats.noCandidate }}</b>
             </div>
           </div>
@@ -710,10 +711,10 @@ onUnmounted(() => {
             <div v-for="m in dispatchMixes" :key="m.key" class="mix">
               <div class="mix__head">
                 <span class="mix__label">{{ m.label }}</span>
-                <span class="mix__total">共 {{ m.total.toLocaleString() }}</span>
+                <span class="mix__total">{{ $t('monitor.dispatch.totalCount', { count: m.total.toLocaleString() }) }}</span>
               </div>
               <div class="mix__bar">
-                <a-tooltip v-for="s in m.segs" :key="s.k" :content="`${s.label} ${s.cnt.toLocaleString()} 次 · ${s.pct.toFixed(1)}%`">
+                <a-tooltip v-for="s in m.segs" :key="s.k" :content="$t('monitor.dispatch.segTip', { label: s.label, count: s.cnt.toLocaleString(), pct: s.pct.toFixed(1) })">
                   <i :style="{ flexGrow: s.cnt, background: s.color }" />
                 </a-tooltip>
               </div>
@@ -723,12 +724,12 @@ onUnmounted(() => {
                   <b>{{ fmtCompact(s.cnt) }}</b>
                   <small>{{ s.pct.toFixed(0) }}%</small>
                 </span>
-                <span v-if="!m.segs.length" class="mix__none">窗口内无记录</span>
+                <span v-if="!m.segs.length" class="mix__none">{{ $t('monitor.dispatch.none') }}</span>
               </div>
             </div>
           </div>
         </div>
-        <div v-else class="dsp__empty">暂无调度指标数据（窗口内无调度活动或采集尚未落库）</div>
+        <div v-else class="dsp__empty">{{ $t('monitor.dispatch.empty') }}</div>
 
         <div v-if="dispatchData?.available && dispatchExpanded && dispatchDetails.length" class="dsp__details">
           <div v-for="g in dispatchDetails" :key="g.key" class="detail">

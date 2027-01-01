@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/util/gvalid"
 
 	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 )
 
 // jsonResp is the unified response structure for all API endpoints.
@@ -57,7 +58,9 @@ func Error(r *ghttp.Request, err error) {
 	var validErr gvalid.Error
 	if errors.As(err, &validErr) {
 		code = 422
-		msg = validErr.Current().Error()
+		// Current() 返回单条规则提示（v: 标签 # 后的中文），出口整句翻译；
+		// 中文请求 i18n.T 原样返回，与改造前逐字一致
+		msg = i18n.T(r.Context(), validErr.Current().Error())
 	} else {
 		// Extract code from GoFrame gerror (supports wrapped errors via errors.As)
 		var gerr *gerror.Error
@@ -67,6 +70,13 @@ func Error(r *ghttp.Request, err error) {
 			// Business errors (>= 10000) and HTTP 4xx have safe user-facing messages
 			if code >= 10000 || (code >= 400 && code < 500) {
 				msg = gerr.Error()
+				// 带 *i18n.Message（NewXxxErrorf 构造）优先按请求语言渲染参数化模板；
+				// 否则对整句做词典精确匹配，未命中回落中文原文
+				if m, ok := gerr.Code().Detail().(*i18n.Message); ok && m != nil {
+					msg = m.Localize(r.Context())
+				} else {
+					msg = i18n.T(r.Context(), msg)
+				}
 			} else {
 				// Internal error — sanitize message, log real cause
 				g.Log().Warning(r.Context(), "[Response] Internal error sanitized",
@@ -85,6 +95,8 @@ func Error(r *ghttp.Request, err error) {
 					RequestBody:  safeRequestBodyForLog(r),
 					Source:       "api",
 				})
+				// 只翻译固定文案本身，不查 detail（脱敏分支不得暴露内部信息）
+				msg = i18n.T(r.Context(), msg)
 			}
 		} else {
 			// Non-gerror (raw Go error, e.g. database driver error) — always sanitize
@@ -103,6 +115,7 @@ func Error(r *ghttp.Request, err error) {
 				RequestBody:  safeRequestBodyForLog(r),
 				Source:       "api",
 			})
+			msg = i18n.T(r.Context(), msg)
 		}
 	}
 
@@ -146,11 +159,17 @@ func ErrorWithCode(r *ghttp.Request, httpStatus int, code int, message string) {
 	r.Response.WriteHeader(httpStatus)
 	r.Response.WriteJson(jsonResp{
 		Code:      code,
-		Message:   message,
+		Message:   i18n.T(r.Context(), message),
 		Data:      nil,
 		RequestID: requestID,
 	})
 	r.SetError(nil) // 清除请求上的错误，防止 ErrorHandler 中间件重复处理
+}
+
+// ErrorMessage writes an error carrying a parameterized i18n.Message
+// (供中间件等直接返回带参数文案；中文请求渲染原文，英文请求渲染译文).
+func ErrorMessage(r *ghttp.Request, httpStatus int, code int, m *i18n.Message) {
+	ErrorWithCode(r, httpStatus, code, m.Localize(r.Context()))
 }
 
 // getRequestID extracts the request ID from context.

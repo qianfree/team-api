@@ -32,15 +32,15 @@ function dismiss() {
 		<div class="flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-white">
 			<Icon name="exclamationTriangle" size="sm" class="flex-shrink-0" />
 			<span>
-				系统维护中
+				{{ $t('layout.maintenance.title') }}
 				<span v-if="settings.maintenance_message" class="ml-1">— {{ settings.maintenance_message }}</span>
-				<span v-if="settings.maintenance_duration" class="ml-1 text-amber-100">（预计 {{ settings.maintenance_duration }}）</span>
+				<span v-if="settings.maintenance_duration" class="ml-1 text-amber-100">{{ $t('layout.maintenance.eta', { time: settings.maintenance_duration }) }}</span>
 			</span>
 		</div>
 		<button
 			@click="dismiss"
 			class="absolute right-3 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-lg text-amber-100 hover:text-white hover:bg-amber-600/50 transition-colors"
-			aria-label="关闭维护提示"
+			:aria-label="$t('layout.maintenance.dismissAria')"
 		>
 			<Icon name="x" size="sm" />
 		</button>

@@ -11,16 +11,22 @@
  *   <TableEmpty description="暂无数据" tip="可尝试调整筛选条件" />
  *   或传入 #action 插槽放置「新建/重置」按钮
  */
-withDefaults(
+import { computed } from 'vue'
+import { tr } from '@/i18n'
+
+const props = withDefaults(
   defineProps<{
     description?: string
     tip?: string
   }>(),
   {
-    description: '暂无数据',
+    description: '',
     tip: '',
   },
 )
+
+// 未显式传 description 时用默认空态词条（App.vue 全局 empty 插槽不传参，走此兜底）
+const descText = computed(() => props.description || tr('common.table.empty'))
 </script>
 
 <template>
@@ -31,7 +37,7 @@ withDefaults(
       aria-hidden="true"
       class="table-empty__illustration"
     />
-    <p class="table-empty__description">{{ description }}</p>
+    <p class="table-empty__description">{{ descText }}</p>
     <p v-if="tip" class="table-empty__tip">{{ tip }}</p>
     <slot name="action" />
   </div>

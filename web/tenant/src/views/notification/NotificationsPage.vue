@@ -7,6 +7,7 @@ import request from '@/utils/request'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { useExport } from '@/composables/useExport'
 import { useNotificationCount } from '@/composables/useNotificationCount'
+import { tr } from '@/i18n'
 
 interface Notification {
 	id: number
@@ -28,8 +29,8 @@ const activeTab = ref<'all' | 'unread'>('all')
 // 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
+	{ label: tr('layout.export.csv'), key: 'csv' },
+	{ label: tr('layout.export.excel'), key: 'xlsx' },
 ]
 
 function handleExport(format: string | number) {
@@ -42,11 +43,11 @@ const { exporting, exportFile } = useExport({
 const { unreadCount, decrement: decrementUnread, reset: resetUnread } = useNotificationCount()
 
 const typeLabel: Record<string, string> = {
-	security: '安全',
-	billing: '账单',
-	system: '系统',
-	member: '成员',
-	project: '项目',
+	security: tr('notification.center.type.security'),
+	billing: tr('notification.center.type.billing'),
+	system: tr('notification.center.type.system'),
+	member: tr('notification.center.type.member'),
+	project: tr('notification.center.type.project'),
 }
 
 const typeBadgeClass: Record<string, string> = {
@@ -131,8 +132,8 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header flex items-center justify-between">
 			<div>
-				<h1 class="page-title">通知中心</h1>
-				<p class="page-description">查看系统通知和消息</p>
+				<h1 class="page-title">{{ $t('notification.center.title') }}</h1>
+				<p class="page-description">{{ $t('notification.center.description') }}</p>
 			</div>
 			<div class="flex items-center gap-2">
 				<!-- Export dropdown -->
@@ -140,13 +141,13 @@ onMounted(() => {
 					<button type="button" class="btn btn-secondary" :disabled="exporting">
 						<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="download" size="sm" />
-						导出
+						{{ $t('layout.export.button') }}
 						<Icon name="chevronDown" size="xs" />
 					</button>
 				</n-dropdown>
 				<button class="btn btn-secondary" @click="markAllRead" :disabled="unreadCount === 0">
 					<Icon name="check" size="sm" />
-					全部已读
+					{{ $t('notification.center.markAllRead') }}
 				</button>
 			</div>
 		</div>
@@ -158,14 +159,14 @@ onMounted(() => {
 				:class="{ 'tab-active': activeTab === 'all' }"
 				@click="switchTab('all')"
 			>
-				全部
+				{{ $t('notification.center.tabAll') }}
 			</button>
 			<button
 				class="tab"
 				:class="{ 'tab-active': activeTab === 'unread' }"
 				@click="switchTab('unread')"
 			>
-				未读
+				{{ $t('notification.center.tabUnread') }}
 				<span v-if="unreadCount > 0" class="ml-1 inline-flex items-center justify-center h-4 min-w-[1rem] px-1 rounded-full bg-red-500 text-white text-[10px] font-medium">
 					{{ unreadCount > 99 ? '99+' : unreadCount }}
 				</span>
@@ -175,14 +176,14 @@ onMounted(() => {
 		<!-- Loading -->
 		<div v-if="loading" class="card p-8 text-center">
 			<div class="spinner mx-auto mb-3"></div>
-			<p class="text-sm text-ink-3">加载中...</p>
+			<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 		</div>
 
 		<!-- Empty -->
 		<div v-else-if="notifications.length === 0" class="empty-state card">
 			<Icon name="bell" size="xl" class="empty-state-icon text-ink-weak" />
-			<p class="empty-state-title">暂无通知</p>
-			<p class="empty-state-description">您的通知消息将显示在这里</p>
+			<p class="empty-state-title">{{ $t('notification.center.empty.title') }}</p>
+			<p class="empty-state-description">{{ $t('notification.center.empty.desc') }}</p>
 		</div>
 
 		<!-- Notification List -->
@@ -220,9 +221,9 @@ onMounted(() => {
 									<svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
 								</button>
 								<template v-else>
-									<span class="text-xs text-ink-3">删除？</span>
-									<button class="btn btn-danger btn-sm text-xs" @click.stop="deleteNotification(n)">确认</button>
-									<button class="btn btn-secondary btn-sm text-xs" @click.stop="confirmDeleteId = null">取消</button>
+									<span class="text-xs text-ink-3">{{ $t('notification.center.deleteConfirm') }}</span>
+									<button class="btn btn-danger btn-sm text-xs" @click.stop="deleteNotification(n)">{{ $t('notification.center.deleteConfirmBtn') }}</button>
+									<button class="btn btn-secondary btn-sm text-xs" @click.stop="confirmDeleteId = null">{{ $t('common.action.cancel') }}</button>
 								</template>
 							</template>
 							<span class="text-xs text-ink-3">

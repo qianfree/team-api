@@ -11,6 +11,7 @@ import BaseSelect from '../../components/common/BaseSelect.vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const route = useRoute()
@@ -96,9 +97,9 @@ const roleBadgeClass: Record<string, string> = {
 }
 
 const roleLabel: Record<string, string> = {
-	owner: '所有者',
-	admin: '管理员',
-	member: '成员',
+	owner: tr('team.role.owner'),
+	admin: tr('team.role.admin'),
+	member: tr('team.role.member'),
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -108,9 +109,9 @@ const statusBadgeClass: Record<string, string> = {
 }
 
 const statusLabel: Record<string, string> = {
-	active: '已激活',
-	invited: '已邀请',
-	disabled: '已禁用',
+	active: tr('team.memberStatus.active'),
+	invited: tr('team.memberStatus.invited'),
+	disabled: tr('team.memberStatus.disabled'),
 }
 
 const statusDotClass: Record<string, string> = {
@@ -135,31 +136,31 @@ const statCards = computed(() => {
 	const u = usage.value
 	return [
 		{
-			label: '今日请求数',
+			label: tr('team.memberDetail.statTodayRequests'),
 			icon: 'play',
 			color: '#06b6d4',
 			soft: '#cffafe',
 			value: u ? formatNumber(u.today_requests) : '--',
-			detail: u ? '次' : '',
+			detail: u ? tr('team.memberDetail.unitTimes') : '',
 		},
 		{
-			label: '本月请求数',
+			label: tr('team.memberDetail.statMonthRequests'),
 			icon: 'chart',
 			color: '#10b981',
 			soft: '#d1fae5',
 			value: u ? formatNumber(u.month_requests) : '--',
-			detail: u ? '次' : '',
+			detail: u ? tr('team.memberDetail.unitTimes') : '',
 		},
 		{
-			label: '本月 Token 用量',
+			label: tr('team.memberDetail.statMonthTokens'),
 			icon: 'clipboard',
 			color: '#f59e0b',
 			soft: '#fef3c7',
 			value: u ? formatNumber(u.month_input_tokens + u.month_output_tokens) : '--',
-			detail: u ? `输入 ${formatNumber(u.month_input_tokens)} · 输出 ${formatNumber(u.month_output_tokens)}` : '',
+			detail: u ? tr('team.memberDetail.tokenDetail', { input: formatNumber(u.month_input_tokens), output: formatNumber(u.month_output_tokens) }) : '',
 		},
 		{
-			label: '本月消费',
+			label: tr('team.memberDetail.statMonthCost'),
 			icon: 'creditCard',
 			color: '#8b5cf6',
 			soft: '#ede9fe',
@@ -167,12 +168,12 @@ const statCards = computed(() => {
 			detail: u ? displayCurrency.value : '',
 		},
 		{
-			label: 'API Key 数量',
+			label: tr('team.memberDetail.statApiKeys'),
 			icon: 'key',
 			color: '#0ea5e9',
 			soft: '#e0f2fe',
 			value: String(apiKeyCount.value),
-			detail: '个',
+			detail: tr('team.memberDetail.unitItems'),
 		},
 	]
 })
@@ -192,7 +193,7 @@ async function fetchMemberDetail() {
 async function handleUnlock() {
 	try {
 		await request.put(`/tenant/members/${memberId.value}/unlock`)
-		toast.success('成员已解锁')
+		toast.success(tr('team.memberDetail.unlocked'))
 		fetchMemberDetail()
 	} catch {
 		// 错误由 request 拦截器统一提示
@@ -226,7 +227,7 @@ async function changeRole(newRole: 'admin' | 'member') {
 	try {
 		await request.put(`/tenant/members/${member.value.id}/role`, { role: newRole })
 		if (member.value) member.value.role = newRole
-		toast.success('角色已更新')
+		toast.success(tr('team.memberDetail.roleUpdated'))
 	} catch {
 	} finally {
 		roleLoading.value = false
@@ -240,7 +241,7 @@ async function handleResetPassword() {
 		await request.put(`/tenant/members/${memberId.value}/reset-password`, {
 			password: resetPassword.value,
 		})
-		toast.success('密码重置成功')
+		toast.success(tr('team.memberDetail.passwordReset'))
 		showResetModal.value = false
 		resetPassword.value = ''
 	} catch {
@@ -253,7 +254,7 @@ async function handleRemove() {
 	removeLoading.value = true
 	try {
 		await request.delete(`/tenant/members/${memberId.value}`)
-		toast.success('成员已移除')
+		toast.success(tr('team.memberDetail.memberRemoved'))
 		router.push('/tenant/members')
 	} catch {
 	} finally {
@@ -276,15 +277,15 @@ const quotaBarColor = computed(() => {
 })
 
 const quotaTypeLabel: Record<string, string> = {
-	none: '不限制',
-	total: '总额度',
-	periodic: '周期性',
+	none: tr('team.quotaType.none'),
+	total: tr('team.quotaType.total'),
+	periodic: tr('team.quotaType.periodic'),
 }
 
 const periodLabel: Record<string, string> = {
-	day: '按天',
-	week: '按周',
-	month: '按月',
+	day: tr('team.period.day'),
+	week: tr('team.period.week'),
+	month: tr('team.period.month'),
 }
 
 async function fetchQuota() {
@@ -328,7 +329,7 @@ async function handleSaveQuota() {
 	quotaSaving.value = true
 	try {
 		await request.put(`/tenant/members/${memberId.value}/quota`, quotaForm.value)
-		toast.success('额度设置已保存')
+		toast.success(tr('team.memberDetail.quotaSaved'))
 		showQuotaModal.value = false
 		fetchQuota()
 	} catch {
@@ -339,13 +340,14 @@ async function handleSaveQuota() {
 
 // === Model scope ===
 
+// 模型分类显示名：复用 layout.modelCategory 公共词条
 const categoryLabel: Record<string, string> = {
-	chat: '对话',
-	embedding: '嵌入',
-	image: '图像',
-	audio: '语音',
-	video: '视频',
-	rerank: '重排',
+	chat: tr('layout.modelCategory.chat'),
+	embedding: tr('layout.modelCategory.embedding'),
+	image: tr('layout.modelCategory.image'),
+	audio: tr('layout.modelCategory.audio'),
+	video: tr('layout.modelCategory.video'),
+	rerank: tr('layout.modelCategory.rerank'),
 }
 
 const categoryBadgeClass: Record<string, string> = {
@@ -409,7 +411,7 @@ async function handleSaveModels() {
 		await request.put(`/tenant/members/${memberId.value}/model-scopes`, {
 			model_ids: selectedModelIds.value,
 		})
-		toast.success('模型范围已保存')
+		toast.success(tr('team.memberDetail.modelsSaved'))
 		showModelModal.value = false
 		memberModelIds.value = [...selectedModelIds.value]
 	} catch {
@@ -420,12 +422,12 @@ async function handleSaveModels() {
 
 onMounted(() => {
 	// 注册返回按钮
-	if (registerBackButton) {
-		registerBackButton({
-			title: '返回成员列表',
-			handler: () => router.push('/tenant/members'),
-		})
-	}
+		if (registerBackButton) {
+			registerBackButton({
+				title: tr('team.memberDetail.backToList'),
+				handler: () => router.push('/tenant/members'),
+			})
+		}
 
 	fetchMemberDetail()
 	fetchUsage()
@@ -454,8 +456,8 @@ onBeforeUnmount(() => {
 		<!-- Not found -->
 		<div v-else-if="!member" class="empty-state">
 			<Icon name="user" size="xl" class="empty-state-icon" />
-			<p class="empty-state-title">成员不存在</p>
-			<p class="empty-state-description">该成员可能已被移除</p>
+			<p class="empty-state-title">{{ $t('team.memberDetail.notFoundTitle') }}</p>
+			<p class="empty-state-description">{{ $t('team.memberDetail.notFoundDesc') }}</p>
 		</div>
 
 		<!-- Member Detail -->
@@ -491,14 +493,14 @@ onBeforeUnmount(() => {
 								:model-value="member.role"
 								@change="changeRole"
 								:disabled="roleLoading"
-								:options="[{value:'admin',label:'管理员'},{value:'member',label:'成员'}]" />
+								:options="[{value:'admin',label:$t('team.role.admin')},{value:'member',label:$t('team.role.member')}]" />
 						</div>
 						<button
 							@click="showResetModal = true"
 							class="btn btn-secondary btn-sm"
 						>
 							<Icon name="key" size="xs" />
-							重置密码
+							{{ $t('team.memberDetail.resetPassword') }}
 						</button>
 						<button
 							v-if="isLocked"
@@ -506,14 +508,14 @@ onBeforeUnmount(() => {
 							class="btn btn-secondary btn-sm"
 						>
 							<Icon name="refresh" size="xs" />
-							解除锁定
+							{{ $t('team.memberDetail.unlock') }}
 						</button>
 						<button
 							@click="showRemoveModal = true"
 							class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50"
 						>
 							<Icon name="trash" size="xs" />
-							移除
+							{{ $t('team.memberDetail.remove') }}
 						</button>
 					</div>
 				</div>
@@ -546,85 +548,85 @@ onBeforeUnmount(() => {
 				<!-- Personal Info -->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="text-lg font-semibold text-ink">个人信息</h3>
+					<h3 class="text-lg font-semibold text-ink">{{ $t('team.memberDetail.personalInfo') }}</h3>
+				</div>
+				<div class="card-body space-y-4">
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelAccount') }}</span>
+						<span class="text-sm font-medium text-ink font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</span>
 					</div>
-					<div class="card-body space-y-4">
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">账号</span>
-							<span class="text-sm font-medium text-ink font-mono">{{ member.username }}@{{ authStore.tenant?.code }}</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">用户名</span>
-							<span class="text-sm font-medium text-ink">{{ member.username }}</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">显示名称</span>
-							<span class="text-sm font-medium text-ink">{{ member.display_name || '--' }}</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">邮箱</span>
-							<span class="text-sm font-medium text-ink">{{ member.email || '--' }}</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">角色</span>
-							<span class="badge" :class="roleBadgeClass[member.role]">
-								{{ roleLabel[member.role] || member.role }}
-							</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">状态</span>
-							<span class="badge" :class="statusBadgeClass[member.status] || 'badge-gray'">
-								<span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass[member.status] || 'bg-gray-400'"></span>
-								{{ statusLabel[member.status] || member.status }}
-							</span>
-						</div>
-						<div class="flex items-center justify-between py-2 border-b border-line-soft">
-							<span class="text-sm text-ink-3">加入时间</span>
-							<span class="text-sm text-ink-2">{{ formatDate(member.created_at) }}</span>
-						</div>
-						<div class="flex items-center justify-between py-2">
-							<span class="text-sm text-ink-3">最后更新</span>
-							<span class="text-sm text-ink-2">{{ formatDate(member.updated_at) }}</span>
-						</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelUsername') }}</span>
+						<span class="text-sm font-medium text-ink">{{ member.username }}</span>
+					</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelDisplayName') }}</span>
+						<span class="text-sm font-medium text-ink">{{ member.display_name || '--' }}</span>
+					</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelEmail') }}</span>
+						<span class="text-sm font-medium text-ink">{{ member.email || '--' }}</span>
+					</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelRole') }}</span>
+						<span class="badge" :class="roleBadgeClass[member.role]">
+							{{ roleLabel[member.role] || member.role }}
+						</span>
+					</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelStatus') }}</span>
+						<span class="badge" :class="statusBadgeClass[member.status] || 'badge-gray'">
+							<span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass[member.status] || 'bg-gray-400'"></span>
+							{{ statusLabel[member.status] || member.status }}
+						</span>
+					</div>
+					<div class="flex items-center justify-between py-2 border-b border-line-soft">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelJoinedAt') }}</span>
+						<span class="text-sm text-ink-2">{{ formatDate(member.created_at) }}</span>
+					</div>
+					<div class="flex items-center justify-between py-2">
+						<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelUpdatedAt') }}</span>
+						<span class="text-sm text-ink-2">{{ formatDate(member.updated_at) }}</span>
+					</div>
 					</div>
 				</div>
 
 				<!-- Usage Detail -->
 				<div class="card">
 					<div class="card-header">
-						<h3 class="text-lg font-semibold text-ink">用量概览</h3>
+						<h3 class="text-lg font-semibold text-ink">{{ $t('team.memberDetail.usageOverview') }}</h3>
 					</div>
 					<div class="card-body">
-						<div v-if="usage" class="space-y-4">
-							<div class="flex items-center justify-between py-2 border-b border-line-soft">
-								<span class="text-sm text-ink-3">今日请求数</span>
-								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.today_requests) }}</span>
+							<div v-if="usage" class="space-y-4">
+								<div class="flex items-center justify-between py-2 border-b border-line-soft">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.statTodayRequests') }}</span>
+									<span class="text-sm font-medium text-ink">{{ formatNumber(usage.today_requests) }}</span>
+								</div>
+								<div class="flex items-center justify-between py-2 border-b border-line-soft">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.statMonthRequests') }}</span>
+									<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_requests) }}</span>
+								</div>
+								<div class="flex items-center justify-between py-2 border-b border-line-soft">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelMonthInputTokens') }}</span>
+									<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_input_tokens) }}</span>
+								</div>
+								<div class="flex items-center justify-between py-2 border-b border-line-soft">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.labelMonthOutputTokens') }}</span>
+									<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_output_tokens) }}</span>
+								</div>
+								<div class="flex items-center justify-between py-2 border-b border-line-soft">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.statMonthCost') }}</span>
+									<span class="text-sm font-semibold text-primary-600">{{ formatBilling(usage.month_total_cost, 4) }}</span>
+								</div>
+								<div class="flex items-center justify-between py-2">
+									<span class="text-sm text-ink-3">{{ $t('team.memberDetail.statApiKeys') }}</span>
+									<span class="text-sm font-medium text-ink">{{ apiKeyCount }}</span>
+								</div>
 							</div>
-							<div class="flex items-center justify-between py-2 border-b border-line-soft">
-								<span class="text-sm text-ink-3">本月请求数</span>
-								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_requests) }}</span>
-							</div>
-							<div class="flex items-center justify-between py-2 border-b border-line-soft">
-								<span class="text-sm text-ink-3">本月输入 Token</span>
-								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_input_tokens) }}</span>
-							</div>
-							<div class="flex items-center justify-between py-2 border-b border-line-soft">
-								<span class="text-sm text-ink-3">本月输出 Token</span>
-								<span class="text-sm font-medium text-ink">{{ formatNumber(usage.month_output_tokens) }}</span>
-							</div>
-							<div class="flex items-center justify-between py-2 border-b border-line-soft">
-								<span class="text-sm text-ink-3">本月消费</span>
-								<span class="text-sm font-semibold text-primary-600">{{ formatBilling(usage.month_total_cost, 4) }}</span>
-							</div>
-							<div class="flex items-center justify-between py-2">
-								<span class="text-sm text-ink-3">API Key 数量</span>
-								<span class="text-sm font-medium text-ink">{{ apiKeyCount }}</span>
+							<div v-else class="py-8 text-center text-sm text-ink-3">
+								{{ $t('team.memberDetail.usageEmpty') }}
 							</div>
 						</div>
-						<div v-else class="py-8 text-center text-sm text-ink-3">
-							暂无用量数据
-						</div>
-					</div>
 				</div>
 			</div>
 			<!-- Quota & Model Scope Cards -->
@@ -632,21 +634,21 @@ onBeforeUnmount(() => {
 				<!-- Quota Card -->
 				<div class="card">
 					<div class="card-header flex items-center justify-between">
-						<h3 class="text-lg font-semibold text-ink">额度限制</h3>
+						<h3 class="text-lg font-semibold text-ink">{{ $t('team.memberDetail.quotaTitle') }}</h3>
 						<button v-if="canManage" @click="openQuotaModal" class="btn btn-ghost btn-sm">
 							<Icon name="edit" size="xs" />
-							编辑
+							{{ $t('team.common.edit') }}
 						</button>
 					</div>
 					<div class="card-body">
-						<div v-if="!quota" class="py-4 text-center text-sm text-ink-3">加载中...</div>
+						<div v-if="!quota" class="py-4 text-center text-sm text-ink-3">{{ $t('layout.common.loading') }}</div>
 						<div v-else-if="quota.quota_type === 'none'" class="flex items-center gap-3 py-2">
 							<div class="h-10 w-10 rounded-xl bg-surface-3 flex items-center justify-center">
 								<Icon name="checkCircle" size="md" class="text-emerald-500" />
 							</div>
 							<div>
-								<p class="text-sm font-medium text-ink">不限制</p>
-								<p class="text-xs text-ink-3">该成员没有额度上限</p>
+								<p class="text-sm font-medium text-ink">{{ $t('team.quotaType.none') }}</p>
+								<p class="text-xs text-ink-3">{{ $t('team.memberDetail.quotaNoneDesc') }}</p>
 							</div>
 						</div>
 						<div v-else class="space-y-4">
@@ -667,9 +669,9 @@ onBeforeUnmount(() => {
 								></div>
 							</div>
 							<div class="flex items-center justify-between text-xs text-ink-3">
-								<span>已使用 {{ quotaPercent.toFixed(1) }}%</span>
+								<span>{{ $t('team.memberDetail.usedPercent', { percent: quotaPercent.toFixed(1) }) }}</span>
 								<span v-if="quota.quota_type === 'periodic' && quota.next_reset_at">
-									下次重置：{{ quota.next_reset_at }}
+									{{ $t('team.memberDetail.nextReset', { time: quota.next_reset_at }) }}
 								</span>
 							</div>
 						</div>
@@ -679,10 +681,10 @@ onBeforeUnmount(() => {
 				<!-- Model Scope Card -->
 				<div class="card">
 					<div class="card-header flex items-center justify-between">
-						<h3 class="text-lg font-semibold text-ink">可用模型</h3>
+						<h3 class="text-lg font-semibold text-ink">{{ $t('team.memberDetail.modelsTitle') }}</h3>
 						<button v-if="canManage" @click="openModelModal" class="btn btn-ghost btn-sm">
 							<Icon name="edit" size="xs" />
-							编辑
+							{{ $t('team.common.edit') }}
 						</button>
 					</div>
 					<div class="card-body">
@@ -691,12 +693,12 @@ onBeforeUnmount(() => {
 								<Icon name="checkCircle" size="md" class="text-emerald-500" />
 							</div>
 							<div>
-								<p class="text-sm font-medium text-ink">不限制</p>
-								<p class="text-xs text-ink-3">可使用所有租户可用模型</p>
+								<p class="text-sm font-medium text-ink">{{ $t('team.members.quotaUnlimited') }}</p>
+								<p class="text-xs text-ink-3">{{ $t('team.memberDetail.modelsNoneDesc') }}</p>
 							</div>
 						</div>
 						<div v-else class="space-y-3">
-							<p class="text-xs text-ink-3">已授权 {{ memberModelNames.length }} 个模型</p>
+							<p class="text-xs text-ink-3">{{ $t('team.memberDetail.modelsAuthorized', { n: memberModelNames.length }) }}</p>
 							<div class="flex flex-wrap gap-2">
 								<span
 									v-for="m in memberModelNames"
@@ -716,34 +718,34 @@ onBeforeUnmount(() => {
 		<!-- Reset Password Modal -->
 		<BaseModal
 			:show="showResetModal"
-			title="重置密码"
+			:title="$t('team.memberDetail.resetPassword')"
 			width="narrow"
 			@close="showResetModal = false; resetPassword = ''"
 		>
 			<div class="space-y-4">
 				<p class="text-sm text-ink-3">
-					为 <span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span> 设置新密码
+					{{ $t('team.memberDetail.resetIntroPrefix') }} <span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span> {{ $t('team.memberDetail.resetIntroSuffix') }}
 				</p>
 				<div>
-					<label class="input-label">新密码 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('team.memberDetail.newPasswordLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="resetPassword"
 						type="password"
 						show-password-on="click"
-						placeholder="至少 8 位，含字母和数字"
+						:placeholder="$t('team.members.passwordPlaceholder')"
 						@keyup.enter="handleResetPassword"
 					/>
 				</div>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showResetModal = false; resetPassword = ''">取消</button>
+					<button class="btn btn-secondary" @click="showResetModal = false; resetPassword = ''">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="resetLoading || !resetPassword"
 						@click="handleResetPassword"
 					>
-						{{ resetLoading ? '重置中...' : '确认重置' }}
+						{{ resetLoading ? $t('team.memberDetail.resetting') : $t('team.memberDetail.resetConfirm') }}
 					</button>
 				</div>
 			</template>
@@ -752,7 +754,7 @@ onBeforeUnmount(() => {
 		<!-- Remove Member Modal -->
 		<BaseModal
 			:show="showRemoveModal"
-			title="移除成员"
+			:title="$t('team.memberDetail.removeTitle')"
 			width="narrow"
 			@close="showRemoveModal = false"
 		>
@@ -762,23 +764,23 @@ onBeforeUnmount(() => {
 						<Icon name="exclamationTriangle" size="md" class="text-red-600" />
 					</div>
 					<div>
-						<p class="text-sm font-medium text-red-900">确认移除该成员？</p>
-						<p class="text-xs text-red-700 mt-0.5">此操作不可撤销，该成员的所有访问权限将被立即撤销。</p>
+						<p class="text-sm font-medium text-red-900">{{ $t('team.memberDetail.removeConfirmTitle') }}</p>
+						<p class="text-xs text-red-700 mt-0.5">{{ $t('team.memberDetail.removeConfirmDesc') }}</p>
 					</div>
 				</div>
 				<p class="text-sm text-ink-3">
-					即将移除：<span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span>
+					{{ $t('team.memberDetail.removeTarget') }}<span class="font-medium text-ink-2">{{ member?.display_name || member?.username }}</span>
 				</p>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showRemoveModal = false">取消</button>
+					<button class="btn btn-secondary" @click="showRemoveModal = false">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-danger"
 						:disabled="removeLoading"
 						@click="handleRemove"
 					>
-						{{ removeLoading ? '移除中...' : '确认移除' }}
+						{{ removeLoading ? $t('team.memberDetail.removing') : $t('team.memberDetail.removeConfirm') }}
 					</button>
 				</div>
 			</template>
@@ -787,20 +789,20 @@ onBeforeUnmount(() => {
 		<!-- Quota Edit Modal -->
 		<BaseModal
 			:show="showQuotaModal"
-			title="设置额度限制"
+			:title="$t('team.memberDetail.quotaEditTitle')"
 			width="normal"
 			@close="showQuotaModal = false"
 		>
 			<div class="space-y-5">
 				<!-- Quota Type Selector -->
 				<div>
-					<label class="input-label">额度类型</label>
+					<label class="input-label">{{ $t('team.memberDetail.quotaTypeLabel') }}</label>
 					<div class="grid grid-cols-3 gap-3 mt-1.5">
 						<button
 							v-for="opt in [
-								{ value: 'none', label: '不限制', desc: '无额度上限' },
-								{ value: 'total', label: '总额度', desc: '固定总额上限' },
-								{ value: 'periodic', label: '周期性', desc: '按周期重置' },
+								{ value: 'none', label: $t('team.quotaType.none'), desc: $t('team.memberDetail.quotaTypeNoneDesc') },
+								{ value: 'total', label: $t('team.quotaType.total'), desc: $t('team.memberDetail.quotaTypeTotalDesc') },
+								{ value: 'periodic', label: $t('team.quotaType.periodic'), desc: $t('team.memberDetail.quotaTypePeriodicDesc') },
 							]"
 							:key="opt.value"
 							@click="quotaForm.quota_type = opt.value"
@@ -821,34 +823,34 @@ onBeforeUnmount(() => {
 
 				<!-- Quota Limit -->
 				<div v-if="quotaForm.quota_type !== 'none'">
-					<label class="input-label">额度上限 ({{ displayCurrency }})</label>
+					<label class="input-label">{{ $t('team.memberDetail.quotaLimitLabel', { currency: displayCurrency }) }}</label>
 					<n-input
 						:value="String(quotaForm.quota_limit)"
 						type="number"
 						step="0.01"
 						min="0"
-						placeholder="输入额度上限"
+						:placeholder="$t('team.memberDetail.quotaLimitPlaceholder')"
 						@update:value="(v: string | null) => { quotaForm.quota_limit = Number(v) }"
 					/>
-					<p class="input-hint">设置为 0 表示不限制使用量</p>
+					<p class="input-hint">{{ $t('team.memberDetail.quotaZeroHint') }}</p>
 				</div>
 
 				<!-- Period -->
 				<div v-if="quotaForm.quota_type === 'periodic'">
-					<label class="input-label">重置周期</label>
-					<BaseSelect v-model="quotaForm.period" :options="[{value:'day',label:'按天'},{value:'week',label:'按周'},{value:'month',label:'按月'}]" />
-					<p class="input-hint">额度在每个周期开始时自动重置为 0</p>
+					<label class="input-label">{{ $t('team.memberDetail.periodLabel') }}</label>
+					<BaseSelect v-model="quotaForm.period" :options="[{value:'day',label:$t('team.period.day')},{value:'week',label:$t('team.period.week')},{value:'month',label:$t('team.period.month')}]" />
+					<p class="input-hint">{{ $t('team.memberDetail.periodResetHint') }}</p>
 				</div>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showQuotaModal = false">取消</button>
+					<button class="btn btn-secondary" @click="showQuotaModal = false">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="quotaSaving"
 						@click="handleSaveQuota"
 					>
-						{{ quotaSaving ? '保存中...' : '保存' }}
+						{{ quotaSaving ? $t('team.common.saving') : $t('team.common.save') }}
 					</button>
 				</div>
 			</template>
@@ -857,13 +859,13 @@ onBeforeUnmount(() => {
 		<!-- Model Scope Edit Modal -->
 		<BaseModal
 			:show="showModelModal"
-			title="设置可用模型"
+			:title="$t('team.memberDetail.modelsEditTitle')"
 			width="wide"
 			@close="showModelModal = false"
 		>
 			<div class="space-y-4">
 				<p class="text-sm text-ink-3">
-					选择该成员可以使用的模型。留空表示不限制，成员可使用所有租户可用模型。
+					{{ $t('team.memberDetail.modelsEditIntro') }}
 				</p>
 
 				<!-- Search + Actions -->
@@ -872,13 +874,13 @@ onBeforeUnmount(() => {
 						<n-input
 							v-model:value="modelSearch"
 							type="text"
-							placeholder="搜索模型..."
+							:placeholder="$t('team.memberDetail.searchPlaceholder')"
 						>
 							<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
 						</n-input>
 					</div>
-					<button class="btn btn-ghost btn-sm" @click="selectAllModels">全选</button>
-					<button class="btn btn-ghost btn-sm" @click="clearAllModels">清空</button>
+					<button class="btn btn-ghost btn-sm" @click="selectAllModels">{{ $t('team.memberDetail.selectAll') }}</button>
+					<button class="btn btn-ghost btn-sm" @click="clearAllModels">{{ $t('team.memberDetail.clearAll') }}</button>
 				</div>
 
 				<!-- Model List -->
@@ -907,24 +909,24 @@ onBeforeUnmount(() => {
 						</label>
 					</template>
 					<div v-if="filteredModels.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
-						没有匹配的模型
+						{{ $t('team.memberDetail.noMatch') }}
 					</div>
 				</div>
 
 				<p class="text-xs text-ink-3">
-					已选择 <span class="font-medium text-ink-2">{{ selectedModelIds.length }}</span> 个模型
-					<template v-if="selectedModelIds.length === 0">（不限制）</template>
+					{{ $t('team.memberDetail.selectedCount', { n: selectedModelIds.length }) }}
+					<template v-if="selectedModelIds.length === 0">{{ $t('team.memberDetail.unlimitedHint') }}</template>
 				</p>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showModelModal = false">取消</button>
+					<button class="btn btn-secondary" @click="showModelModal = false">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="modelSaving"
 						@click="handleSaveModels"
 					>
-						{{ modelSaving ? '保存中...' : '保存' }}
+						{{ modelSaving ? $t('team.common.saving') : $t('team.common.save') }}
 					</button>
 				</div>
 			</template>

@@ -7,13 +7,13 @@ import Icon from '@/components/common/Icon.vue'
 		<div class="h-16 w-16 rounded-2xl bg-surface-3 flex items-center justify-center mb-4">
 			<Icon name="lock" size="lg" class="text-ink-3" />
 		</div>
-		<h3 class="text-lg font-semibold text-ink mb-2">团队功能未启用</h3>
+		<h3 class="text-lg font-semibold text-ink mb-2">{{ $t('layout.teamLocked.title') }}</h3>
 		<p class="text-sm text-ink-3 max-w-sm mb-6 leading-relaxed">
-			当前为个人模式。请先设置组织代码，即可启用成员管理、RAM 账号、邀请、成员额度等团队功能。
+			{{ $t('layout.teamLocked.desc') }}
 		</p>
 		<router-link to="/tenant/organization" class="btn btn-primary">
 			<Icon name="cog" size="sm" />
-			前往设置组织代码
+			{{ $t('layout.teamLocked.cta') }}
 		</router-link>
 	</div>
 </template>

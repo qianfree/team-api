@@ -20,6 +20,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/model/entity"
@@ -58,12 +59,13 @@ func triggerUsageExportTask(taskID int64) {
 
 // UsageLogExportPayload 异步用量日志导出任务载荷（持久化于 tsk_tasks.payload JSONB）。
 type UsageLogExportPayload struct {
-	Source      string `json:"source"`        // "tenant" | "admin"
-	Scope       string `json:"scope"`         // "tenant" | "admin" | "customer"
-	Format      string `json:"format"`        // "xlsx" | "csv"（空值兼容历史默认 "csv"）
-	TenantID    int64  `json:"tenant_id"`     // 租户端必填（强制隔离键）；管理端为可选租户筛选
-	OwnerUserID int64  `json:"owner_user_id"` // 发起人 ID（租户 member 隔离 & 审计）
-	OwnerRole   string `json:"owner_role"`    // 发起人角色
+	Source      string `json:"source"`         // "tenant" | "admin"
+	Scope       string `json:"scope"`          // "tenant" | "admin" | "customer"
+	Format      string `json:"format"`         // "xlsx" | "csv"（空值兼容历史默认 "csv"）
+	Lang        string `json:"lang,omitempty"` // 提交时语言（i18n.FromCtx 快照）；空值=中文（兼容旧任务）
+	TenantID    int64  `json:"tenant_id"`      // 租户端必填（强制隔离键）；管理端为可选租户筛选
+	OwnerUserID int64  `json:"owner_user_id"`  // 发起人 ID（租户 member 隔离 & 审计）
+	OwnerRole   string `json:"owner_role"`     // 发起人角色
 
 	// 通用筛选条件
 	StartDate   string `json:"start_date"`
@@ -125,7 +127,8 @@ type UsageExportTaskItem struct {
 // UsageExportZipOptions 流式分片 ZIP 写入参数。
 type UsageExportZipOptions struct {
 	Scope        UsageExportScope
-	Format       string // "xlsx" 或 "csv"（默认 "csv"）
+	Format       string    // "xlsx" 或 "csv"（默认 "csv"）
+	Lang         i18n.Lang // 列头/汇总标签/ZIP 内文件名的输出语言（零值=中文）
 	Currency     string
 	Columns      []export.Column
 	Meta         []export.SummaryKV
@@ -147,7 +150,7 @@ var errStopUsageExportIter = errors.New("stop usage export iteration")
 // WriteUsageExportZip 将海量用量日志流式分片写入 ZIP 压缩包：
 //   - Format=csv：每满 RowsPerPart（默认 50 万行）自动切分 usage_part_001.csv ...
 //   - Format=xlsx：每满 RowsPerPart（默认 20 万行）自动切分 usage_part_001.xlsx ...（单分片流式写完立即释放资源）
-//   - 边写边用 decimal.Decimal 精确累加对账汇总，末尾追加 00_对账汇总.xlsx
+//   - 边写边用 decimal.Decimal 精确累加对账汇总，末尾追加 00_对账汇总.xlsx（按语言命名）
 //   - 全程常驻内存仅数十 MB，可稳定支撑 5000 万条记录导出
 func WriteUsageExportZip(
 	w io.Writer,
@@ -176,8 +179,14 @@ func WriteUsageExportZip(
 		opts.Columns = UsageExportColumns(opts.Scope)
 	}
 
+	// 本函数无 ctx 入参（测试签名约束），按载荷语言构造导出语言的 ctx；
+	// 空语言按中文处理，与历史导出逐字一致
+	ctx := i18n.WithLang(context.Background(), i18n.Lang(opts.Lang))
+	opts.Columns = export.LocalizeColumns(ctx, opts.Columns)
+
 	zw := zip.NewWriter(w)
 	acc := NewUsageExportSummaryAccumulator(opts.Scope, opts.Currency, opts.Meta)
+	acc.Lang = i18n.FromCtx(ctx)
 
 	var (
 		totalRows   int64
@@ -221,7 +230,7 @@ func WriteUsageExportZip(
 		partIndex++
 		partRows = 0
 		if format == "xlsx" {
-			ew, err := export.NewExcelPartWriter("用量明细", opts.Columns, true, true)
+			ew, err := export.NewExcelPartWriter(ctx, i18n.T(ctx, "用量明细"), opts.Columns, true, true)
 			if err != nil {
 				return err
 			}
@@ -259,6 +268,8 @@ func WriteUsageExportZip(
 				return err
 			}
 		}
+		// 行内枚举标签（请求类型/状态/计费模式）按任务语言输出，其余数据原样
+		row.Lang = i18n.FromCtx(ctx)
 		rowMap := row.ToMap(opts.Scope)
 		if format == "xlsx" {
 			if err := excelWriter.WriteRow(rowMap); err != nil {
@@ -299,8 +310,8 @@ func WriteUsageExportZip(
 
 	if truncated {
 		acc.Meta = append(acc.Meta, export.SummaryKV{
-			Label: "截断提示",
-			Value: fmt.Sprintf("已达到单次异步导出上限 %d 行，请缩小时间范围分批导出剩余数据", opts.MaxRows),
+			Label: i18n.T(ctx, "截断提示"),
+			Value: fmt.Sprintf(i18n.T(ctx, "已达到单次异步导出上限 %d 行，请缩小时间范围分批导出剩余数据"), opts.MaxRows),
 			Type:  export.ColString,
 		})
 	}
@@ -309,18 +320,19 @@ func WriteUsageExportZip(
 		formatLabel = "Excel (.xlsx)"
 	}
 	acc.Meta = append(acc.Meta,
-		export.SummaryKV{Label: "明细格式", Value: formatLabel, Type: export.ColString},
-		export.SummaryKV{Label: "分片文件数", Value: int64(partIndex), Type: export.ColInt},
+		export.SummaryKV{Label: i18n.T(ctx, "明细格式"), Value: formatLabel, Type: export.ColString},
+		export.SummaryKV{Label: i18n.T(ctx, "分片文件数"), Value: int64(partIndex), Type: export.ColInt},
 	)
 
-	// 写入独立汇总表 00_对账汇总.xlsx（纯汇总表，体积仅数 KB）
-	summaryBuf, err := export.BuildSummaryOnlyExcelBuffer(acc.BuildSummarySheet())
+	// 写入独立汇总表 00_对账汇总.xlsx（纯汇总表，体积仅数 KB；ZIP 内文件名按语言翻译）
+	summarySheet := export.LocalizeSummarySheet(ctx, acc.BuildSummarySheet())
+	summaryBuf, err := export.BuildSummaryOnlyExcelBuffer(ctx, summarySheet)
 	if err != nil {
 		_ = zw.Close()
 		return nil, err
 	}
 	summaryHeader := &zip.FileHeader{
-		Name:     "00_对账汇总.xlsx",
+		Name:     i18n.T(ctx, "00_对账汇总.xlsx"),
 		Method:   zip.Store,
 		Modified: time.Now(),
 	}
@@ -420,17 +432,19 @@ func BuildAsyncUsageExportQuery(p UsageLogExportPayload, scope UsageExportScope)
 	return selectFields, fromClause, strings.Join(conditions, " AND "), args
 }
 
-// BuildAsyncUsageExportMeta 构建汇总页顶部元信息。
-func BuildAsyncUsageExportMeta(p UsageLogExportPayload, scope UsageExportScope) []export.SummaryKV {
+// BuildAsyncUsageExportMeta 构建汇总页顶部元信息（同步管理端与异步任务共用）。
+// 标签由导出引擎的汇总页本地化统一翻译；此处按 ctx 语言翻译取值侧的固定词
+// （导出视角/至今/枚举标签），用户输入的筛选值原样保留。
+func BuildAsyncUsageExportMeta(ctx context.Context, p UsageLogExportPayload, scope UsageExportScope) []export.SummaryKV {
 	endDisplay := p.EndDate
 	if endDisplay == "" {
-		endDisplay = "至今"
+		endDisplay = i18n.T(ctx, "至今")
 	}
 	meta := make([]export.SummaryKV, 0, 6)
 	if p.Source == "admin" {
-		scopeLabel := "运营全量版"
+		scopeLabel := i18n.T(ctx, "运营全量版")
 		if scope == UsageExportScopeCustomer {
-			scopeLabel = "客户对账版（已脱敏）"
+			scopeLabel = i18n.T(ctx, "客户对账版（已脱敏）")
 		}
 		meta = append(meta, export.SummaryKV{Label: "导出视角", Value: scopeLabel, Type: export.ColString})
 	}
@@ -449,10 +463,10 @@ func BuildAsyncUsageExportMeta(p UsageLogExportPayload, scope UsageExportScope) 
 		meta = append(meta, export.SummaryKV{Label: "模型筛选", Value: p.Model, Type: export.ColString})
 	}
 	if p.Status != "" {
-		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: FormatUsageStatusLabel(p.Status), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: FormatUsageStatusLabel(i18n.FromCtx(ctx), p.Status), Type: export.ColString})
 	}
 	if p.RequestType > 0 {
-		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: FormatRequestTypeLabel(p.RequestType), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: FormatRequestTypeLabel(i18n.FromCtx(ctx), p.RequestType), Type: export.ColString})
 	}
 	return meta
 }
@@ -470,6 +484,8 @@ func SubmitUsageLogExportTask(ctx context.Context, p UsageLogExportPayload) (int
 	}
 
 	p.Format = NormalizeUsageExportFormat(p.Format)
+	// 快照提交时的语言：任务由后台协程执行，ctx 语言不会自然延续，靠载荷恢复
+	p.Lang = string(i18n.FromCtx(ctx))
 
 	// 并发限额的 Count→Insert 必须串行化：TOCTOU 窗口内并发请求会同时通过
 	// Count 检查并各自插入，突破每单元 2 个的排队上限（并放大后台排队面）。
@@ -500,7 +516,7 @@ func SubmitUsageLogExportTask(ctx context.Context, p UsageLogExportPayload) (int
 			return err
 		}
 		if activeCount >= maxConcurrentExportsPerUnit {
-			return common.NewBadRequestError(fmt.Sprintf("当前已有 %d 个用量导出任务正在排队或执行中，请等待完成后再提交", maxConcurrentExportsPerUnit))
+			return common.NewBadRequestErrorf("当前已有 %d 个用量导出任务正在排队或执行中，请等待完成后再提交", maxConcurrentExportsPerUnit)
 		}
 
 		endLabel := p.EndDate
@@ -564,7 +580,7 @@ func ListUsageLogExportTasks(ctx context.Context, source string, tenantID, userI
 
 	items := make([]*UsageExportTaskItem, 0, len(tasks))
 	for _, t := range tasks {
-		items = append(items, taskEntityToExportItem(t))
+		items = append(items, taskEntityToExportItem(ctx, t))
 	}
 	return items, total, nil
 }
@@ -735,7 +751,10 @@ func loadOwnedUsageExportTask(ctx context.Context, taskID int64, source string, 
 	return t, &p, nil
 }
 
-func taskEntityToExportItem(t *entity.TskTasks) *UsageExportTaskItem {
+// taskEntityToExportItem 任务实体 → 列表视图。
+// ErrorMessage 混有系统写入的中文固定值（如执行超时）与执行错误原文：固定值按请求语言
+// 翻译，原文匹配不到词典时原样回落；库中原文不动。
+func taskEntityToExportItem(ctx context.Context, t *entity.TskTasks) *UsageExportTaskItem {
 	var p UsageLogExportPayload
 	if t.Payload != "" {
 		_ = json.Unmarshal([]byte(t.Payload), &p)
@@ -780,7 +799,7 @@ func taskEntityToExportItem(t *entity.TskTasks) *UsageExportTaskItem {
 		TotalActualCost: res.TotalActualCost,
 		Filename:        res.Filename,
 		FileSize:        res.FileSize,
-		ErrorMessage:    t.ErrorMessage,
+		ErrorMessage:    i18n.T(ctx, t.ErrorMessage),
 		StartedAt:       t.StartedAt,
 		FinishedAt:      t.FinishedAt,
 		CreatedAt:       t.CreatedAt,

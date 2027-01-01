@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { IconRefresh, IconLock, IconUnlock } from '@arco-design/web-vue/es/icon'
 import request, { extractApiError } from '@/utils/request'
+import { tr } from '@/i18n'
 import { announce } from '@/utils/announce'
 import { useAuthStore } from '@/stores/auth'
 import Setup2FAModal from './Setup2FAModal.vue'
@@ -16,8 +17,8 @@ const enabled = computed(() => !!authStore.user?.totp_enabled)
 const showSetup = ref(false)
 function onSetupDone() {
 	showSetup.value = false
-	Message.success('两步验证已开启')
-	announce('两步验证已开启')
+	Message.success(tr('system.twofactor.enabledOnMsg'))
+	announce(tr('system.twofactor.enabledOnMsg'))
 	// 路由守卫每会话只拉一次 me，必须显式刷新（同时同步 localStorage 镜像）
 	authStore.fetchMe()
 }
@@ -36,7 +37,7 @@ watch(showDisable, (v) => {
 
 async function handleDisable(): Promise<boolean> {
 	if (!disableCode.value.trim()) {
-		disableError.value = '请输入动态验证码或恢复码'
+		disableError.value = tr('system.twofactor.codeOrBackupRequired')
 		return false
 	}
 	disableLoading.value = true
@@ -47,12 +48,12 @@ async function handleDisable(): Promise<boolean> {
 			{ code: disableCode.value.trim() },
 			{ _suppressErrorMsg: true },
 		)
-		Message.success('两步验证已关闭')
-		announce('两步验证已关闭')
+		Message.success(tr('system.twofactor.disabledOnMsg'))
+		announce(tr('system.twofactor.disabledOnMsg'))
 		authStore.fetchMe()
 		return true
 	} catch (e) {
-		disableError.value = extractApiError(e)?.message || '操作失败'
+		disableError.value = extractApiError(e)?.message || tr('system.twofactor.opFailed')
 		return false
 	} finally {
 		disableLoading.value = false
@@ -75,7 +76,7 @@ watch(showRegen, (v) => {
 
 async function handleRegen() {
 	if (!regenCode.value.trim()) {
-		regenError.value = '请输入动态验证码'
+		regenError.value = tr('system.twofactor.codeRequired')
 		return
 	}
 	regenLoading.value = true
@@ -88,7 +89,7 @@ async function handleRegen() {
 		)
 		regenCodes.value = data.data.backup_codes ?? []
 	} catch (e) {
-		regenError.value = extractApiError(e)?.message || '操作失败'
+		regenError.value = extractApiError(e)?.message || tr('system.twofactor.opFailed')
 	} finally {
 		regenLoading.value = false
 	}
@@ -121,22 +122,22 @@ watch(regenCodes, (v) => {
 		<!-- 状态文案：标题行（状态标签 + 一句话结论）与说明 -->
 		<div class="tf-info">
 			<div class="tf-title">
-				<span class="tf-title__text">{{ enabled ? '登录时需输入验证器 6 位动态码' : '当前账号仅受密码保护' }}</span>
-				<a-tag :color="enabled ? 'green' : 'orange'">{{ enabled ? '已开启' : '未开启' }}</a-tag>
+				<span class="tf-title__text">{{ enabled ? $t('system.twofactor.titleEnabled') : $t('system.twofactor.titleDisabled') }}</span>
+				<a-tag :color="enabled ? 'green' : 'orange'">{{ enabled ? $t('system.twofactor.stateOn') : $t('system.twofactor.stateOff') }}</a-tag>
 			</div>
 			<p class="tf-desc">
-				<template v-if="enabled">支持阿里云虚拟MFA、Google Authenticator 等验证器 App；恢复码用于验证器不可用时登录，忘记或用尽时可在此重新生成（旧恢复码全部作废）。</template>
-				<template v-else>开启后登录需额外输入验证器 App（阿里云虚拟MFA、Google Authenticator 等）中的动态码，可显著降低密码泄露风险。</template>
+				<template v-if="enabled">{{ $t('system.twofactor.descEnabled') }}</template>
+				<template v-else>{{ $t('system.twofactor.descDisabled') }}</template>
 			</p>
 		</div>
 
 		<!-- 操作区 -->
 		<div class="tf-actions">
 			<template v-if="enabled">
-				<a-button @click="showRegen = true"><template #icon><IconRefresh /></template>重新生成恢复码</a-button>
-				<a-button status="danger" @click="showDisable = true"><template #icon><IconUnlock /></template>关闭两步验证</a-button>
+				<a-button @click="showRegen = true"><template #icon><IconRefresh /></template>{{ $t('system.twofactor.regenBtn') }}</a-button>
+				<a-button status="danger" @click="showDisable = true"><template #icon><IconUnlock /></template>{{ $t('system.twofactor.disableBtn') }}</a-button>
 			</template>
-			<a-button v-else type="primary" @click="showSetup = true"><template #icon><IconLock /></template>开启两步验证</a-button>
+			<a-button v-else type="primary" @click="showSetup = true"><template #icon><IconLock /></template>{{ $t('system.twofactor.enableBtn') }}</a-button>
 		</div>
 	</div>
 
@@ -146,17 +147,17 @@ watch(regenCodes, (v) => {
 	<!-- 关闭确认 -->
 	<a-modal
 		v-model:visible="showDisable"
-		title="关闭两步验证"
+		:title="$t('system.twofactor.disableBtn')"
 		:width="420"
 		:mask-closable="false"
 		:on-before-ok="handleDisable"
 		:ok-loading="disableLoading"
-		ok-text="确认关闭"
+		:ok-text="$t('system.twofactor.disableOk')"
 	>
-		<a-alert type="warning" class="mb16">关闭后账号仅受密码保护，安全性降低。</a-alert>
+		<a-alert type="warning" class="mb16">{{ $t('system.twofactor.disableWarn') }}</a-alert>
 		<a-form layout="vertical">
-			<a-form-item label="动态验证码或恢复码">
-				<a-input v-model="disableCode" placeholder="验证器 6 位动态码，或任一未使用的恢复码" allow-clear />
+			<a-form-item :label="$t('system.twofactor.labelDisableCode')">
+				<a-input v-model="disableCode" :placeholder="$t('system.twofactor.placeholderDisableCode')" allow-clear />
 			</a-form-item>
 		</a-form>
 		<div v-if="disableError" role="alert" class="field-error">{{ disableError }}</div>
@@ -165,18 +166,18 @@ watch(regenCodes, (v) => {
 	<!-- 重新生成恢复码 -->
 	<a-modal
 		v-model:visible="showRegen"
-		title="重新生成恢复码"
+		:title="$t('system.twofactor.regenBtn')"
 		:width="560"
 		:mask-closable="false"
 		:footer="false"
 	>
 		<template v-if="regenCodes.length === 0">
-			<a-alert type="warning" class="mb16">重新生成后旧的恢复码将全部作废，请确认手头验证器可用。</a-alert>
+			<a-alert type="warning" class="mb16">{{ $t('system.twofactor.regenWarn') }}</a-alert>
 			<a-form layout="vertical" @submit="handleRegen">
-				<a-form-item label="动态验证码">
+				<a-form-item :label="$t('system.twofactor.labelTotpCode')">
 					<a-input
 						v-model="regenCode"
-						placeholder="验证器当前显示的 6 位动态码"
+						:placeholder="$t('system.twofactor.placeholderRegenCode')"
 						:max-length="6"
 						:input-attrs="{ inputmode: 'numeric', autocomplete: 'one-time-code' }"
 					/>
@@ -184,11 +185,11 @@ watch(regenCodes, (v) => {
 			</a-form>
 			<div v-if="regenError" role="alert" class="field-error">{{ regenError }}</div>
 			<div class="regen-footer">
-				<a-button type="primary" :loading="regenLoading" @click="handleRegen"><template #icon><IconRefresh /></template>生成新恢复码</a-button>
+				<a-button type="primary" :loading="regenLoading" @click="handleRegen"><template #icon><IconRefresh /></template>{{ $t('system.twofactor.regenBtn2') }}</a-button>
 			</div>
 		</template>
 		<template v-else>
-			<div ref="regenCodesEl" tabindex="-1" role="group" aria-label="新恢复码" class="regen-codes-focus">
+			<div ref="regenCodesEl" tabindex="-1" role="group" :aria-label="$t('system.twofactor.ariaNewCodes')" class="regen-codes-focus">
 				<BackupCodesPanel :codes="regenCodes" />
 			</div>
 		</template>

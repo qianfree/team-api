@@ -231,7 +231,7 @@ func (s *sAdmin) CreateRole(ctx context.Context, req *v1.AdminRoleCreateReq) (*v
 		return nil, err
 	}
 	if exists > 0 {
-		return nil, lcommon.NewBadRequestError("角色标识已存在：" + code)
+		return nil, lcommon.NewBadRequestErrorf("角色标识已存在：%s", code)
 	}
 
 	// 权限来源：显式给出的权限点优先，其次从指定角色复制
@@ -262,7 +262,7 @@ func (s *sAdmin) CreateRole(ctx context.Context, req *v1.AdminRoleCreateReq) (*v
 		}).Insert()
 		if err != nil {
 			if lcommon.IsDuplicateKeyError(err) {
-				return lcommon.NewBadRequestError("角色标识已存在：" + code)
+				return lcommon.NewBadRequestErrorf("角色标识已存在：%s", code)
 			}
 			return err
 		}
@@ -506,7 +506,7 @@ func sanitizeGrantedPermissions(ctx context.Context, perms []string) ([]string, 
 			continue
 		}
 		if !valid[p] {
-			return nil, lcommon.NewBadRequestError("无效的权限点：" + p)
+			return nil, lcommon.NewBadRequestErrorf("无效的权限点：%s", p)
 		}
 		seen[p] = true
 		out = append(out, p)
@@ -533,7 +533,7 @@ func sanitizeGrantedPermissions(ctx context.Context, perms []string) ([]string, 
 	}
 	for _, p := range out {
 		if !ownSet[p] {
-			return nil, lcommon.NewBadRequestError("不能授予自己不具备的权限：" + p)
+			return nil, lcommon.NewBadRequestErrorf("不能授予自己不具备的权限：%s", p)
 		}
 	}
 	return out, nil

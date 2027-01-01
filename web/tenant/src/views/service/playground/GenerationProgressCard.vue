@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import { tr } from '@/i18n'
 
 // 卡片式异步任务加载占位：按成品形状（图片 1:1 / 视频 16:9）占位的动效卡片，
 // 中央进度环展示百分比（无进度数值时转为旋转弧的不确定态），
@@ -22,7 +23,7 @@ const props = withDefaults(
 	{
 		kind: 'image',
 		progress: '',
-		label: '生成中...',
+		label: tr('playground.progress.generating'),
 		sublabel: '',
 		compact: false,
 		since: null,

@@ -10,6 +10,7 @@ import Icon from '@/components/common/Icon.vue'
 import AgreementViewModal from '@/components/common/AgreementViewModal.vue'
 import PasswordStrengthMeter from '@/components/common/PasswordStrengthMeter.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { extractApiError } from '@/utils/request'
 
 const router = useRouter()
@@ -35,6 +36,9 @@ const userForm = reactive({
 
 const userErrors = reactive<Record<string, string>>({})
 
+// 表单级错误：错误码无法定位到具体输入框时展示（如禁用词、限流、注册关闭）
+const formError = ref('')
+
 // 注册限流状态（按 IP 统计的小时/天窗口剩余次数，来自公开端点）
 interface RateLimitStatus {
 	hourly_limit: number
@@ -56,9 +60,9 @@ async function fetchRateLimit() {
 }
 
 function formatReset(seconds: number): string {
-	if (seconds <= 0) return '稍后'
-	if (seconds < 3600) return `约 ${Math.ceil(seconds / 60)} 分钟`
-	return `约 ${Math.ceil(seconds / 3600)} 小时`
+	if (seconds <= 0) return tr('auth.register.resetSoon')
+	if (seconds < 3600) return tr('auth.register.resetMinutes', { n: Math.ceil(seconds / 60) })
+	return tr('auth.register.resetHours', { n: Math.ceil(seconds / 3600) })
 }
 
 // 仅在注册被限流（次数耗尽）时提示，平时不展示剩余次数
@@ -66,10 +70,10 @@ const rateLimitNotice = computed<string | null>(() => {
 	const s = rateLimit.value
 	if (!s) return null
 	if (s.daily_limit > 0 && s.daily_remaining <= 0) {
-		return `今日注册次数已达上限（每日 ${s.daily_limit} 次），${formatReset(s.daily_reset_seconds)}后重置`
+		return tr('auth.register.rateDaily', { limit: s.daily_limit, reset: formatReset(s.daily_reset_seconds) })
 	}
 	if (s.hourly_limit > 0 && s.hourly_remaining <= 0) {
-		return `注册已达每小时上限（${s.hourly_limit} 次/小时），${formatReset(s.hourly_reset_seconds)}后重置`
+		return tr('auth.register.rateHourly', { limit: s.hourly_limit, reset: formatReset(s.hourly_reset_seconds) })
 	}
 	return null
 })
@@ -103,41 +107,41 @@ function validateUser(): boolean {
 	Object.keys(userErrors).forEach((k) => delete userErrors[k])
 
 	if (!userForm.email.trim()) {
-		userErrors.email = '请输入邮箱'
+		userErrors.email = tr('auth.register.errEmailRequired')
 	} else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userForm.email)) {
-		userErrors.email = '邮箱格式不正确'
+		userErrors.email = tr('auth.register.errEmailFormat')
 	}
 
 	if (emailVerification.value) {
 		if (!userForm.code.trim()) {
-			userErrors.code = '请输入验证码'
+			userErrors.code = tr('auth.register.errCodeRequired')
 		}
 	} else {
 		if (!captcha.value.captchaKey) {
-			userErrors.code = '请完成滑块验证'
+			userErrors.code = tr('auth.register.errSlideRequired')
 		}
 	}
 
 	if (!userForm.password) {
-		userErrors.password = '请输入密码'
+		userErrors.password = tr('auth.register.errPasswordRequired')
 	} else if (userForm.password.length < 8) {
-		userErrors.password = '密码长度至少 8 位'
+		userErrors.password = tr('auth.register.errPasswordLength')
 	}
 
 	if (!userForm.confirmPassword) {
-		userErrors.confirmPassword = '请确认密码'
+		userErrors.confirmPassword = tr('auth.register.errConfirmRequired')
 	} else if (userForm.password !== userForm.confirmPassword) {
-		userErrors.confirmPassword = '两次输入的密码不一致'
+		userErrors.confirmPassword = tr('auth.register.errConfirmMismatch')
 	}
 
 	if (!userForm.username.trim()) {
-		userErrors.username = '请输入用户名'
+		userErrors.username = tr('auth.register.errUsernameRequired')
 	} else if (/[^a-zA-Z0-9]/.test(userForm.username)) {
-		userErrors.username = '用户名仅支持英文字母和数字'
+		userErrors.username = tr('auth.register.errUsernameChars')
 	} else if (/^\d+$/.test(userForm.username)) {
-		userErrors.username = '用户名不能为纯数字'
+		userErrors.username = tr('auth.register.errUsernameDigits')
 	} else if (userForm.username.length < 3) {
-		userErrors.username = '用户名长度至少 3 位'
+		userErrors.username = tr('auth.register.errUsernameLength')
 	}
 
 	return Object.keys(userErrors).length === 0
@@ -150,11 +154,11 @@ function validateUsernameRealtime() {
 		return
 	}
 	if (/[^a-zA-Z0-9]/.test(val)) {
-		userErrors.username = '用户名仅支持英文字母和数字'
+		userErrors.username = tr('auth.register.errUsernameChars')
 	} else if (/^\d+$/.test(val)) {
-		userErrors.username = '用户名不能为纯数字'
+		userErrors.username = tr('auth.register.errUsernameDigits')
 	} else if (val.length < 3) {
-		userErrors.username = '用户名长度至少 3 位'
+		userErrors.username = tr('auth.register.errUsernameLength')
 	} else {
 		delete userErrors.username
 	}
@@ -162,7 +166,7 @@ function validateUsernameRealtime() {
 
 async function sendCode() {
 	if (!userForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userForm.email)) {
-		userErrors.email = '请先输入有效的邮箱地址'
+		userErrors.email = tr('auth.register.errEmailValid')
 		return
 	}
 	delete userErrors.code
@@ -176,7 +180,7 @@ async function sendCode() {
 		startCountdown()
 	} catch (err: any) {
 		const apiErr = extractApiError(err)
-		userErrors.email = apiErr?.message || '发送验证码失败'
+		userErrors.email = apiErr?.message || tr('auth.register.errSendCode')
 	} finally {
 		codeSending.value = false
 	}
@@ -198,6 +202,7 @@ async function handleRegister() {
 	if (!validateUser()) return
 
 	loading.value = true
+	formError.value = ''
 	try {
 		// 简化注册：仅提交账号信息，组织信息由后端自动生成（个人模式，团队功能后续开启）
 		const payload = {
@@ -216,17 +221,20 @@ async function handleRegister() {
 		// 本次尝试已消耗限流计数，刷新限流状态
 		fetchRateLimit()
 		const apiErr = extractApiError(err)
-		const msg = apiErr?.message || '注册失败'
-		if (msg.includes('邮箱') || msg.includes('email')) {
+		const msg = apiErr?.message || tr('auth.register.errFailed')
+		// 凭错误码定位到输入框（多语言下错误文案会变，不能按文案匹配）；
+		// 10096 禁用词可能来自用户名/组织代码/组织名称三处，归表单级错误（文案自带字段名）
+		const code = apiErr?.code
+		if (code === 10097 /* CodeEmailExists */) {
 			userErrors.email = msg
-		} else if (msg.includes('验证码') || msg.includes('code') || msg.includes('滑块') || msg.includes('captcha')) {
+		} else if (code === 10022 || code === 10012 || code === 10013 || code === 10057 || code === 10058) {
 			userErrors.code = msg
-		} else if (msg.includes('密码') || msg.includes('password')) {
+		} else if (code === 10015 /* CodePasswordTooWeak */) {
 			userErrors.password = msg
-		} else if (msg.includes('用户名') || msg.includes('username')) {
+		} else if (code === 10016 || code === 10089 /* 用户名已存在/格式 */) {
 			userErrors.username = msg
 		} else {
-			userErrors.email = msg
+			formError.value = msg
 		}
 	} finally {
 		loading.value = false
@@ -241,10 +249,10 @@ async function handleRegister() {
 			<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-3">
 				<Icon name="lock" size="lg" class="text-ink-3" />
 			</div>
-			<h2 class="text-xl font-bold text-ink">注册暂未开放</h2>
-			<p class="mt-2 text-sm text-ink-3">当前未开放新用户注册，请联系管理员获取账号</p>
+			<h2 class="text-xl font-bold text-ink">{{ $t('auth.register.disabledTitle') }}</h2>
+			<p class="mt-2 text-sm text-ink-3">{{ $t('auth.register.disabledDesc') }}</p>
 			<router-link to="/tenant/login" class="btn btn-secondary btn-md mt-6 inline-flex">
-				返回登录
+				{{ $t('auth.forgot.backToLogin') }}
 			</router-link>
 		</div>
 
@@ -252,8 +260,8 @@ async function handleRegister() {
 		<div v-else class="animate-slide-up">
 			<!-- Header -->
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-ink">创建账号</h2>
-				<p class="mt-1.5 text-sm text-ink-3">几分钟即可开始使用，团队功能可后续开启</p>
+				<h2 class="text-xl font-bold text-ink">{{ $t('auth.register.title') }}</h2>
+				<p class="mt-1.5 text-sm text-ink-3">{{ $t('auth.register.subtitle') }}</p>
 			</div>
 
 			<!-- 注册限流提示（仅被限流时展示） -->
@@ -265,14 +273,23 @@ async function handleRegister() {
 				<span>{{ rateLimitNotice }}</span>
 			</div>
 
+			<!-- 表单级错误：错误码无法定位到输入框时展示（禁用词/限流/注册关闭等） -->
+			<div
+				v-if="formError"
+				class="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-600"
+			>
+				<Icon name="exclamationTriangle" size="sm" class="mt-0.5 shrink-0" />
+				<span>{{ formError }}</span>
+			</div>
+
 			<form @submit.prevent="handleRegister" class="space-y-4">
 				<!-- Username -->
 				<div>
-					<label class="input-label">用户名</label>
+					<label class="input-label">{{ $t('auth.register.usernameLabel') }}</label>
 					<n-input
 						v-model:value="userForm.username"
 						type="text"
-						placeholder="仅支持英文字母和数字，不能为纯数字"
+						:placeholder="$t('auth.register.usernamePlaceholder')"
 						:status="userErrors.username ? 'error' : undefined"
 						@update:value="validateUsernameRealtime"
 					>
@@ -285,7 +302,7 @@ async function handleRegister() {
 
 				<!-- Email -->
 				<div>
-					<label class="input-label">邮箱</label>
+					<label class="input-label">{{ $t('auth.register.emailLabel') }}</label>
 					<div class="flex gap-2">
 						<div class="flex-1">
 							<n-input
@@ -303,7 +320,7 @@ async function handleRegister() {
 							@click="sendCode"
 							:disabled="countdown > 0 || codeSending"
 							class="btn btn-secondary btn-sm whitespace-nowrap">
-							{{ countdown > 0 ? `${countdown}s` : codeSending ? '发送中...' : '发送验证码' }}
+							{{ countdown > 0 ? `${countdown}s` : codeSending ? $t('auth.register.sending') : $t('auth.register.sendCode') }}
 						</button>
 					</div>
 					<p v-if="userErrors.email" class="input-error-text">{{ userErrors.email }}</p>
@@ -312,11 +329,11 @@ async function handleRegister() {
 				<!-- Email Verification Code (shown when email verification is enabled) -->
 				<template v-if="emailVerification">
 					<div>
-						<label class="input-label">验证码</label>
+						<label class="input-label">{{ $t('auth.register.codeLabel') }}</label>
 						<n-input
 							v-model:value="userForm.code"
 							type="text"
-							placeholder="请输入 6 位验证码"
+							:placeholder="$t('auth.register.codePlaceholder')"
 							maxlength="6"
 							:status="userErrors.code ? 'error' : undefined"
 						/>
@@ -332,12 +349,12 @@ async function handleRegister() {
 
 				<!-- Password -->
 				<div>
-					<label class="input-label">密码</label>
+					<label class="input-label">{{ $t('auth.register.passwordLabel') }}</label>
 					<n-input
 						v-model:value="userForm.password"
 						type="password"
 						show-password-on="click"
-						placeholder="至少 8 位字符"
+						:placeholder="$t('auth.register.passwordPlaceholder')"
 						:status="userErrors.password ? 'error' : undefined"
 					/>
 					<p v-if="userErrors.password" class="input-error-text">{{ userErrors.password }}</p>
@@ -346,12 +363,12 @@ async function handleRegister() {
 
 				<!-- Confirm Password -->
 				<div>
-					<label class="input-label">确认密码</label>
+					<label class="input-label">{{ $t('auth.register.confirmPasswordLabel') }}</label>
 					<n-input
 						v-model:value="userForm.confirmPassword"
 						type="password"
 						show-password-on="click"
-						placeholder="请再次输入密码"
+						:placeholder="$t('auth.register.confirmPasswordPlaceholder')"
 						:status="userErrors.confirmPassword ? 'error' : undefined"
 					/>
 					<p v-if="userErrors.confirmPassword" class="input-error-text">{{ userErrors.confirmPassword }}</p>
@@ -361,26 +378,26 @@ async function handleRegister() {
 				<div class="flex items-start gap-2.5">
 					<n-checkbox v-model:checked="userForm.agreed" class="mt-0.5" />
 					<span class="text-xs text-ink-3 leading-relaxed">
-						我已阅读并同意
-						<button type="button" class="text-primary-600 hover:text-primary-700 underline underline-offset-2" @click.prevent="openAgreement('terms')">服务条款</button>
-						和
-						<button type="button" class="text-primary-600 hover:text-primary-700 underline underline-offset-2" @click.prevent="openAgreement('privacy')">隐私政策</button>
+						{{ $t('auth.register.agreePrefix') }}
+						<button type="button" class="text-primary-600 hover:text-primary-700 underline underline-offset-2" @click.prevent="openAgreement('terms')">{{ $t('auth.login.terms') }}</button>
+						{{ $t('auth.register.agreeAnd') }}
+						<button type="button" class="text-primary-600 hover:text-primary-700 underline underline-offset-2" @click.prevent="openAgreement('privacy')">{{ $t('auth.login.privacy') }}</button>
 					</span>
 				</div>
 
 				<!-- Submit -->
 				<button type="submit" :disabled="loading || !userForm.agreed || !!rateLimitNotice" class="btn btn-primary btn-lg w-full disabled:opacity-50 disabled:cursor-not-allowed">
 					<div v-if="loading" class="spinner h-4 w-4 border-white"></div>
-					{{ loading ? '创建中...' : '创建账号' }}
+					{{ loading ? $t('auth.register.submitting') : $t('auth.register.submit') }}
 				</button>
 			</form>
 		</div>
 
 		<template #footer>
 			<p class="text-ink-3">
-				已有账号？
+				{{ $t('auth.register.hasAccount') }}
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
-					立即登录
+					{{ $t('auth.register.signIn') }}
 				</router-link>
 			</p>
 		</template>

@@ -10,6 +10,7 @@ import { useAttachments, formatBytes, MAX_TOTAL_BYTES, type AttachmentKind } fro
 import { useResizableInput } from './useResizableInput'
 import { compileChatParts, type ContentPart, type AttachmentPreview } from './attachmentParts'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 interface ModelItem {
 	model_id: string
@@ -144,15 +145,15 @@ const dragging = ref(false)
 
 // 空态快捷提示词：点一下直接填进输入框，减少首次使用的空白焦虑
 const quickPrompts = [
-	'用三句话介绍你能做什么',
-	'写一个 Python 快速排序函数',
-	'把下面这段话翻译成英文：',
+	tr('playground.chat.quickPrompt1'),
+	tr('playground.chat.quickPrompt2'),
+	tr('playground.chat.quickPrompt3'),
 ]
 
 // 非 vision / 非音频输入的模型禁用上传：传了也是白花 token 再拿上游报错
 const uploadDisabled = computed(() => attachmentKinds.value.length === 0)
 const uploadDisabledReason = computed(() =>
-	uploadDisabled.value ? '该模型不支持图片/音频输入' : '',
+	uploadDisabled.value ? tr('playground.chat.unsupportedInput') : '',
 )
 
 // 历史消息里的 base64 每轮都会重新发送，多轮下很容易撞后端 8MB 的 body 上限，
@@ -214,7 +215,7 @@ function resetParams() {
 	params.stream = true
 	imageConfig.aspectRatio = '1:1'
 	imageConfig.imageSize = '1K'
-	toast.success('参数已恢复默认值')
+	toast.success(tr('playground.chat.paramsReset'))
 }
 
 // 记录每条 assistant 消息的思考内容折叠状态（用 message index 作为 key）
@@ -277,7 +278,7 @@ async function sendNonStream(requestBody: Record<string, any>, assistantIdx: num
 	})
 
 	if (!response.ok) {
-		let errMsg = `请求失败 (${response.status})`
+		let errMsg = tr('playground.chat.requestFailedStatus', { status: response.status })
 		try {
 			const errData = await response.json()
 			if (errData?.error?.message) errMsg = errData.error.message
@@ -290,7 +291,7 @@ async function sendNonStream(requestBody: Record<string, any>, assistantIdx: num
 	const choice = data.choices?.[0]?.message
 	messages.value[assistantIdx] = {
 		role: 'assistant',
-		content: choice?.content || '(无响应内容)',
+		content: choice?.content || tr('playground.chat.noResponse'),
 		reasoningContent: choice?.reasoning_content || undefined,
 	}
 
@@ -313,7 +314,7 @@ async function sendStream(requestBody: Record<string, any>, assistantIdx: number
 	})
 
 	if (!response.ok) {
-		let errMsg = `请求失败 (${response.status})`
+		let errMsg = tr('playground.chat.requestFailedStatus', { status: response.status })
 		try {
 			const errData = await response.json()
 			if (errData?.error?.message) errMsg = errData.error.message
@@ -324,7 +325,7 @@ async function sendStream(requestBody: Record<string, any>, assistantIdx: number
 
 	const reader = response.body?.getReader()
 	if (!reader) {
-		messages.value[assistantIdx] = { role: 'assistant', content: '浏览器不支持流式响应' }
+		messages.value[assistantIdx] = { role: 'assistant', content: tr('playground.chat.noStreamSupport') }
 		return
 	}
 
@@ -375,7 +376,7 @@ async function sendStream(requestBody: Record<string, any>, assistantIdx: number
 	}
 
 	if (!contentBuf) {
-		messages.value[assistantIdx].content = '(无响应内容)'
+		messages.value[assistantIdx].content = tr('playground.chat.noResponse')
 	}
 	if (!reasoningBuf) {
 		messages.value[assistantIdx].reasoningContent = undefined
@@ -387,7 +388,7 @@ async function sendMessage() {
 	if ((!raw && !attachmentList.value.length) || !selectedModel.value || sending.value) return
 
 	if (overBudget.value) {
-		toast.error(`附件合计 ${formatBytes(pendingBytes.value)} 已超过 ${formatBytes(MAX_TOTAL_BYTES)}，请清空对话或删除部分附件`)
+		toast.error(tr('playground.chat.overBudget', { used: formatBytes(pendingBytes.value), limit: formatBytes(MAX_TOTAL_BYTES) }))
 		return
 	}
 
@@ -446,13 +447,13 @@ async function dispatchRequest(assistantIdx: number) {
 		const failed = messages.value[assistantIdx]
 		if (e?.name === 'AbortError') {
 			if (abortByTimeout) {
-				failed.error = '请求超时（60 秒无响应），已自动停止'
+				failed.error = tr('playground.chat.timeout')
 			} else {
 				// 用户手动停止：保留已流出的内容，模板按中止态渲染
 				failed.aborted = true
 			}
 		} else {
-			failed.error = e?.message || '请求失败，请重试'
+			failed.error = e?.message || tr('playground.common.requestFailedRetry')
 		}
 	} finally {
 		if (timeoutTimer) clearTimeout(timeoutTimer)
@@ -484,9 +485,9 @@ async function copyMessage(msg: ChatMessage) {
 	if (!msg.content) return
 	try {
 		await navigator.clipboard.writeText(msg.content)
-		toast.success('已复制到剪贴板')
+		toast.success(tr('playground.common.copiedToClipboard'))
 	} catch {
-		toast.error('复制失败，请手动选择文本复制')
+		toast.error(tr('playground.common.copyFailed'))
 	}
 }
 
@@ -521,15 +522,15 @@ onUnmounted(() => {
 					<div class="flex shrink-0 items-center justify-between border-b border-line-soft px-4 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="cog" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-ink">参数配置</h3>
+							<h3 class="text-sm font-semibold text-ink">{{ $t('playground.chat.paramsTitle') }}</h3>
 						</div>
 						<button
 							class="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-3 transition-colors duration-150 hover:bg-surface-2 hover:text-primary-600"
-							title="恢复默认参数"
+							:title="$t('playground.chat.resetParamsTitle')"
 							@click="resetParams"
 						>
 							<Icon name="refresh" size="xs" />
-							重置
+							{{ $t('playground.chat.reset') }}
 						</button>
 					</div>
 
@@ -537,13 +538,13 @@ onUnmounted(() => {
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">模型</label>
-								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.common.model') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('playground.common.available', { n: models.length }) }}</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 							<div v-if="isImageModel" class="mt-2 flex items-center gap-1.5">
-								<span class="badge badge-primary">图片模型</span>
-								<span class="text-xs text-ink-3">支持生成图片</span>
+								<span class="badge badge-primary">{{ $t('playground.chat.imageModelBadge') }}</span>
+								<span class="text-xs text-ink-3">{{ $t('playground.chat.imageModelHint') }}</span>
 							</div>
 						</div>
 
@@ -552,7 +553,7 @@ onUnmounted(() => {
 							<div>
 								<div class="mb-2 flex items-center justify-between">
 									<label class="text-xs font-semibold text-ink-3">Temperature</label>
-									<span class="text-[11px] text-ink-3">留空不发送</span>
+									<span class="text-[11px] text-ink-3">{{ $t('playground.chat.keepEmptyNote') }}</span>
 								</div>
 								<!-- 允许留空：null = 请求体不带 temperature，使用模型自身默认值（Claude 新系列等模型已不支持该参数） -->
 								<n-input-number
@@ -560,7 +561,7 @@ onUnmounted(() => {
 									:min="0"
 									:max="2"
 									:step="0.1"
-									placeholder="留空则使用模型默认"
+									:placeholder="$t('playground.chat.tempPlaceholder')"
 									clearable
 									class="w-full"
 								/>
@@ -575,15 +576,15 @@ onUnmounted(() => {
 						<!-- 系统提示词 -->
 						<div class="border-t border-line-soft pt-4">
 							<label class="mb-2 block text-xs font-semibold text-ink-3">System Prompt</label>
-							<n-input v-model:value="params.systemPrompt" type="textarea" :rows="3" placeholder="设置系统提示词..." />
+							<n-input v-model:value="params.systemPrompt" type="textarea" :rows="3" :placeholder="$t('playground.chat.systemPromptPlaceholder')" />
 						</div>
 
 						<!-- 开关 -->
 						<div class="space-y-3 border-t border-line-soft pt-4">
 							<div class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
-									<p class="text-sm font-medium text-ink-2">流式响应</p>
-									<p class="mt-0.5 text-[11px] leading-relaxed text-ink-3">逐字返回，实时看到输出过程</p>
+									<p class="text-sm font-medium text-ink-2">{{ $t('playground.chat.streaming') }}</p>
+									<p class="mt-0.5 text-[11px] leading-relaxed text-ink-3">{{ $t('playground.chat.streamingHint') }}</p>
 								</div>
 								<n-switch v-model:value="params.stream" size="small" class="shrink-0" />
 							</div>
@@ -591,13 +592,13 @@ onUnmounted(() => {
 
 						<!-- 图片模型专属参数 -->
 						<div v-if="isImageModel" class="space-y-4 border-t border-line-soft pt-4">
-							<p class="text-xs font-semibold text-ink-3">图片参数</p>
+							<p class="text-xs font-semibold text-ink-3">{{ $t('playground.chat.imageParams') }}</p>
 							<div>
-								<label class="mb-2 block text-xs font-medium text-ink-3">宽高比</label>
+								<label class="mb-2 block text-xs font-medium text-ink-3">{{ $t('playground.chat.aspectRatio') }}</label>
 								<BaseSelect v-model="imageConfig.aspectRatio" :options="aspectRatioSelectOptions" />
 							</div>
 							<div>
-								<label class="mb-2 block text-xs font-medium text-ink-3">分辨率</label>
+								<label class="mb-2 block text-xs font-medium text-ink-3">{{ $t('playground.chat.resolution') }}</label>
 								<BaseSelect v-model="imageConfig.imageSize" :options="imageSizeSelectOptions" />
 							</div>
 						</div>
@@ -615,12 +616,12 @@ onUnmounted(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="chat" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-ink">开始对话</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ $t('playground.chat.emptyTitle') }}</h3>
 							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModelItem">
-									当前模型 <span class="font-medium text-ink-2">{{ selectedModelItem.model_name || selectedModelItem.model_id }}</span>，输入消息即可测试
+									{{ $t('playground.chat.emptyModelPrefix') }}<span class="font-medium text-ink-2">{{ selectedModelItem.model_name || selectedModelItem.model_id }}</span>{{ $t('playground.chat.emptyModelSuffix') }}
 								</template>
-								<template v-else>请先在左侧选择一个模型</template>
+								<template v-else>{{ $t('playground.chat.emptyNoModel') }}</template>
 							</p>
 
 							<!-- 快捷提示词：点一下即填入输入框 -->
@@ -637,7 +638,7 @@ onUnmounted(() => {
 
 							<p class="mt-7 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-700">
 								<Icon name="exclamationTriangle" size="xs" />
-								发送将真实调用模型并产生费用
+								{{ $t('playground.chat.realCostNotice') }}
 							</p>
 						</div>
 
@@ -663,8 +664,8 @@ onUnmounted(() => {
 												>
 													<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
 												</svg>
-												<span class="text-xs font-medium text-amber-700">思考过程</span>
-												<span class="text-xs text-amber-500">· 消耗 Reasoning Tokens</span>
+												<span class="text-xs font-medium text-amber-700">{{ $t('playground.chat.thinking') }}</span>
+												<span class="text-xs text-amber-500">{{ $t('playground.chat.thinkingCost') }}</span>
 											</button>
 											<div v-if="expandedThinking[idx]" class="px-3 pb-3">
 												<div class="max-h-80 overflow-y-auto rounded-lg border border-amber-100 bg-white/70 px-3 py-2 text-sm leading-relaxed text-ink-2 whitespace-pre-wrap">
@@ -688,7 +689,7 @@ onUnmounted(() => {
 										<div v-if="msg.error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
 											<div class="flex items-center gap-2 text-red-700">
 												<Icon name="xCircle" size="sm" />
-												<span class="text-sm font-medium">请求失败</span>
+												<span class="text-sm font-medium">{{ $t('playground.chat.requestFailed') }}</span>
 											</div>
 											<p class="mt-1.5 break-all text-sm text-red-600">{{ msg.error }}</p>
 											<button
@@ -697,14 +698,14 @@ onUnmounted(() => {
 												@click="regenerate(idx)"
 											>
 												<Icon name="refresh" size="xs" />
-												重试
+												{{ $t('playground.common.retry') }}
 											</button>
 										</div>
 										<!-- 手动停止且无内容：中性提示 + 重新生成 -->
 										<div v-if="msg.aborted && !msg.content" class="rounded-xl border border-line bg-surface-2 px-4 py-3">
 											<div class="flex items-center gap-2 text-ink-2">
 												<Icon name="infoCircle" size="sm" />
-												<span class="text-sm">已停止生成</span>
+												<span class="text-sm">{{ $t('playground.chat.stopped') }}</span>
 											</div>
 											<button
 												class="mt-2 inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-primary-300 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
@@ -712,7 +713,7 @@ onUnmounted(() => {
 												@click="regenerate(idx)"
 											>
 												<Icon name="refresh" size="xs" />
-												重新生成
+												{{ $t('playground.common.regenerate') }}
 											</button>
 										</div>
 										<!-- 消息操作：复制 / 重新生成。悬浮在气泡右下沿（absolute），不占文档流高度；
@@ -720,11 +721,11 @@ onUnmounted(() => {
 										<div v-if="msg.content && !msg.error" class="absolute -bottom-3 right-3 z-10 !mt-0 flex items-center gap-0.5 rounded-lg border border-line bg-surface px-1 shadow-sm opacity-70 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
 											<button class="msg-action" @click="copyMessage(msg)">
 												<Icon name="copy" size="xs" />
-												复制
+												{{ $t('playground.common.copy') }}
 											</button>
 											<button class="msg-action" :disabled="sending" @click="regenerate(idx)">
 												<Icon name="refresh" size="xs" />
-												重新生成
+												{{ $t('playground.common.regenerate') }}
 											</button>
 										</div>
 									</div>
@@ -767,12 +768,12 @@ onUnmounted(() => {
 							:class="{ 'resize-handle-active': inputResize.isDragging.value }"
 							role="separator"
 							aria-orientation="horizontal"
-							aria-label="调整输入框高度，向上拖动变高，双击恢复自动高度"
+							:aria-label="$t('playground.chat.resizeAria')"
 							:aria-valuemin="inputResize.min"
 							:aria-valuemax="inputResize.max"
 							:aria-valuenow="inputResize.height.value ?? undefined"
 							tabindex="0"
-							title="拖动调整输入框高度 · 双击恢复自动"
+							:title="$t('playground.chat.resizeTitle')"
 							@pointerdown="inputResize.onPointerDown"
 							@pointermove="inputResize.onPointerMove"
 							@pointerup="inputResize.onPointerUp"
@@ -812,7 +813,7 @@ onUnmounted(() => {
 								:attachments="attachmentList"
 								:min-rows="1"
 								:fixed-height="inputResize.height.value"
-								placeholder="输入消息，输入 @ 引用已上传的附件..."
+								:placeholder="$t('playground.chat.inputPlaceholder')"
 								@submit="sendMessage"
 								@paste="onPasteFiles"
 							/>
@@ -823,23 +824,23 @@ onUnmounted(() => {
 									<button
 										class="input-tool"
 										:disabled="uploadDisabled"
-										:title="uploadDisabled ? uploadDisabledReason : '上传附件（也可拖拽到此处或直接粘贴）'"
+										:title="uploadDisabled ? uploadDisabledReason : $t('playground.chat.uploadTitle')"
 										@click="openFilePicker"
 									>
 										<Icon name="paperclip" size="xs" />
-										附件
+										{{ $t('playground.chat.attachment') }}
 									</button>
 									<button
 										v-if="attachmentList.length"
 										class="input-tool"
-										title="清空已选附件"
+										:title="$t('playground.chat.clearAttachmentsTitle')"
 										@click="clearAllAttachments"
 									>
 										<Icon name="x" size="xs" />
-										清空附件
+										{{ $t('playground.chat.clearAttachments') }}
 									</button>
 									<span class="ml-1 hidden truncate text-[11px] text-ink-3 sm:inline">
-										Enter 发送 · Shift + Enter 换行
+										{{ $t('playground.chat.enterHint') }}
 									</span>
 									<!-- Token 统计：原独立统计条并入此行，让出一整行高度给消息区；
 									     窄屏隐藏明细，仅保留 Total，避免挤压按钮 -->
@@ -859,22 +860,22 @@ onUnmounted(() => {
 										class="ml-2 shrink-0 text-[11px]"
 										:class="overBudget ? 'font-medium text-red-600' : 'text-ink-3'"
 									>
-										附件 {{ formatBytes(pendingBytes) }} / {{ formatBytes(MAX_TOTAL_BYTES) }}
+										{{ $t('playground.chat.attachmentBytes', { used: formatBytes(pendingBytes), limit: formatBytes(MAX_TOTAL_BYTES) }) }}
 									</span>
 								</div>
 								<div class="flex shrink-0 items-center gap-2">
 									<button class="btn btn-ghost btn-sm text-ink-3" :disabled="sending" @click="clearChat">
 										<Icon name="refresh" size="xs" />
-										清空对话
+										{{ $t('playground.common.clearChat') }}
 									</button>
 									<!-- 生成中切换为停止按钮：中止当前请求，已流出的内容保留 -->
 									<button v-if="sending" class="btn btn-danger btn-sm px-4" @click="stopGeneration">
 										<Icon name="x" size="xs" />
-										停止
+										{{ $t('playground.chat.stop') }}
 									</button>
 									<button v-else class="btn btn-primary btn-sm px-4" :disabled="!inputMessage.trim() && !attachmentList.length" @click="sendMessage">
 										<Icon name="edit" size="xs" />
-										发送
+										{{ $t('playground.chat.send') }}
 									</button>
 								</div>
 							</div>

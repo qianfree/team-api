@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
 	do "github.com/qianfree/team-api/internal/model/do"
 
@@ -249,7 +250,7 @@ func loadNotificationTemplate(ctx context.Context, code string) (*notificationTe
 		return nil, err
 	}
 	if tpl.BodyTemplate == "" {
-		return nil, NewNotFoundError("通知模板 " + code)
+		return nil, NewBusinessErrorf(consts.CodeNotFound, "通知模板 %s", code)
 	}
 	return &tpl, nil
 }

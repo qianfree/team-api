@@ -10,6 +10,7 @@ import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { useExport } from '@/composables/useExport'
+import { tr } from '@/i18n'
 
 interface Ticket {
 	id: number
@@ -40,8 +41,8 @@ const total = ref(0)
 // 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
+	{ label: tr('layout.export.csv'), key: 'csv' },
+	{ label: tr('layout.export.excel'), key: 'xlsx' },
 ]
 
 function handleExport(format: string | number) {
@@ -68,25 +69,25 @@ const detailReplyContent = ref('')
 const detailReplyLoading = ref(false)
 
 const categoryOptions = [
-	{ label: '技术支持', value: 'technical' },
-	{ label: '账单问题', value: 'billing' },
-	{ label: '功能建议', value: 'feature_request' },
-	{ label: '其他', value: 'other' },
+	{ label: tr('support.tickets.category.technical'), value: 'technical' },
+	{ label: tr('support.tickets.category.billing'), value: 'billing' },
+	{ label: tr('support.tickets.category.featureRequest'), value: 'feature_request' },
+	{ label: tr('support.tickets.category.other'), value: 'other' },
 ]
 
 const urgencyOptions = [
-	{ label: '低', value: 'low' },
-	{ label: '普通', value: 'normal' },
-	{ label: '高', value: 'high' },
-	{ label: '紧急', value: 'urgent' },
+	{ label: tr('support.tickets.urgency.low'), value: 'low' },
+	{ label: tr('support.tickets.urgency.normal'), value: 'normal' },
+	{ label: tr('support.tickets.urgency.high'), value: 'high' },
+	{ label: tr('support.tickets.urgency.urgent'), value: 'urgent' },
 ]
 
 const statusLabel: Record<string, string> = {
-	pending: '待处理',
-	processing: '处理中',
-	replied: '已回复',
-	closed: '已关闭',
-	reopened: '已重新打开',
+	pending: tr('support.tickets.status.pending'),
+	processing: tr('support.tickets.status.processing'),
+	replied: tr('support.tickets.status.replied'),
+	closed: tr('support.tickets.status.closed'),
+	reopened: tr('support.tickets.status.reopened'),
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -98,17 +99,17 @@ const statusBadgeClass: Record<string, string> = {
 }
 
 const categoryLabel: Record<string, string> = {
-	technical: '技术支持',
-	billing: '账单问题',
-	feature_request: '功能建议',
-	other: '其他',
+	technical: tr('support.tickets.category.technical'),
+	billing: tr('support.tickets.category.billing'),
+	feature_request: tr('support.tickets.category.featureRequest'),
+	other: tr('support.tickets.category.other'),
 }
 
 const urgencyLabel: Record<string, string> = {
-	low: '低',
-	normal: '普通',
-	high: '高',
-	urgent: '紧急',
+	low: tr('support.tickets.urgency.low'),
+	normal: tr('support.tickets.urgency.normal'),
+	high: tr('support.tickets.urgency.high'),
+	urgent: tr('support.tickets.urgency.urgent'),
 }
 
 const urgencyBadgeClass: Record<string, string> = {
@@ -137,8 +138,8 @@ async function fetchTickets() {
 }
 
 async function createTicket() {
-	if (!createForm.title.trim()) { toast.warning('请输入标题'); return }
-	if (!createForm.description.trim()) { toast.warning('请输入描述'); return }
+	if (!createForm.title.trim()) { toast.warning(tr('support.tickets.errTitleRequired')); return }
+	if (!createForm.description.trim()) { toast.warning(tr('support.tickets.errDescRequired')); return }
 	createLoading.value = true
 	try {
 		await request.post('/tenant/tickets', {
@@ -219,18 +220,18 @@ async function reopenTicket() {
 // NDataTable 列定义
 const columns = computed<DataTableColumns<Ticket>>(() => [
 	{ title: 'ID', key: 'id', width: 70, render: (row) => h('span', { class: 'font-mono text-xs text-ink-3' }, `#${row.id}`) },
-	{ title: '分类', key: 'category', width: 120, render: (row) => h('span', { class: 'text-sm text-ink-2' }, categoryLabel[row.category] || row.category) },
+	{ title: tr('support.tickets.colCategory'), key: 'category', width: 120, render: (row) => h('span', { class: 'text-sm text-ink-2' }, categoryLabel[row.category] || row.category) },
 	{
-		title: '标题',
+		title: tr('support.tickets.colTitle'),
 		key: 'title',
 		width: 260,
 		render: (row) => h('span', { class: 'font-medium text-ink max-w-[240px] truncate block' }, row.title),
 	},
-	{ title: '优先级', key: 'urgency', width: 100, render: (row) => renderBadge(row.urgency, urgencyLabel, urgencyBadgeClass) },
-	{ title: '状态', key: 'status', width: 110, render: (row) => renderBadge(row.status, statusLabel, statusBadgeClass) },
-	{ title: '处理人', key: 'assigned_admin_name', width: 140, render: (row) => h('span', { class: 'text-sm text-ink-3' }, row.assigned_admin_name || '暂未分配') },
+	{ title: tr('support.tickets.colPriority'), key: 'urgency', width: 100, render: (row) => renderBadge(row.urgency, urgencyLabel, urgencyBadgeClass) },
+	{ title: tr('support.tickets.colStatus'), key: 'status', width: 110, render: (row) => renderBadge(row.status, statusLabel, statusBadgeClass) },
+	{ title: tr('support.tickets.colAssignee'), key: 'assigned_admin_name', width: 140, render: (row) => h('span', { class: 'text-sm text-ink-3' }, row.assigned_admin_name || tr('support.tickets.unassigned')) },
 	{
-		title: '创建时间',
+		title: tr('support.tickets.colCreatedAt'),
 		key: 'created_at',
 		width: 180,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
@@ -252,8 +253,8 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header flex items-center justify-between">
 			<div>
-				<h1 class="page-title">工单中心</h1>
-				<p class="page-description">提交和管理您的支持工单</p>
+				<h1 class="page-title">{{ $t('support.tickets.title') }}</h1>
+				<p class="page-description">{{ $t('support.tickets.description') }}</p>
 			</div>
 			<div class="flex items-center gap-2">
 				<!-- Export dropdown -->
@@ -261,13 +262,13 @@ onMounted(() => {
 					<button type="button" class="btn btn-secondary" :disabled="exporting">
 						<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="download" size="sm" />
-						导出
+						{{ $t('layout.export.button') }}
 						<Icon name="chevronDown" size="xs" />
 					</button>
 				</n-dropdown>
 				<button class="btn btn-primary" @click="showCreateModal = true">
 					<Icon name="plus" size="sm" />
-					新建工单
+					{{ $t('support.tickets.create') }}
 				</button>
 			</div>
 		</div>
@@ -298,11 +299,11 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="document" size="xl" class="empty-state-icon text-ink-weak" />
-						<p class="empty-state-title">暂无工单</p>
-						<p class="empty-state-description">遇到问题？创建一个工单获取帮助</p>
+						<p class="empty-state-title">{{ $t('support.tickets.empty.title') }}</p>
+						<p class="empty-state-description">{{ $t('support.tickets.empty.desc') }}</p>
 						<button class="btn btn-primary mt-4" @click="showCreateModal = true">
 							<Icon name="plus" size="sm" />
-							新建工单
+							{{ $t('support.tickets.create') }}
 						</button>
 					</div>
 				</template>
@@ -312,30 +313,30 @@ onMounted(() => {
 		<!-- Create Ticket Modal -->
 		<BaseModal
 			:show="showCreateModal"
-			title="新建工单"
+			:title="$t('support.tickets.create')"
 			width="wide"
 			@close="showCreateModal = false"
 		>
 			<div class="space-y-4">
 				<div>
-					<label class="input-label">分类</label>
+					<label class="input-label">{{ $t('support.tickets.colCategory') }}</label>
 					<BaseSelect v-model="createForm.category" :options="categoryOptions" />
 				</div>
 				<div>
-					<label class="input-label">标题 <span class="text-red-500">*</span></label>
-					<n-input v-model:value="createForm.title" type="text" placeholder="请简要描述您的问题" :maxlength="200" />
+					<label class="input-label">{{ $t('support.tickets.colTitle') }} <span class="text-red-500">*</span></label>
+					<n-input v-model:value="createForm.title" type="text" :placeholder="$t('support.tickets.form.titlePlaceholder')" :maxlength="200" />
 				</div>
 				<div>
-					<label class="input-label">优先级</label>
+					<label class="input-label">{{ $t('support.tickets.colPriority') }}</label>
 					<BaseSelect v-model="createForm.urgency" :options="urgencyOptions" />
 				</div>
 				<div>
-					<label class="input-label">详细描述 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('support.tickets.form.description') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="createForm.description"
 						type="textarea"
 						:rows="5"
-						placeholder="请详细描述您遇到的问题，包括相关的操作步骤和错误信息"
+						:placeholder="$t('support.tickets.form.descPlaceholder')"
 						:maxlength="2000"
 					/>
 					<p class="input-hint">{{ createForm.description.length }} / 2000</p>
@@ -343,13 +344,13 @@ onMounted(() => {
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showCreateModal = false">取消</button>
+					<button class="btn btn-secondary" @click="showCreateModal = false">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="createLoading || !createForm.title.trim() || !createForm.description.trim()"
 						@click="createTicket"
 					>
-						{{ createLoading ? '提交中...' : '提交工单' }}
+						{{ createLoading ? $t('support.tickets.form.submitting') : $t('support.tickets.form.submit') }}
 					</button>
 				</div>
 			</template>
@@ -358,13 +359,13 @@ onMounted(() => {
 		<!-- Detail Modal -->
 		<BaseModal
 			:show="showDetailModal"
-			:title="'工单 #' + (detailTicket?.id || '')"
+			:title="$t('support.tickets.detail.title', { id: detailTicket?.id || '' })"
 			width="extra-wide"
 			@close="showDetailModal = false"
 		>
 			<div v-if="detailLoading" class="text-center py-8">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-ink-3">加载中...</p>
+				<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 			</div>
 			<div v-else-if="detailTicket" class="space-y-4">
 				<!-- Ticket Info -->
@@ -376,18 +377,18 @@ onMounted(() => {
 						</span>
 					</div>
 					<div class="flex items-center gap-4 text-sm text-ink-2">
-						<span>分类: {{ categoryLabel[detailTicket.category] || detailTicket.category }}</span>
-						<span>优先级:
+						<span>{{ $t('support.tickets.detail.category', { name: categoryLabel[detailTicket.category] || detailTicket.category }) }}</span>
+						<span>{{ $t('support.tickets.detail.priorityPrefix') }}
 							<span class="badge" :class="urgencyBadgeClass[detailTicket.urgency] || 'badge-gray'">
 								{{ urgencyLabel[detailTicket.urgency] || detailTicket.urgency }}
 							</span>
 						</span>
-						<span>处理人: {{ detailTicket.assigned_admin_name || '暂未分配' }}</span>
+						<span>{{ $t('support.tickets.detail.assignee', { name: detailTicket.assigned_admin_name || $t('support.tickets.unassigned') }) }}</span>
 					</div>
 					<div class="text-xs text-ink-3">
-						创建: {{ detailTicket.created_at ? new Date(detailTicket.created_at).toLocaleString() : '-' }}
+						{{ $t('support.tickets.detail.createdAt', { time: detailTicket.created_at ? new Date(detailTicket.created_at).toLocaleString() : '-' }) }}
 						<span class="mx-2">|</span>
-						更新: {{ detailTicket.updated_at ? new Date(detailTicket.updated_at).toLocaleString() : '-' }}
+						{{ $t('support.tickets.detail.updatedAt', { time: detailTicket.updated_at ? new Date(detailTicket.updated_at).toLocaleString() : '-' }) }}
 					</div>
 					<p class="text-sm text-ink-2 whitespace-pre-wrap">{{ detailTicket.description }}</p>
 
@@ -398,23 +399,23 @@ onMounted(() => {
 							class="btn btn-secondary btn-sm"
 							@click="closeTicket"
 						>
-							关闭工单
+							{{ $t('support.tickets.detail.closeTicket') }}
 						</button>
 						<button
 							v-if="detailTicket.status === 'closed'"
 							class="btn btn-primary btn-sm"
 							@click="reopenTicket"
 						>
-							重新打开
+							{{ $t('support.tickets.detail.reopen') }}
 						</button>
 					</div>
 				</div>
 
 				<!-- Replies (chat-like layout: tenant on left, admin on right) -->
 				<div class="space-y-3 max-h-96 overflow-y-auto pr-1">
-					<h4 class="text-sm font-medium text-ink-2">对话记录</h4>
+					<h4 class="text-sm font-medium text-ink-2">{{ $t('support.tickets.detail.repliesTitle') }}</h4>
 					<div v-if="detailReplies.length === 0" class="text-sm text-ink-3 text-center py-6">
-						暂无回复，等待客服处理
+						{{ $t('support.tickets.detail.repliesEmpty') }}
 					</div>
 					<div
 						v-for="reply in detailReplies"
@@ -427,7 +428,7 @@ onMounted(() => {
 							class="h-8 w-8 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
 							:class="reply.user_type === 'admin' ? 'bg-gradient-to-r from-primary-500 to-primary-600' : 'bg-gradient-to-r from-gray-400 to-gray-500'"
 						>
-							{{ reply.user_type === 'admin' ? (reply.author_name || '客').charAt(0) : '我' }}
+							{{ reply.user_type === 'admin' ? (reply.author_name || $t('support.tickets.detail.adminAvatarFallback')).charAt(0) : $t('support.tickets.detail.selfName') }}
 						</div>
 						<!-- Bubble -->
 						<div
@@ -438,7 +439,7 @@ onMounted(() => {
 						>
 							<div class="flex items-center gap-2 mb-1">
 								<span class="text-xs font-medium" :class="reply.user_type === 'admin' ? 'text-primary-600' : 'text-ink-2'">
-									{{ reply.user_type === 'admin' ? (reply.author_name || '客服') : '我' }}
+									{{ reply.user_type === 'admin' ? (reply.author_name || $t('support.tickets.detail.adminNameFallback')) : $t('support.tickets.detail.selfName') }}
 								</span>
 								<span class="text-xs text-ink-3">{{ reply.created_at ? new Date(reply.created_at).toLocaleString() : '' }}</span>
 							</div>
@@ -449,12 +450,12 @@ onMounted(() => {
 
 				<!-- Reply Form -->
 				<div v-if="detailTicket.status !== 'closed'" class="border-t border-line pt-4">
-					<label class="input-label">回复</label>
+					<label class="input-label">{{ $t('support.tickets.detail.replyLabel') }}</label>
 					<n-input
 						v-model:value="detailReplyContent"
 						type="textarea"
 						:rows="3"
-						placeholder="输入您的回复... (Ctrl + Enter 发送)"
+						:placeholder="$t('support.tickets.detail.replyPlaceholder')"
 						@keyup.ctrl.enter="handleDetailReply"
 					/>
 					<div class="flex justify-end mt-2">
@@ -463,7 +464,7 @@ onMounted(() => {
 							:disabled="detailReplyLoading || !detailReplyContent.trim()"
 							@click="handleDetailReply"
 						>
-							{{ detailReplyLoading ? '发送中...' : '回复' }}
+							{{ detailReplyLoading ? $t('support.tickets.detail.sending') : $t('support.tickets.detail.reply') }}
 						</button>
 					</div>
 				</div>

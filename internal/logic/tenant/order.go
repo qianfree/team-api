@@ -93,7 +93,7 @@ func checkPendingOrderLimit(ctx context.Context, tenantID int64) error {
 		return err
 	}
 	if count >= maxPendingOrdersPerTenant {
-		return lcommon.NewBusinessError(422, fmt.Sprintf("未支付订单已达上限（最多 %d 笔），请先完成支付或等待订单过期后再发起，如有问题可提交站内工单处理", maxPendingOrdersPerTenant))
+		return lcommon.NewBusinessErrorf(422, "未支付订单已达上限（最多 %d 笔），请先完成支付或等待订单过期后再发起，如有问题可提交站内工单处理", maxPendingOrdersPerTenant)
 	}
 	return nil
 }
@@ -446,10 +446,10 @@ func (s *sTenant) RechargeCreate(ctx context.Context, req *v1.TenantRechargeCrea
 		minTopup = settings.MinTopUp
 	}
 	if req.Amount < minTopup {
-		return nil, lcommon.NewBusinessError(422, fmt.Sprintf("充值金额不能小于 %.2f", minTopup))
+		return nil, lcommon.NewBusinessErrorf(422, "充值金额不能小于 %.2f", minTopup)
 	}
 	if req.Amount > maxRechargeAmountCNY {
-		return nil, lcommon.NewBusinessError(422, fmt.Sprintf("单笔充值金额不能超过 %.0f，更大额度请联系客服走线下充值", maxRechargeAmountCNY))
+		return nil, lcommon.NewBusinessErrorf(422, "单笔充值金额不能超过 %.0f，更大额度请联系客服走线下充值", maxRechargeAmountCNY)
 	}
 
 	// 2. 计算档位折扣实付基数。

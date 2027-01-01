@@ -7,6 +7,7 @@ import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
 import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const code = ref('')
 const loading = ref(false)
@@ -15,12 +16,17 @@ const error = ref('')
 const recentRedemptions = ref<any[]>([])
 const historyLoading = ref(false)
 
-const typeLabels: Record<string, string> = { quota: '额度', plan: '套餐', duration: '时长' }
+// 兑换类型枚举显示名：键保持原值，未知值回退原值
+const typeLabels = computed<Record<string, string>>(() => ({
+	quota: tr('finance.redeem.typeQuota'),
+	plan: tr('finance.redeem.typePlan'),
+	duration: tr('finance.redeem.typeDuration'),
+}))
 const typeBadgeClasses: Record<string, string> = { quota: 'badge-success', plan: 'badge-primary', duration: 'badge-warning' }
 
 async function handleRedeem() {
 	if (!code.value.trim()) {
-		error.value = '请输入兑换码'
+		error.value = tr('finance.redeem.errRequired')
 		return
 	}
 	loading.value = true
@@ -55,19 +61,19 @@ async function fetchHistory() {
 // NDataTable 列定义（无分页，固定最近 10 条）
 const columns = computed<DataTableColumns<any>>(() => [
 	{
-		title: '兑换码',
+		title: tr('finance.redeem.colCode'),
 		key: 'code',
 		width: 180,
 		render: (row) => h('span', { class: 'font-mono text-xs' }, row.code || '-'),
 	},
 	{
-		title: '兑换类型',
+		title: tr('finance.redeem.colType'),
 		key: 'type',
 		width: 110,
-		render: (row) => renderBadge(row.type, typeLabels, typeBadgeClasses),
+		render: (row) => renderBadge(row.type, typeLabels.value, typeBadgeClasses),
 	},
 	{
-		title: '面值',
+		title: tr('finance.redeem.colValue'),
 		key: 'value',
 		width: 130,
 		// 兑换码面值属 bil 层（本位币），兑换入账恒为正数
@@ -77,7 +83,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 				: h('span', { class: 'font-mono' }, '-'),
 	},
 	{
-		title: '时间',
+		title: tr('finance.tx.time'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at?.substring(0, 16)),
@@ -90,13 +96,13 @@ onMounted(fetchHistory)
 <template>
 	<div>
 		<div class="page-header">
-			<h1 class="page-title">兑换码</h1>
-			<p class="page-description">输入兑换码领取额度、套餐时长等福利</p>
+			<h1 class="page-title">{{ $t('route.redeem.title') }}</h1>
+			<p class="page-description">{{ $t('finance.redeem.intro') }}</p>
 		</div>
 
 		<div class="card mb-6 p-6">
-			<h2 class="text-lg font-semibold text-ink mb-1">输入兑换码</h2>
-			<p class="text-sm text-ink-3 mb-4">兑换码由平台管理员生成，可通过活动、合作等渠道获取</p>
+			<h2 class="text-lg font-semibold text-ink mb-1">{{ $t('finance.redeem.inputTitle') }}</h2>
+			<p class="text-sm text-ink-3 mb-4">{{ $t('finance.redeem.sourceHint') }}</p>
 
 			<div class="flex gap-3">
 				<div class="flex-1">
@@ -104,7 +110,7 @@ onMounted(fetchHistory)
 						v-model:value="code"
 						type="text"
 						class="font-mono"
-						placeholder="请输入兑换码"
+						:placeholder="$t('finance.redeem.inputPlaceholder')"
 						:maxlength="32"
 						@keyup.enter="handleRedeem"
 					/>
@@ -116,7 +122,7 @@ onMounted(fetchHistory)
 				>
 					<Icon v-if="loading" name="refresh" size="sm" class="animate-spin" />
 					<Icon v-else name="check" size="sm" />
-					{{ loading ? '兑换中...' : '立即兑换' }}
+					{{ loading ? $t('finance.redeem.redeeming') : $t('finance.redeem.redeemNow') }}
 				</button>
 			</div>
 
@@ -129,15 +135,15 @@ onMounted(fetchHistory)
 			<!-- Success -->
 			<div v-if="result" class="mt-3 flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
 				<Icon name="checkCircle" size="sm" />
-				兑换成功！
+				{{ $t('finance.redeem.successTitle') }}
 				<span v-if="result.type === 'quota'" class="font-medium">
-					获得 {{ result.credited?.toLocaleString() }} 额度
+					{{ $t('finance.redeem.gotQuota', { amount: result.credited?.toLocaleString() }) }}
 				</span>
 				<span v-else-if="result.type === 'plan'" class="font-medium">
-					获得 {{ result.months }} 个月套餐
+					{{ $t('finance.redeem.gotPlan', { months: result.months }) }}
 				</span>
 				<span v-else-if="result.type === 'duration'" class="font-medium">
-					账户有效期延长 {{ result.extended_days }} 天
+					{{ $t('finance.redeem.gotDuration', { days: result.extended_days }) }}
 				</span>
 			</div>
 		</div>
@@ -145,7 +151,7 @@ onMounted(fetchHistory)
 		<!-- Recent redemption history -->
 		<div class="card">
 			<div class="card-header">
-				<h3 class="text-base font-semibold text-ink">兑换记录</h3>
+				<h3 class="text-base font-semibold text-ink">{{ $t('finance.redeem.historyTitle') }}</h3>
 			</div>
 
 			<ResponsiveDataTable
@@ -165,7 +171,7 @@ onMounted(fetchHistory)
 						<div class="mb-4 text-ink-weak">
 							<Icon name="document" size="xl" />
 						</div>
-						<p class="text-sm text-ink-3">暂无兑换记录</p>
+						<p class="text-sm text-ink-3">{{ $t('finance.redeem.historyEmpty') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>

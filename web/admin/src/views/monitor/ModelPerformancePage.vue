@@ -9,6 +9,7 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import TableEmpty from '@/components/TableEmpty.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 
 const loading = ref(false)
@@ -84,7 +85,7 @@ async function handleExpand(record: any) {
     const list = res.data?.data?.list || res.data?.list || []
     channelData.value.set(modelName, list)
   } catch (err: any) {
-    Message.error(err.message || '加载渠道数据失败')
+    Message.error(err.message || tr('monitor.perf.loadChannelsFailed'))
     expandedRows.value.delete(modelName)
   } finally {
     expandLoading.value.delete(modelName)
@@ -97,16 +98,16 @@ function handleTableExpand(_rowKey: string | number, record: any) {
 
 // 渠道矩阵小表列定义
 const channelColumns: TableColumnData[] = [
-  { title: '渠道', dataIndex: 'channel_name', width: 200 },
+  { title: tr('monitor.col.channel'), dataIndex: 'channel_name', width: 200 },
   {
-    title: '请求数',
+    title: tr('monitor.col.requests'),
     dataIndex: 'request_count',
     width: 110,
     align: 'right',
     render: ({ record }: any) => fmtNum(record.request_count).toLocaleString(),
   },
   {
-    title: '成功率',
+    title: tr('monitor.col.successRate'),
     dataIndex: 'success_rate',
     width: 110,
     align: 'right',
@@ -117,28 +118,28 @@ const channelColumns: TableColumnData[] = [
     },
   },
   {
-    title: '平均延迟',
+    title: tr('monitor.perf.colAvgLatency'),
     dataIndex: 'avg_latency_ms',
     width: 110,
     align: 'right',
     render: ({ record }: any) => `${fmtNum(record.avg_latency_ms).toFixed(0)} ms`,
   },
   {
-    title: '平均首Token',
+    title: tr('monitor.perf.colFirstToken'),
     dataIndex: 'avg_first_token_ms',
     width: 130,
     align: 'right',
     render: ({ record }: any) => `${fmtNum(record.avg_first_token_ms).toFixed(0)} ms`,
   },
   {
-    title: '吞吐 TPS',
+    title: tr('monitor.perf.colTps'),
     dataIndex: 'tps',
     width: 110,
     align: 'right',
     render: ({ record }: any) => `${fmtNum(record.tps).toFixed(1)} t/s`,
   },
   {
-    title: '缓存命中',
+    title: tr('monitor.perf.colCacheHit'),
     dataIndex: 'cache_read_tokens',
     width: 170,
     align: 'right',
@@ -148,7 +149,7 @@ const channelColumns: TableColumnData[] = [
     },
   },
   {
-    title: '请求缓存命中率',
+    title: tr('monitor.perf.colCacheHitReq'),
     dataIndex: 'cache_hit_request_rate',
     width: 140,
     align: 'right',
@@ -162,15 +163,14 @@ const channelColumns: TableColumnData[] = [
 
 // 页头描述：追加当前筛选提示，避免「跨渠道」文案与实际筛选状态不符
 const pageDescription = computed(() => {
-  const base =
-    '各模型跨渠道的成功率 / 延迟 / 吞吐 / 缓存命中（历史数据按日聚合，当天实时统计；延迟为总延迟/总请求数均值。Token 命中率对 OpenAI 原生渠道为保守值）'
+  const base = tr('monitor.perf.descBase')
   const parts: string[] = []
   if (filterChannelId.value) {
     const ch = channelOptions.value.find((c) => c.value === filterChannelId.value)
-    parts.push(`渠道：${ch ? ch.label : `#${filterChannelId.value}`}`)
+    parts.push(tr('monitor.perf.filterChannel', { name: ch ? ch.label : `#${filterChannelId.value}` }))
   }
-  if (filterModelName.value) parts.push(`模型：${filterModelName.value}`)
-  return parts.length ? `${base}。当前筛选 — ${parts.join('，')}` : base
+  if (filterModelName.value) parts.push(tr('monitor.perf.filterModel', { name: filterModelName.value }))
+  return parts.length ? tr('monitor.perf.descWithFilter', { base, parts: parts.join(tr('monitor.perf.filterJoin')) }) : base
 })
 
 function toDateStr(d: Date): string {
@@ -188,11 +188,11 @@ function defaultRange(days: number): [string, string] {
 
 // 快捷时间范围：start/end 为相对今天的偏移天数（0=今天，-1=昨天...）
 const QUICK_RANGES = [
-  { label: '今天', start: 0, end: 0 },
-  { label: '昨天', start: -1, end: -1 },
-  { label: '最近3天', start: -2, end: 0 },
-  { label: '最近一周', start: -6, end: 0 },
-  { label: '最近一月', start: -29, end: 0 },
+  { label: tr('layout.range.today'), start: 0, end: 0 },
+  { label: tr('layout.range.yesterday'), start: -1, end: -1 },
+  { label: tr('monitor.perf.range3d'), start: -2, end: 0 },
+  { label: tr('monitor.perf.rangeWeek'), start: -6, end: 0 },
+  { label: tr('monitor.perf.rangeMonth'), start: -29, end: 0 },
 ]
 
 function dateOffsetStr(offset: number): string {
@@ -229,9 +229,9 @@ const gradeColor: Record<string, string> = {
 
 // 列定义为 computed：总成本列头币种跟随本位币（配置异步加载后自动更新）
 const columns = computed<TableColumnData[]>(() => [
-  { title: '模型', dataIndex: 'model_name', ellipsis: true, tooltip: true, width: 220, sortable: { sortDirections: ['ascend', 'descend'] } },
+  { title: tr('monitor.col.model'), dataIndex: 'model_name', ellipsis: true, tooltip: true, width: 220, sortable: { sortDirections: ['ascend', 'descend'] } },
   {
-    title: '请求数',
+    title: tr('monitor.col.requests'),
     dataIndex: 'request_count',
     width: 110,
     align: 'right',
@@ -239,7 +239,7 @@ const columns = computed<TableColumnData[]>(() => [
     render: ({ record }: any) => fmtNum(record.request_count).toLocaleString(),
   },
   {
-    title: '成功率',
+    title: tr('monitor.col.successRate'),
     dataIndex: 'success_rate',
     width: 120,
     align: 'right',
@@ -248,7 +248,7 @@ const columns = computed<TableColumnData[]>(() => [
       h(Tag, { color: gradeColor[record.grade] || 'blue', size: 'small' }, () => `${fmtNum(record.success_rate).toFixed(2)}%`),
   },
   {
-    title: '平均延迟',
+    title: tr('monitor.perf.colAvgLatency'),
     dataIndex: 'avg_latency_ms',
     width: 120,
     align: 'right',
@@ -256,7 +256,7 @@ const columns = computed<TableColumnData[]>(() => [
     render: ({ record }: any) => `${fmtNum(record.avg_latency_ms).toFixed(0)} ms`,
   },
   {
-    title: '平均首Token',
+    title: tr('monitor.perf.colFirstToken'),
     dataIndex: 'avg_first_token_ms',
     width: 130,
     align: 'right',
@@ -264,7 +264,7 @@ const columns = computed<TableColumnData[]>(() => [
     render: ({ record }: any) => `${fmtNum(record.avg_first_token_ms).toFixed(0)} ms`,
   },
   {
-    title: '吞吐 TPS',
+    title: tr('monitor.perf.colTps'),
     dataIndex: 'tps',
     width: 110,
     align: 'right',
@@ -272,7 +272,7 @@ const columns = computed<TableColumnData[]>(() => [
     render: ({ record }: any) => `${fmtNum(record.tps).toFixed(1)} t/s`,
   },
   {
-    title: '缓存命中',
+    title: tr('monitor.perf.colCacheHit'),
     dataIndex: 'cache_read_tokens',
     width: 170,
     align: 'right',
@@ -284,7 +284,7 @@ const columns = computed<TableColumnData[]>(() => [
     },
   },
   {
-    title: '请求缓存命中率',
+    title: tr('monitor.perf.colCacheHitReq'),
     dataIndex: 'cache_hit_request_rate',
     width: 140,
     align: 'right',
@@ -295,7 +295,7 @@ const columns = computed<TableColumnData[]>(() => [
     },
   },
   {
-    title: '总 Token',
+    title: tr('monitor.perf.colTotalTokens'),
     dataIndex: 'total_tokens',
     width: 130,
     align: 'right',
@@ -303,7 +303,7 @@ const columns = computed<TableColumnData[]>(() => [
     render: ({ record }: any) => fmtNum(record.total_tokens).toLocaleString(),
   },
   {
-    title: `总成本 (${displayCurrency.value})`,
+    title: tr('monitor.perf.colTotalCost', { currency: displayCurrency.value }),
     dataIndex: 'total_cost',
     width: 140,
     align: 'right',
@@ -397,7 +397,7 @@ function renderChannelMatrix(record: any) {
     return h(
       'div',
       { class: 'channel-matrix-loading' },
-      h(Spin, { tip: '加载渠道数据中...' })
+      h(Spin, { tip: tr('monitor.perf.loadingChannels') })
     )
   }
 
@@ -405,7 +405,7 @@ function renderChannelMatrix(record: any) {
     return h(
       'div',
       { class: 'channel-matrix-empty' },
-      h(Empty, { description: '该模型在所选时间范围内无渠道数据' })
+      h(Empty, { description: tr('monitor.perf.noChannelData') })
     )
   }
 
@@ -426,7 +426,7 @@ function renderChannelMatrix(record: any) {
 
 <template>
   <div class="page-table">
-    <PageHeader title="模型性能" :description="pageDescription" />
+    <PageHeader :title="$t('route.modelPerformance')" :description="pageDescription" />
 
     <!-- 筛选条件卡片 -->
     <a-card class="filter-card" :bordered="false">
@@ -434,11 +434,11 @@ function renderChannelMatrix(record: any) {
         <!-- 第一行：渠道/模型筛选 -->
         <div class="filter-row">
           <div class="filter-item">
-            <span class="filter-label">渠道</span>
+            <span class="filter-label">{{ $t('monitor.perf.labelChannel') }}</span>
             <a-select
               v-model="filterChannelId"
               :options="channelOptions"
-              placeholder="全部渠道"
+              :placeholder="$t('monitor.perf.allChannels')"
               allow-clear
               allow-search
               style="width: 220px"
@@ -446,11 +446,11 @@ function renderChannelMatrix(record: any) {
             />
           </div>
           <div class="filter-item">
-            <span class="filter-label">模型</span>
+            <span class="filter-label">{{ $t('monitor.perf.labelModel') }}</span>
             <a-select
               v-model="filterModelName"
               :options="modelOptions"
-              placeholder="全部模型"
+              :placeholder="$t('monitor.perf.allModels')"
               allow-clear
               allow-search
               style="width: 280px"
@@ -462,7 +462,7 @@ function renderChannelMatrix(record: any) {
         <!-- 第二行：时间范围 -->
         <div class="filter-row">
           <div class="filter-item filter-item--full">
-            <span class="filter-label">时间范围</span>
+            <span class="filter-label">{{ $t('monitor.perf.labelTimeRange') }}</span>
             <div class="time-range-container">
               <!-- 快捷时间范围按钮组 -->
               <a-space :size="8">
@@ -478,7 +478,7 @@ function renderChannelMatrix(record: any) {
               </a-space>
               <!-- 自定义时间范围 -->
               <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchData" />
-              <a-button class="time-range-query" type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>查询</a-button>
+              <a-button class="time-range-query" type="primary" :loading="loading" @click="fetchData"><template #icon><IconSearch /></template>{{ $t('layout.filter.search') }}</a-button>
             </div>
           </div>
         </div>
@@ -487,100 +487,89 @@ function renderChannelMatrix(record: any) {
 
     <!-- 指标说明入口（点击弹窗） -->
     <div class="metrics-hint" @click="showMetricsGuide = true">
-      <IconInfoCircle /> 了解各指标的含义与计算公式 →
+      <IconInfoCircle /> {{ $t('monitor.perf.metricsHint') }}
     </div>
 
     <!-- 指标说明弹窗 -->
-    <a-modal v-model:visible="showMetricsGuide" title="模型性能指标说明" :width="720" :footer="false">
+    <a-modal v-model:visible="showMetricsGuide" :title="$t('monitor.perf.guideTitle')" :width="720" :footer="false">
       <div class="metrics-guide">
         <p class="guide-intro">
-          以下指标按所选时间区间逐模型聚合：历史数据（昨天及以前）按日聚合统计，
-          当天数据来自 Redis 实时热桶（小时粒度）；选择渠道筛选后，当天数据改为从请求明细（<code>bil_usage_logs</code>）实时聚合。
-          两段口径一致、合并计算。顶部概览卡为当前筛选范围的汇总。
+          {{ $t('monitor.perf.guideIntroA') }}<code>bil_usage_logs</code>{{ $t('monitor.perf.guideIntroB') }}
         </p>
 
-        <div class="guide-group">基础指标</div>
+        <div class="guide-group">{{ $t('monitor.perf.groupBasic') }}</div>
         <div class="metric-item">
-          <div class="metric-name">请求数</div>
+          <div class="metric-name">{{ $t('monitor.col.requests') }}</div>
           <div class="metric-body">
-            <p>区间内该模型的总请求数（含失败请求，重试成功按最终一次成功计）。</p>
-            <p><code>请求数 = Σ request_count</code></p>
+            <p>{{ $t('monitor.perf.mRequestsDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fRequests') }}</code></p>
           </div>
         </div>
         <div class="metric-item">
-          <div class="metric-name">成功率</div>
+          <div class="metric-name">{{ $t('monitor.col.successRate') }}</div>
           <div class="metric-body">
-            <p>成功请求占总请求的比例。标签按阈值分级：≥99 优秀（绿）/ ≥95 良好（蓝）/ ≥90 警告（橙）/ 其余严重（红）。</p>
-            <p><code>成功率 = Σ 成功请求数 ÷ Σ 总请求数 × 100%</code></p>
+            <p>{{ $t('monitor.perf.mSuccessRateDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fSuccessRate') }}</code></p>
           </div>
         </div>
         <div class="metric-item">
-          <div class="metric-name">总 Token</div>
+          <div class="metric-name">{{ $t('monitor.perf.colTotalTokens') }}</div>
           <div class="metric-body">
-            <p>输入与输出 token 之和（不含缓存写入部分）。</p>
-            <p><code>总 Token = Σ input_tokens + Σ output_tokens</code></p>
+            <p>{{ $t('monitor.perf.mTotalTokensDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fTotalTokens') }}</code></p>
           </div>
         </div>
         <div class="metric-item">
-          <div class="metric-name">总成本</div>
+          <div class="metric-name">{{ $t('monitor.perf.mTotalCost') }}</div>
           <div class="metric-body">
-            <p>区间内该模型实际计费成本合计（{{ displayCurrency }}），已含输入、输出与缓存各项费用。</p>
-            <p><code>总成本 = Σ total_cost</code></p>
-          </div>
-        </div>
-
-        <div class="guide-group">延迟与吞吐</div>
-        <div class="metric-item">
-          <div class="metric-name">平均延迟</div>
-          <div class="metric-body">
-            <p>请求从发起到响应完成的全程耗时均值（毫秒），流式请求计至最后一个分片。</p>
-            <p><code>平均延迟 = Σ 请求延迟 ÷ Σ 总请求数</code></p>
-          </div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-name">平均首Token</div>
-          <div class="metric-body">
-            <p>流式请求从发出到收到首个 token 的耗时均值（毫秒）。非流式 / 无首 token 的请求按 0 计入分母，会拉低该均值。</p>
-            <p><code>平均首Token = Σ 首 token 延迟 ÷ Σ 总请求数</code></p>
-          </div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-name">吞吐 TPS</div>
-          <div class="metric-body">
-            <p>平均每秒输出的 token 数，衡量模型生成速度。</p>
-            <p><code>TPS = Σ 输出 token ÷ (Σ 请求延迟 ÷ 1000)</code></p>
+            <p>{{ $t('monitor.perf.mTotalCostDesc', { currency: displayCurrency }) }}</p>
+            <p><code>{{ $t('monitor.perf.fTotalCost') }}</code></p>
           </div>
         </div>
 
-        <div class="guide-group">缓存指标</div>
+        <div class="guide-group">{{ $t('monitor.perf.groupLatency') }}</div>
         <div class="metric-item">
-          <div class="metric-name">缓存命中</div>
+          <div class="metric-name">{{ $t('monitor.perf.colAvgLatency') }}</div>
           <div class="metric-body">
-            <p>
-              从上游提示词缓存读取的 token 数，括号内为 Token 级命中率。某次请求的缓存读取 token &gt; 0 即视为命中；
-              无任何缓存读写活动的模型（如 embedding / 图像类）显示 —。
-            </p>
-            <p><code>缓存命中 Token = Σ cache_read_tokens</code></p>
+            <p>{{ $t('monitor.perf.mAvgLatencyDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fAvgLatency') }}</code></p>
           </div>
         </div>
         <div class="metric-item">
-          <div class="metric-name">缓存命中率<br />（Token 级）</div>
+          <div class="metric-name">{{ $t('monitor.perf.colFirstToken') }}</div>
           <div class="metric-body">
-            <p>
-              缓存命中 token 占总输入 token 的比例，分母为归一化总输入（未命中输入 + 缓存写入 + 缓存读取）。
-              注意：OpenAI 原生渠道的 input_tokens 已包含缓存部分，该口径下命中率为保守值（偏低），Claude 渠道精确。
-            </p>
-            <p><code>缓存命中率 = Σ cache_read_tokens ÷ (Σ input_tokens + Σ cache_creation_tokens + Σ cache_read_tokens) × 100%</code></p>
+            <p>{{ $t('monitor.perf.mFirstTokenDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fFirstToken') }}</code></p>
           </div>
         </div>
         <div class="metric-item">
-          <div class="metric-name">请求缓存命中率</div>
+          <div class="metric-name">{{ $t('monitor.perf.colTps') }}</div>
           <div class="metric-body">
-            <p>
-              命中缓存的请求数占总请求数的比例。仅写入缓存（首次建立缓存、未读取）不计命中。
-              与 Token 级命中率互补：本指标高说明缓存覆盖面广，Token 级高说明单次请求复用的前缀长。
-            </p>
-            <p><code>请求缓存命中率 = Σ 命中缓存的请求数 ÷ Σ 总请求数 × 100%</code></p>
+            <p>{{ $t('monitor.perf.mTpsDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fTps') }}</code></p>
+          </div>
+        </div>
+
+        <div class="guide-group">{{ $t('monitor.perf.groupCache') }}</div>
+        <div class="metric-item">
+          <div class="metric-name">{{ $t('monitor.perf.colCacheHit') }}</div>
+          <div class="metric-body">
+            <p>{{ $t('monitor.perf.mCacheHitDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fCacheHit') }}</code></p>
+          </div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-name">{{ $t('monitor.perf.mCacheRateName') }}<br />{{ $t('monitor.perf.mCacheRateToken') }}</div>
+          <div class="metric-body">
+            <p>{{ $t('monitor.perf.mCacheRateDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fCacheRate') }}</code></p>
+          </div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-name">{{ $t('monitor.perf.colCacheHitReq') }}</div>
+          <div class="metric-body">
+            <p>{{ $t('monitor.perf.mCacheReqDesc') }}</p>
+            <p><code>{{ $t('monitor.perf.fCacheReq') }}</code></p>
           </div>
         </div>
       </div>
@@ -588,23 +577,23 @@ function renderChannelMatrix(record: any) {
 
     <div class="stats-row">
       <div class="metric-card metric-card--blue">
-        <div class="metric-card__label">模型数</div>
+        <div class="metric-card__label">{{ $t('monitor.perf.statModels') }}</div>
         <div class="metric-card__value">{{ stats.modelCount }}</div>
       </div>
       <div class="metric-card metric-card--purple">
-        <div class="metric-card__label">总请求数</div>
+        <div class="metric-card__label">{{ $t('monitor.perf.statRequests') }}</div>
         <div class="metric-card__value">{{ stats.totalRequests.toLocaleString() }}</div>
       </div>
       <div class="metric-card" :class="stats.totalRequests > 0 ? gradeCardClass[rateGrade(stats.overallRate)] : ''">
-        <div class="metric-card__label">整体成功率</div>
+        <div class="metric-card__label">{{ $t('monitor.perf.statSuccessRate') }}</div>
         <div class="metric-card__value">{{ stats.overallRate.toFixed(2) }}%</div>
       </div>
       <div class="metric-card metric-card--orange">
-        <div class="metric-card__label">总成本 ({{ displayCurrency }})</div>
+        <div class="metric-card__label">{{ $t('monitor.perf.statCost', { currency: displayCurrency }) }}</div>
         <div class="metric-card__value">{{ formatBilling(stats.totalCost, 6) }}</div>
       </div>
       <div class="metric-card metric-card--green">
-        <div class="metric-card__label">请求缓存命中率</div>
+        <div class="metric-card__label">{{ $t('monitor.perf.colCacheHitReq') }}</div>
         <div class="metric-card__value">{{ stats.cacheHitReqRate === null ? '—' : `${stats.cacheHitReqRate.toFixed(2)}%` }}</div>
       </div>
     </div>
@@ -624,7 +613,7 @@ function renderChannelMatrix(record: any) {
         card-badge-key="success_rate"
         :card-fields="['avg_latency_ms', 'avg_first_token_ms', 'tps', 'total_tokens', 'total_cost']"
         :expandable="{
-          title: '渠道',
+          title: tr('monitor.col.channel'),
           width: 60,
           expandedRowRender: (record: any) => renderChannelMatrix(record),
           expandedRowKeys: expandedRowKeysArray,
@@ -632,7 +621,7 @@ function renderChannelMatrix(record: any) {
         @expand="handleTableExpand"
       >
         <template #empty>
-          <TableEmpty description="所选区间暂无模型性能数据" />
+          <TableEmpty :description="$t('monitor.perf.empty')" />
         </template>
       </ResponsiveTable>
       <div class="table-footer">

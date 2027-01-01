@@ -4,6 +4,7 @@
 // 「(条件 ? 倍数 : 1)」，多条规则以 * 连乘；条件为若干子条件以 && 相连。
 // 后端只把「<探针条件> ? <数字> : 1」识别为规则并在账单留痕命中状态，
 // 因此可视化编辑器只生成这一种形态，解析也只接受这一形态（其余写法保留为表达式模式）。
+import { tr } from '@/i18n'
 
 export type ParamOp = 'eq' | 'neq' | 'contains' | 'exists' | 'gt' | 'gte' | 'lt' | 'lte'
 export type HeaderOp = 'eq' | 'neq' | 'contains' | 'exists'
@@ -22,24 +23,33 @@ export interface RequestRule {
 	conditions: RuleCondition[]
 }
 
-export const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+// 展示名在模块加载时求值一次（词典先于业务模块加载，切换语言整页刷新）
+export const WEEKDAY_LABELS = [
+	tr('layout.rules.weekday.sun'),
+	tr('layout.rules.weekday.mon'),
+	tr('layout.rules.weekday.tue'),
+	tr('layout.rules.weekday.wed'),
+	tr('layout.rules.weekday.thu'),
+	tr('layout.rules.weekday.fri'),
+	tr('layout.rules.weekday.sat'),
+]
 
 export const PARAM_OP_LABELS: Record<ParamOp, string> = {
-	eq: '等于',
-	neq: '不等于',
-	contains: '包含',
-	exists: '存在',
-	gt: '大于',
-	gte: '大于等于',
-	lt: '小于',
-	lte: '小于等于',
+	eq: tr('layout.rules.op.eq'),
+	neq: tr('layout.rules.op.neq'),
+	contains: tr('layout.rules.op.contains'),
+	exists: tr('layout.rules.op.exists'),
+	gt: tr('layout.rules.op.gt'),
+	gte: tr('layout.rules.op.gte'),
+	lt: tr('layout.rules.op.lt'),
+	lte: tr('layout.rules.op.lte'),
 }
 
 export const HEADER_OP_LABELS: Record<HeaderOp, string> = {
-	eq: '等于',
-	neq: '不等于',
-	contains: '包含',
-	exists: '存在',
+	eq: tr('layout.rules.op.eq'),
+	neq: tr('layout.rules.op.neq'),
+	contains: tr('layout.rules.op.contains'),
+	exists: tr('layout.rules.op.exists'),
 }
 
 const NUMERIC_OPS: Record<string, string> = { gt: '>', gte: '>=', lt: '<', lte: '<=' }
@@ -171,34 +181,34 @@ export function serializeRules(rules: RequestRule[]): string {
 
 // ============================ 校验 ============================
 
-// validateRule 返回中文错误原因；空串 = 通过
+// validateRule 返回本地化的错误原因；空串 = 通过
 export function validateRule(rule: RequestRule): string {
-	if (!Number.isFinite(rule.multiplier) || rule.multiplier < 0) return '倍数必须是非负数'
-	if (rule.multiplier === 1) return '倍数为 1 等于不调整价格'
-	if (rule.conditions.length === 0) return '至少需要一个条件'
+	if (!Number.isFinite(rule.multiplier) || rule.multiplier < 0) return tr('layout.rules.validate.multiplierNegative')
+	if (rule.multiplier === 1) return tr('layout.rules.validate.multiplierOne')
+	if (rule.conditions.length === 0) return tr('layout.rules.validate.noConditions')
 	for (const c of rule.conditions) {
 		switch (c.kind) {
 			case 'weekday': {
 				const n = sortedDays(c.days).length
-				if (n === 0) return '星期条件至少选择一天'
-				if (n === 7) return '星期全选等于不限制，请删除该条件'
+				if (n === 0) return tr('layout.rules.validate.weekdayEmpty')
+				if (n === 7) return tr('layout.rules.validate.weekdayAll')
 				break
 			}
 			case 'time': {
 				const s = toMinutes(c.start)
 				const e = toMinutes(c.end)
-				if (Number.isNaN(s) || Number.isNaN(e)) return '时间段的开始和结束时间都需要填写'
-				if (s === e || (s === 0 && e === 0)) return '时间段开始与结束相同，等于不限制'
+				if (Number.isNaN(s) || Number.isNaN(e)) return tr('layout.rules.validate.timeInvalid')
+				if (s === e || (s === 0 && e === 0)) return tr('layout.rules.validate.timeSame')
 				break
 			}
 			case 'param':
-				if (!c.path.trim()) return '请填写请求参数路径'
-				if (c.op !== 'exists' && c.value === '') return `请求参数 ${c.path} 需要填写比对值`
-				if (NUMERIC_OPS[c.op] && !NUMBER_RE.test(c.value.trim())) return `请求参数 ${c.path} 的「${PARAM_OP_LABELS[c.op]}」需要数字比对值`
+				if (!c.path.trim()) return tr('layout.rules.validate.paramPathRequired')
+				if (c.op !== 'exists' && c.value === '') return tr('layout.rules.validate.paramValueRequired', { path: c.path })
+				if (NUMERIC_OPS[c.op] && !NUMBER_RE.test(c.value.trim())) return tr('layout.rules.validate.paramValueNumeric', { path: c.path, op: PARAM_OP_LABELS[c.op] })
 				break
 			case 'header':
-				if (!c.name.trim()) return '请填写请求头名称'
-				if (c.op !== 'exists' && c.value === '') return `请求头 ${c.name} 需要填写比对值`
+				if (!c.name.trim()) return tr('layout.rules.validate.headerNameRequired')
+				if (c.op !== 'exists' && c.value === '') return tr('layout.rules.validate.headerValueRequired', { name: c.name })
 				break
 		}
 	}
@@ -207,12 +217,12 @@ export function validateRule(rule: RequestRule): string {
 
 // ============================ 文字描述 ============================
 
-// 星期描述按中文习惯周一在前、周日在后（如「周六、周日」「周一至周五」）
+// 星期描述周一在前、周日在后（如「周六、周日」「周一至周五」）
 function describeDays(days: number[]): string {
 	const d = sortedDays(days).map((x) => (x === 0 ? 7 : x)).sort((a, b) => a - b)
 	const label = (x: number) => WEEKDAY_LABELS[x % 7]
-	if (d.length >= 3 && d.every((x, i) => x === d[0] + i)) return `${label(d[0])}至${label(d[d.length - 1])}`
-	return d.map(label).join('、')
+	if (d.length >= 3 && d.every((x, i) => x === d[0] + i)) return tr('layout.rules.desc.dayRange', { from: label(d[0]), to: label(d[d.length - 1]) })
+	return d.map(label).join(tr('layout.rules.desc.dayListJoin'))
 }
 
 export function describeCondition(c: RuleCondition): string {
@@ -221,19 +231,23 @@ export function describeCondition(c: RuleCondition): string {
 			return describeDays(c.days)
 		case 'time': {
 			const cross = toMinutes(c.end) !== 0 && toMinutes(c.end) <= toMinutes(c.start)
-			return `${c.start}–${cross ? '次日 ' : ''}${c.end === '00:00' ? '24:00' : c.end}`
+			return `${c.start}–${cross ? tr('layout.rules.desc.nextDay') : ''}${c.end === '00:00' ? '24:00' : c.end}`
 		}
 		case 'param':
-			return c.op === 'exists' ? `参数 ${c.path} 存在` : `参数 ${c.path} ${PARAM_OP_LABELS[c.op]} ${c.value}`
+			return c.op === 'exists'
+				? tr('layout.rules.desc.paramExists', { path: c.path })
+				: tr('layout.rules.desc.param', { path: c.path, op: PARAM_OP_LABELS[c.op], value: c.value })
 		case 'header':
-			return c.op === 'exists' ? `请求头 ${c.name} 存在` : `请求头 ${c.name} ${HEADER_OP_LABELS[c.op]} ${c.value}`
+			return c.op === 'exists'
+				? tr('layout.rules.desc.headerExists', { name: c.name })
+				: tr('layout.rules.desc.header', { name: c.name, op: HEADER_OP_LABELS[c.op], value: c.value })
 	}
 }
 
 export function describeRule(rule: RequestRule): string {
-	const text = rule.conditions.map(describeCondition).join(' 且 ')
+	const text = rule.conditions.map(describeCondition).join(tr('layout.rules.desc.condJoin'))
 	const hasTime = rule.conditions.some((c) => c.kind === 'weekday' || c.kind === 'time')
-	return hasTime && rule.timezone ? `${text}（${rule.timezone}）` : text
+	return hasTime && rule.timezone ? `${text}${tr('layout.rules.desc.tzSuffix', { tz: rule.timezone })}` : text
 }
 
 // ============================ 解析 ============================
@@ -487,14 +501,14 @@ export function parseRules(text: string): ParseResult {
 		const f = stripOuterParens(factors[i])
 		const q = indexTopLevel(f, '?')
 		const c = q < 0 ? -1 : indexTopLevel(f, ':', q + 1)
-		if (q < 0 || c < 0) return { ok: false, error: `第 ${i + 1} 条规则不是「条件 ? 倍数 : 1」形态` }
+		if (q < 0 || c < 0) return { ok: false, error: tr('layout.rules.parse.notRuleForm', { index: i + 1 }) }
 		const multiplier = f.slice(q + 1, c).trim()
 		const fallback = f.slice(c + 1).trim()
 		if (!NUMBER_RE.test(multiplier) || fallback !== '1') {
-			return { ok: false, error: `第 ${i + 1} 条规则的倍数必须是数字且未命中分支为 1` }
+			return { ok: false, error: tr('layout.rules.parse.multiplierInvalid', { index: i + 1 }) }
 		}
 		const parsed = parseCondition(f.slice(0, q))
-		if (!parsed) return { ok: false, error: `第 ${i + 1} 条规则的条件写法无法用可视化编辑器表示` }
+		if (!parsed) return { ok: false, error: tr('layout.rules.parse.notVisualizable', { index: i + 1 }) }
 		rules.push({ multiplier: Number(multiplier), timezone: parsed.tz, conditions: parsed.conds })
 	}
 	return { ok: true, rules }
@@ -504,13 +518,13 @@ export function parseRules(text: string): ParseResult {
 
 export const RULE_TEMPLATES: Array<{ label: string; rule: RequestRule }> = [
 	{
-		label: '工作时间加价',
+		label: tr('layout.rules.tpl.workHours'),
 		rule: { multiplier: 2, timezone: '', conditions: [{ kind: 'weekday', days: [1, 2, 3, 4, 5] }, { kind: 'time', start: '09:00', end: '18:00' }] },
 	},
-	{ label: '夜间折扣', rule: { multiplier: 0.8, timezone: '', conditions: [{ kind: 'time', start: '23:00', end: '08:00' }] } },
-	{ label: '周末折扣', rule: { multiplier: 0.9, timezone: '', conditions: [{ kind: 'weekday', days: [0, 6] }] } },
-	{ label: '服务档位加价', rule: { multiplier: 2, timezone: '', conditions: [{ kind: 'param', path: 'service_tier', op: 'eq', value: 'priority' }] } },
-	{ label: 'beta 头加价', rule: { multiplier: 6, timezone: '', conditions: [{ kind: 'header', name: 'anthropic-beta', op: 'contains', value: 'fast-mode' }] } },
-	{ label: '长视频加价', rule: { multiplier: 1.5, timezone: '', conditions: [{ kind: 'param', path: 'duration', op: 'gte', value: '10' }] } },
-	{ label: '分辨率加价', rule: { multiplier: 2, timezone: '', conditions: [{ kind: 'param', path: 'resolution', op: 'eq', value: '1080p' }] } },
+	{ label: tr('layout.rules.tpl.night'), rule: { multiplier: 0.8, timezone: '', conditions: [{ kind: 'time', start: '23:00', end: '08:00' }] } },
+	{ label: tr('layout.rules.tpl.weekend'), rule: { multiplier: 0.9, timezone: '', conditions: [{ kind: 'weekday', days: [0, 6] }] } },
+	{ label: tr('layout.rules.tpl.serviceTier'), rule: { multiplier: 2, timezone: '', conditions: [{ kind: 'param', path: 'service_tier', op: 'eq', value: 'priority' }] } },
+	{ label: tr('layout.rules.tpl.betaHeader'), rule: { multiplier: 6, timezone: '', conditions: [{ kind: 'header', name: 'anthropic-beta', op: 'contains', value: 'fast-mode' }] } },
+	{ label: tr('layout.rules.tpl.longVideo'), rule: { multiplier: 1.5, timezone: '', conditions: [{ kind: 'param', path: 'duration', op: 'gte', value: '10' }] } },
+	{ label: tr('layout.rules.tpl.resolution'), rule: { multiplier: 2, timezone: '', conditions: [{ kind: 'param', path: 'resolution', op: 'eq', value: '1080p' }] } },
 ]

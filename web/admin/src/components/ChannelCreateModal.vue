@@ -4,6 +4,7 @@ import { Message } from '@arco-design/web-vue'
 import { IconLeft, IconRight, IconCheck, IconDown } from '@arco-design/web-vue/es/icon'
 import type { FormInstance } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { usePluginOptions } from '@/composables/usePluginOptions'
 import { filterProviderOption, providerCategoryMap, filterTypeOptionsByCategory, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp, aggregateProviderTypes } from '@/constants/channel'
 
@@ -21,11 +22,11 @@ const submitting = ref(false)
 const formRef = ref<FormInstance>()
 
 const formRules = computed(() => ({
-  name: [{ required: true, message: '请输入渠道名称' }],
-  type: [{ required: true, message: '请选择供应商类型' }],
-  api_key: [{ required: true, message: '请输入 API Key' }],
+  name: [{ required: true, message: tr('channel.create.nameRequired') }],
+  type: [{ required: true, message: tr('channel.create.typeRequired') }],
+  api_key: [{ required: true, message: tr('channel.create.keyRequired') }],
   // JS 任务插件渠道必须绑定具体插件（type=43），其余类型无此项
-  ...(form.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
+  ...(form.type === 43 ? { plugin_key: [{ required: true, message: tr('channel.create.pluginRequired') }] } : {}),
 }))
 
 const providerDefaultURLs: Record<number, string> = {
@@ -64,9 +65,9 @@ const formDefaults = { name: '', type: 1, base_url: '', base_url_type: '', upstr
 const form = reactive({ ...formDefaults, endpoint_overrides: { ...formDefaults.endpoint_overrides } })
 
 const tierOptions = [
-  { label: '首选（承接主要流量）', value: 'primary' },
-  { label: '备用（零星保温流量，主力饱和时溢出承接）', value: 'secondary' },
-  { label: '保底（仅前两层不可用时使用）', value: 'reserve' },
+  { label: tr('channel.create.tierPrimary'), value: 'primary' },
+  { label: tr('channel.create.tierSecondary'), value: 'secondary' },
+  { label: tr('channel.create.tierReserve'), value: 'reserve' },
 ]
 
 // 端点覆盖：标准渠道（默认路径）用不到，默认折叠为一行摘要，
@@ -147,7 +148,7 @@ async function handleSubmit() {
       delete payload.endpoint_overrides
     }
     await request.post('/admin/channels', payload)
-    message.success('创建成功')
+    message.success(tr('channel.create.created'))
     emit('update:visible', false)
     emit('created')
   } catch { /* interceptor handles error toast */ } finally { submitting.value = false }
@@ -157,7 +158,7 @@ async function handleSubmit() {
 <template>
   <AModal
     :visible="props.visible"
-    title="创建渠道"
+    :title="$t('channel.list.create')"
     :width="920"
     :mask-closable="false"
     :footer="false"
@@ -165,8 +166,8 @@ async function handleSubmit() {
   >
     <AForm ref="formRef" :model="form" :rules="formRules" :auto-label-width="true" layout="vertical">
       <ASteps :current="step" size="small" class="wizard-steps" change-on-click>
-        <AStep>基本信息</AStep>
-        <AStep>高级配置</AStep>
+        <AStep>{{ $t('channel.create.stepBasic') }}</AStep>
+        <AStep>{{ $t('channel.create.stepAdvanced') }}</AStep>
       </ASteps>
 
       <!-- 步骤 1：基本信息（必填 + 核心连接）。用 v-show 而非 v-if：字段常驻挂载，
@@ -174,20 +175,20 @@ async function handleSubmit() {
       <div v-show="step === 1" class="step-body">
         <!-- 供应商分类胶囊：过滤下方类型下拉（模式切换） -->
         <div class="provider-capsules">
-          <span class="provider-capsules__label">分类</span>
+          <span class="provider-capsules__label">{{ $t('channel.create.category') }}</span>
           <ARadioGroup v-model="providerCategory" type="button" size="small">
             <ARadio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</ARadio>
           </ARadioGroup>
         </div>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem field="name" label="渠道名称" required><AInput v-model="form.name" placeholder="例如：OpenAI 主力" /></AFormItem>
+            <AFormItem field="name" :label="$t('channel.create.name')" required><AInput v-model="form.name" :placeholder="$t('channel.create.namePlaceholder')" /></AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem field="type" label="供应商类型" required>
+            <AFormItem field="type" :label="$t('channel.create.providerType')" required>
               <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
               <div style="display:flex;gap:8px;width:100%">
-                <ASelect v-model="form.type" :options="typeOptions" placeholder="搜索或选择" allow-search :filter-option="filterProviderOption" style="flex:1" />
+                <ASelect v-model="form.type" :options="typeOptions" :placeholder="$t('channel.create.searchOrSelect')" allow-search :filter-option="filterProviderOption" style="flex:1" />
                 <ATooltip v-if="protocolConfigurableTypes.includes(form.type)" :content="upstreamProtocolHelp(form.type)" position="top">
                   <ASelect
                     v-model="form.upstream_protocol"
@@ -200,16 +201,16 @@ async function handleSubmit() {
             </AFormItem>
           </ACol>
         </ARow>
-        <AFormItem v-if="form.type === 43" field="plugin_key" label="绑定插件" required>
+        <AFormItem v-if="form.type === 43" field="plugin_key" :label="$t('channel.create.bindPlugin')" required>
           <ASelect
             v-model="form.plugin_key"
             :options="pluginOptions"
-            placeholder="选择该渠道服务的 JS 插件"
+            :placeholder="$t('channel.create.pluginPlaceholder')"
             allow-search
           />
           <template #extra>
             <span style="color:var(--color-text-3);font-size:12px">
-              ⓘ /pjs/{{ form.plugin_key || '{plugin_key}' }}/ 路由的请求只会调度到绑定了该插件的渠道
+              ⓘ {{ $t('channel.create.pluginRouteHint', { key: form.plugin_key || '{plugin_key}' }) }}
             </span>
           </template>
         </AFormItem>
@@ -224,22 +225,22 @@ async function handleSubmit() {
             <AInput
               v-model="form.base_url"
               :placeholder="form.type === 43
-                ? '插件上游 API 地址（插件返回相对路径时以此为前缀，可留空）'
+                ? $t('channel.create.pluginUrlPlaceholder')
                 : (providerDefaultURLs[form.type] || (aggregateProviderTypes.includes(form.type)
-                  ? '填写实例地址，如 https://your-instance.example.com'
+                  ? $t('channel.create.aggregateUrlPlaceholder')
                   : 'https://api.openai.com'))"
               style="flex: 1"
             />
           </div>
           <template #extra>
             <span v-if="providerDefaultURLs[form.type]" style="color:var(--color-text-3);font-size:12px">
-              {{ form.base_url ? '留空则自动使用默认地址' : '将使用默认地址: ' + providerDefaultURLs[form.type] }}
+              {{ form.base_url ? $t('channel.create.leaveEmptyForDefault') : $t('channel.create.useDefaultUrl', { url: providerDefaultURLs[form.type] }) }}
             </span>
             <span v-if="form.type !== 43" style="color:var(--color-text-3);font-size:12px;display:block">
-              ⓘ 建议只填写域名（如 https://api.openai.com），系统自动拼接标准 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离
+              ⓘ {{ $t('channel.create.baseUrlHint') }}
             </span>
             <span v-if="endpointOverrideTypes.includes(form.type)" style="color:var(--color-text-3);font-size:12px;display:block">
-              ⓘ 上游路径非标时，请在下方「端点覆盖」中自定义路径，Base URL 只需填写域名即可
+              ⓘ {{ $t('channel.create.endpointHint') }}
             </span>
           </template>
         </AFormItem>
@@ -254,12 +255,12 @@ async function handleSubmit() {
             :aria-expanded="endpointExpanded"
             @click="endpointExpanded = !endpointExpanded"
           >
-            <span class="endpoint-override__title">端点覆盖<span class="endpoint-override__tag">可选</span></span>
+            <span class="endpoint-override__title">{{ $t('channel.create.endpointOverride') }}<span class="endpoint-override__tag">{{ $t('channel.create.optional') }}</span></span>
             <span class="endpoint-override__summary">
-              {{ overriddenEndpointCount ? `已覆盖 ${overriddenEndpointCount} 项` : '使用默认路径' }}
+              {{ overriddenEndpointCount ? $t('channel.create.overriddenCount', { count: overriddenEndpointCount }) : $t('channel.create.useDefaultPath') }}
             </span>
             <span class="endpoint-override__toggle">
-              {{ endpointExpanded ? '收起' : '配置' }}
+              {{ endpointExpanded ? $t('layout.filter.collapse') : $t('channel.create.configure') }}
               <IconDown class="endpoint-override__arrow" :class="{ 'is-open': endpointExpanded }" />
             </span>
           </button>
@@ -275,64 +276,64 @@ async function handleSubmit() {
 
       <!-- 步骤 2：高级配置（全部可选，保持默认可直接创建） -->
       <div v-show="step === 2" class="step-body">
-        <div class="step-hint">以下配置均为可选项，保持默认即可直接创建，创建后也可在详情页修改。</div>
-        <div class="form-group-title">调度与容量</div>
+        <div class="step-hint">{{ $t('channel.create.stepHint') }}</div>
+        <div class="form-group-title">{{ $t('channel.create.groupDispatch') }}</div>
         <ARow :gutter="16">
           <ACol :span="6">
-            <AFormItem label="调度层级">
+            <AFormItem :label="$t('channel.create.tier')">
               <ASelect v-model="form.tier" :options="tierOptions" />
-              <template #extra><span class="field-help">三档固定层级</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.tierHelp') }}</span></template>
             </AFormItem>
           </ACol>
           <ACol :span="6">
-            <AFormItem label="权重">
+            <AFormItem :label="$t('channel.create.weight')">
               <AInputNumber v-model="form.weight" :min="0" :max="100" class="w-full" />
-              <template #extra><span class="field-help">同层级内按比例分配</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.weightHelp') }}</span></template>
             </AFormItem>
           </ACol>
           <ACol :span="6">
-            <AFormItem label="最大并发">
+            <AFormItem :label="$t('channel.create.maxConcurrency')">
               <AInputNumber v-model="form.max_concurrency" :min="0" class="w-full" />
-              <template #extra><span class="field-help">0 = 自动估算</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.maxConcurrencyHelp') }}</span></template>
             </AFormItem>
           </ACol>
           <ACol :span="6">
-            <AFormItem label="严格容量">
+            <AFormItem :label="$t('channel.create.strictCapacity')">
               <ASwitch v-model="form.strict_capacity" />
-              <template #extra><span class="field-help">Redis 故障保守限流</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.strictCapacityHelp') }}</span></template>
             </AFormItem>
           </ACol>
         </ARow>
-        <div class="form-group-title">其他设置</div>
+        <div class="form-group-title">{{ $t('channel.create.groupOther') }}</div>
         <ARow :gutter="16">
           <ACol :span="8">
-            <AFormItem label="状态">
-              <ASelect v-model="form.status" :options="[{ label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' }]" />
+            <AFormItem :label="$t('channel.status.label')">
+              <ASelect v-model="form.status" :options="[{ label: $t('monitor.state.enabled'), value: 'active' }, { label: $t('monitor.state.disabled'), value: 'disabled' }, { label: $t('channel.status.testing'), value: 'testing' }]" />
             </AFormItem>
           </ACol>
           <ACol :span="8">
-            <AFormItem label="测试模型"><AInput v-model="form.test_model" placeholder="gpt-4o-mini" /></AFormItem>
+            <AFormItem :label="$t('channel.create.testModel')"><AInput v-model="form.test_model" placeholder="gpt-4o-mini" /></AFormItem>
           </ACol>
           <ACol :span="8">
-            <AFormItem label="使用代理">
+            <AFormItem :label="$t('channel.create.useProxy')">
               <ASwitch v-model="form.use_proxy" />
-              <template #extra><span class="field-help">需先在系统设置配置代理</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.useProxyHelp') }}</span></template>
             </AFormItem>
           </ACol>
         </ARow>
-        <AFormItem label="备注"><AInput v-model="form.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="备注（选填）" /></AFormItem>
+        <AFormItem :label="$t('channel.create.remark')"><AInput v-model="form.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="$t('channel.create.remarkPlaceholder')" /></AFormItem>
       </div>
 
       <!-- 向导底部：第一步 [取消/高级配置/创建]，第二步 [上一步/创建] -->
       <div class="wizard-footer">
         <template v-if="step === 1">
-          <AButton @click="emit('update:visible', false)">取消</AButton>
-          <AButton @click="goNext"><template #icon><IconRight /></template>高级配置</AButton>
-          <AButton type="primary" :loading="submitting" @click="handleSubmit">创建</AButton>
+          <AButton @click="emit('update:visible', false)">{{ $t('common.action.cancel') }}</AButton>
+          <AButton @click="goNext"><template #icon><IconRight /></template>{{ $t('channel.create.stepAdvanced') }}</AButton>
+          <AButton type="primary" :loading="submitting" @click="handleSubmit">{{ $t('channel.action.create') }}</AButton>
         </template>
         <template v-else>
-          <AButton @click="goPrev"><template #icon><IconLeft /></template>上一步</AButton>
-          <AButton type="primary" :loading="submitting" @click="handleSubmit"><template #icon><IconCheck /></template>创建渠道</AButton>
+          <AButton @click="goPrev"><template #icon><IconLeft /></template>{{ $t('channel.create.prev') }}</AButton>
+          <AButton type="primary" :loading="submitting" @click="handleSubmit"><template #icon><IconCheck /></template>{{ $t('channel.list.create') }}</AButton>
         </template>
       </div>
     </AForm>

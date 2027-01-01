@@ -29,6 +29,7 @@
     "tailwindcss": "^4.2.2",
     "vue": "^3.5.32",
     "vue-chartjs": "^5.3.3",
+    "vue-i18n": "11",
     "vue-router": "4"
   }
 }

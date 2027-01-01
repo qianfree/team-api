@@ -13,6 +13,7 @@ import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
 import { FilterItem } from '@/components/filter-grid'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { hasPermission } from '@/utils/permission'
 
 // ============================================================
@@ -38,9 +39,9 @@ function formatBytes(val: any) {
 }
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
-  image: { label: '图片', color: 'arcoblue' },
-  export: { label: '导出', color: 'orange' },
-  other: { label: '其它', color: 'gray' },
+  image: { label: tr('system.files.catImage'), color: 'arcoblue' },
+  export: { label: tr('system.files.catExport'), color: 'orange' },
+  other: { label: tr('system.files.catOther'), color: 'gray' },
 }
 
 // ============================================================
@@ -55,19 +56,19 @@ function categoryStat(cat: string) {
 
 const metricCards = computed(() => [
   {
-    label: '文件总数', value: formatNumber(stats.value.total_count),
+    label: tr('system.files.filesTotal'), value: formatNumber(stats.value.total_count),
     icon: IconFile, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
   },
   {
-    label: '总占用', value: formatBytes(stats.value.total_bytes),
+    label: tr('system.files.totalSize'), value: formatBytes(stats.value.total_bytes),
     icon: IconStorage, gradient: 'linear-gradient(135deg,#0ea5e9,#22d3ee)',
   },
   {
-    label: 'AI 图片', value: `${formatNumber(categoryStat('image').count)} · ${formatBytes(categoryStat('image').bytes)}`,
+    label: tr('system.files.aiImages'), value: `${formatNumber(categoryStat('image').count)} · ${formatBytes(categoryStat('image').bytes)}`,
     icon: IconImage, gradient: 'linear-gradient(135deg,#10b981,#34d399)',
   },
   {
-    label: '导出文件', value: `${formatNumber(categoryStat('export').count)} · ${formatBytes(categoryStat('export').bytes)}`,
+    label: tr('system.files.exportFiles'), value: `${formatNumber(categoryStat('export').count)} · ${formatBytes(categoryStat('export').bytes)}`,
     icon: IconArchive, gradient: 'linear-gradient(135deg,#f59e0b,#fbbf24)',
   },
 ])
@@ -102,27 +103,27 @@ const filter = reactive({
 })
 
 const providerOptions = [
-  { label: '全部供应商', value: '' },
+  { label: tr('system.files.allProviders'), value: '' },
   { label: 'AWS S3', value: 's3' },
   { label: 'MinIO', value: 'minio' },
   { label: 'Cloudflare R2', value: 'r2' },
-  { label: '阿里云 OSS', value: 'oss' },
-  { label: '腾讯云 COS', value: 'cos' },
+  { label: tr('system.files.providerOss'), value: 'oss' },
+  { label: tr('system.files.providerCos'), value: 'cos' },
 ]
 const categoryOptions = [
-  { label: '全部分类', value: '' },
-  { label: '图片', value: 'image' },
-  { label: '导出', value: 'export' },
-  { label: '其它', value: 'other' },
+  { label: tr('system.files.allCategories'), value: '' },
+  { label: tr('system.files.catImage'), value: 'image' },
+  { label: tr('system.files.catExport'), value: 'export' },
+  { label: tr('system.files.catOther'), value: 'other' },
 ]
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '租户', dataIndex: 'tenant_id', width: 80 },
-  { title: '上传者', dataIndex: 'user_id', width: 80 },
-  { title: '文件名', dataIndex: 'original_name', ellipsis: true, tooltip: true, minWidth: 180 },
+  { title: tr('monitor.col.tenant'), dataIndex: 'tenant_id', width: 80 },
+  { title: tr('system.files.colUploader'), dataIndex: 'user_id', width: 80 },
+  { title: tr('system.files.colFileName'), dataIndex: 'original_name', ellipsis: true, tooltip: true, minWidth: 180 },
   {
-    title: '分类', dataIndex: 'category', width: 80,
+    title: tr('system.files.colCategory'), dataIndex: 'category', width: 80,
     render({ record }) {
       const m = CATEGORY_META[record.category] || CATEGORY_META.other
       return h(Tag, { color: m.color, size: 'small' }, () => m.label)
@@ -130,22 +131,22 @@ const columns: TableColumnData[] = [
   },
   { title: 'MIME', dataIndex: 'mime_type', width: 140, ellipsis: true },
   {
-    title: '大小', dataIndex: 'size', width: 100,
+    title: tr('system.files.colSize'), dataIndex: 'size', width: 100,
     render({ record }) { return formatBytes(record.size) },
   },
-  { title: '供应商', dataIndex: 'storage_provider', width: 90 },
-  { title: '创建时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('system.files.colProvider'), dataIndex: 'storage_provider', width: 90 },
+  { title: tr('system.common.colCreatedAt'), dataIndex: 'created_at', width: 170 },
   {
-    title: '操作', dataIndex: 'actions', width: 130, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 130, fixed: 'right',
     render({ record }) {
       const first = isImage(record)
-        ? h(Button, { size: 'mini', type: 'text', onClick: () => openPreview(record) }, () => '预览')
-        : h(Button, { size: 'mini', type: 'text', onClick: () => downloadOriginal(record) }, () => '下载')
+        ? h(Button, { size: 'mini', type: 'text', onClick: () => openPreview(record) }, () => tr('system.files.preview'))
+        : h(Button, { size: 'mini', type: 'text', onClick: () => downloadOriginal(record) }, () => tr('system.files.download'))
       const nodes = [
         first,
         // 删除为破坏性操作，按 file:delete 权限渲染（super_admin 直接放行）。
         hasPermission('file:delete')
-          ? h(Button, { size: 'mini', type: 'text', status: 'danger', onClick: () => deleteFile(record) }, () => '删除')
+          ? h(Button, { size: 'mini', type: 'text', status: 'danger', onClick: () => deleteFile(record) }, () => tr('monitor.action.del'))
           : null,
       ].filter(Boolean)
       return h('div', { style: 'display:flex;gap:4px' }, nodes)
@@ -202,7 +203,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filter.tenant_id) {
     chips.push({
       key: 'tenant_id',
-      label: '租户ID',
+      label: tr('system.files.chipTenantId'),
       value: filter.tenant_id,
       onRemove: () => { filter.tenant_id = ''; search() },
     })
@@ -210,7 +211,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filter.user_id) {
     chips.push({
       key: 'user_id',
-      label: '上传者ID',
+      label: tr('system.files.chipUploaderId'),
       value: filter.user_id,
       onRemove: () => { filter.user_id = ''; search() },
     })
@@ -219,7 +220,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = providerOptions.find(o => o.value === filter.provider)
     chips.push({
       key: 'provider',
-      label: '供应商',
+      label: tr('system.files.colProvider'),
       value: opt?.label || filter.provider,
       onRemove: () => { filter.provider = ''; search() },
     })
@@ -228,7 +229,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = categoryOptions.find(o => o.value === filter.category)
     chips.push({
       key: 'category',
-      label: '分类',
+      label: tr('system.files.colCategory'),
       value: opt?.label || filter.category,
       onRemove: () => { filter.category = ''; search() },
     })
@@ -236,7 +237,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filter.keyword.trim()) {
     chips.push({
       key: 'keyword',
-      label: '文件名',
+      label: tr('system.files.chipKeyword'),
       value: filter.keyword.trim(),
       onRemove: () => { filter.keyword = ''; search() },
     })
@@ -298,7 +299,7 @@ async function openPreview(record: any) {
     })
     const url = res.data?.data?.url || ''
     if (!url) {
-      Message.warning('未获取到预览链接')
+      Message.warning(tr('system.files.previewNoUrl'))
       return
     }
     if (isDirectURL(url)) {
@@ -325,7 +326,7 @@ async function downloadOriginal(record: any) {
     const res: any = await request.get(`/admin/files/${record.id}/download`)
     const url = res.data?.data?.url
     if (!url) {
-      Message.warning('未获取到下载链接')
+      Message.warning(tr('system.files.downloadNoUrl'))
       return
     }
     if (isDirectURL(url)) {
@@ -349,13 +350,13 @@ async function downloadOriginal(record: any) {
 
 function deleteFile(record: any) {
   Modal.confirm({
-    title: '确认删除',
-    content: `确定删除文件「${record.original_name || record.id}」？该操作会同时删除存储对象，不可恢复。`,
-    okText: '删除', cancelText: '取消',
+    title: tr('system.files.deleteTitle'),
+    content: tr('system.files.deleteContent', { name: record.original_name || record.id }),
+    okText: tr('monitor.action.del'), cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete(`/admin/files/${record.id}`)
-        Message.success('删除成功')
+        Message.success(tr('system.common.deleted'))
         fetchList()
         fetchStats()
       } catch {}
@@ -399,7 +400,7 @@ async function saveRetention() {
         file_retention_enabled: String(retentionEnabled.value),
       },
     })
-    Message.success('保留策略已保存')
+    Message.success(tr('system.files.policySavedMsg'))
   } catch {
   } finally {
     retentionSaving.value = false
@@ -408,15 +409,15 @@ async function saveRetention() {
 
 function manualCleanup() {
   Modal.confirm({
-    title: '手动清理过期文件',
-    content: '将按当前保留策略立即清理过期的导出文件、AI 图片与 JS 插件产物（含存储对象）。保留天数为 0 的类别不会清理。是否继续？',
-    okText: '开始清理', cancelText: '取消',
+    title: tr('system.files.cleanupBtn'),
+    content: tr('system.files.cleanupContent'),
+    okText: tr('system.files.cleanupOk'), cancelText: tr('common.action.cancel'),
     onOk: async () => {
       cleanupLoading.value = true
       try {
         const res: any = await request.post('/admin/files/cleanup')
         const r = res.data?.data || {}
-        Message.success(`清理完成：导出 ${r.exports_deleted || 0} 个，图片 ${r.images_deleted || 0} 个`)
+        Message.success(tr('system.files.cleanupDoneMsg', { exports: r.exports_deleted || 0, images: r.images_deleted || 0 }))
         fetchList()
         fetchStats()
       } catch {
@@ -438,10 +439,10 @@ const exportForm = reactive<{ tenant_id: number | undefined; scopes: string[] }>
 })
 
 const SCOPE_OPTIONS = [
-  { label: '成员信息', value: 'members' },
-  { label: 'API 用量', value: 'usage' },
-  { label: '计费记录', value: 'billing' },
-  { label: '请求日志', value: 'logs' },
+  { label: tr('system.files.scopeMembers'), value: 'members' },
+  { label: tr('system.files.scopeUsage'), value: 'usage' },
+  { label: tr('system.files.scopeBilling'), value: 'billing' },
+  { label: tr('system.files.scopeLogs'), value: 'logs' },
 ]
 
 function openExportDialog() {
@@ -452,11 +453,11 @@ function openExportDialog() {
 
 async function submitExport() {
   if (!exportForm.tenant_id || exportForm.tenant_id <= 0) {
-    Message.warning('请输入租户 ID')
+    Message.warning(tr('system.files.tenantRequired'))
     return
   }
   if (exportForm.scopes.length === 0) {
-    Message.warning('请至少选择一项导出范围')
+    Message.warning(tr('system.files.scopeRequired'))
     return
   }
   exportLoading.value = true
@@ -466,7 +467,7 @@ async function submitExport() {
       scopes: exportForm.scopes,
     })
     const taskID = res.data?.data?.task_id
-    Message.success(`导出任务已创建（任务 #${taskID}），文件生成后将在列表中显示（约 1 分钟内）`)
+    Message.success(tr('system.files.exportCreatedMsg', { id: taskID }))
     exportVisible.value = false
   } catch {
     // interceptor toasts
@@ -505,33 +506,33 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="文件管理" description="对象存储文件观测与清理">
+    <PageHeader :title="$t('route.files')" :description="$t('system.files.desc')">
       <template #actions>
         <APopover v-if="hasPermission('system:edit')" trigger="click" position="br">
           <AButton>
             <template #icon><IconSettings /></template>
-            保留策略
+            {{ $t('system.files.retention') }}
           </AButton>
           <template #content>
             <div class="retention-pop">
               <div class="retention-pop__row">
-                <span>启用自动保留期检查</span>
+                <span>{{ $t('system.files.retentionEnable') }}</span>
                 <ASwitch v-model="retentionEnabled" :loading="retentionLoading" />
               </div>
-              <div class="retention-pop__label">AI 图片保留天数</div>
-              <AInputNumber v-model="imageRetentionDays" :min="0" :max="3650" style="width:100%" placeholder="0=不清理" />
-              <div class="retention-pop__hint">0 表示不自动删除图片</div>
-              <div class="retention-pop__label">JS 插件产物保留天数</div>
-              <AInputNumber v-model="jsArtifactRetentionDays" :min="0" :max="3650" style="width:100%" placeholder="0=不清理" />
-              <div class="retention-pop__hint">任务产物（视频/音频等转存对象）超过该天数后清理，内容链接将返回 410；0 表示不自动删除</div>
-              <AButton type="primary" long :loading="retentionSaving" @click="saveRetention">保存策略</AButton>
+              <div class="retention-pop__label">{{ $t('system.files.labelImageDays') }}</div>
+              <AInputNumber v-model="imageRetentionDays" :min="0" :max="3650" style="width:100%" :placeholder="$t('system.files.placeholderZero')" />
+              <div class="retention-pop__hint">{{ $t('system.files.imageDaysHint') }}</div>
+              <div class="retention-pop__label">{{ $t('system.files.labelJsDays') }}</div>
+              <AInputNumber v-model="jsArtifactRetentionDays" :min="0" :max="3650" style="width:100%" :placeholder="$t('system.files.placeholderZero')" />
+              <div class="retention-pop__hint">{{ $t('system.files.jsDaysHint') }}</div>
+              <AButton type="primary" long :loading="retentionSaving" @click="saveRetention">{{ $t('system.files.savePolicy') }}</AButton>
             </div>
           </template>
         </APopover>
-        <AButton v-if="hasPermission('file:cleanup')" :loading="cleanupLoading" @click="manualCleanup">手动清理过期文件</AButton>
+        <AButton v-if="hasPermission('file:cleanup')" :loading="cleanupLoading" @click="manualCleanup">{{ $t('system.files.cleanupBtn') }}</AButton>
         <AButton v-if="hasPermission('system:edit')" type="primary" @click="openExportDialog">
           <template #icon><IconExport /></template>
-          触发数据导出
+          {{ $t('system.files.exportBtn') }}
         </AButton>
       </template>
     </PageHeader>
@@ -569,13 +570,13 @@ onMounted(() => {
           <FilterItem primary name="keyword" :mobile-span="2">
             <AInput
               v-model="filter.keyword"
-              placeholder="文件名 / 路径"
+              :placeholder="$t('system.files.keywordPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.keyword.trim() }">关键词</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.keyword.trim() }">{{ $t('system.files.prefixKeyword') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -584,11 +585,11 @@ onMounted(() => {
             <ResponsiveRangePicker
               v-model="filter.date_range"
               format="YYYY-MM-DD"
-              :placeholder="['开始日期', '结束日期']"
+              :placeholder="[$t('layout.range.startDate'), $t('layout.range.endDate')]"
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix">时间</span>
+                <span class="fb-prefix">{{ $t('monitor.col.time') }}</span>
               </template>
             </ResponsiveRangePicker>
           </FilterItem>
@@ -597,13 +598,13 @@ onMounted(() => {
             <ASelect
               v-model="filter.category"
               :options="categoryOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.category }">分类</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.category }">{{ $t('system.files.prefixCategory') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -612,13 +613,13 @@ onMounted(() => {
             <ASelect
               v-model="filter.provider"
               :options="providerOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.provider }">存储</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.provider }">{{ $t('system.files.prefixStorage') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -626,7 +627,7 @@ onMounted(() => {
           <FilterItem name="tenant_id">
             <AInputNumber
               v-model="filter.tenant_id"
-              placeholder="输入 ID"
+              :placeholder="$t('channel.list.idPlaceholder')"
               :min="1"
               hide-button
               allow-clear
@@ -635,7 +636,7 @@ onMounted(() => {
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.tenant_id }">租户</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.tenant_id }">{{ $t('monitor.col.tenant') }}</span>
               </template>
             </AInputNumber>
           </FilterItem>
@@ -643,7 +644,7 @@ onMounted(() => {
           <FilterItem name="user_id">
             <AInputNumber
               v-model="filter.user_id"
-              placeholder="输入 ID"
+              :placeholder="$t('channel.list.idPlaceholder')"
               :min="1"
               hide-button
               allow-clear
@@ -652,7 +653,7 @@ onMounted(() => {
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.user_id }">上传者</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.user_id }">{{ $t('system.files.prefixUploader') }}</span>
               </template>
             </AInputNumber>
           </FilterItem>
@@ -685,19 +686,19 @@ onMounted(() => {
     <!-- 图片预览弹窗：展示缩略图，下载才取原图 -->
     <AModal
       v-model:visible="previewVisible"
-      title="图片预览"
+      :title="$t('system.files.previewModalTitle')"
       :footer="false"
       :width="720"
       :body-style="{ padding: '16px' }"
     >
       <ASpin :loading="previewLoading" style="display:block">
         <div class="preview-box">
-          <img v-if="previewThumbUrl && !previewError" :src="previewThumbUrl" class="preview-img" alt="预览" @error="previewError = true" />
+          <img v-if="previewThumbUrl && !previewError" :src="previewThumbUrl" class="preview-img" :alt="$t('system.files.preview')" @error="previewError = true" />
           <div v-else-if="previewThumbUrl && previewError" class="preview-error">
             <div class="preview-error__icon">😕</div>
-            <div class="preview-error__text">图片加载失败，可能是过期或者被清理了</div>
+            <div class="preview-error__text">{{ $t('system.files.previewFailed') }}</div>
           </div>
-          <div v-else class="preview-empty">暂无预览</div>
+          <div v-else class="preview-empty">{{ $t('system.files.previewEmpty') }}</div>
         </div>
       </ASpin>
       <div v-if="previewRecord" class="preview-meta">
@@ -705,30 +706,30 @@ onMounted(() => {
         <div class="preview-sub">{{ formatBytes(previewRecord.size) }} · {{ previewRecord.mime_type }}</div>
       </div>
       <div class="preview-actions">
-        <AButton @click="previewVisible = false">关闭</AButton>
-        <AButton type="primary" @click="downloadOriginal(previewRecord)">下载原图</AButton>
+        <AButton @click="previewVisible = false">{{ $t('system.common.close') }}</AButton>
+        <AButton type="primary" @click="downloadOriginal(previewRecord)">{{ $t('system.files.downloadOriginalBtn') }}</AButton>
       </div>
     </AModal>
 
     <!-- 数据导出弹窗 -->
     <AModal
       v-model:visible="exportVisible"
-      title="触发数据导出"
-      :ok-text="exportLoading ? '创建中...' : '开始导出'"
+      :title="$t('system.files.exportBtn')"
+      :ok-text="exportLoading ? $t('system.files.exportCreating') : $t('system.files.exportStart')"
       :ok-loading="exportLoading"
       @ok="submitExport"
       @cancel="exportVisible = false"
     >
       <AForm :model="exportForm" layout="vertical">
-        <AFormItem label="租户 ID" required>
+        <AFormItem :label="$t('system.files.labelTenantId')" required>
           <AInputNumber
             v-model="exportForm.tenant_id"
             :min="1"
-            placeholder="输入要导出数据的租户 ID"
+            :placeholder="$t('system.files.tenantIdPlaceholder')"
             style="width:100%"
           />
         </AFormItem>
-        <AFormItem label="导出范围" required>
+        <AFormItem :label="$t('system.files.labelScopes')" required>
           <Checkbox.Group v-model="exportForm.scopes">
             <Space direction="vertical">
               <Checkbox v-for="opt in SCOPE_OPTIONS" :key="opt.value" :value="opt.value">
@@ -739,8 +740,7 @@ onMounted(() => {
         </AFormItem>
       </AForm>
       <div class="export-hint">
-        导出任务创建后将在后台异步执行，生成的文件会出现在下方文件列表中（通常 1 分钟内）。
-        导出的 JSON 文件包含所选范围的全部数据，每项最多 10,000 条记录。
+        {{ $t('system.files.exportHint') }}
       </div>
     </AModal>
   </div>

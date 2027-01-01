@@ -14,6 +14,7 @@ import { renderBadge, BADGE_TYPE_MAP, tableScrollX, formatMoney, formatDate } fr
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { useExport } from '@/composables/useExport'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const authStore = useTenantAuthStore()
@@ -30,8 +31,8 @@ const filterFields: FilterField[] = [
 	{
 		type: 'input',
 		key: 'keyword',
-		label: '关键词',
-		placeholder: '搜索用户名/邮箱/显示名',
+		label: tr('team.members.keywordLabel'),
+		placeholder: tr('team.members.keywordPlaceholder'),
 		width: '240px',
 	},
 ]
@@ -99,9 +100,9 @@ const roleBadgeClass: Record<string, string> = {
 }
 
 const roleLabel: Record<string, string> = {
-	owner: '所有者',
-	admin: '管理员',
-	member: '成员',
+	owner: tr('team.role.owner'),
+	admin: tr('team.role.admin'),
+	member: tr('team.role.member'),
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -111,9 +112,9 @@ const statusBadgeClass: Record<string, string> = {
 }
 
 const statusLabel: Record<string, string> = {
-	active: '已激活',
-	invited: '已邀请',
-	disabled: '已禁用',
+	active: tr('team.memberStatus.active'),
+	invited: tr('team.memberStatus.invited'),
+	disabled: tr('team.memberStatus.disabled'),
 }
 
 const statusDotClass: Record<string, string> = {
@@ -167,7 +168,7 @@ async function generateInviteLink() {
 function copyInviteLink() {
 	if (inviteLink.value) {
 		navigator.clipboard.writeText(inviteLink.value)
-		toast.success('链接已复制到剪贴板')
+		toast.success(tr('team.members.copied'))
 	}
 }
 
@@ -228,7 +229,7 @@ async function handleCreateMember() {
 			display_name: createForm.display_name || undefined,
 			role: createForm.role,
 		})
-		toast.success('成员创建成功')
+		toast.success(tr('team.members.created'))
 		closeCreateModal()
 		fetchMembers()
 	} catch {
@@ -251,15 +252,29 @@ function goDetail(memberId: number) {
 }
 
 const periodLabel: Record<string, string> = {
-	day: '按天',
-	week: '按周',
-	month: '按月',
+	day: tr('team.period.day'),
+	week: tr('team.period.week'),
+	month: tr('team.period.month'),
 }
+
+// 邀请链接有效期/使用次数下拉选项
+const expiresOptions = computed(() =>
+	[1, 3, 7, 14, 30].map((n) => ({ value: n, label: tr('team.members.daysN', { n }) }))
+)
+const maxUsesOptions = computed(() => [
+	{ value: 0, label: tr('team.members.unlimitedUses') },
+	...[1, 5, 10, 20, 50].map((n) => ({ value: n, label: tr('team.members.usesN', { n }) })),
+])
+
+// 邀请摘要行：不限次数显示「不限」
+const inviteSummaryUses = computed(() =>
+	inviteForm.max_uses === 0 ? tr('team.members.unlimited') : tr('team.members.usesN', { n: inviteForm.max_uses })
+)
 
 // 额度限制列渲染：不限制 / 金额（周期性追加周期徽章）
 function renderQuota(row: Member) {
 	if (!row.quota_type || row.quota_type === 'none') {
-		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => '不限制' })
+		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => tr('team.members.quotaUnlimited') })
 	}
 	const children: ReturnType<typeof h>[] = [
 		h('span', { class: 'text-sm font-medium text-ink' }, formatMoney(row.quota_limit, { precision: 2 })),
@@ -275,7 +290,7 @@ function renderQuota(row: Member) {
 // 可用模型数列渲染：不限 / 授权数量
 function renderModelCount(row: Member) {
 	if (row.model_unlimited) {
-		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => '不限' })
+		return h(NTag, { size: 'small', type: 'info', bordered: false }, { default: () => tr('team.members.modelsUnlimited') })
 	}
 	return h('span', { class: 'text-sm font-medium text-ink' }, String(row.model_count))
 }
@@ -283,7 +298,7 @@ function renderModelCount(row: Member) {
 // NDataTable 列定义
 const columns = computed<DataTableColumns<Member>>(() => [
 	{
-		title: '用户',
+		title: tr('team.members.colUser'),
 		key: 'user',
 		width: 200,
 		render: (row) =>
@@ -303,20 +318,20 @@ const columns = computed<DataTableColumns<Member>>(() => [
 			]),
 	},
 	{
-		title: '账号',
+		title: tr('team.members.colAccount'),
 		key: 'account',
 		width: 180,
 		render: (row) =>
 			h('span', { class: 'text-sm font-mono text-ink-2' }, `${row.username}@${tenantCode.value}`),
 	},
 	{
-		title: '角色',
+		title: tr('team.members.colRole'),
 		key: 'role',
 		width: 110,
 		render: (row) => renderBadge(row.role, roleLabel, roleBadgeClass),
 	},
 	{
-		title: '状态',
+		title: tr('team.members.colStatus'),
 		key: 'status',
 		width: 110,
 		render: (row) =>
@@ -333,37 +348,37 @@ const columns = computed<DataTableColumns<Member>>(() => [
 			),
 	},
 	{
-		title: '额度限制',
+		title: tr('team.members.colQuota'),
 		key: 'quota_type',
 		width: 130,
 		render: (row) => renderQuota(row),
 	},
 	{
-		title: '可用模型',
+		title: tr('team.members.colModels'),
 		key: 'model_count',
 		width: 100,
 		render: (row) => renderModelCount(row),
 	},
 	{
-		title: '本月消费',
+		title: tr('team.members.colMonthCost'),
 		key: 'month_cost',
 		width: 120,
 		render: (row) => h('span', { class: 'text-sm font-semibold text-primary-600' }, formatMoney(row.month_cost, { precision: 2 })),
 	},
 	{
-		title: '加入时间',
+		title: tr('team.members.colJoinedAt'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => row.created_at || '--',
 	},
 	{
-		title: '最后更新',
+		title: tr('team.members.colUpdatedAt'),
 		key: 'updated_at',
 		width: 170,
 		render: (row) => formatDate(row.updated_at),
 	},
 	{
-		title: '操作',
+		title: tr('team.members.colActions'),
 		key: 'actions',
 		width: 120,
 		align: 'right',
@@ -379,7 +394,7 @@ const columns = computed<DataTableColumns<Member>>(() => [
 						goDetail(row.id)
 					},
 				},
-				{ default: () => '查看详情' }
+				{ default: () => tr('team.members.viewDetail') }
 			),
 	},
 ])
@@ -401,37 +416,37 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 			<div class="min-w-0">
-				<h1 class="page-title">成员管理</h1>
-				<p class="page-description">管理组织团队中的成员</p>
+				<h1 class="page-title">{{ $t('route.members.title') }}</h1>
+				<p class="page-description">{{ $t('team.members.description') }}</p>
 			</div>
 			<!-- 桌面端操作区 -->
 			<div class="hidden lg:flex flex-wrap items-center gap-2">
 				<router-link to="/tenant/members/invitations" class="btn btn-secondary">
 					<Icon name="document" size="sm" />
-					邀请记录
+					{{ $t('route.invitations.title') }}
 				</router-link>
 				<button class="btn btn-secondary" @click="downloadTemplate">
 					<Icon name="document" size="sm" />
-					导入模板
+					{{ $t('team.members.importTemplate') }}
 				</button>
 				<button class="btn btn-secondary" @click="showImportModal = true">
 					<Icon name="plus" size="sm" />
-					批量导入
+					{{ $t('team.members.batchImport') }}
 				</button>
 				<button class="btn btn-secondary" @click="showCreateModal = true">
 					<Icon name="userPlus" size="sm" />
-					创建成员
+					{{ $t('team.members.createMember') }}
 				</button>
 				<button class="btn btn-primary" @click="showInviteModal = true">
 					<Icon name="userPlus" size="sm" />
-					邀请成员
+					{{ $t('team.members.inviteMember') }}
 				</button>
 			</div>
 			<!-- 移动端操作区 -->
 			<div class="flex lg:hidden items-center gap-2">
 				<button class="btn btn-primary flex-1" @click="showInviteModal = true">
 					<Icon name="userPlus" size="sm" />
-					邀请成员
+					{{ $t('team.members.inviteMember') }}
 				</button>
 				<div class="relative">
 					<button
@@ -441,33 +456,33 @@ onMounted(() => {
 						@click="showMoreMenu = !showMoreMenu"
 					>
 						<Icon name="more" size="sm" />
-						更多
+						{{ $t('team.members.more') }}
 					</button>
 					<div v-if="showMoreMenu" class="fixed inset-0 z-40" @click="showMoreMenu = false"></div>
 					<div v-if="showMoreMenu" class="dropdown right-0 mt-2 w-44">
 						<router-link to="/tenant/members/invitations" class="dropdown-item" @click="showMoreMenu = false">
 							<Icon name="document" size="sm" />
-							邀请记录
+							{{ $t('route.invitations.title') }}
 						</router-link>
 						<div class="dropdown-item" @click="downloadTemplate(); showMoreMenu = false">
 							<Icon name="document" size="sm" />
-							导入模板
+							{{ $t('team.members.importTemplate') }}
 						</div>
 						<div class="dropdown-item" @click="showImportModal = true; showMoreMenu = false">
 							<Icon name="plus" size="sm" />
-							批量导入
+							{{ $t('team.members.batchImport') }}
 						</div>
 						<div class="dropdown-item" @click="showCreateModal = true; showMoreMenu = false">
 							<Icon name="userPlus" size="sm" />
-							创建成员
+							{{ $t('team.members.createMember') }}
 						</div>
 						<div class="dropdown-item" @click="exportFile('csv'); showMoreMenu = false">
 							<Icon name="download" size="sm" />
-							导出 CSV
+							{{ $t('layout.export.csv') }}
 						</div>
 						<div class="dropdown-item" @click="exportFile('xlsx'); showMoreMenu = false">
 							<Icon name="download" size="sm" />
-							导出 Excel
+							{{ $t('layout.export.excel') }}
 						</div>
 					</div>
 				</div>
@@ -513,8 +528,8 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="users" size="xl" class="empty-state-icon" />
-						<p class="empty-state-title">暂无成员</p>
-						<p class="empty-state-description">邀请第一位团队成员吧</p>
+						<p class="empty-state-title">{{ $t('team.members.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('team.members.emptyDesc') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>
@@ -523,27 +538,27 @@ onMounted(() => {
 		<!-- Invite Modal -->
 		<BaseModal
 			:show="showInviteModal"
-			title="邀请团队成员"
+			:title="$t('team.members.inviteTitle')"
 			width="narrow"
 			@close="closeInviteModal"
 		>
 			<template #default>
-				<p class="text-sm text-ink-3 mb-5">生成邀请链接，分发给团队成员完成注册</p>
+				<p class="text-sm text-ink-3 mb-5">{{ $t('team.members.inviteIntro') }}</p>
 
 				<div class="space-y-4">
 					<div>
-						<label class="input-label">角色</label>
-						<BaseSelect v-model="inviteForm.role" :options="[{value:'member',label:'成员'},{value:'admin',label:'管理员'}]" />
+						<label class="input-label">{{ $t('team.members.roleLabel') }}</label>
+						<BaseSelect v-model="inviteForm.role" :options="[{value:'member',label:$t('team.role.member')},{value:'admin',label:$t('team.role.admin')}]" />
 					</div>
 
 					<div>
-						<label class="input-label">有效期</label>
-						<BaseSelect v-model="inviteForm.expires_days" :options="[{value:1,label:'1 天'},{value:3,label:'3 天'},{value:7,label:'7 天'},{value:14,label:'14 天'},{value:30,label:'30 天'}]" />
+						<label class="input-label">{{ $t('team.members.expiresLabel') }}</label>
+						<BaseSelect v-model="inviteForm.expires_days" :options="expiresOptions" />
 					</div>
 
 					<div>
-						<label class="input-label">使用次数</label>
-						<BaseSelect v-model="inviteForm.max_uses" :options="[{value:0,label:'不限次数'},{value:1,label:'1 次'},{value:5,label:'5 次'},{value:10,label:'10 次'},{value:20,label:'20 次'},{value:50,label:'50 次'}]" />
+						<label class="input-label">{{ $t('team.members.maxUsesLabel') }}</label>
+						<BaseSelect v-model="inviteForm.max_uses" :options="maxUsesOptions" />
 					</div>
 
 					<button
@@ -552,12 +567,12 @@ onMounted(() => {
 						:disabled="inviteLoading"
 						class="btn btn-primary w-full"
 					>
-						{{ inviteLoading ? '生成中...' : '生成邀请链接' }}
+						{{ inviteLoading ? $t('team.members.generating') : $t('team.members.generateLink') }}
 					</button>
 
 					<!-- Invite Link Display -->
 					<div v-if="inviteLink" class="p-4 bg-primary-50/50 rounded-xl border border-primary-200">
-						<p class="text-xs font-medium text-primary-700 mb-2">邀请链接已生成</p>
+						<p class="text-xs font-medium text-primary-700 mb-2">{{ $t('team.members.linkGenerated') }}</p>
 						<div class="flex items-start gap-2">
 							<p class="flex-1 text-sm font-mono text-ink-2 break-all bg-surface rounded-lg px-3 py-2 border border-line">{{ inviteLink }}</p>
 							<button
@@ -565,10 +580,10 @@ onMounted(() => {
 								class="btn btn-primary btn-sm flex-shrink-0"
 							>
 								<Icon name="copy" size="xs" />
-								复制
+								{{ $t('team.members.copy') }}
 							</button>
 						</div>
-						<p class="text-xs text-ink-3 mt-2">有效期 {{ inviteForm.expires_days }} 天，角色：{{ roleLabel[inviteForm.role] || inviteForm.role }}，使用次数：{{ inviteForm.max_uses === 0 ? '不限' : inviteForm.max_uses + ' 次' }}</p>
+						<p class="text-xs text-ink-3 mt-2">{{ $t('team.members.inviteSummary', { days: $t('team.members.daysN', { n: inviteForm.expires_days }), role: roleLabel[inviteForm.role] || inviteForm.role, uses: inviteSummaryUses }) }}</p>
 					</div>
 
 					<div class="pt-2 border-t border-line-soft">
@@ -577,7 +592,7 @@ onMounted(() => {
 							class="btn btn-ghost btn-sm text-ink-3 hover:text-primary-600 w-full"
 						>
 							<Icon name="document" size="xs" />
-							查看邀请记录
+							{{ $t('team.members.viewInvitations') }}
 						</button>
 					</div>
 				</div>
@@ -588,90 +603,90 @@ onMounted(() => {
 		<!-- Create Member Modal -->
 		<BaseModal
 			:show="showCreateModal"
-			title="创建成员"
+			:title="$t('team.members.createMember')"
 			width="narrow"
 			@close="closeCreateModal"
 		>
 			<div class="space-y-4">
-				<p class="text-sm text-ink-3">直接创建一个成员账号，成员可使用此账号登录租户控制台。</p>
+				<p class="text-sm text-ink-3">{{ $t('team.members.createIntro') }}</p>
 
 				<div>
-					<label class="input-label">用户名 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('team.members.usernameLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="createForm.username"
 						type="text"
-						placeholder="3-50 位字符"
+						:placeholder="$t('team.members.usernamePlaceholder')"
 					/>
 				</div>
 
 				<div>
-					<label class="input-label">邮箱</label>
+					<label class="input-label">{{ $t('team.members.emailLabel') }}</label>
 					<n-input
 						v-model:value="createForm.email"
 						type="email"
-						placeholder="选填"
+						:placeholder="$t('team.members.optional')"
 					/>
 				</div>
 
 				<div>
-					<label class="input-label">密码 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('team.members.passwordLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="createForm.password"
 						type="password"
 						show-password-on="click"
-						placeholder="至少 8 位，含字母和数字"
+						:placeholder="$t('team.members.passwordPlaceholder')"
 					/>
 				</div>
 
 				<div>
-					<label class="input-label">显示名称</label>
+					<label class="input-label">{{ $t('team.members.displayNameLabel') }}</label>
 					<n-input
 						v-model:value="createForm.display_name"
 						type="text"
-						placeholder="选填"
+						:placeholder="$t('team.members.optional')"
 					/>
 				</div>
 
 				<div>
-					<label class="input-label">角色</label>
-					<BaseSelect v-model="createForm.role" :options="[{value:'member',label:'成员'},{value:'admin',label:'管理员'}]" />
+					<label class="input-label">{{ $t('team.members.roleLabel') }}</label>
+					<BaseSelect v-model="createForm.role" :options="[{value:'member',label:$t('team.role.member')},{value:'admin',label:$t('team.role.admin')}]" />
 				</div>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="closeCreateModal">取消</button>
+					<button class="btn btn-secondary" @click="closeCreateModal">{{ $t('common.action.cancel') }}</button>
 					<button
 						class="btn btn-primary"
 						:disabled="createLoading || !createForm.username || !createForm.password"
 						@click="handleCreateMember"
 					>
-						{{ createLoading ? '创建中...' : '创建' }}
+						{{ createLoading ? $t('team.members.creating') : $t('team.members.createMember') }}
 					</button>
 				</div>
 			</template>
 		</BaseModal>
 
 		<!-- Import Modal -->
-		<BaseModal :show="showImportModal" title="批量导入成员" width="normal" @close="showImportModal = false; importResult = null; importFile = null">
+		<BaseModal :show="showImportModal" :title="$t('team.members.importTitle')" width="normal" @close="showImportModal = false; importResult = null; importFile = null">
 			<div class="space-y-4">
-				<p class="text-sm text-ink-3">上传 CSV 文件批量导入成员。单次最多 500 条。</p>
+				<p class="text-sm text-ink-3">{{ $t('team.members.importIntro') }}</p>
 				<div v-if="!importResult">
-					<label class="input-label">CSV 文件 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('team.members.csvLabel') }} <span class="text-red-500">*</span></label>
 					<input type="file" accept=".csv" class="input" @change="handleImportFile" />
-					<p class="input-hint">格式：username, display_name, email, role, models</p>
+					<p class="input-hint">{{ $t('team.members.csvFormatHint') }}</p>
 				</div>
 				<div v-if="importResult" class="space-y-3">
 					<div class="flex items-center gap-4 text-sm">
-						<span class="text-emerald-600 font-medium">成功：{{ importResult.success_count }}</span>
-						<span class="text-red-600 font-medium">失败：{{ importResult.fail_count }}</span>
-						<span class="text-ink-3">跳过：{{ importResult.skip_count }}</span>
+						<span class="text-emerald-600 font-medium">{{ $t('team.members.importSuccess', { n: importResult.success_count }) }}</span>
+						<span class="text-red-600 font-medium">{{ $t('team.members.importFailed', { n: importResult.fail_count }) }}</span>
+						<span class="text-ink-3">{{ $t('team.members.importSkipped', { n: importResult.skip_count }) }}</span>
 					</div>
 					<div v-if="importResult.details" class="max-h-48 overflow-y-auto text-xs">
 						<div v-for="(d, i) in importResult.details" :key="i" class="flex items-center gap-2 py-1 border-b border-gray-50">
 							<span class="text-ink-3 w-6">#{{ d.row }}</span>
 							<span class="w-24 truncate">{{ d.username }}</span>
 							<span :class="d.status === 'success' ? 'text-emerald-600' : d.status === 'skip' ? 'text-amber-600' : 'text-red-600'" >
-								{{ d.status === 'success' ? '成功' : d.status === 'skip' ? '跳过' : '失败' }}
+								{{ d.status === 'success' ? $t('team.members.rowSuccess') : d.status === 'skip' ? $t('team.members.rowSkip') : $t('team.members.rowFail') }}
 							</span>
 							<span v-if="d.error" class="text-ink-3 truncate">{{ d.error }}</span>
 						</div>
@@ -680,8 +695,8 @@ onMounted(() => {
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showImportModal = false; importResult = null; importFile = null">关闭</button>
-					<button v-if="!importResult" class="btn btn-primary" :disabled="importLoading || !importFile" @click="handleImport">{{ importLoading ? '导入中...' : '开始导入' }}</button>
+					<button class="btn btn-secondary" @click="showImportModal = false; importResult = null; importFile = null">{{ $t('layout.common.close') }}</button>
+					<button v-if="!importResult" class="btn btn-primary" :disabled="importLoading || !importFile" @click="handleImport">{{ importLoading ? $t('team.members.importing') : $t('team.members.startImport') }}</button>
 				</div>
 			</template>
 		</BaseModal>

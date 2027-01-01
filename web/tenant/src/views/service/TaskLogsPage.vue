@@ -13,6 +13,7 @@ import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
 import DateTimeRangePicker from '@/components/common/DateTimeRangePicker.vue'
 import { renderRequestMetaCell, requestMetaEntries, type RequestMeta } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 // 日期辅助（native，避免引入 dayjs 依赖）
 function pad2(n: number): string {
@@ -63,8 +64,8 @@ const filterEndDate = ref(todayEnd())
 // 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
+	{ label: tr('layout.export.csv'), key: 'csv' },
+	{ label: tr('layout.export.excel'), key: 'xlsx' },
 ]
 
 function handleExport(format: string | number) {
@@ -96,34 +97,36 @@ const statusColor: Record<string, string> = {
 	TIMEOUT: '#f97316',
 }
 
+// 状态枚举显示名：键保持原值，未知值回退原值
 const statusLabel: Record<string, string> = {
-	NOT_START: '未开始',
-	SUBMITTED: '已提交',
-	IN_PROGRESS: '进行中',
-	SUCCESS: '成功',
-	FAILURE: '失败',
-	TIMEOUT: '超时',
+	NOT_START: tr('service.tasks.statusNotStart'),
+	SUBMITTED: tr('service.tasks.statusSubmitted'),
+	IN_PROGRESS: tr('service.tasks.statusInProgress'),
+	SUCCESS: tr('service.tasks.statusSuccess'),
+	FAILURE: tr('service.tasks.statusFailure'),
+	TIMEOUT: tr('service.tasks.statusTimeout'),
 }
 
+// 平台显示名：已知平台映射，未知值回退原值
 const platformLabel: Record<string, string> = {
 	sora: 'Sora',
 	kling: 'Kling',
 	midjourney: 'Midjourney',
 	suno: 'Suno',
-	volcengine: '火山引擎',
-	ali: '阿里',
+	volcengine: tr('service.tasks.platformVolcengine'),
+	ali: tr('service.tasks.platformAli'),
 	minimax: 'MiniMax',
 }
 
 // 平台 → 任务类型，用于详情抬头区的类型标签（覆盖范围与筛选项一致）
 const platformKind: Record<string, string> = {
-	sora: '视频',
-	kling: '视频',
-	volcengine: '视频',
-	ali: '视频',
-	minimax: '视频',
-	midjourney: '图片',
-	suno: '音乐',
+	sora: tr('service.tasks.kindVideo'),
+	kling: tr('service.tasks.kindVideo'),
+	volcengine: tr('service.tasks.kindVideo'),
+	ali: tr('service.tasks.kindVideo'),
+	minimax: tr('service.tasks.kindVideo'),
+	midjourney: tr('service.tasks.kindImage'),
+	suno: tr('service.tasks.kindMusic'),
 }
 
 // 金额格式化统一走本位币（formatBilling 内部读取响应式 displayCurrency，配置变化自动重渲染）
@@ -153,12 +156,12 @@ function diffMs(start?: string, end?: string): number | null {
 
 function formatDuration(ms: number): string {
 	const s = Math.floor(ms / 1000)
-	if (s < 60) return `${s} 秒`
+	if (s < 60) return tr('service.tasks.durationSeconds', { n: s })
 	const m = Math.floor(s / 60)
-	if (m < 60) return `${m} 分 ${s % 60} 秒`
+	if (m < 60) return tr('service.tasks.durationMinSec', { m, s: s % 60 })
 	const h = Math.floor(m / 60)
-	if (h < 24) return `${h} 小时 ${m % 60} 分`
-	return `${Math.floor(h / 24)} 天 ${h % 24} 小时`
+	if (h < 24) return tr('service.tasks.durationHoursMinutes', { h, m: m % 60 })
+	return tr('service.tasks.durationDaysHours', { d: Math.floor(h / 24), h: h % 24 })
 }
 
 async function fetchTasks() {
@@ -224,7 +227,9 @@ const resultKind = computed<'image' | 'video' | 'audio' | 'file'>(() => {
 	return 'file'
 })
 
-const resultKindLabel = computed(() => ({ image: '图片', video: '视频', audio: '音频', file: '文件' }[resultKind.value]))
+const resultKindLabel = computed(() =>
+	({ image: tr('service.tasks.resultImage'), video: tr('service.tasks.resultVideo'), audio: tr('service.tasks.resultAudio'), file: tr('service.tasks.resultFile') }[resultKind.value]),
+)
 
 // Icon 组件按名取 path，取不到会渲染空图标并留下空白占位，故需按类型给出真实存在的图标名
 const resultIconName = computed(
@@ -277,11 +282,11 @@ const detailTimingText = computed(() => {
 	if (t.status === 'SUCCESS' || t.status === 'FAILURE' || t.status === 'TIMEOUT') {
 		const total = diffMs(t.created_at, t.finish_time)
 		if (total === null) return ''
-		return `总耗时 ${formatDuration(total)}${t.finish_time ? ' · ' + formatTime(t.finish_time) + ' 完成' : ''}`
+		return tr('service.tasks.totalDuration', { duration: formatDuration(total) }) + (t.finish_time ? tr('service.tasks.finishSuffix', { time: formatTime(t.finish_time) }) : '')
 	}
 	const since = parseTs(t.submit_time) ?? parseTs(t.created_at)
 	if (since === null) return ''
-	return `已运行 ${formatDuration(Math.max(0, nowTs.value - since))}`
+	return tr('service.tasks.runningFor', { duration: formatDuration(Math.max(0, nowTs.value - since)) })
 })
 
 // 执行耗时 = 提交上游 → 完成，无完成时间（进行中）时显示「-」
@@ -323,7 +328,8 @@ async function downloadResult() {
 		a.remove()
 		URL.revokeObjectURL(href)
 	} catch (e) {
-		console.error('[task-result] 下载失败，改为新标签打开', e)
+		// 下载失败降级为新标签打开（日志面向开发者，不做多语言）
+		console.error('[task-result] download failed, fallback to opening in a new tab', e)
 		window.open(url, '_blank', 'noopener')
 	}
 }
@@ -356,66 +362,66 @@ const taskStatusType: Record<string, 'default' | 'success' | 'info' | 'warning' 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<TaskItem>>(() => [
 	{
-		title: '任务 ID',
+		title: tr('service.tasks.taskId'),
 		key: 'public_task_id',
 		width: 200,
 		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.public_task_id),
 	},
 	{
-		title: '平台',
+		title: tr('service.tasks.platform'),
 		key: 'platform',
 		width: 100,
 		render: (row) => h('span', { class: 'text-sm font-medium text-ink-2' }, platformLabel[row.platform] || row.platform),
 	},
 	{
-		title: '状态',
+		title: tr('service.common.colStatus'),
 		key: 'status',
 		width: 60,
 		render: (row) =>
 			h(NTag, { type: taskStatusType[row.status] || 'default', size: 'small' }, { default: () => statusLabel[row.status] || row.status }),
 	},
 	{
-		title: '模型',
+		title: tr('service.common.colModel'),
 		key: 'model_name',
 		width: 160,
 		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.model_name || '-'),
 	},
 	{
-		title: '规格',
+		title: tr('service.common.colSpec'),
 		key: 'request_meta',
 		width: 180,
 		render: (row) => renderRequestMetaCell(row.request_meta),
 	},
 	{
-		title: '费用',
+		title: tr('service.common.colCost'),
 		key: 'cost',
 		width: 110,
 		render: (row) =>
 			row.billing_settled && row.actual_cost > 0
 				? h('span', { class: 'text-sm font-medium text-emerald-600' }, formatCost(row.actual_cost))
 				: row.pre_deduct_amount > 0
-				? h('span', { class: 'text-sm text-ink-3' }, formatCost(row.pre_deduct_amount) + ' (预扣)')
+				? h('span', { class: 'text-sm text-ink-3' }, formatCost(row.pre_deduct_amount) + ' ' + tr('service.tasks.preDeductSuffix'))
 				: h('span', { class: 'text-sm text-ink-3' }, '-'),
 	},
 	{
-		title: '提交时间',
+		title: tr('service.tasks.colSubmitTime'),
 		key: 'submit_time',
 		width: 150,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTime(row.submit_time)),
 	},
 	{
-		title: '完成时间',
+		title: tr('service.tasks.colFinishTime'),
 		key: 'finish_time',
 		width: 150,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTime(row.finish_time)),
 	},
 	{
-		title: '操作',
+		title: tr('service.common.colActions'),
 		key: 'actions',
 		width: 120,
 		align: 'right',
 		render: (row) =>
-			h(NButton, { size: 'small', 'aria-label': '查看任务详情', onClick: () => openDetail(row) }, { icon: () => h(Icon, { name: 'eye', size: 'sm' }) }),
+			h(NButton, { size: 'small', 'aria-label': tr('service.tasks.viewDetailAria'), onClick: () => openDetail(row) }, { icon: () => h(Icon, { name: 'eye', size: 'sm' }) }),
 	},
 ])
 
@@ -446,29 +452,29 @@ onMounted(() => {
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">任务 ID</label>
-						<n-input v-model:value="filterTaskId" placeholder="搜索任务 ID" style="width:200px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.tasks.taskId') }}</label>
+						<n-input v-model:value="filterTaskId" :placeholder="$t('service.tasks.searchTaskIdPlaceholder')" style="width:200px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">状态</label>
-						<BaseSelect v-model="filterStatus" :options="[{value:'',label:'全部'},{value:'NOT_START',label:'未开始'},{value:'SUBMITTED',label:'已提交'},{value:'IN_PROGRESS',label:'进行中'},{value:'SUCCESS',label:'成功'},{value:'FAILURE',label:'失败'}]" container-class="w-[120px]" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.common.colStatus') }}</label>
+						<BaseSelect v-model="filterStatus" :options="[{value:'',label:$t('service.common.all')},{value:'NOT_START',label:$t('service.tasks.statusNotStart')},{value:'SUBMITTED',label:$t('service.tasks.statusSubmitted')},{value:'IN_PROGRESS',label:$t('service.tasks.statusInProgress')},{value:'SUCCESS',label:$t('service.tasks.statusSuccess')},{value:'FAILURE',label:$t('service.tasks.statusFailure')}]" container-class="w-[120px]" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">平台</label>
-						<BaseSelect v-model="filterPlatform" :options="[{value:'',label:'全部'},{value:'sora',label:'Sora'},{value:'kling',label:'Kling'},{value:'midjourney',label:'Midjourney'},{value:'suno',label:'Suno'},{value:'volcengine',label:'火山引擎'},{value:'ali',label:'阿里'},{value:'minimax',label:'MiniMax'}]" container-class="w-[120px]" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.tasks.platform') }}</label>
+						<BaseSelect v-model="filterPlatform" :options="[{value:'',label:$t('service.common.all')},{value:'sora',label:'Sora'},{value:'kling',label:'Kling'},{value:'midjourney',label:'Midjourney'},{value:'suno',label:'Suno'},{value:'volcengine',label:$t('service.tasks.platformVolcengine')},{value:'ali',label:$t('service.tasks.platformAli')},{value:'minimax',label:'MiniMax'}]" container-class="w-[120px]" />
 					</div>
 					<div class="ml-auto flex items-center gap-2">
 						<button type="submit" class="btn btn-primary btn-sm">
 							<Icon name="search" size="sm" />
-							搜索
+							{{ $t('layout.filter.search') }}
 						</button>
-						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
+						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ $t('layout.filter.reset') }}</button>
 						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true"></span>
 						<n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
 							<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading">
 								<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 								<Icon v-else name="download" size="sm" />
-								导出
+								{{ $t('layout.export.button') }}
 								<Icon name="chevronDown" size="xs" />
 							</button>
 						</n-dropdown>
@@ -504,18 +510,18 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="clipboard" size="xl" class="empty-state-icon text-ink-weak" />
-						<p class="empty-state-title">暂无任务记录</p>
-						<p class="empty-state-description">异步生成任务的执行记录将显示在这里</p>
+						<p class="empty-state-title">{{ $t('service.tasks.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('service.tasks.emptyHint') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>
 		</div>
 
 		<!-- Detail Modal -->
-		<BaseModal :show="showDetail" title="任务详情" width="extra-wide" @close="showDetail = false">
+		<BaseModal :show="showDetail" :title="$t('service.tasks.detailTitle')" width="extra-wide" @close="showDetail = false">
 			<div v-if="detailLoading" class="p-8 text-center">
 				<div class="spinner mx-auto mb-3"></div>
-				<p class="text-sm text-ink-3">加载中...</p>
+				<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 			</div>
 
 			<div v-else-if="detailTask" class="space-y-5">
@@ -543,7 +549,7 @@ onMounted(() => {
 						></div>
 					</div>
 					<div class="mt-1.5 flex items-center justify-between gap-3 text-xs text-ink-3">
-						<span>进度 {{ detailTask.progress || '0%' }}</span>
+						<span>{{ $t('service.tasks.progress', { progress: detailTask.progress || '0%' }) }}</span>
 						<span v-if="detailTimingText">{{ detailTimingText }}</span>
 					</div>
 				</div>
@@ -552,7 +558,7 @@ onMounted(() => {
 				<div v-if="detailTask.fail_reason" class="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
 					<Icon name="xCircle" size="sm" class="mt-0.5 shrink-0 text-red-500" />
 					<div class="min-w-0 text-sm text-red-700">
-						<p class="mb-1 font-semibold">任务失败</p>
+						<p class="mb-1 font-semibold">{{ $t('service.tasks.taskFailed') }}</p>
 						<p class="break-all leading-relaxed">{{ detailTask.fail_reason }}</p>
 					</div>
 				</div>
@@ -561,19 +567,19 @@ onMounted(() => {
 				<div>
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
-						基本信息
+						{{ $t('service.common.basicInfo') }}
 					</h4>
 
 					<!-- 任务 ID 独占一行：等宽 + 单行省略，长 ID 不再折行挤乱右侧字段的对齐 -->
 					<div class="flex items-center gap-2 text-sm">
-						<span class="w-[60px] shrink-0 text-ink-3">任务 ID</span>
+						<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.taskId') }}</span>
 						<span class="min-w-0 flex-1 truncate font-mono text-xs text-ink-2" :title="detailTask.public_task_id">
 							{{ detailTask.public_task_id }}
 						</span>
 						<button
 							class="shrink-0 text-ink-3 transition-colors hover:text-primary-500"
-							title="复制任务 ID"
-							aria-label="复制任务 ID"
+							:title="$t('service.tasks.copyTaskIdAria')"
+							:aria-label="$t('service.tasks.copyTaskIdAria')"
 							@click="copyText(detailTask.public_task_id, 'task')"
 						>
 							<Icon :name="copiedKey === 'task' ? 'check' : 'copy'" size="xs" />
@@ -583,35 +589,35 @@ onMounted(() => {
 					<!-- label 固定宽 + 值左对齐：两端对齐留下的中间空洞会让 label 与值难以对照 -->
 					<div class="mt-2.5 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">平台</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.platform') }}</span>
 							<span class="min-w-0 truncate text-ink-2">{{ platformLabel[detailTask.platform] || detailTask.platform || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">动作</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.actionLabel') }}</span>
 							<span class="min-w-0 truncate text-ink-2">{{ detailTask.action || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">模型</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.common.colModel') }}</span>
 							<span class="min-w-0 truncate font-mono text-xs text-ink-2">{{ detailTask.model_name || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">成员</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.common.member') }}</span>
 							<span class="min-w-0 truncate text-ink-2">{{ detailTask.username || '-' }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">提交时间</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.colSubmitTime') }}</span>
 							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.submit_time) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">完成时间</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.colFinishTime') }}</span>
 							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.finish_time) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">创建时间</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.createdAt') }}</span>
 							<span class="min-w-0 truncate text-xs text-ink-2">{{ formatTime(detailTask.created_at) }}</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-[60px] shrink-0 text-ink-3">执行耗时</span>
+							<span class="w-[60px] shrink-0 text-ink-3">{{ $t('service.tasks.executionDuration') }}</span>
 							<span class="min-w-0 truncate text-xs text-ink-2">{{ detailDurationText }}</span>
 						</div>
 					</div>
@@ -621,7 +627,7 @@ onMounted(() => {
 				<div v-if="requestMetaEntries(detailTask.request_meta).length">
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
-						请求规格
+						{{ $t('service.common.requestSpec') }}
 					</h4>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div v-for="entry in requestMetaEntries(detailTask.request_meta)" :key="entry.label" class="flex items-center gap-2">
@@ -635,22 +641,22 @@ onMounted(() => {
 				<div>
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="creditCard" size="sm" class="text-primary-500" />
-						费用信息
+						{{ $t('service.tasks.costInfo') }}
 					</h4>
 					<div class="grid grid-cols-2 gap-3">
 						<div class="rounded-xl bg-surface-2 px-4 py-3">
-							<p class="text-xs text-ink-3">预扣金额</p>
+							<p class="text-xs text-ink-3">{{ $t('service.tasks.preDeductAmount') }}</p>
 							<p class="mt-1 text-base font-semibold text-ink">{{ formatCost(detailTask.pre_deduct_amount) }}</p>
 						</div>
 						<div class="rounded-xl bg-surface-2 px-4 py-3">
 							<div class="flex items-center gap-1.5">
-								<p class="text-xs text-ink-3">实际费用</p>
-								<span v-if="detailTask.billing_settled" class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-emerald-600">已结算</span>
+								<p class="text-xs text-ink-3">{{ $t('service.common.actualCost') }}</p>
+								<span v-if="detailTask.billing_settled" class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-emerald-600">{{ $t('service.tasks.settled') }}</span>
 							</div>
 							<p v-if="detailTask.billing_settled" class="mt-1 text-base font-semibold text-emerald-600">
 								{{ formatCost(detailTask.actual_cost) }}
 							</p>
-							<p v-else class="mt-1 text-base font-semibold text-ink-3">未结算</p>
+							<p v-else class="mt-1 text-base font-semibold text-ink-3">{{ $t('service.tasks.unsettled') }}</p>
 						</div>
 					</div>
 				</div>
@@ -660,14 +666,14 @@ onMounted(() => {
 					<div class="mb-3 flex items-center justify-between gap-3">
 						<h4 class="text-sm font-semibold text-ink-2 flex items-center gap-2">
 							<Icon :name="resultIconName" size="sm" class="text-primary-500" />
-							生成结果
+							{{ $t('service.tasks.resultTitle') }}
 							<span class="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-ink-3">{{ resultKindLabel }}</span>
 						</h4>
 						<div class="flex shrink-0 items-center gap-3 text-xs">
-							<a :href="detailTask.result_url" target="_blank" rel="noopener" class="text-primary-600 hover:text-primary-700">打开原文件</a>
-							<button class="text-primary-600 hover:text-primary-700" @click="downloadResult">下载</button>
+							<a :href="detailTask.result_url" target="_blank" rel="noopener" class="text-primary-600 hover:text-primary-700">{{ $t('service.tasks.openOriginal') }}</a>
+							<button class="text-primary-600 hover:text-primary-700" @click="downloadResult">{{ $t('service.tasks.download') }}</button>
 							<button class="text-primary-600 hover:text-primary-700" @click="copyText(detailTask.result_url || '', 'result')">
-								{{ copiedKey === 'result' ? '已复制' : '复制链接' }}
+								{{ copiedKey === 'result' ? $t('service.tasks.copied') : $t('service.tasks.copyLink') }}
 							</button>
 						</div>
 					</div>
@@ -678,11 +684,11 @@ onMounted(() => {
 							:href="detailTask.result_url"
 							target="_blank"
 							rel="noopener"
-							title="点击查看原图"
+							:title="$t('service.tasks.viewOriginalTitle')"
 						>
 							<img
 								:src="detailTask.result_thumb_url || detailTask.result_url"
-								alt="任务结果"
+								:alt="$t('service.tasks.resultAlt')"
 								class="max-w-full rounded-lg cursor-zoom-in"
 							/>
 						</a>

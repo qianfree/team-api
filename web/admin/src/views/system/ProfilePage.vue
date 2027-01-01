@@ -4,6 +4,7 @@ import { Form, FormItem, Input, Button, Message } from '@arco-design/web-vue'
 import type { FormInstance } from '@arco-design/web-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import TwoFactorCard from './twofactor/TwoFactorCard.vue'
 
@@ -12,8 +13,8 @@ const authStore = useAuthStore()
 const user = computed(() => authStore.user)
 const roleLabel = computed(() => {
 	const role = user.value?.role
-	if (role === 'super_admin') return '超级管理员'
-	if (role === 'admin') return '管理员'
+	if (role === 'super_admin') return tr('system.users.typeSuper')
+	if (role === 'admin') return tr('system.users.typeAdmin')
 	return role || ''
 })
 
@@ -34,12 +35,12 @@ async function handleChangePassword() {
 			old_password: pwdForm.old_password,
 			new_password: pwdForm.new_password,
 		})
-		Message.success('密码修改成功')
+		Message.success(tr('system.profile.changedMsg'))
 		pwdForm.old_password = ''
 		pwdForm.new_password = ''
 		pwdForm.confirm_password = ''
 	} catch (e: any) {
-		Message.error(e?.response?.data?.message || '密码修改失败')
+		Message.error(e?.response?.data?.message || tr('system.profile.failedMsg'))
 	} finally {
 		pwdLoading.value = false
 	}
@@ -48,47 +49,47 @@ async function handleChangePassword() {
 
 <template>
 	<div>
-		<PageHeader title="个人信息" description="查看账号信息、修改密码与安全设置" />
+		<PageHeader :title="$t('route.profile')" :description="$t('system.profile.desc')" />
 
 		<div class="profile-grid">
 			<div class="profile-card">
-				<div class="profile-card__header">账号信息</div>
+				<div class="profile-card__header">{{ $t('system.profile.cardAccount') }}</div>
 				<div class="profile-card__body">
 					<div class="profile-field">
-						<span class="profile-field__label">用户名</span>
+						<span class="profile-field__label">{{ $t('system.users.colUsername') }}</span>
 						<span class="profile-field__value">{{ user?.username || '-' }}</span>
 					</div>
 					<div class="profile-field">
-						<span class="profile-field__label">显示名称</span>
+						<span class="profile-field__label">{{ $t('system.profile.labelDisplayName') }}</span>
 						<span class="profile-field__value">{{ user?.display_name || '-' }}</span>
 					</div>
 					<div class="profile-field">
-						<span class="profile-field__label">角色</span>
+						<span class="profile-field__label">{{ $t('system.users.colRoles') }}</span>
 						<span class="profile-field__value">{{ roleLabel }}</span>
 					</div>
 				</div>
 			</div>
 
 			<div class="profile-card">
-				<div class="profile-card__header">修改密码</div>
+				<div class="profile-card__header">{{ $t('system.profile.cardPassword') }}</div>
 				<div class="profile-card__body">
 					<Form ref="pwdFormRef" :model="pwdForm" layout="vertical" @submit-success="handleChangePassword">
-						<FormItem field="old_password" label="当前密码" :rules="[{ required: true, message: '请输入当前密码' }]" AsteriskPosition="end">
-							<Input v-model="pwdForm.old_password" type="password" placeholder="请输入当前密码" />
+						<FormItem field="old_password" :label="$t('system.profile.labelCurrentPassword')" :rules="[{ required: true, message: $t('system.profile.currentPasswordRequired') }]" AsteriskPosition="end">
+							<Input v-model="pwdForm.old_password" type="password" :placeholder="$t('system.profile.currentPasswordRequired')" />
 						</FormItem>
-						<FormItem field="new_password" label="新密码" :rules="[{ required: true, message: '请输入新密码' }, { minLength: 8, message: '密码长度至少8位' }]" AsteriskPosition="end">
-							<Input v-model="pwdForm.new_password" type="password" placeholder="请输入新密码（至少8位）" />
+						<FormItem field="new_password" :label="$t('system.users.labelNewPassword')" :rules="[{ required: true, message: $t('system.profile.newPasswordRequired') }, { minLength: 8, message: $t('system.profile.lengthHint') }]" AsteriskPosition="end">
+							<Input v-model="pwdForm.new_password" type="password" :placeholder="$t('system.users.passwordTooShort')" />
 						</FormItem>
-						<FormItem field="confirm_password" label="确认新密码" :rules="[{ required: true, message: '请确认新密码' }, {
+						<FormItem field="confirm_password" :label="$t('system.profile.labelConfirmPassword')" :rules="[{ required: true, message: $t('system.profile.confirmRequired') }, {
 							validator: (value, cb) => {
-								if (value !== pwdForm.new_password) cb('两次输入的密码不一致')
+								if (value !== pwdForm.new_password) cb(tr('system.profile.mismatch'))
 								else cb()
 							},
 						}]" AsteriskPosition="end">
-							<Input v-model="pwdForm.confirm_password" type="password" placeholder="请再次输入新密码" />
+							<Input v-model="pwdForm.confirm_password" type="password" :placeholder="$t('system.profile.confirmPlaceholder')" />
 						</FormItem>
 						<FormItem>
-							<Button type="primary" html-type="submit" :loading="pwdLoading">修改密码</Button>
+							<Button type="primary" html-type="submit" :loading="pwdLoading">{{ $t('system.profile.changePassword') }}</Button>
 						</FormItem>
 					</Form>
 				</div>
@@ -97,7 +98,7 @@ async function handleChangePassword() {
 			<!-- 卡片外壳（.profile-card/__header/__body）由页面渲染：父级 scoped 样式
 			     只作用于子组件的根元素，子组件内部节点拿不到这些规则 -->
 			<div class="profile-card profile-card--full">
-				<div class="profile-card__header">两步验证（TOTP）</div>
+				<div class="profile-card__header">{{ $t('system.profile.cardTotp') }}</div>
 				<div class="profile-card__body">
 					<TwoFactorCard />
 				</div>

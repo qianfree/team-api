@@ -1,11 +1,13 @@
 package middleware
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/admin"
 	"github.com/qianfree/team-api/internal/plugin"
 	"github.com/qianfree/team-api/internal/response"
@@ -469,7 +471,8 @@ func AdminPermissionGuard(r *ghttp.Request) {
 
 	userID := GetUserID(r.Context())
 	if !admin.HasPermission(r.Context(), userID, role, perm) {
-		response.ErrorMsg(r, consts.CodeForbidden, "缺少权限："+perm)
+		// perm 是权限点代码，保持原样不译；仅模板文案按请求语言翻译
+		response.ErrorMessage(r, http.StatusForbidden, consts.CodeForbidden, &i18n.Message{Template: "缺少权限：%s", Args: []any{perm}})
 		return
 	}
 

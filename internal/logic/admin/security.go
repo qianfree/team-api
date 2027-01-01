@@ -13,6 +13,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/model/entity"
@@ -145,7 +146,8 @@ func (s *sAdmin) Enable2FA(ctx context.Context, req *v1.Admin2FAEnableReq) (*v1.
 	// Get pending secret from session/cache (stored temporarily during setup)
 	secret, err := getPendingTOTPSecret(ctx, userID)
 	if err != nil || secret == "" {
-		return nil, common.NewBusinessError(consts.CodeBadRequest, "请先执行2FA设置")
+		// 前端凭 CodeTotpSetupExpired（而非中文文案）判断回到设置流程第一步
+		return nil, common.NewBusinessError(consts.CodeTotpSetupExpired, "请先执行2FA设置")
 	}
 
 	backupCodes, err := common.Enable2FA(ctx, "admin", userID, secret, req.Code, req.Password)
@@ -247,7 +249,9 @@ func (s *sAdmin) LoginHistory(ctx context.Context, req *v1.AdminLoginHistoryReq)
 			Location:    r.Location,
 			IsNewDevice: r.IsNewDevice,
 			Success:     r.Success,
-			FailReason:  r.FailReason,
+			// fail_reason 库中存中文固定值（写入端只写固定失败原因），出口按请求语言翻译；
+			// 未收录值（理论上不存在）原样回落
+			FailReason: i18n.T(ctx, r.FailReason),
 		}
 		if r.CreatedAt != nil {
 			items[i].CreatedAt = r.CreatedAt.Format("Y-m-d H:i:s")
@@ -378,7 +382,8 @@ func (s *sAdmin) TenantLoginHistory(ctx context.Context, req *v1.AdminTenantLogi
 			Location:    r.Location,
 			IsNewDevice: r.IsNewDevice,
 			Success:     r.Success,
-			FailReason:  r.FailReason,
+			// 同 LoginHistory：fail_reason 固定值出口翻译
+			FailReason: i18n.T(ctx, r.FailReason),
 		}
 		if r.CreatedAt != nil {
 			items[i].CreatedAt = r.CreatedAt.Format("Y-m-d H:i:s")

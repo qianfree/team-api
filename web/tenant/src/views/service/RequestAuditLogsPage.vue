@@ -9,6 +9,7 @@ import request from '@/utils/request'
 import { tableScrollX } from '@/utils/renderUtils'
 import DateTimeRangePicker from '@/components/common/DateTimeRangePicker.vue'
 import { renderRequestMetaCell, requestMetaEntries, type RequestMeta } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 // 日期辅助（native，避免引入 dayjs 依赖）
 function pad2(n: number): string {
@@ -87,22 +88,24 @@ const showDetail = ref(false)
 const detailLoading = ref(false)
 const detailRecord = ref<any>(null)
 
+// 审计级别枚举显示名：键保持原值，未知值回退原值
 const auditLevelLabel: Record<string, string> = {
-	full: '完整',
-	full_text: '全量文本',
-	masked: '脱敏',
-	question_only: '仅提问',
-	meta_only: '仅留痕',
-	none: '关闭',
+	full: tr('service.audit.levelFull'),
+	full_text: tr('service.audit.levelFullText'),
+	masked: tr('service.audit.levelMasked'),
+	question_only: tr('service.audit.levelQuestionOnly'),
+	meta_only: tr('service.audit.levelMetaOnly'),
+	none: tr('service.audit.levelNone'),
 }
 
+// 异步任务状态枚举显示名：键保持原值，未知值回退原值
 const taskStatusLabel: Record<string, string> = {
-	SUBMITTED: '已提交',
-	QUEUED: '排队中',
-	IN_PROGRESS: '处理中',
-	SUCCESS: '成功',
-	FAILURE: '失败',
-	TIMEOUT: '超时',
+	SUBMITTED: tr('service.audit.taskSubmitted'),
+	QUEUED: tr('service.audit.taskQueued'),
+	IN_PROGRESS: tr('service.audit.taskInProgress'),
+	SUCCESS: tr('service.audit.taskSuccess'),
+	FAILURE: tr('service.audit.taskFailure'),
+	TIMEOUT: tr('service.audit.taskTimeout'),
 }
 
 const taskStatusBadge: Record<string, string> = {
@@ -223,14 +226,14 @@ function handleReset() {
 const columns = computed<DataTableColumns<RequestLog>>(() => [
 	// 时间列置于首列，便于按时间快速浏览
 	{
-		title: '时间',
+		title: tr('service.common.colTime'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'text-xs text-ink-3 whitespace-nowrap' }, formatDateTime(row.created_at)),
 	},
 	// Request ID 不在表格展示（体积长、噪声大），需要时可通过「详情」弹窗或上方筛选框查看
 	{
-		title: '用户/项目',
+		title: tr('service.common.colUserProject'),
 		key: 'user',
 		width: 130,
 		render: (row) =>
@@ -239,19 +242,19 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 				: h('span', { class: 'text-sm text-ink-2' }, row.username || '-'),
 	},
 	{
-		title: '方法',
+		title: tr('service.audit.colMethod'),
 		key: 'method',
 		width: 90,
 		render: (row) => h('span', { class: 'badge badge-gray text-xs' }, row.method),
 	},
 	{
-		title: '路径',
+		title: tr('service.audit.colPath'),
 		key: 'path',
 		width: 240,
 		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.path),
 	},
 	{
-		title: '模型',
+		title: tr('service.common.colModel'),
 		key: 'model_name',
 		width: 160,
 		render: (row) =>
@@ -260,37 +263,37 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
-		title: '规格',
+		title: tr('service.common.colSpec'),
 		key: 'request_meta',
 		width: 170,
 		render: (row) => renderRequestMetaCell(row.request_meta),
 	},
 	{
-		title: '状态码',
+		title: tr('service.audit.colStatusCode'),
 		key: 'status_code',
 		width: 110,
 		render: (row) => h('span', { class: ['badge text-xs', statusBadgeClass(row.status_code)] }, String(row.status_code)),
 	},
 	{
-		title: 'IP 地址',
+		title: tr('service.audit.colIp'),
 		key: 'client_ip',
 		width: 150,
 		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.client_ip || '-'),
 	},
 	{
-		title: '客户端',
+		title: tr('service.audit.colClient'),
 		key: 'user_agent',
 		width: 220,
 		render: (row) => h('span', { class: 'text-xs text-ink-3', title: row.user_agent }, parseUA(row.user_agent)),
 	},
 	{
-		title: '延迟',
+		title: tr('service.audit.colLatency'),
 		key: 'latency_ms',
 		width: 110,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatMs(row.latency_ms)),
 	},
 	{
-		title: '首Token',
+		title: tr('service.audit.colFirstToken'),
 		key: 'first_token_ms',
 		width: 120,
 		render: (row) =>
@@ -312,13 +315,13 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
-		title: '审计级别',
+		title: tr('service.audit.colAuditLevel'),
 		key: 'audit_level',
 		width: 110,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, auditLevelLabel[row.audit_level] || row.audit_level),
 	},
 	{
-		title: '任务',
+		title: tr('service.audit.colTask'),
 		key: 'task_id',
 		width: 150,
 		render: (row) =>
@@ -333,7 +336,7 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 				: h('span', { class: 'text-xs text-ink-weak' }, '-'),
 	},
 	{
-		title: '操作',
+		title: tr('service.common.colActions'),
 		key: 'actions',
 		width: 60,
 		fixed: 'right',
@@ -342,7 +345,7 @@ const columns = computed<DataTableColumns<RequestLog>>(() => [
 			h(
 				NButton,
 				{ text: true, type: 'primary', size: 'small', onClick: () => fetchDetail(row.id) },
-				{ default: () => '详情' }
+				{ default: () => tr('service.common.detail') }
 			),
 	},
 ])
@@ -377,35 +380,35 @@ onMounted(() => {
 							@change="handleFilter"
 						/>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
-							<n-input v-model:value="logFilter.username" placeholder="搜索用户" style="width:120px" @keydown.enter="handleFilter" />
+							<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.username') }}</label>
+							<n-input v-model:value="logFilter.username" :placeholder="$t('finance.tx.searchUserPlaceholder')" style="width:120px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
 							<label class="text-sm text-ink-3 whitespace-nowrap">Request ID</label>
-							<n-input v-model:value="logFilter.request_id" placeholder="请求 ID" style="width:180px" @keydown.enter="handleFilter" />
+							<n-input v-model:value="logFilter.request_id" :placeholder="$t('service.usage.requestId')" style="width:180px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
 							<label class="text-sm text-ink-3 whitespace-nowrap">Task ID</label>
-							<n-input v-model:value="logFilter.task_id" placeholder="任务 ID" style="width:180px" @keydown.enter="handleFilter" />
+							<n-input v-model:value="logFilter.task_id" :placeholder="$t('service.tasks.taskId')" style="width:180px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-ink-3 whitespace-nowrap">请求路径</label>
-							<n-input v-model:value="logFilter.path" placeholder="例如：/v1/chat" style="width:160px" @keydown.enter="handleFilter" />
+							<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.audit.pathLabel') }}</label>
+							<n-input v-model:value="logFilter.path" :placeholder="$t('service.audit.pathPlaceholder')" style="width:160px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-ink-3 whitespace-nowrap">模型</label>
-							<n-input v-model:value="logFilter.model" placeholder="精确匹配" style="width:140px" @keydown.enter="handleFilter" />
+							<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.common.colModel') }}</label>
+							<n-input v-model:value="logFilter.model" :placeholder="$t('service.audit.exactMatchPlaceholder')" style="width:140px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="flex items-center gap-2">
-							<label class="text-sm text-ink-3 whitespace-nowrap">状态码</label>
+							<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.audit.colStatusCode') }}</label>
 							<n-input v-model:value="logFilter.status_code" placeholder="200" style="width:80px" @keydown.enter="handleFilter" />
 						</div>
 						<div class="ml-auto flex items-center gap-2">
 							<button type="submit" class="btn btn-primary btn-sm">
 								<Icon name="search" size="sm" />
-								搜索
+								{{ $t('layout.filter.search') }}
 							</button>
-							<button type="button" class="btn btn-secondary btn-sm" @click="handleReset">重置</button>
+							<button type="button" class="btn btn-secondary btn-sm" @click="handleReset">{{ $t('layout.filter.reset') }}</button>
 						</div>
 					</form>
 			</div>
@@ -437,8 +440,8 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="clipboard" size="xl" class="empty-state-icon text-ink-weak" />
-						<p class="empty-state-title">暂无请求审计日志</p>
-						<p class="empty-state-description">API 调用的输入输出记录将显示在这里</p>
+						<p class="empty-state-title">{{ $t('service.audit.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('service.audit.emptyHint') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>
@@ -450,8 +453,8 @@ onMounted(() => {
 				<div v-if="showDetail" class="modal-overlay" @click.self="showDetail = false">
 					<div class="modal-content bg-surface w-full max-w-2xl">
 						<div class="modal-header">
-							<h3 class="modal-title">请求详情</h3>
-							<button class="btn btn-ghost btn-sm p-1" aria-label="关闭详情" @click="showDetail = false">
+							<h3 class="modal-title">{{ $t('service.audit.detailTitle') }}</h3>
+							<button class="btn btn-ghost btn-sm p-1" :aria-label="$t('service.audit.closeDetailAria')" @click="showDetail = false">
 								<Icon name="x" size="md" />
 							</button>
 						</div>
@@ -459,7 +462,7 @@ onMounted(() => {
 							<!-- Loading -->
 							<div v-if="detailLoading" class="p-8 text-center">
 								<div class="spinner mx-auto mb-3"></div>
-								<p class="text-sm text-ink-3">加载中...</p>
+								<p class="text-sm text-ink-3">{{ $t('layout.common.loading') }}</p>
 							</div>
 
 							<template v-else-if="detailRecord">
@@ -471,38 +474,38 @@ onMounted(() => {
 											<p class="font-mono text-xs text-ink-2 mt-0.5 break-all">{{ detailRecord.request_id }}</p>
 										</div>
 										<div>
-											<span class="text-ink-3">时间</span>
+											<span class="text-ink-3">{{ $t('service.common.colTime') }}</span>
 											<p class="text-ink-2 mt-0.5">{{ formatDateTime(detailRecord.created_at) }}</p>
 										</div>
 										<div>
-											<span class="text-ink-3">方法 / 路径</span>
+											<span class="text-ink-3">{{ $t('service.audit.methodPath') }}</span>
 											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.method }} {{ detailRecord.path }}</p>
 										</div>
 										<div>
-											<span class="text-ink-3">模型</span>
+											<span class="text-ink-3">{{ $t('service.common.colModel') }}</span>
 											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.model_name || '-' }}</p>
 										</div>
 										<div>
-											<span class="text-ink-3">状态码</span>
+											<span class="text-ink-3">{{ $t('service.audit.colStatusCode') }}</span>
 											<p class="mt-0.5">
 												<span class="badge text-xs" :class="statusBadgeClass(detailRecord.status_code)">{{ detailRecord.status_code }}</span>
 											</p>
 										</div>
 										<div>
-											<span class="text-ink-3">延迟</span>
+											<span class="text-ink-3">{{ $t('service.audit.colLatency') }}</span>
 											<p class="text-ink-2 mt-0.5">{{ formatMs(detailRecord.latency_ms) }}</p>
 										</div>
 								<div>
-									<span class="text-ink-3">首Token用时</span>
+									<span class="text-ink-3">{{ $t('service.audit.firstTokenTime') }}</span>
 									<p v-if="detailRecord.first_token_ms" class="mt-0.5" :class="detailRecord.first_token_ms < 500 ? 'text-emerald-600' : detailRecord.first_token_ms < 1500 ? 'text-amber-600' : 'text-red-500'">{{ formatMs(detailRecord.first_token_ms) }}</p>
 									<p v-else class="text-ink-weak mt-0.5">-</p>
 								</div>
 										<div>
-											<span class="text-ink-3">客户端 IP</span>
+											<span class="text-ink-3">{{ $t('service.common.clientIp') }}</span>
 											<p class="font-mono text-xs text-ink-2 mt-0.5">{{ detailRecord.client_ip }}</p>
 										</div>
 										<div>
-											<span class="text-ink-3">审计级别</span>
+											<span class="text-ink-3">{{ $t('service.audit.colAuditLevel') }}</span>
 											<p class="text-ink-2 mt-0.5">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</p>
 										</div>
 										<div>
@@ -514,7 +517,7 @@ onMounted(() => {
 
 								<!-- Request Meta -->
 								<div v-if="requestMetaEntries(detailRecord.request_meta).length" class="mb-6">
-									<h4 class="text-sm font-medium text-ink-2 mb-3">请求规格</h4>
+									<h4 class="text-sm font-medium text-ink-2 mb-3">{{ $t('service.common.requestSpec') }}</h4>
 									<div class="bg-surface-2 rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
 										<div v-for="entry in requestMetaEntries(detailRecord.request_meta)" :key="entry.label">
 											<span class="text-ink-3">{{ entry.label }}</span>
@@ -527,43 +530,43 @@ onMounted(() => {
 								<div v-if="detailRecord.task_id" class="mb-6">
 									<h4 class="text-sm font-medium text-ink-2 mb-3 flex items-center gap-1.5">
 										<svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-										异步任务
+										{{ $t('service.audit.asyncTask') }}
 									</h4>
 									<div class="bg-surface-2 rounded-xl p-4 space-y-2 text-sm">
 										<div class="flex items-center justify-between">
-											<span class="text-ink-3">任务 ID</span>
+											<span class="text-ink-3">{{ $t('service.tasks.taskId') }}</span>
 											<span class="font-mono text-xs">{{ detailRecord.task_id }}</span>
 										</div>
 										<div class="flex items-center justify-between">
-											<span class="text-ink-3">任务状态</span>
+											<span class="text-ink-3">{{ $t('service.audit.taskStatus') }}</span>
 											<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="taskStatusBadge[detailRecord.task_status] || 'bg-surface-3 text-ink'">{{ taskStatusLabel[detailRecord.task_status] || detailRecord.task_status || '-' }}</span>
 										</div>
 										<div v-if="detailRecord.task_completed_at" class="flex items-center justify-between">
-											<span class="text-ink-3">完成时间</span>
+											<span class="text-ink-3">{{ $t('service.tasks.colFinishTime') }}</span>
 											<span class="text-xs text-ink-2">{{ formatDateTime(detailRecord.task_completed_at) }}</span>
 										</div>
 									</div>
 									<div v-if="detailRecord.task_result" class="mt-3">
-										<h5 class="text-xs font-medium text-ink-3 mb-1">上游响应</h5>
+										<h5 class="text-xs font-medium text-ink-3 mb-1">{{ $t('service.audit.upstreamResponse') }}</h5>
 										<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.task_result) }}</pre>
 									</div>
 								</div>
 
 								<!-- Request Body -->
 								<div v-if="detailRecord.request_body" class="mb-4">
-									<h4 class="text-sm font-medium text-ink-2 mb-2">请求体（输入）</h4>
+									<h4 class="text-sm font-medium text-ink-2 mb-2">{{ $t('service.audit.requestBody') }}</h4>
 									<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.request_body) }}</pre>
 								</div>
 
 								<!-- Response Body -->
 								<div v-if="detailRecord.response_body" class="mb-4">
-									<h4 class="text-sm font-medium text-ink-2 mb-2">响应体（输出）</h4>
+									<h4 class="text-sm font-medium text-ink-2 mb-2">{{ $t('service.audit.responseBody') }}</h4>
 									<pre class="code-block text-xs max-h-[300px] overflow-auto whitespace-pre-wrap break-all">{{ formatJson(detailRecord.response_body) }}</pre>
 								</div>
 
 								<!-- No body hint -->
 								<div v-if="!detailRecord.request_body && !detailRecord.response_body" class="p-4 bg-surface-2 rounded-xl text-sm text-ink-3 text-center">
-									当前审计级别未记录请求/响应内容
+									{{ $t('service.audit.noBodyHint') }}
 								</div>
 							</template>
 						</div>

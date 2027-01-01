@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/qianfree/team-api/api/admin/v1"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/aiassistant"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
@@ -12,6 +13,7 @@ import (
 // 权限点 ai_assistant:use / ai_assistant:config 见 middleware/rbac.go。
 
 // AiAssistantConfigGet 读取助手配置（与设置页读取同构，敏感字段掩码显示）。
+// Label/Description 出口翻译（全局注册表保持中文原值），Value 不翻译。
 func (s *sAdmin) AiAssistantConfigGet(ctx context.Context, _ *v1.AiAssistantConfigGetReq) (*v1.AiAssistantConfigGetRes, error) {
 	items := common.Config().GetCategoryWithValues(ctx, "ai_assistant")
 	list := make([]v1.AdminSettingItem, len(items))
@@ -20,8 +22,8 @@ func (s *sAdmin) AiAssistantConfigGet(ctx context.Context, _ *v1.AiAssistantConf
 			Key:         item.Key,
 			Value:       common.TypedValue(item.Type, item.Value, item.Default),
 			Type:        string(item.Type),
-			Label:       item.Label,
-			Description: item.Description,
+			Label:       i18n.T(ctx, item.Label),
+			Description: i18n.T(ctx, item.Description),
 			Sensitive:   item.Sensitive,
 			Validation:  item.Validation,
 			Default:     common.TypedValue(item.Type, "", item.Default),

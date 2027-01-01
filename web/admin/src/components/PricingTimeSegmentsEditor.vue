@@ -1,4 +1,6 @@
 <script lang="ts">
+import { tr } from '@/i18n'
+
 // 行数据结构导出（<script setup> 不支持 export，类型声明放前置块）
 export interface TimeSegmentRow {
 	name: string
@@ -60,20 +62,20 @@ export function timeSegmentRowsFromAPI(list: any[] | null | undefined): { rows: 
 export function timeSegmentPayloadFrom(rows: TimeSegmentRow[], enabled: boolean): { payload?: any[]; error?: string } {
 	if (!enabled) return { payload: [] }
 	if (rows.length === 0) {
-		return { error: '已开启时段定价，请至少添加一条时段' }
+		return { error: tr('ai.timeSegments.errEmpty') }
 	}
 	for (const [i, seg] of rows.entries()) {
 		if (!seg.name.trim()) {
-			return { error: `第 ${i + 1} 条时段名称不能为空` }
+			return { error: tr('ai.timeSegments.errNameEmpty', { index: i + 1 }) }
 		}
 		if (!seg.percent || seg.percent <= 0) {
-			return { error: `时段「${seg.name}」乘数必须大于 0` }
+			return { error: tr('ai.timeSegments.errMultiplier', { name: seg.name }) }
 		}
 		if ((seg.start_time ? 1 : 0) !== (seg.end_time ? 1 : 0)) {
-			return { error: `时段「${seg.name}」开始与结束时间需同时填写或同时留空` }
+			return { error: tr('ai.timeSegments.errTimePair', { name: seg.name }) }
 		}
 		if (seg.dayPreset === 'custom' && seg.days.length === 0) {
-			return { error: `时段「${seg.name}」自定义适用日至少选择一天` }
+			return { error: tr('ai.timeSegments.errCustomDays', { name: seg.name }) }
 		}
 	}
 	return {
@@ -108,8 +110,8 @@ const props = withDefaults(
 	}>(),
 	{
 		previewBase: null,
-		title: '时段定价',
-		hint: '全部价格（含各档位/缓存/按次价）按乘数等比缩放：100% = 默认价，未命中时段按默认价',
+		title: tr('ai.timeSegments.defaultTitle'),
+		hint: tr('ai.timeSegments.defaultHint'),
 	},
 )
 
@@ -117,21 +119,29 @@ const props = withDefaults(
 const enabled = defineModel<boolean>('enabled', { default: false })
 
 const dayPresetOptions = [
-	{ label: '每天', value: 'every' },
-	{ label: '工作日', value: 'weekday' },
-	{ label: '周末', value: 'weekend' },
-	{ label: '自定义', value: 'custom' },
+	{ label: tr('ai.timeSegments.presetEvery'), value: 'every' },
+	{ label: tr('ai.timeSegments.presetWeekday'), value: 'weekday' },
+	{ label: tr('ai.timeSegments.presetWeekend'), value: 'weekend' },
+	{ label: tr('ai.timeSegments.presetCustom'), value: 'custom' },
 ]
 
-const weekdayOptions = [
-	{ label: '周一', value: 1 },
-	{ label: '周二', value: 2 },
-	{ label: '周三', value: 3 },
-	{ label: '周四', value: 4 },
-	{ label: '周五', value: 5 },
-	{ label: '周六', value: 6 },
-	{ label: '周日', value: 7 },
+// 星期显示名（1=周一..7=周日，复用 layout.rules.weekday 词典；模块加载时求值一次，
+// 词典先于业务模块加载、切换语言整页刷新，与 utils/requestRules.ts 的 WEEKDAY_LABELS 同模式）
+const WEEKDAY_NAMES = [
+	tr('layout.rules.weekday.mon'),
+	tr('layout.rules.weekday.tue'),
+	tr('layout.rules.weekday.wed'),
+	tr('layout.rules.weekday.thu'),
+	tr('layout.rules.weekday.fri'),
+	tr('layout.rules.weekday.sat'),
+	tr('layout.rules.weekday.sun'),
 ]
+
+// 自定义星期选项：1=周一..7=周日
+const weekdayOptions = [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+	label: WEEKDAY_NAMES[d - 1],
+	value: d,
+}))
 
 // 预设/days 换算在前置块（timeSegmentRowsFromAPI / timeSegmentPayloadFrom 共用）
 
@@ -162,14 +172,16 @@ function segmentDesc(seg: TimeSegmentRow): string {
 			? seg.days.length
 				? [...seg.days]
 						.sort((a, b) => a - b)
-						.map((d) => '周' + '一二三四五六日'[d - 1])
-						.join('、')
-				: '每天'
-			: dayPresetOptions.find((o) => o.value === seg.dayPreset)?.label || '每天'
-	const timeText = seg.start_time && seg.end_time ? `${seg.start_time}~${seg.end_time}` : '全天'
+						.map((d) => WEEKDAY_NAMES[(d - 1 + 7) % 7])
+						.join(tr('layout.rules.desc.dayListJoin'))
+				: tr('ai.timeSegments.presetEvery')
+			: dayPresetOptions.find((o) => o.value === seg.dayPreset)?.label || tr('ai.timeSegments.presetEvery')
+	const timeText = seg.start_time && seg.end_time ? `${seg.start_time}~${seg.end_time}` : tr('ai.timeSegments.allDay')
 	let rangeText = ''
 	if (seg.validRange?.[0]) {
-		rangeText = seg.validRange[1] ? `，${seg.validRange[0]}~${seg.validRange[1]}` : `，${seg.validRange[0]} 起`
+		rangeText = seg.validRange[1]
+			? tr('ai.timeSegments.validRangeFull', { from: seg.validRange[0], to: seg.validRange[1] })
+			: tr('ai.timeSegments.validRangeFrom', { from: seg.validRange[0] })
 	}
 	return `${daysText} ${timeText}${rangeText}`
 }
@@ -179,26 +191,26 @@ function segmentPreview(seg: TimeSegmentRow): string {
 	const base = props.previewBase
 	if (!base) return `×${m}`
 	if (base.kind === 'per_second') {
-		return `${formatBilling((base.perSecond || 0) * m, 4)} /秒`
+		return tr('ai.timeSegments.previewPerSecond', { price: formatBilling((base.perSecond || 0) * m, 4) })
 	}
 	if (base.kind === 'per_request') {
-		return `${formatBilling((base.perRequest || 0) * m, 4)} /次`
+		return tr('ai.timeSegments.previewPerRequest', { price: formatBilling((base.perRequest || 0) * m, 4) })
 	}
-	const prefix = base.kind === 'tiered' ? '首档 ' : ''
-	return `${prefix}输入 ${formatBilling((base.input || 0) * m, 4)} · 输出 ${formatBilling((base.output || 0) * m, 4)}`
+	const prefix = base.kind === 'tiered' ? tr('ai.timeSegments.previewFirstTierPrefix') : ''
+	return `${prefix}${tr('ai.timeSegments.previewToken', { input: formatBilling((base.input || 0) * m, 4), output: formatBilling((base.output || 0) * m, 4) })}`
 }
 
 function defaultPreviewText(): string {
 	const base = props.previewBase
 	if (!base) return '—'
 	if (base.kind === 'per_second') {
-		return `${formatBilling(base.perSecond || 0, 4)} /秒`
+		return tr('ai.timeSegments.previewPerSecond', { price: formatBilling(base.perSecond || 0, 4) })
 	}
 	if (base.kind === 'per_request') {
-		return `${formatBilling(base.perRequest || 0, 4)} /次`
+		return tr('ai.timeSegments.previewPerRequest', { price: formatBilling(base.perRequest || 0, 4) })
 	}
-	const prefix = base.kind === 'tiered' ? '首档 ' : ''
-	return `${prefix}输入 ${formatBilling(base.input || 0, 4)} · 输出 ${formatBilling(base.output || 0, 4)}`
+	const prefix = base.kind === 'tiered' ? tr('ai.timeSegments.previewFirstTierPrefix') : ''
+	return `${prefix}${tr('ai.timeSegments.previewToken', { input: formatBilling(base.input || 0, 4), output: formatBilling(base.output || 0, 4) })}`
 }
 
 const hasSegments = computed(() => props.segments.length > 0)
@@ -242,37 +254,37 @@ defineExpose({ loadTimeSegments, resetTimeSegments, buildTimeSegmentsPayload })
 					<div class="segment-tools">
 						<AButton size="mini" :disabled="index === 0" @click="moveTimeSegment(index, -1)">↑</AButton>
 						<AButton size="mini" :disabled="index === segments.length - 1" @click="moveTimeSegment(index, 1)">↓</AButton>
-						<span class="tier-label">第 {{ index + 1 }} 条</span>
+						<span class="tier-label">{{ $t('ai.timeSegments.segmentLabel', { index: index + 1 }) }}</span>
 					</div>
-					<AButton size="mini" status="danger" @click="removeTimeSegment(index)">删除</AButton>
+					<AButton size="mini" status="danger" @click="removeTimeSegment(index)">{{ $t('monitor.action.del') }}</AButton>
 				</div>
 				<div class="grid grid-cols-2 md:grid-cols-4 gap-x-4">
-					<AFormItem label="时段名称">
-						<AInput v-model="seg.name" placeholder="如：闲时 / 工作忙时" :maxlength="32" allow-clear />
+					<AFormItem :label="$t('ai.timeSegments.fieldSegmentName')">
+						<AInput v-model="seg.name" :placeholder="$t('ai.timeSegments.segmentNamePlaceholder')" :maxlength="32" allow-clear />
 					</AFormItem>
-					<AFormItem label="价格乘数">
+					<AFormItem :label="$t('ai.timeSegments.fieldMultiplier')">
 						<AInputNumber v-model="seg.percent" :min="1" :max="1000" :step="5" :precision="0" class="w-full">
 							<template #suffix>%</template>
 						</AInputNumber>
 					</AFormItem>
-					<AFormItem label="每日时段（留空 = 全天）" class="md:col-span-2">
+					<AFormItem :label="$t('ai.timeSegments.fieldTimeRange')" class="md:col-span-2">
 						<div class="time-range">
-							<ATimePicker v-model="seg.start_time" format="HH:mm" allow-clear placeholder="开始" class="w-full" />
+							<ATimePicker v-model="seg.start_time" format="HH:mm" allow-clear :placeholder="$t('ai.timeSegments.startPlaceholder')" class="w-full" />
 							<span class="time-sep">~</span>
-							<ATimePicker v-model="seg.end_time" format="HH:mm" allow-clear placeholder="结束" class="w-full" />
+							<ATimePicker v-model="seg.end_time" format="HH:mm" allow-clear :placeholder="$t('ai.timeSegments.endPlaceholder')" class="w-full" />
 						</div>
 					</AFormItem>
 				</div>
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 mt-1">
-					<AFormItem label="适用日">
+					<AFormItem :label="$t('ai.timeSegments.fieldDays')">
 						<ARadioGroup v-model="seg.dayPreset" type="button" size="small">
 							<ARadio v-for="opt in dayPresetOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</ARadio>
 						</ARadioGroup>
 					</AFormItem>
-					<AFormItem label="有效期（促销/定时调价，可选）">
+					<AFormItem :label="$t('ai.timeSegments.fieldValidRange')">
 						<ResponsiveRangePicker v-model="seg.validRange" class="w-full" allow-clear disable-default-shortcuts />
 					</AFormItem>
-					<AFormItem v-if="seg.dayPreset === 'custom'" label="自定义星期" class="custom-days-item md:col-span-2">
+					<AFormItem v-if="seg.dayPreset === 'custom'" :label="$t('ai.timeSegments.fieldCustomDays')" class="custom-days-item md:col-span-2">
 						<div class="custom-days">
 							<ACheckboxGroup v-model="seg.days" :options="weekdayOptions" />
 						</div>
@@ -280,18 +292,18 @@ defineExpose({ loadTimeSegments, resetTimeSegments, buildTimeSegmentsPayload })
 				</div>
 				<div class="segment-preview">{{ segmentDesc(seg) }} → {{ segmentPreview(seg) }}</div>
 			</div>
-			<AButton type="dashed" long class="mt-3" @click="addTimeSegment">+ 添加时段</AButton>
-			<div class="combo-preview-hint">时段从上到下先命中先生效：限时促销时段应排在常驻时段上方</div>
+			<AButton type="dashed" long class="mt-3" @click="addTimeSegment">{{ $t('ai.timeSegments.addSegment') }}</AButton>
+			<div class="combo-preview-hint">{{ $t('ai.timeSegments.orderHint') }}</div>
 
 			<!-- 组合预览：换算后的实际价格（父级未传基准价时不显示金额，仅倍率） -->
 			<div v-if="hasSegments" class="combo-preview">
-				<div class="combo-preview-title">价格预览（换算后实际价格）</div>
+				<div class="combo-preview-title">{{ $t('ai.timeSegments.previewTitle') }}</div>
 				<div class="combo-row">
-					<span class="combo-name">默认价（未命中时段）</span>
+					<span class="combo-name">{{ $t('ai.timeSegments.previewDefault') }}</span>
 					<span class="combo-value">{{ defaultPreviewText() }}</span>
 				</div>
 				<div v-for="(seg, index) in segments" :key="index" class="combo-row">
-					<span class="combo-name">{{ seg.name || `时段 ${index + 1}` }}（{{ segmentDesc(seg) }}）</span>
+					<span class="combo-name">{{ seg.name || $t('ai.timeSegments.previewSegmentName', { index: index + 1 }) }}（{{ segmentDesc(seg) }}）</span>
 					<span class="combo-value">{{ segmentPreview(seg) }}</span>
 				</div>
 			</div>

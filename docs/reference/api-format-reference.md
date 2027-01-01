@@ -11,7 +11,7 @@
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `code` | int | `0` = 成功，非 `0` = 错误。标准 HTTP 错误直接用状态码（400/401/403/404/409/500），业务错误用 >= 10000 的自定义码 |
-| `message` | string | 用户可读的中文提示。成功时固定 `"ok"`，错误时描述具体原因，禁止暴露技术细节 |
+| `message` | string | 用户可读提示。代码中用中文书写，响应出口按请求 `Accept-Language` 翻译（见下方「请求语言」）。成功时固定 `"ok"`，错误时描述具体原因，禁止暴露技术细节 |
 | `data` | any | 成功时为业务数据（对象/数组/字符串），错误时为 `null` |
 | `request_id` | string | 每个请求的唯一标识，贯穿全链路，用于日志追踪 |
 
@@ -68,6 +68,40 @@
 | 10002 | `CodeQuotaExceeded` | 额度已用完 |
 | 10003 | `CodeChannelUnavailable` | 没有可用的渠道 |
 | ... | 更多见 `consts.go` | ... |
+
+## 请求语言（Accept-Language）
+
+`/api/*` 管理类接口（管理后台、租户控制台、支付回调、验证码、文档、设置等）支持按请求 `Accept-Language` 头返回中英文 `message`。第一期仅支持 `zh-CN` 与 `en-US`。
+
+**作用范围**：
+
+| 端点 | 是否翻译 |
+|------|---------|
+| `/api/admin/*` `/api/tenant/*` `/api/payment/*` `/api/captcha/*` `/api/docs/*` `/api/settings/*` `/api/setup/*` | ✅ 按请求语言翻译 |
+| `/api/open/*` 开放平台 | ❌ 固定中文（HMAC 契约，供程序消费） |
+| `/v1/*` `/v1beta/*` `/v2/*` `/suno/*` 代理端点 | ❌ 固定中文（错误透传供应商原生格式，见下方「错误处理实现规范」） |
+
+**匹配规则**（`internal/i18n.ParseAcceptLanguage`）：
+
+- 按 RFC q 值排序取首个可匹配项；`zh*`（含 `zh`、`zh-TW` 等）→ `zh-CN`，`en*` → `en-US`
+- 其他语言（如 `ja`）跳过，继续匹配后续候选；无候选、`*` 或缺省头 → 兜底 `zh-CN`
+- 译文未命中时回落中文原文（词典 key 即中文原文，保证永不出现空 message）
+
+**响应头**：翻译范围内的接口统一追加 `Vary: Accept-Language`，中间层缓存按语言区分副本。
+
+**示例**（同一请求不同语言头）：
+
+```bash
+# 中文（缺省兜底亦为中文）
+curl -s -H 'Accept-Language: zh-CN' https://gw.example.com/api/captcha/send
+{"code":10022,"message":"请完成滑块验证","data":null,"request_id":"..."}
+
+# 英文
+curl -s -H 'Accept-Language: en-US' https://gw.example.com/api/captcha/send
+{"code":10022,"message":"Complete the slider verification","data":null,"request_id":"..."}
+```
+
+**客户端约定**：`message` 仅供人读，语言随请求头变化；**流程判断一律依据 `code`（或稳定标识），不得匹配 `message` 文案内容**。错误 `message` 在代码中用中文书写，由响应出口按请求语言翻译（详见 `docs/国际化多语言开发方案.md`）。
 
 ## 大模型代理接口格式（`/v1/*`、`/v1beta/*`、`/v2/*`、`/suno/*`）
 

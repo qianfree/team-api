@@ -3,6 +3,8 @@
      行数组由父级持有（与 PricingTimeSegmentsEditor/PricingParamRulesEditor 同模式）；
      未挂载场景（二层弹窗）用前置块导出的纯函数填充/构造载荷 -->
 <script lang="ts">
+import { tr } from '@/i18n'
+
 // 行编辑态：spec 规格键（如 480p/720p/1080p/* 兜底），price 每秒单价（本位币）
 export interface PerSecondRow {
 	spec: string
@@ -16,7 +18,7 @@ export function perSecondRowsFromAPI(prices: Record<string, number> | null | und
 }
 
 // 行数组 → 提交 map；requirePositive=true 要求至少一档正价（计费定价必需，官方参考价不强制）。
-// map 为 null 表示校验失败（error 为中文提示文案）
+// map 为 null 表示校验失败（error 为本地化提示文案）
 export function perSecondPayloadFrom(rows: PerSecondRow[], requirePositive: boolean): { map: Record<string, number> | null; error?: string } {
 	const map: Record<string, number> = {}
 	let hasPositive = false
@@ -24,16 +26,16 @@ export function perSecondPayloadFrom(rows: PerSecondRow[], requirePositive: bool
 		const spec = row.spec.trim()
 		if (!spec) continue
 		if (map[spec] !== undefined) {
-			return { map: null, error: `按秒计费规格「${spec}」重复` }
+			return { map: null, error: tr('ai.perSecond.errDuplicate', { spec }) }
 		}
 		if (row.price < 0) {
-			return { map: null, error: `按秒计费规格「${spec}」单价不能为负` }
+			return { map: null, error: tr('ai.perSecond.errNegative', { spec }) }
 		}
 		map[spec] = row.price
 		if (row.price > 0) hasPositive = true
 	}
 	if (requirePositive && !hasPositive) {
-		return { map: null, error: '按秒计费至少配置一档正价（建议额外配置 * 兜底价）' }
+		return { map: null, error: tr('ai.perSecond.errNoPositive') }
 	}
 	return { map }
 }
@@ -74,14 +76,14 @@ function removeRow(index: number) {
 <template>
 	<div class="per-second-card">
 		<div v-if="rows.length" class="per-second-col-head">
-			<span>规格</span>
-			<span>每秒单价</span>
+			<span>{{ $t('ai.perSecond.colSpec') }}</span>
+			<span>{{ $t('ai.perSecond.colPrice') }}</span>
 			<span class="per-second-op-col"></span>
 		</div>
 		<div v-for="(row, index) in rows" :key="index" class="per-second-row">
 			<AInput
 				v-model="row.spec"
-				placeholder="如 720p / 1080p / *（兜底）"
+				:placeholder="$t('ai.perSecond.specPlaceholder')"
 				:max-length="32"
 				class="per-second-spec"
 			/>
@@ -92,21 +94,21 @@ function removeRow(index: number) {
 				placeholder="0"
 				class="per-second-price"
 			>
-				<template #suffix>{{ currencySymbol }} / 秒</template>
+				<template #suffix>{{ $t('ai.perSecond.suffixPrice', { symbol: currencySymbol }) }}</template>
 			</AInputNumber>
 			<AButton
 				size="mini"
 				status="danger"
-				title="删除该规格"
+				:title="$t('ai.perSecond.removeTitle')"
 				@click="removeRow(index)"
 			>✕</AButton>
 		</div>
 		<div v-if="!rows.length" class="per-second-empty">
-			暂无规格，点击下方按钮或预设快捷添加
+			{{ $t('ai.perSecond.empty') }}
 		</div>
 	</div>
 	<div class="flex items-center gap-2 mt-2">
-		<AButton size="small" type="outline" @click="addRow()">+ 添加规格</AButton>
+		<AButton size="small" type="outline" @click="addRow()">{{ $t('ai.perSecond.addSpec') }}</AButton>
 		<AButton
 			v-for="preset in presets"
 			:key="preset"

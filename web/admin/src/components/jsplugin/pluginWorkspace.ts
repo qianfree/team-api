@@ -8,7 +8,12 @@
  *   - reference/...      契约细则、golden 模板、仓库内置真实插件（后端下发，只读）
  *
  * 工具结果一律是带行号的文本（L001: 前缀），让模型能直接按行号 read_file / replace_lines。
+ *
+ * 词条口径：text 字段回传给模型，属模型输入，保持中文不词条化（方案 1.3）；
+ * summary 字段展示在工具调用条（界面文案），经 tr 词条化。
  */
+
+import { tr } from '@/i18n'
 
 export interface VirtualFile {
   path: string
@@ -72,7 +77,7 @@ export function listFiles(files: VirtualFiles): FileListEntry[] {
 
 export function formatFileList(files: VirtualFiles): WorkspaceResult {
   const entries = listFiles(files)
-  if (!entries.length) return { ok: true, text: '当前没有可读取的文件。', summary: '无文件' }
+  if (!entries.length) return { ok: true, text: '当前没有可读取的文件。', summary: tr('jsplugin.workspace.summaryNoFiles') }
   const lines = ['可读取的文件（path | 行数 | 字节 | 说明）：']
   for (const e of entries) {
     lines.push(
@@ -80,7 +85,7 @@ export function formatFileList(files: VirtualFiles): WorkspaceResult {
     )
   }
   lines.push('用 read_file(path, start_line, end_line) 按行切片读取，search_text 检索关键词。')
-  return { ok: true, text: lines.join('\n'), summary: `${entries.length} 个文件` }
+  return { ok: true, text: lines.join('\n'), summary: tr('jsplugin.workspace.summaryFiles', { count: entries.length }) }
 }
 
 /** 按行切片读取：默认最多 READ_FILE_MAX_LINES 行，带 L001: 行号前缀 */
@@ -91,7 +96,7 @@ export function readFile(
   endLine?: number,
 ): WorkspaceResult {
   const file = files.get(normalizePath(path))
-  if (!file) return { ok: false, text: `文件不存在：${path}。可先调用 list_files 查看可用文件。`, summary: '文件不存在' }
+  if (!file) return { ok: false, text: `文件不存在：${path}。可先调用 list_files 查看可用文件。`, summary: tr('jsplugin.workspace.summaryFileMissing') }
   const all = file.content === '' ? [] : file.content.split(/\r?\n/)
   const total = all.length
   const start = Math.max(1, Math.floor(startLine || 1))
@@ -99,7 +104,7 @@ export function readFile(
     return {
       ok: false,
       text: `start_line=${start} 超出范围（${path} 共 ${total} 行）。`,
-      summary: '行号越界',
+      summary: tr('jsplugin.workspace.summaryLineOutOfRange'),
     }
   }
   const maxEnd = Math.min(total, start + READ_FILE_MAX_LINES - 1)
@@ -115,7 +120,7 @@ export function readFile(
   return {
     ok: true,
     text: `${header}\n${body}`,
-    summary: `读取 ${shortName(file.path)} L${start}-L${end}`,
+    summary: tr('jsplugin.workspace.summaryRead', { name: shortName(file.path), start, end }),
   }
 }
 
@@ -148,7 +153,7 @@ export function searchText(files: VirtualFiles, pattern: string, opts: SearchOpt
   const scope: VirtualFile[] = []
   if (opts.path) {
     const f = files.get(normalizePath(opts.path))
-    if (!f) return { ok: false, text: `文件不存在：${opts.path}。`, summary: '文件不存在' }
+    if (!f) return { ok: false, text: `文件不存在：${opts.path}。`, summary: tr('jsplugin.workspace.summaryFileMissing') }
     scope.push(f)
   } else {
     const ordered = listFiles(files)
@@ -170,11 +175,11 @@ export function searchText(files: VirtualFiles, pattern: string, opts: SearchOpt
     return {
       ok: true,
       text: `"${pattern}" 没有命中${opts.path ? `（${opts.path}）` : ''}。`,
-      summary: '检索无命中',
+      summary: tr('jsplugin.workspace.summarySearchNoHit'),
     }
   }
   const text = `"${pattern}" 命中 ${total} 处${truncated ? `（只显示前 ${maxHits} 处，可用 path 限定文件或 max_hits 调大）` : ''}：\n${hits.join('\n')}`
-  return { ok: true, text, summary: `检索 "${pattern}" 命中 ${total} 处` }
+  return { ok: true, text, summary: tr('jsplugin.workspace.summarySearch', { pattern, count: total }) }
 }
 
 /** 取命中位置附近的一段：超长行以命中点为中心截取 */
@@ -257,7 +262,7 @@ export function formatOutline(file: VirtualFile): WorkspaceResult {
   for (const e of entries) {
     lines.push(`- L${padLine(e.start)}-L${padLine(e.end)} ${e.exported ? 'export ' : ''}${e.kind} ${e.name}`)
   }
-  return { ok: true, text: lines.join('\n'), summary: `概览 ${shortName(file.path)}` }
+  return { ok: true, text: lines.join('\n'), summary: tr('jsplugin.workspace.summaryOutline', { name: shortName(file.path) }) }
 }
 
 /** 按行号区间替换（1 起始、闭区间）：解决 old_text 因空白/引号/长片段匹配失败的痛点 */

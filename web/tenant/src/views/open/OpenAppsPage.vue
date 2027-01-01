@@ -4,6 +4,7 @@ import { NInput, NCheckbox, NModal } from 'naive-ui'
 import request from '@/utils/request'
 import Icon from '@/components/common/Icon.vue'
 import { useConfirm } from '@/composables/useConfirm'
+import { tr } from '@/i18n'
 
 const { confirm } = useConfirm()
 
@@ -130,7 +131,7 @@ async function handleSave() {
 }
 
 async function handleDelete(id: number) {
-  if (!await confirm({ message: '确定要删除此应用吗？此操作不可恢复。', confirmText: '确认删除', danger: true })) return
+  if (!await confirm({ message: tr('open.apps.deleteConfirm'), confirmText: tr('open.apps.deleteConfirmText'), danger: true })) return
   try {
     const res = await request.delete(`/tenant/open/apps/${id}`)
     if (res.data?.code === 0) {
@@ -142,7 +143,7 @@ async function handleDelete(id: number) {
 }
 
 async function handleResetSecret(id: number) {
-  if (!await confirm({ message: '确定要重置密钥吗？旧密钥将立即失效。', confirmText: '确认重置', danger: true })) return
+  if (!await confirm({ message: tr('open.apps.resetConfirm'), confirmText: tr('open.apps.resetConfirmText'), danger: true })) return
   try {
     const res = await request.post(`/tenant/open/apps/${id}/reset-secret`)
     if (res.data?.code === 0) {
@@ -181,12 +182,12 @@ function copyToClipboard(text: string) {
   <div>
     <div class="page-header flex items-center justify-between">
       <div>
-        <h1 class="page-title">开放平台</h1>
-        <p class="page-description">管理第三方应用接入，通过 Open API 集成您的服务</p>
+        <h1 class="page-title">{{ $t('route.openApps.title') }}</h1>
+        <p class="page-description">{{ $t('open.apps.description') }}</p>
       </div>
       <button class="btn btn-primary" @click="openCreateModal">
         <Icon name="plus" size="sm" />
-        创建应用
+        {{ $t('open.apps.create') }}
       </button>
     </div>
 
@@ -194,8 +195,8 @@ function copyToClipboard(text: string) {
     <div class="card mb-6">
       <div class="card-body">
         <div class="flex gap-3">
-          <n-input v-model:value="keyword" type="text" placeholder="搜索应用名称..." @keydown.enter="loadApps" />
-          <button class="btn btn-secondary" @click="loadApps">搜索</button>
+          <n-input v-model:value="keyword" type="text" :placeholder="$t('open.apps.searchPlaceholder')" @keydown.enter="loadApps" />
+          <button class="btn btn-secondary" @click="loadApps">{{ $t('layout.filter.search') }}</button>
         </div>
       </div>
     </div>
@@ -209,14 +210,14 @@ function copyToClipboard(text: string) {
               <div class="flex items-center gap-3 mb-1">
                 <h3 class="text-lg font-semibold text-ink">{{ app.name }}</h3>
                 <span :class="app.status === 'active' ? 'badge-success' : 'badge-danger'" class="badge">
-                  {{ app.status === 'active' ? '已启用' : '已禁用' }}
+                  {{ app.status === 'active' ? $t('open.apps.statusEnabled') : $t('open.apps.statusDisabled') }}
                 </span>
               </div>
-              <p class="text-sm text-ink-3 mb-2">{{ app.description || '无描述' }}</p>
+              <p class="text-sm text-ink-3 mb-2">{{ app.description || $t('open.apps.noDescription') }}</p>
               <div class="flex items-center gap-4 text-xs text-ink-3">
                 <span class="font-mono">{{ app.app_id }}</span>
-                <span>限制: {{ app.rate_limit }}/min</span>
-                <span>创建于: {{ app.created_at }}</span>
+                <span>{{ $t('open.apps.rateLimit', { n: app.rate_limit }) }}</span>
+                <span>{{ $t('open.apps.createdAt', { time: app.created_at }) }}</span>
               </div>
               <div class="flex flex-wrap gap-1 mt-2">
                 <span v-for="p in app.permissions" :key="p" class="badge badge-primary text-xs">{{ p }}</span>
@@ -224,11 +225,11 @@ function copyToClipboard(text: string) {
             </div>
             <div class="flex items-center gap-2 ml-4">
               <button class="btn btn-ghost btn-sm" @click="handleToggleStatus(app)">
-                {{ app.status === 'active' ? '禁用' : '启用' }}
+                {{ app.status === 'active' ? $t('open.apps.disable') : $t('open.apps.enable') }}
               </button>
-              <button class="btn btn-ghost btn-sm" @click="openEditModal(app)">编辑</button>
-              <button class="btn btn-ghost btn-sm" @click="handleResetSecret(app.id)">重置密钥</button>
-              <button class="btn btn-ghost btn-sm text-red-600 hover:text-red-700" @click="handleDelete(app.id)">删除</button>
+              <button class="btn btn-ghost btn-sm" @click="openEditModal(app)">{{ $t('open.apps.edit') }}</button>
+              <button class="btn btn-ghost btn-sm" @click="handleResetSecret(app.id)">{{ $t('open.apps.resetSecret') }}</button>
+              <button class="btn btn-ghost btn-sm text-red-600 hover:text-red-700" @click="handleDelete(app.id)">{{ $t('open.apps.delete') }}</button>
             </div>
           </div>
         </div>
@@ -239,8 +240,8 @@ function copyToClipboard(text: string) {
         <div class="empty-state-icon">
           <Icon name="cog" size="xl" />
         </div>
-        <h3 class="empty-state-title">暂无应用</h3>
-        <p class="empty-state-description">创建一个开放平台应用开始接入</p>
+        <h3 class="empty-state-title">{{ $t('open.apps.emptyTitle') }}</h3>
+        <p class="empty-state-description">{{ $t('open.apps.emptyDesc') }}</p>
       </div>
     </div>
 
@@ -248,21 +249,21 @@ function copyToClipboard(text: string) {
     <n-modal
       v-model:show="showModal"
       preset="card"
-      :title="modalMode === 'create' ? '创建应用' : '编辑应用'"
+      :title="modalMode === 'create' ? $t('open.apps.createTitle') : $t('open.apps.editTitle')"
       :style="{ width: '600px' }"
       :bordered="false"
     >
       <div class="space-y-4">
         <div>
-          <label class="input-label">应用名称</label>
-          <n-input v-model:value="form.name" type="text" placeholder="输入应用名称" />
+          <label class="input-label">{{ $t('open.apps.nameLabel') }}</label>
+          <n-input v-model:value="form.name" type="text" :placeholder="$t('open.apps.namePlaceholder')" />
         </div>
         <div>
-          <label class="input-label">应用描述</label>
-          <n-input v-model:value="form.description" type="textarea" :rows="3" placeholder="输入应用描述" />
+          <label class="input-label">{{ $t('open.apps.descriptionLabel') }}</label>
+          <n-input v-model:value="form.description" type="textarea" :rows="3" :placeholder="$t('open.apps.descriptionPlaceholder')" />
         </div>
         <div>
-          <label class="input-label">权限范围</label>
+          <label class="input-label">{{ $t('open.apps.permissionsLabel') }}</label>
           <div class="grid grid-cols-2 gap-2">
             <label v-for="perm in availablePermissions" :key="perm" class="flex items-center gap-2 cursor-pointer">
               <n-checkbox :checked="form.permissions.includes(perm)" @update:checked="togglePermission(perm)" />
@@ -271,7 +272,7 @@ function copyToClipboard(text: string) {
           </div>
         </div>
         <div>
-          <label class="input-label">请求频率限制（每分钟）</label>
+          <label class="input-label">{{ $t('open.apps.rateLimitLabel') }}</label>
           <n-input
             :value="String(form.rate_limit)"
             type="number"
@@ -283,10 +284,10 @@ function copyToClipboard(text: string) {
       </div>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="showModal = false">取消</button>
+          <button class="btn btn-secondary" @click="showModal = false">{{ $t('common.action.cancel') }}</button>
           <button class="btn btn-primary" :disabled="saving" @click="handleSave">
             <div v-if="saving" class="spinner h-4 w-4 border-white"></div>
-            {{ saving ? '保存中...' : '保存' }}
+            {{ saving ? $t('finance.common.saving') : $t('finance.common.save') }}
           </button>
         </div>
       </template>
@@ -296,34 +297,34 @@ function copyToClipboard(text: string) {
     <n-modal
       v-model:show="showSecretModal"
       preset="card"
-      title="应用密钥"
+      :title="$t('open.apps.secretTitle')"
       :style="{ width: '600px' }"
       :bordered="false"
     >
       <div class="rounded-xl bg-amber-50 border border-amber-200 p-4 mb-4">
-        <p class="text-sm text-amber-800 font-medium">请立即复制并安全保存此密钥，关闭后将无法再次查看。</p>
+        <p class="text-sm text-amber-800 font-medium">{{ $t('open.apps.secretWarning') }}</p>
       </div>
       <div v-if="newAppId" class="mb-3">
-        <label class="input-label">App ID</label>
+        <label class="input-label">{{ $t('open.apps.appIdLabel') }}</label>
         <div class="flex items-center gap-2">
           <code class="code-block flex-1 text-sm">{{ newAppId }}</code>
-          <button class="btn btn-ghost btn-sm" aria-label="复制 App ID" @click="copyToClipboard(newAppId)">
+          <button class="btn btn-ghost btn-sm" :aria-label="$t('open.apps.copyAppIdAria')" @click="copyToClipboard(newAppId)">
             <Icon name="copy" size="sm" />
           </button>
         </div>
       </div>
       <div>
-        <label class="input-label">App Secret</label>
+        <label class="input-label">{{ $t('open.apps.appSecretLabel') }}</label>
         <div class="flex items-center gap-2">
           <code class="code-block flex-1 text-sm break-all">{{ newSecret }}</code>
-          <button class="btn btn-ghost btn-sm" aria-label="复制 App Secret" @click="copyToClipboard(newSecret)">
+          <button class="btn btn-ghost btn-sm" :aria-label="$t('open.apps.copyAppSecretAria')" @click="copyToClipboard(newSecret)">
             <Icon name="copy" size="sm" />
           </button>
         </div>
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button class="btn btn-primary" @click="showSecretModal = false">我已安全保存</button>
+          <button class="btn btn-primary" @click="showSecretModal = false">{{ $t('open.apps.savedClose') }}</button>
         </div>
       </template>
     </n-modal>

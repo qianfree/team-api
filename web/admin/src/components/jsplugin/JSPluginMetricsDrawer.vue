@@ -4,8 +4,10 @@
 import { computed, h, onBeforeUnmount, ref, watch } from 'vue'
 import { Button, Drawer, Table, Tag } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import { IconRefresh } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { latestHookError, type JSPluginMetricsItem } from './pluginMeta'
 import { useIsMobile } from '@/composables/useIsMobile'
 
@@ -100,7 +102,7 @@ function fmtNum(v: number): string {
 
 const columns: TableColumnData[] = [
   {
-    title: '插件',
+    title: tr('jsplugin.metrics.colPlugin'),
     dataIndex: 'key',
     width: 150,
     render: ({ record }: any) =>
@@ -114,14 +116,14 @@ const columns: TableColumnData[] = [
       ]),
   },
   {
-    title: '调用',
+    title: tr('jsplugin.metrics.colCalls'),
     dataIndex: 'total_calls',
     width: 84,
     align: 'right',
     render: ({ record }: any) => fmtNum(record.total_calls),
   },
   {
-    title: '错误',
+    title: tr('jsplugin.metrics.colErrors'),
     dataIndex: 'total_errors',
     width: 72,
     align: 'right',
@@ -133,7 +135,7 @@ const columns: TableColumnData[] = [
       }, fmtNum(record.total_errors)),
   },
   {
-    title: '错误率',
+    title: tr('jsplugin.metrics.colErrRate'),
     // 派生列：render 内联计算（数据源无 err_rate 键，dataIndex 仅作列标识）
     dataIndex: 'err_rate',
     width: 88,
@@ -147,14 +149,14 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '平均耗时',
+    title: tr('jsplugin.metrics.colAvg'),
     dataIndex: 'avg_ms',
     width: 100,
     align: 'right',
     render: ({ record }: any) => fmtMs(record.avg_ms),
   },
   {
-    title: '任务 成/进/败',
+    title: tr('jsplugin.metrics.colTasks'),
     // 聚合列：render 内联拼接 tasks_success/active/failed（数据源无 tasks 键）
     dataIndex: 'tasks',
     width: 140,
@@ -170,7 +172,7 @@ const columns: TableColumnData[] = [
       ]),
   },
   {
-    title: '产物存/败',
+    title: tr('jsplugin.metrics.colArtifacts'),
     dataIndex: 'artifacts',
     width: 110,
     align: 'right',
@@ -178,7 +180,7 @@ const columns: TableColumnData[] = [
       `${record.artifacts_stored ?? 0} / ${record.artifacts_failed ?? 0}`,
   },
   {
-    title: '最近错误',
+    title: tr('jsplugin.metrics.colLastErr'),
     dataIndex: 'last_err',
     width: 192,
     render: ({ record }: any) => {
@@ -206,40 +208,40 @@ const columns: TableColumnData[] = [
   >
     <template #title>
       <div class="jm-head">
-        <span class="jm-title">运行指标</span>
-        <span class="jm-since">自 {{ since || '进程启动' }} 起累计</span>
-        <span class="jm-updated" v-if="updatedAt">最近刷新 {{ updatedAt }}</span>
+        <span class="jm-title">{{ $t('jsplugin.metrics.title') }}</span>
+        <span class="jm-since">{{ since ? $t('jsplugin.metrics.since', { since }) : $t('jsplugin.metrics.sinceBoot') }}</span>
+        <span class="jm-updated" v-if="updatedAt">{{ $t('jsplugin.metrics.updated', { time: updatedAt }) }}</span>
       </div>
     </template>
 
     <div class="jm-toolbar">
-      <div class="jm-toolbar__hint">
-        钩子指标为<strong>进程内存计数</strong>，重启归零；任务与产物统计来自数据库。每 30 秒自动刷新。
-      </div>
+      <I18nT keypath="jsplugin.metrics.hint" tag="div" class="jm-toolbar__hint" scope="global">
+        <template #metric><strong>{{ $t('jsplugin.metrics.metricLabel') }}</strong></template>
+      </I18nT>
       <Button size="small" :loading="loading" @click="fetchData">
-        <template #icon><IconRefresh /></template>立即刷新
+        <template #icon><IconRefresh /></template>{{ $t('jsplugin.metrics.refresh') }}
       </Button>
     </div>
 
     <div class="jm-summary">
       <div class="jm-stat">
-        <span class="jm-stat__label">服务中插件</span>
+        <span class="jm-stat__label">{{ $t('jsplugin.metrics.statLive') }}</span>
         <span class="jm-stat__value">{{ summary.live }}<em>/ {{ list.length }}</em></span>
       </div>
       <div class="jm-stat">
-        <span class="jm-stat__label">钩子调用</span>
+        <span class="jm-stat__label">{{ $t('jsplugin.metrics.statCalls') }}</span>
         <span class="jm-stat__value">{{ fmtNum(summary.calls) }}</span>
       </div>
       <div class="jm-stat" :class="{ 'is-warn': summary.errRate >= 5 }">
-        <span class="jm-stat__label">错误率</span>
+        <span class="jm-stat__label">{{ $t('jsplugin.metrics.statErrRate') }}</span>
         <span class="jm-stat__value">{{ summary.calls ? summary.errRate.toFixed(1) + '%' : '—' }}</span>
       </div>
       <div class="jm-stat">
-        <span class="jm-stat__label">平均耗时</span>
+        <span class="jm-stat__label">{{ $t('jsplugin.metrics.statAvgMs') }}</span>
         <span class="jm-stat__value">{{ fmtMs(summary.avgMs) }}</span>
       </div>
       <div class="jm-stat">
-        <span class="jm-stat__label">任务成功</span>
+        <span class="jm-stat__label">{{ $t('jsplugin.metrics.statTasks') }}</span>
         <span class="jm-stat__value">{{ fmtNum(summary.tasks) }}</span>
       </div>
     </div>
@@ -254,7 +256,7 @@ const columns: TableColumnData[] = [
       stripe
     >
       <template #empty>
-        <div class="jm-empty">暂无运行数据。插件启用并有调用后，这里会显示钩子耗时与错误。</div>
+        <div class="jm-empty">{{ $t('jsplugin.metrics.empty') }}</div>
       </template>
     </Table>
   </Drawer>

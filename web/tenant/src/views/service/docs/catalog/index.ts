@@ -1,4 +1,5 @@
 import type { Category, DocSection } from '../types'
+import { L } from '../L'
 import { modelsCategory } from './models'
 import { openaiCategory } from './openai'
 import { claudeCategory } from './claude'
@@ -32,8 +33,8 @@ export const categories: Category[] = [
 
 /** 顶部章节导航（api-reference 不在此列：它单独渲染为可展开的接口树） */
 export const sections: DocSection[] = [
-	{ id: 'quickstart', label: '快速入门', icon: 'bolt', desc: '5 分钟完成第一次调用' },
-	{ id: 'api-reference', label: 'API 参考', icon: 'bookOpen', desc: '全部端点 / 参数 / 示例' },
-	{ id: 'code-examples', label: '代码示例', icon: 'terminal', desc: '多语言可复制片段' },
-	{ id: 'error-codes', label: '错误码', icon: 'exclamationCircle', desc: '错误格式与排查' },
+	{ id: 'quickstart', label: L('快速入门', 'Quick start'), icon: 'bolt', desc: L('5 分钟完成第一次调用', 'Your first call in 5 minutes') },
+	{ id: 'api-reference', label: L('API 参考', 'API Reference'), icon: 'bookOpen', desc: L('全部端点 / 参数 / 示例', 'All endpoints / parameters / examples') },
+	{ id: 'code-examples', label: L('代码示例', 'Code examples'), icon: 'terminal', desc: L('多语言可复制片段', 'Copyable snippets in many languages') },
+	{ id: 'error-codes', label: L('错误码', 'Error codes'), icon: 'exclamationCircle', desc: L('错误格式与排查', 'Error formats and troubleshooting') },
 ]

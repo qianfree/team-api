@@ -17,6 +17,7 @@
 
 <script setup lang="ts">
 import type { VNodeChild } from 'vue'
+import { tr } from '@/i18n'
 
 export interface SelectOption {
 	value: string | number
@@ -37,7 +38,7 @@ const props = withDefaults(defineProps<{
 	/** 自定义下拉选项 label 渲染（透传 n-select render-label，如比例选项的尺寸示意图）；选中后的输入框仍显示纯文本 label */
 	renderLabel?: (option: SelectOption, selected: boolean) => VNodeChild
 }>(), {
-	placeholder: '请选择',
+	placeholder: tr('layout.form.selectPlaceholder'),
 	disabled: false,
 	error: false,
 	size: 'md',

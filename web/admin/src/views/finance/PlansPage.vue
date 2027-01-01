@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { useExport } from '@/composables/useExport'
 import { formatOrder } from '@/composables/useCurrency'
 
@@ -16,33 +17,33 @@ const plans = ref<any[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: true, pageSizeOptions: [10, 20, 50] })
 const statusFilter = ref<string | undefined>(undefined)
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '上架', value: 'active' },
-  { label: '下架', value: 'archived' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('finance.plans.statusActive'), value: 'active' },
+  { label: tr('finance.plans.statusArchived'), value: 'archived' },
 ]
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '名称', dataIndex: 'name', width: 120 },
-  { title: '标识', dataIndex: 'identifier', width: 100 },
-  { title: '月价', dataIndex: 'monthly_price', width: 100, render({ record }) { return formatOrder(record.monthly_price, 2) } },
-  { title: '年价', dataIndex: 'yearly_price', width: 100, render({ record }) { return formatOrder(record.yearly_price, 2) } },
+  { title: tr('channel.list.colName'), dataIndex: 'name', width: 120 },
+  { title: tr('finance.plans.colIdentifier'), dataIndex: 'identifier', width: 100 },
+  { title: tr('finance.plans.colMonthlyPrice'), dataIndex: 'monthly_price', width: 100, render({ record }) { return formatOrder(record.monthly_price, 2) } },
+  { title: tr('finance.plans.colYearlyPrice'), dataIndex: 'yearly_price', width: 100, render({ record }) { return formatOrder(record.yearly_price, 2) } },
   {
-    title: '状态', dataIndex: 'status', width: 80,
-    render({ record }) { return h(Tag, { color: record.status === 'active' ? 'green' : undefined, size: 'small' }, () => record.status === 'active' ? '上架' : '下架') },
+    title: tr('monitor.col.status'), dataIndex: 'status', width: 80,
+    render({ record }) { return h(Tag, { color: record.status === 'active' ? 'green' : undefined, size: 'small' }, () => record.status === 'active' ? tr('finance.plans.statusActive') : tr('finance.plans.statusArchived')) },
   },
   {
-    title: '推荐', dataIndex: 'is_recommended', width: 70,
-    render({ record }) { return h(Tag, { color: record.is_recommended ? 'orangered' : undefined, size: 'small' }, () => record.is_recommended ? '推荐' : '-') },
+    title: tr('finance.plans.recommended'), dataIndex: 'is_recommended', width: 70,
+    render({ record }) { return h(Tag, { color: record.is_recommended ? 'orangered' : undefined, size: 'small' }, () => record.is_recommended ? tr('finance.plans.recommended') : '-') },
   },
-  { title: '排序', dataIndex: 'sort_order', width: 70 },
+  { title: tr('finance.plans.colSort'), dataIndex: 'sort_order', width: 70 },
   {
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', type: 'primary', onClick: () => openEditModal(record) }, () => '编辑'),
-        h(Button, { size: 'small', onClick: () => toggleRecommend(record) }, () => record.is_recommended ? '取消推荐' : '设为推荐'),
-        record.status === 'active' ? h(Button, { size: 'small', status: 'danger', onClick: () => archivePlan(record) }, () => '下架') : null,
+        h(Button, { size: 'small', type: 'primary', onClick: () => openEditModal(record) }, () => tr('monitor.action.edit')),
+        h(Button, { size: 'small', onClick: () => toggleRecommend(record) }, () => record.is_recommended ? tr('finance.plans.unrecommend') : tr('finance.plans.recommend')),
+        record.status === 'active' ? h(Button, { size: 'small', status: 'danger', onClick: () => archivePlan(record) }, () => tr('finance.plans.archive')) : null,
       ])
     },
   },
@@ -84,10 +85,10 @@ async function handleSubmit() {
   try {
     if (editingId.value) {
       await request.put(`/admin/plans/${editingId.value}`, { ...formData, status: undefined, created_at: undefined, updated_at: undefined, id: undefined, version: undefined })
-      Message.success('更新成功')
+      Message.success(tr('finance.common.updated'))
     } else {
       await request.post('/admin/plans', formData)
-      Message.success('创建成功')
+      Message.success(tr('finance.common.created'))
     }
     showModal.value = false
     fetchPlans()
@@ -95,17 +96,17 @@ async function handleSubmit() {
 }
 
 async function toggleRecommend(row: any) {
-  try { await request.put(`/admin/plans/${row.id}/toggle-recommend`); Message.success('操作成功'); fetchPlans() }
+  try { await request.put(`/admin/plans/${row.id}/toggle-recommend`); Message.success(tr('finance.common.opSuccess')); fetchPlans() }
   catch { /* interceptor handles error toast */ }
 }
 
 function archivePlan(row: any) {
   Modal.warning({
-    title: '确认下架',
-    content: `确定要下架套餐「${row.name}」吗？`,
-    okText: '确认', cancelText: '取消',
+    title: tr('finance.plans.archiveTitle'),
+    content: tr('finance.plans.archiveConfirm', { name: row.name }),
+    okText: tr('common.action.confirm'), cancelText: tr('common.action.cancel'),
     onOk: async () => {
-      try { await request.delete(`/admin/plans/${row.id}`); Message.success('已下架'); fetchPlans() }
+      try { await request.delete(`/admin/plans/${row.id}`); Message.success(tr('finance.plans.archivedMsg')); fetchPlans() }
       catch { /* interceptor handles error toast */ }
     },
   })
@@ -123,14 +124,14 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="套餐管理" description="管理平台套餐定义和定价">
+    <PageHeader :title="$t('finance.plans.title')" :description="$t('finance.plans.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreateModal">创建套餐</AButton>
+        <AButton type="primary" @click="openCreateModal">{{ $t('finance.plans.create') }}</AButton>
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('channel.action.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
       </template>
@@ -139,7 +140,7 @@ const { exporting, exportFile } = useExport({
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>套餐列表</span>
+          <span>{{ $t('finance.plans.listTitle') }}</span>
           <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear @change="() => { pagination.current = 1; fetchPlans() }" />
         </div>
       </template>
@@ -160,21 +161,21 @@ const { exporting, exportFile } = useExport({
       </div>
     </ACard>
 
-    <ADrawer v-model:visible="showModal" :title="editingId ? '编辑套餐' : '创建套餐'" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showModal" :title="editingId ? $t('finance.plans.editTitle') : $t('finance.plans.create')" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm ref="formRef" :model="formData" :auto-label-width="true" layout="vertical">
-        <AFormItem label="名称" required><AInput v-model="formData.name" placeholder="如：专业版" /></AFormItem>
-        <AFormItem label="标识" required><AInput v-model="formData.identifier" placeholder="如：pro" :disabled="!!editingId" /></AFormItem>
-        <AFormItem label="描述"><AInput v-model="formData.description" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="面向用户的营销文案" /></AFormItem>
-        <AFormItem label="月价格(CNY)"><AInputNumber v-model="formData.monthly_price" :min="0" :precision="2" class="w-full" /></AFormItem>
-        <AFormItem label="年价格(CNY)"><AInputNumber v-model="formData.yearly_price" :min="0" :precision="2" class="w-full" /></AFormItem>
-        <AFormItem label="月Token配额"><AInputNumber v-model="formData.monthly_quota_tokens" :min="0" class="w-full" placeholder="0 = 不限制" /></AFormItem>
-        <AFormItem label="排序权重"><AInputNumber v-model="formData.sort_order" :min="0" class="w-full" placeholder="越小越靠前" /></AFormItem>
-        <AFormItem label="推荐"><ASwitch v-model="formData.is_recommended" /></AFormItem>
+        <AFormItem :label="$t('channel.list.colName')" required><AInput v-model="formData.name" :placeholder="$t('finance.plans.namePlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.colIdentifier')" required><AInput v-model="formData.identifier" :placeholder="$t('finance.plans.identifierPlaceholder')" :disabled="!!editingId" /></AFormItem>
+        <AFormItem :label="$t('tenant.tx.colDescription')"><AInput v-model="formData.description" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="$t('finance.plans.descPlaceholder')" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.labelMonthlyPrice')"><AInputNumber v-model="formData.monthly_price" :min="0" :precision="2" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.labelYearlyPrice')"><AInputNumber v-model="formData.yearly_price" :min="0" :precision="2" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.labelTokenQuota')"><AInputNumber v-model="formData.monthly_quota_tokens" :min="0" class="w-full" :placeholder="$t('finance.plans.unlimitedHint')" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.labelSortWeight')"><AInputNumber v-model="formData.sort_order" :min="0" class="w-full" :placeholder="$t('finance.plans.sortHint')" /></AFormItem>
+        <AFormItem :label="$t('finance.plans.recommended')"><ASwitch v-model="formData.is_recommended" /></AFormItem>
       </AForm>
       <template #footer>
         <Space>
-          <AButton @click="showModal = false">取消</AButton>
-          <AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton>
+          <AButton @click="showModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton>
         </Space>
       </template>
     </ADrawer>

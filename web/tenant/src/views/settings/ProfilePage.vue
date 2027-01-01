@@ -6,6 +6,7 @@ import BaseModal from '@/components/common/BaseModal.vue'
 import request from '@/utils/request'
 import { usePublicSettings } from '@/composables/usePublicSettings'
 import TwoFactorCard from './twofactor/TwoFactorCard.vue'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const userInfo = ref<any>(null)
@@ -46,9 +47,9 @@ const emailError = ref('')
 let emailCooldownTimer: ReturnType<typeof setInterval> | null = null
 
 const roleLabel: Record<string, string> = {
-	owner: '所有者',
-	admin: '管理员',
-	member: '成员',
+	owner: tr('team.role.owner'),
+	admin: tr('team.role.admin'),
+	member: tr('team.role.member'),
 }
 
 async function fetchProfile() {
@@ -100,12 +101,12 @@ function validatePassword(): boolean {
 	Object.keys(passwordErrors).forEach((k) => delete passwordErrors[k])
 
 	if (!passwordForm.old_password) {
-		passwordErrors.old_password = '请输入当前密码'
+		passwordErrors.old_password = tr('settings.profile.errCurrentRequired')
 	}
 	if (!passwordForm.new_password) {
-		passwordErrors.new_password = '请输入新密码'
+		passwordErrors.new_password = tr('settings.profile.errNewRequired')
 	} else if (passwordForm.new_password.length < 8) {
-		passwordErrors.new_password = '密码长度至少 8 位'
+		passwordErrors.new_password = tr('settings.profile.errNewMinLength')
 	}
 
 	return Object.keys(passwordErrors).length === 0
@@ -156,7 +157,7 @@ function openEmailModal() {
 async function sendEmailCode() {
 	emailError.value = ''
 	if (!emailForm.new_email.trim()) {
-		emailError.value = '请输入邮箱'
+		emailError.value = tr('settings.profile.errEmailRequired')
 		return
 	}
 	emailSending.value = true
@@ -173,7 +174,7 @@ async function sendEmailCode() {
 			}
 		}, 1000)
 	} catch (e: any) {
-		emailError.value = e?.message || '验证码发送失败'
+		emailError.value = e?.message || tr('settings.profile.codeSendFailed')
 	} finally {
 		emailSending.value = false
 	}
@@ -182,11 +183,11 @@ async function sendEmailCode() {
 async function handleChangeEmail() {
 	emailError.value = ''
 	if (!emailForm.new_email.trim()) {
-		emailError.value = '请输入邮箱'
+		emailError.value = tr('settings.profile.errEmailRequired')
 		return
 	}
 	if (!emailForm.code.trim()) {
-		emailError.value = '请输入验证码'
+		emailError.value = tr('settings.profile.errCodeRequired')
 		return
 	}
 	emailSaving.value = true
@@ -204,7 +205,7 @@ async function handleChangeEmail() {
 			emailCooldownTimer = null
 		}
 	} catch (e: any) {
-		emailError.value = e?.message || '设置失败'
+		emailError.value = e?.message || tr('settings.profile.emailSetFailed')
 	} finally {
 		emailSaving.value = false
 	}
@@ -221,9 +222,9 @@ async function revokeSession(sessionId: number) {
 function parseDeviceInfo(deviceInfo: string): string {
 	try {
 		const info = JSON.parse(deviceInfo || '{}')
-		return info.user_agent || deviceInfo || '未知'
+		return info.user_agent || deviceInfo || tr('settings.profile.deviceUnknown')
 	} catch {
-		return deviceInfo || '未知'
+		return deviceInfo || tr('settings.profile.deviceUnknown')
 	}
 }
 
@@ -294,7 +295,7 @@ async function handleOAuthLink(provider: string) {
 							await fetchOAuthProviders()
 						} catch (e: any) {
 							const res = e?.response?.data
-							linkError.value = res?.message || '绑定失败'
+							linkError.value = res?.message || tr('settings.profile.linkFailed')
 						}
 					}
 					popup?.close()
@@ -305,7 +306,7 @@ async function handleOAuthLink(provider: string) {
 		}
 	} catch (e: any) {
 		const res = e?.response?.data
-		linkError.value = res?.message || '绑定失败'
+		linkError.value = res?.message || tr('settings.profile.linkFailed')
 	} finally {
 		linkLoading.value = false
 	}
@@ -326,17 +327,17 @@ async function handleOAuthUnlink(provider: string) {
 		<!-- Page Header -->
 		<div class="flex items-start justify-between">
 			<div>
-				<h1 class="page-title">个人设置</h1>
-				<p class="page-description">管理您的个人信息和安全设置</p>
+				<h1 class="page-title">{{ $t('route.profile.title') }}</h1>
+				<p class="page-description">{{ $t('settings.profile.description') }}</p>
 			</div>
 			<div class="flex items-center gap-2">
 				<router-link to="/tenant/login-history" class="btn btn-secondary btn-sm">
 					<Icon name="clock" size="sm" />
-					登录历史
+					{{ $t('settings.profile.loginHistory') }}
 				</router-link>
 				<button class="btn btn-secondary btn-sm" @click="openPasswordModal">
 					<Icon name="shield" size="sm" />
-					修改密码
+					{{ $t('settings.profile.changePassword') }}
 				</button>
 			</div>
 		</div>
@@ -347,7 +348,7 @@ async function handleOAuthUnlink(provider: string) {
 			class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2"
 		>
 			<Icon name="checkCircle" size="md" class="text-emerald-500 flex-shrink-0" />
-			<span class="text-sm text-emerald-700 font-medium">密码修改成功</span>
+			<span class="text-sm text-emerald-700 font-medium">{{ $t('settings.profile.passwordChanged') }}</span>
 		</div>
 
 		<!-- Skeleton -->
@@ -364,19 +365,19 @@ async function handleOAuthUnlink(provider: string) {
 		<!-- Personal Info Card -->
 		<div v-else-if="userInfo" class="card">
 			<div class="card-header">
-				<h2 class="font-semibold text-ink">个人信息</h2>
+				<h2 class="font-semibold text-ink">{{ $t('settings.profile.personalInfo') }}</h2>
 			</div>
 			<div class="card-body">
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-y-5 gap-x-8">
 					<!-- Display Name -->
 					<div>
-						<p class="input-label">显示名称</p>
+						<p class="input-label">{{ $t('settings.profile.labelDisplayName') }}</p>
 						<div v-if="!editingDisplayName" class="flex items-center gap-2">
 							<span class="text-ink font-medium">{{ userInfo.display_name || userInfo.username }}</span>
 							<button
 								@click="editingDisplayName = true"
 								class="text-primary-600 hover:text-primary-500 transition-colors"
-								aria-label="编辑显示名称"
+								:aria-label="$t('settings.profile.editDisplayNameAria')"
 							>
 								<Icon name="edit" size="sm" />
 							</button>
@@ -393,33 +394,33 @@ async function handleOAuthUnlink(provider: string) {
 								:disabled="displayNameSaving"
 								class="btn btn-primary btn-sm"
 							>
-								保存
+								{{ $t('settings.common.save') }}
 							</button>
 							<button
 								@click="cancelEditDisplayName"
 								class="btn btn-secondary btn-sm"
 							>
-								取消
+								{{ $t('common.action.cancel') }}
 							</button>
 						</div>
 					</div>
 
 					<!-- Username -->
 					<div>
-						<p class="input-label">用户名</p>
+						<p class="input-label">{{ $t('settings.profile.labelUsername') }}</p>
 						<span class="text-ink font-medium">{{ userInfo.username }}</span>
 					</div>
 
 					<!-- Email -->
 					<div>
-						<p class="input-label">邮箱</p>
+						<p class="input-label">{{ $t('settings.profile.labelEmail') }}</p>
 						<div class="flex items-center gap-2">
-							<span class="text-ink font-medium">{{ userInfo.email || '未设置' }}</span>
+							<span class="text-ink font-medium">{{ userInfo.email || $t('settings.profile.emailUnset') }}</span>
 							<button
 								@click="openEmailModal"
 								class="text-primary-600 hover:text-primary-500 transition-colors"
-								title="设置/修改邮箱"
-								aria-label="设置或修改邮箱"
+								:title="$t('settings.profile.editEmailTitle')"
+								:aria-label="$t('settings.profile.editEmailAria')"
 							>
 								<Icon name="edit" size="sm" />
 							</button>
@@ -428,7 +429,7 @@ async function handleOAuthUnlink(provider: string) {
 
 					<!-- Role -->
 					<div>
-						<p class="input-label">角色</p>
+						<p class="input-label">{{ $t('settings.profile.labelRole') }}</p>
 						<span class="badge badge-primary">
 							{{ roleLabel[userInfo.role] || userInfo.role }}
 						</span>
@@ -436,13 +437,13 @@ async function handleOAuthUnlink(provider: string) {
 
 					<!-- Status -->
 					<div>
-						<p class="input-label">状态</p>
+						<p class="input-label">{{ $t('settings.profile.labelStatus') }}</p>
 						<span class="badge badge-success">{{ userInfo.status || 'active' }}</span>
 					</div>
 
 					<!-- Joined -->
 					<div>
-						<p class="input-label">加入时间</p>
+						<p class="input-label">{{ $t('settings.profile.labelJoinedAt') }}</p>
 						<span class="text-ink font-medium">{{ userInfo.created_at || '--' }}</span>
 					</div>
 				</div>
@@ -456,7 +457,7 @@ async function handleOAuthUnlink(provider: string) {
 		<!-- OAuth Linked Accounts Card -->
 		<div v-if="hasOAuthEnabled" class="card">
 			<div class="card-header">
-				<h2 class="font-semibold text-ink">第三方账号</h2>
+				<h2 class="font-semibold text-ink">{{ $t('settings.profile.oauthTitle') }}</h2>
 			</div>
 			<div class="divide-y divide-line">
 				<div v-if="settings['oauth_github_enabled']" class="px-6 py-4 flex items-center justify-between">
@@ -466,12 +467,12 @@ async function handleOAuthUnlink(provider: string) {
 						</div>
 						<div>
 							<p class="text-sm font-medium text-ink">GitHub</p>
-							<p v-if="isProviderLinked('github')" class="text-xs text-ink-3 mt-0.5">已绑定：{{ getLinkedProvider('github')?.provider_username || getLinkedProvider('github')?.provider_user_id }}</p>
-							<p v-else class="text-xs text-ink-3 mt-0.5">未绑定</p>
+							<p v-if="isProviderLinked('github')" class="text-xs text-ink-3 mt-0.5">{{ $t('settings.profile.oauthLinked', { account: getLinkedProvider('github')?.provider_username || getLinkedProvider('github')?.provider_user_id }) }}</p>
+							<p v-else class="text-xs text-ink-3 mt-0.5">{{ $t('settings.profile.oauthUnlinked') }}</p>
 						</div>
 					</div>
-					<button v-if="isProviderLinked('github')" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" @click="handleOAuthUnlink('github')">解绑</button>
-					<button v-else class="btn btn-secondary btn-sm" :disabled="linkLoading" @click="handleOAuthLink('github')">绑定</button>
+					<button v-if="isProviderLinked('github')" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" @click="handleOAuthUnlink('github')">{{ $t('settings.profile.unlink') }}</button>
+					<button v-else class="btn btn-secondary btn-sm" :disabled="linkLoading" @click="handleOAuthLink('github')">{{ $t('settings.profile.link') }}</button>
 				</div>
 				<div v-if="settings['oauth_google_enabled']" class="px-6 py-4 flex items-center justify-between">
 					<div class="flex items-center gap-3">
@@ -480,12 +481,12 @@ async function handleOAuthUnlink(provider: string) {
 						</div>
 						<div>
 							<p class="text-sm font-medium text-ink">Google</p>
-							<p v-if="isProviderLinked('google')" class="text-xs text-ink-3 mt-0.5">已绑定：{{ getLinkedProvider('google')?.provider_username || getLinkedProvider('google')?.provider_user_id }}</p>
-							<p v-else class="text-xs text-ink-3 mt-0.5">未绑定</p>
+							<p v-if="isProviderLinked('google')" class="text-xs text-ink-3 mt-0.5">{{ $t('settings.profile.oauthLinked', { account: getLinkedProvider('google')?.provider_username || getLinkedProvider('google')?.provider_user_id }) }}</p>
+							<p v-else class="text-xs text-ink-3 mt-0.5">{{ $t('settings.profile.oauthUnlinked') }}</p>
 						</div>
 					</div>
-					<button v-if="isProviderLinked('google')" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" @click="handleOAuthUnlink('google')">解绑</button>
-					<button v-else class="btn btn-secondary btn-sm" :disabled="linkLoading" @click="handleOAuthLink('google')">绑定</button>
+					<button v-if="isProviderLinked('google')" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" @click="handleOAuthUnlink('google')">{{ $t('settings.profile.unlink') }}</button>
+					<button v-else class="btn btn-secondary btn-sm" :disabled="linkLoading" @click="handleOAuthLink('google')">{{ $t('settings.profile.link') }}</button>
 				</div>
 			</div>
 			<p v-if="linkError" class="px-6 pb-4 text-xs text-red-500">{{ linkError }}</p>
@@ -496,12 +497,12 @@ async function handleOAuthUnlink(provider: string) {
 			<div class="card-header">
 				<div class="flex items-center justify-between w-full">
 					<div>
-						<h2 class="font-semibold text-ink">活跃会话</h2>
-						<p class="text-sm text-ink-3 mt-0.5">管理您当前登录的设备</p>
+						<h2 class="font-semibold text-ink">{{ $t('settings.profile.sessionsTitle') }}</h2>
+						<p class="text-sm text-ink-3 mt-0.5">{{ $t('settings.profile.sessionsDesc') }}</p>
 					</div>
 					<button class="btn btn-ghost btn-sm" @click="fetchSessions">
 						<Icon name="refresh" size="sm" />
-						刷新
+						{{ $t('settings.common.refresh') }}
 					</button>
 				</div>
 			</div>
@@ -523,7 +524,7 @@ async function handleOAuthUnlink(provider: string) {
 									v-if="session.is_current"
 									class="badge badge-success"
 								>
-									当前
+									{{ $t('settings.profile.sessionCurrent') }}
 								</span>
 							</div>
 							<p class="text-xs text-ink-3 mt-0.5">
@@ -537,27 +538,27 @@ async function handleOAuthUnlink(provider: string) {
 						@click="revokeSession(session.id)"
 						class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50"
 					>
-						撤销
+						{{ $t('settings.profile.sessionRevoke') }}
 					</button>
 				</div>
 
 				<!-- Empty state -->
 				<div v-if="sessions.length === 0" class="px-6 py-8 text-center text-sm text-ink-3">
-					暂无会话
+					{{ $t('settings.profile.sessionsEmpty') }}
 				</div>
 			</div>
 		</div>
 
 		<!-- Change Password Modal -->
-		<BaseModal :show="showPasswordModal" title="修改密码" width="narrow" @close="showPasswordModal = false">
+		<BaseModal :show="showPasswordModal" :title="$t('settings.profile.passwordModalTitle')" width="narrow" @close="showPasswordModal = false">
 			<form @submit.prevent="handleChangePassword" class="space-y-4">
 				<div>
-					<label class="input-label">当前密码</label>
+					<label class="input-label">{{ $t('settings.profile.currentPasswordLabel') }}</label>
 					<n-input
 						v-model:value="passwordForm.old_password"
 						type="password"
 						show-password-on="click"
-						placeholder="请输入当前密码"
+						:placeholder="$t('settings.profile.currentPasswordPlaceholder')"
 						:status="passwordErrors.old_password ? 'error' : undefined"
 					/>
 					<!-- NInput 无 feedback 插槽，提示必须是兄弟节点，否则只剩下红框 -->
@@ -567,12 +568,12 @@ async function handleOAuthUnlink(provider: string) {
 				</div>
 
 				<div>
-					<label class="input-label">新密码</label>
+					<label class="input-label">{{ $t('settings.profile.newPasswordLabel') }}</label>
 					<n-input
 						v-model:value="passwordForm.new_password"
 						type="password"
 						show-password-on="click"
-						placeholder="至少 8 位字符，且至少包含数字和字符"
+						:placeholder="$t('settings.profile.newPasswordPlaceholder')"
 						:status="passwordErrors.new_password ? 'error' : undefined"
 					/>
 					<p v-if="passwordErrors.new_password" class="input-error-text">
@@ -582,27 +583,27 @@ async function handleOAuthUnlink(provider: string) {
 			</form>
 
 			<template #footer>
-				<button class="btn btn-secondary" @click="showPasswordModal = false">取消</button>
+				<button class="btn btn-secondary" @click="showPasswordModal = false">{{ $t('common.action.cancel') }}</button>
 				<button
 					class="btn btn-primary"
 					:disabled="passwordSaving"
 					@click="handleChangePassword"
 				>
-					{{ passwordSaving ? '修改中...' : '确认修改' }}
+					{{ passwordSaving ? $t('settings.profile.changing') : $t('settings.profile.changeConfirm') }}
 				</button>
 			</template>
 		</BaseModal>
 
 	<!-- Email Modal -->
-	<BaseModal :show="showEmailModal" :title="userInfo?.email ? '修改邮箱' : '设置邮箱'" width="narrow" @close="showEmailModal = false">
+	<BaseModal :show="showEmailModal" :title="userInfo?.email ? $t('settings.profile.emailChangeTitle') : $t('settings.profile.emailSetTitle')" width="narrow" @close="showEmailModal = false">
 		<form @submit.prevent="handleChangeEmail" class="space-y-4">
 			<div>
-				<label class="input-label">新邮箱</label>
+				<label class="input-label">{{ $t('settings.profile.newEmailLabel') }}</label>
 				<div class="flex gap-2">
 					<n-input
 						v-model:value="emailForm.new_email"
 						type="email"
-						placeholder="请输入邮箱"
+						:placeholder="$t('settings.profile.emailPlaceholder')"
 						class="flex-1"
 					/>
 					<button
@@ -611,18 +612,18 @@ async function handleOAuthUnlink(provider: string) {
 						:disabled="emailSending || emailCooldown > 0"
 						@click="sendEmailCode"
 					>
-						{{ emailCooldown > 0 ? `${emailCooldown}s` : (emailSending ? '发送中...' : '发送验证码') }}
+						{{ emailCooldown > 0 ? `${emailCooldown}s` : (emailSending ? $t('settings.profile.sending') : $t('settings.profile.sendCode')) }}
 					</button>
 				</div>
 			</div>
 
 			<div>
-				<label class="input-label">验证码</label>
+				<label class="input-label">{{ $t('settings.profile.codeLabel') }}</label>
 				<n-input
 					v-model:value="emailForm.code"
 					type="text"
 					maxlength="6"
-					placeholder="请输入6位验证码"
+					:placeholder="$t('settings.profile.codePlaceholder')"
 				/>
 			</div>
 
@@ -630,13 +631,13 @@ async function handleOAuthUnlink(provider: string) {
 		</form>
 
 		<template #footer>
-			<button class="btn btn-secondary" @click="showEmailModal = false">取消</button>
+			<button class="btn btn-secondary" @click="showEmailModal = false">{{ $t('common.action.cancel') }}</button>
 			<button
 				class="btn btn-primary"
 				:disabled="emailSaving"
 				@click="handleChangeEmail"
 			>
-				{{ emailSaving ? '设置中...' : '确认' }}
+				{{ emailSaving ? $t('settings.profile.setting') : $t('settings.profile.confirm') }}
 			</button>
 		</template>
 	</BaseModal>

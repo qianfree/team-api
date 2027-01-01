@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import ConversationDrawer from '@/views/security/ConversationDrawer.vue'
 
 // 报告详情抽屉：概览（风险/来源/数据级别/去重统计）+ 发现明细 + 会话还原。
@@ -38,7 +39,7 @@ async function fetchDetail(id: number) {
     detail.value = res.data?.data || null
   } catch {
     detail.value = null
-    Message.error('加载报告详情失败')
+    Message.error(tr('security.report.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -49,7 +50,7 @@ async function handleDelete() {
   deleting.value = true
   try {
     await request.delete(`/admin/ai-analysis/reports/${detail.value.id}`)
-    Message.success('报告已删除')
+    Message.success(tr('security.report.deletedMsg'))
     emit('update:visible', false)
     emit('deleted')
   } catch {
@@ -62,23 +63,23 @@ async function handleDelete() {
 // ── 标签映射 ────────────────────────────────────────────────────────────────
 
 const riskLabel: Record<string, string> = {
-  high: '高风险', medium: '中风险', low: '低风险', clean: '未发现风险', unknown: '未知',
+  high: tr('security.aiAnalysis.risk.high'), medium: tr('security.aiAnalysis.risk.medium'), low: tr('security.aiAnalysis.risk.low'), clean: tr('security.aiAnalysis.risk.clean'), unknown: tr('security.aiAnalysis.risk.unknown'),
 }
 const riskColor: Record<string, string> = {
   high: 'red', medium: 'orange', low: 'arcoblue', clean: 'green', unknown: 'gray',
 }
-const sourceLabel: Record<string, string> = { manual: '手动分析', patrol: '定时巡查' }
+const sourceLabel: Record<string, string> = { manual: tr('security.aiAnalysis.source.manual'), patrol: tr('security.aiAnalysis.source.patrol') }
 const auditLevelLabel: Record<string, string> = {
-  full: '完整记录', full_text: '纯文本', masked: '脱敏记录', question_only: '仅提问', meta_only: '仅留痕', none: '关闭',
+  full: tr('security.report.auditLevel.full'), full_text: tr('security.report.auditLevel.full_text'), masked: tr('security.report.auditLevel.masked'), question_only: tr('security.report.auditLevel.question_only'), meta_only: tr('security.report.auditLevel.meta_only'), none: tr('security.report.auditLevel.none'),
 }
-const severityLabel: Record<string, string> = { high: '高危', medium: '可疑', low: '待复核' }
+const severityLabel: Record<string, string> = { high: tr('security.report.severity.high'), medium: tr('security.report.severity.medium'), low: tr('security.report.severity.low') }
 const severityColor: Record<string, string> = { high: 'red', medium: 'orange', low: 'arcoblue' }
-const dimensionLabel: Record<string, string> = { compliance: '合规', leakage: '泄露' }
+const dimensionLabel: Record<string, string> = { compliance: tr('security.report.dimension.compliance'), leakage: tr('security.report.dimension.leakage') }
 const dimensionColor: Record<string, string> = { compliance: 'orangered', leakage: 'purple' }
 const categoryLabel: Record<string, string> = {
-  phishing: '钓鱼', fraud: '诈骗', malware: '恶意代码', illegal_content: '违法违规内容',
-  evasion: '绕过审查', credential_leak: '凭证泄露', source_code_leak: '源代码泄露',
-  pii_leak: '个人信息泄露', internal_doc_leak: '内部文档泄露', other: '其他',
+  phishing: tr('security.report.category.phishing'), fraud: tr('security.report.category.fraud'), malware: tr('security.report.category.malware'), illegal_content: tr('security.report.category.illegal_content'),
+  evasion: tr('security.report.category.evasion'), credential_leak: tr('security.report.category.credential_leak'), source_code_leak: tr('security.report.category.source_code_leak'),
+  pii_leak: tr('security.report.category.pii_leak'), internal_doc_leak: tr('security.report.category.internal_doc_leak'), other: tr('security.report.category.other'),
 }
 
 function fmtTime(s?: string | null): string {
@@ -114,7 +115,7 @@ function openConversation(findingId: number) {
 <template>
   <ADrawer
     :visible="visible"
-    title="分析报告详情"
+    :title="$t('security.report.title')"
     :width="720"
     unmount-on-close
     @update:visible="emit('update:visible', $event)"
@@ -129,32 +130,32 @@ function openConversation(findingId: number) {
               {{ riskLabel[detail.risk_level] || detail.risk_level }}
             </ATag>
             <ATag>{{ sourceLabel[detail.source] || detail.source }}</ATag>
-            <ATag v-if="detail.target_username">成员：{{ detail.target_username }}</ATag>
-            <ATag v-else>全员</ATag>
-            <ATag color="gray">数据级别：{{ auditLevelLabel[detail.audit_level] || detail.audit_level || '-' }}</ATag>
+            <ATag v-if="detail.target_username">{{ $t('security.report.memberTag', { name: detail.target_username }) }}</ATag>
+            <ATag v-else>{{ $t('security.aiAnalysis.allMembers') }}</ATag>
+            <ATag color="gray">{{ $t('security.report.dataLevel', { level: auditLevelLabel[detail.audit_level] || detail.audit_level || '-' }) }}</ATag>
           </div>
           <div class="detail-window">
             {{ detail.tenant_name }} · {{ fmtTime(detail.time_start) }} ~ {{ fmtTime(detail.time_end) }}
           </div>
           <div class="detail-summary">{{ detail.summary }}</div>
           <div class="detail-stats">
-            <span>原始日志 {{ detail.log_count }} 条</span>
-            <span>会话单元 {{ detail.session_count }}</span>
-            <span>独立单元 {{ detail.standalone_count }}</span>
-            <span v-if="dedupRatio">去重率 {{ dedupRatio }}</span>
-            <span>AI 消耗 {{ detail.ai_tokens_used }} tokens（{{ detail.ai_model }}）</span>
+            <span>{{ $t('security.report.statRawLogs', { count: detail.log_count }) }}</span>
+            <span>{{ $t('security.report.statSessions', { count: detail.session_count }) }}</span>
+            <span>{{ $t('security.report.statStandalone', { count: detail.standalone_count }) }}</span>
+            <span v-if="dedupRatio">{{ $t('security.report.statDedup', { ratio: dedupRatio }) }}</span>
+            <span>{{ $t('security.report.statTokens', { tokens: detail.ai_tokens_used, model: detail.ai_model }) }}</span>
           </div>
           <AAlert v-if="['masked', 'question_only', 'meta_only'].includes(detail.audit_level)"
             type="warning" :closable="false">
             {{ detail.audit_level === 'meta_only'
-              ? '本报告基于仅留痕级别的审计数据生成，请求与回复内容均未记录，泄露检测/合规判定无证据可用。'
-              : `本报告基于${auditLevelLabel[detail.audit_level]}级别的审计数据生成，部分内容可能已脱敏或缺失（无 AI 回答侧），泄露检测/合规判定的证据完整性受限。` }}
+              ? $t('security.report.metaOnlyAlert')
+              : $t('security.report.partialAlert', { level: auditLevelLabel[detail.audit_level] }) }}
           </AAlert>
         </div>
 
         <!-- 发现明细 -->
-        <div class="findings-title">发现明细（{{ detail.findings?.length || 0 }} 项）</div>
-        <AEmpty v-if="!detail.findings?.length" description="未发现风险项" />
+        <div class="findings-title">{{ $t('security.report.findingsTitle', { count: detail.findings?.length || 0 }) }}</div>
+        <AEmpty v-if="!detail.findings?.length" :description="$t('security.report.noFindings')" />
         <div v-for="f in detail.findings" :key="f.id" class="finding-card">
           <div class="finding-head">
             <ATag :color="dimensionColor[f.dimension]" size="small">
@@ -164,8 +165,8 @@ function openConversation(findingId: number) {
               {{ severityLabel[f.severity] || f.severity }}
             </ATag>
             <ATag size="small">{{ categoryLabel[f.category] || f.category }}</ATag>
-            <ATag v-if="f.unit_type === 'session'" color="cyan" size="small">会话</ATag>
-            <AButton size="mini" type="text" @click="openConversation(f.id)">查看完整会话</AButton>
+            <ATag v-if="f.unit_type === 'session'" color="cyan" size="small">{{ $t('security.report.unitSessionTag') }}</ATag>
+            <AButton size="mini" type="text" @click="openConversation(f.id)">{{ $t('security.requestAudit.viewConversation') }}</AButton>
           </div>
           <pre class="finding-evidence">{{ f.evidence }}</pre>
           <div class="finding-explanation">{{ f.explanation }}</div>
@@ -175,9 +176,9 @@ function openConversation(findingId: number) {
 
     <template #footer>
       <ASpace>
-        <AButton @click="emit('update:visible', false)">关闭</AButton>
+        <AButton @click="emit('update:visible', false)">{{ $t('security.common.close') }}</AButton>
         <AButton v-if="canDelete && detail" status="danger" :loading="deleting" @click="handleDelete">
-          删除报告
+          {{ $t('security.report.deleteReport') }}
         </AButton>
       </ASpace>
     </template>

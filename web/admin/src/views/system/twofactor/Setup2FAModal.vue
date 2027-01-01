@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import { IconRefresh, IconCopy, IconRight, IconSafe, IconCheck } from '@arco-design/web-vue/es/icon'
 import qrcode from 'qrcode-generator'
 import request, { extractApiError } from '@/utils/request'
+import { tr } from '@/i18n'
 import { announce } from '@/utils/announce'
 import BackupCodesPanel from './BackupCodesPanel.vue'
 
@@ -78,14 +80,14 @@ function reset() {
 	savedConfirmed.value = false
 }
 
-async function copyText(text: string, label = '已复制') {
+async function copyText(text: string, label = tr('system.twofactor.copied')) {
 	try {
 		await navigator.clipboard.writeText(text)
 		Message.success(label)
 		announce(label)
 	} catch {
-		Message.error('复制失败，请手动选择复制')
-		announce('复制失败，请手动选择复制')
+		Message.error(tr('system.twofactor.copyFailed'))
+		announce(tr('system.twofactor.copyFailed'))
 	}
 }
 
@@ -102,7 +104,7 @@ async function fetchSetup() {
 		qrDataUrl.value = qr.createDataURL(6, 8)
 		expiresAt.value = Date.now() + 300_000
 	} catch (e) {
-		const msg = extractApiError(e)?.message || '生成密钥失败，请稍后重试'
+		const msg = extractApiError(e)?.message || tr('system.twofactor.genFailed')
 		Message.error(msg)
 		announce(msg)
 		closeModal()
@@ -141,11 +143,11 @@ function goStep1() {
 
 async function onEnable() {
 	if (!/^\d{6}$/.test(code.value)) {
-		verifyError.value = '请输入 6 位数字验证码'
+		verifyError.value = tr('system.twofactor.code6Required')
 		return
 	}
 	if (!password.value) {
-		verifyError.value = '请输入当前密码'
+		verifyError.value = tr('system.profile.currentPasswordRequired')
 		return
 	}
 	verifyLoading.value = true
@@ -159,11 +161,13 @@ async function onEnable() {
 		backupCodes.value = data.data.backup_codes ?? []
 		step.value = 3
 	} catch (e) {
-		const msg = extractApiError(e)?.message || '启用失败'
-		// pending secret 已过期（后端 Redis 无暂存）→ 回步骤 1 重新生成密钥
-		if (msg.includes('请先执行2FA设置')) {
-			Message.warning('密钥已过期，已为你重新生成，请重新扫码')
-			announce('密钥已过期，已为你重新生成，请重新扫码')
+		const apiErr = extractApiError(e)
+		const msg = apiErr?.message || tr('system.twofactor.enableFailed')
+		// pending secret 已过期（后端 Redis 无暂存）→ 回步骤 1 重新生成密钥。
+		// 凭错误码判断（多语言下错误文案会变，不能按文案匹配）
+		if (apiErr?.code === 10421 /* CodeTotpSetupExpired */) {
+			Message.warning(tr('system.twofactor.expiredRegen'))
+			announce(tr('system.twofactor.expiredRegen'))
 			step.value = 1
 			code.value = ''
 			password.value = ''
@@ -185,7 +189,7 @@ function finish() {
 <template>
 	<a-modal
 		:visible="props.visible"
-		title="开启两步验证"
+		:title="$t('system.twofactor.enableBtn')"
 		:width="640"
 		:mask-closable="false"
 		:footer="false"
@@ -193,81 +197,82 @@ function finish() {
 	>
 		<div class="setup-wizard">
 			<a-steps :current="step" size="small" class="wizard-steps" change-on-click>
-				<a-step>扫码绑定</a-step>
-				<a-step>验证启用</a-step>
-				<a-step>保存恢复码</a-step>
+				<a-step>{{ $t('system.twofactor.step1') }}</a-step>
+				<a-step>{{ $t('system.twofactor.step2') }}</a-step>
+				<a-step>{{ $t('system.twofactor.step3') }}</a-step>
 			</a-steps>
 
 			<!-- 步骤 1：扫码绑定（左右分栏） -->
-			<div v-if="step === 1" :ref="setStepEl" tabindex="-1" role="group" aria-label="步骤 1：扫码绑定" class="step-body step-body--row">
+			<div v-if="step === 1" :ref="setStepEl" tabindex="-1" role="group" :aria-label="$t('system.twofactor.ariaStep1')" class="step-body step-body--row">
 				<div class="qr-col">
 					<div class="qr-box" :class="{ 'is-expired': expired }">
 						<a-spin v-if="setupLoading" />
-						<img v-else-if="qrDataUrl" :src="qrDataUrl" alt="TOTP 绑定二维码，无法扫码时请改用旁边的密钥手动添加" />
+						<img v-else-if="qrDataUrl" :src="qrDataUrl" :alt="$t('system.twofactor.qrAlt')" />
 						<div v-if="expired" role="status" class="qr-mask">
-							<div class="qr-mask__text">二维码已过期</div>
-							<a-button size="small" type="primary" :loading="setupLoading" @click="fetchSetup"><template #icon><IconRefresh /></template>重新生成密钥</a-button>
+							<div class="qr-mask__text">{{ $t('system.twofactor.qrExpired') }}</div>
+							<a-button size="small" type="primary" :loading="setupLoading" @click="fetchSetup"><template #icon><IconRefresh /></template>{{ $t('system.twofactor.regenSecret') }}</a-button>
 						</div>
 					</div>
-					<div class="qr-countdown">密钥有效期剩余 {{ countdownText }}</div>
+					<div class="qr-countdown">{{ $t('system.twofactor.countdown', { time: countdownText }) }}</div>
 				</div>
 				<div class="secret-col">
 					<p class="hint">
-						使用 <b>阿里云 App（虚拟MFA）</b>、Google Authenticator 等 TOTP 验证器扫描左侧二维码；
-						无法扫码时可手动输入下方密钥。
+						<I18nT keypath="system.twofactor.hintScan" tag="span" scope="global">
+							<template #app><b>{{ $t('system.twofactor.hintScanApp') }}</b></template>
+						</I18nT>
 					</p>
 					<div class="secret-box">
 						<code>{{ secret }}</code>
-						<a-button size="mini" @click="copyText(secret, '密钥已复制')"><template #icon><IconCopy /></template>复制</a-button>
+						<a-button size="mini" @click="copyText(secret, tr('system.twofactor.copiedSecret'))"><template #icon><IconCopy /></template>{{ $t('system.common.copy') }}</a-button>
 					</div>
-					<p class="hint dim">绑定后，登录时需输入验证器上显示的 6 位动态码。</p>
+					<p class="hint dim">{{ $t('system.twofactor.hintBind') }}</p>
 				</div>
 			</div>
 
 			<!-- 步骤 2：验证启用（单列表单） -->
-			<div v-if="step === 2" :ref="setStepEl" tabindex="-1" role="group" aria-label="步骤 2：验证启用" class="step-body">
+			<div v-if="step === 2" :ref="setStepEl" tabindex="-1" role="group" :aria-label="$t('system.twofactor.ariaStep2')" class="step-body">
 				<a-alert type="info">
-					输入验证器 App 当前显示的 6 位动态码，并输入当前密码完成安全确认。
+					{{ $t('system.twofactor.verifyInfo') }}
 				</a-alert>
 				<a-form layout="vertical">
-					<a-form-item label="动态验证码">
+					<a-form-item :label="$t('system.twofactor.labelTotpCode')">
 						<a-input
 							v-model="code"
-							placeholder="6 位数字"
+							:placeholder="$t('system.twofactor.codePlaceholder')"
 							:max-length="6"
 							:input-attrs="{ inputmode: 'numeric', autocomplete: 'one-time-code' }"
 						/>
 					</a-form-item>
-					<a-form-item label="当前密码">
-						<a-input-password v-model="password" placeholder="请输入当前密码" allow-clear />
+					<a-form-item :label="$t('system.profile.labelCurrentPassword')">
+						<a-input-password v-model="password" :placeholder="$t('system.profile.currentPasswordRequired')" allow-clear />
 					</a-form-item>
 				</a-form>
 				<div v-if="verifyError" role="alert" class="field-error">{{ verifyError }}</div>
 			</div>
 
 			<!-- 步骤 3：保存恢复码（单列） -->
-			<div v-if="step === 3" :ref="setStepEl" tabindex="-1" role="group" aria-label="步骤 3：保存恢复码" class="step-body">
-				<a-alert type="success" title="两步验证已开启">
-					请立即保存以下恢复码，验证器不可用时用它登录。
+			<div v-if="step === 3" :ref="setStepEl" tabindex="-1" role="group" :aria-label="$t('system.twofactor.ariaStep3')" class="step-body">
+				<a-alert type="success" :title="$t('system.twofactor.enabledOnMsg')">
+					{{ $t('system.twofactor.successText') }}
 				</a-alert>
 				<BackupCodesPanel :codes="backupCodes" />
-				<a-checkbox v-model="savedConfirmed" class="saved-check">我已妥善保存恢复码</a-checkbox>
+				<a-checkbox v-model="savedConfirmed" class="saved-check">{{ $t('system.twofactor.savedCheck') }}</a-checkbox>
 			</div>
 
 			<div class="wizard-footer">
 				<template v-if="step === 1">
-					<a-button @click="closeModal">取消</a-button>
+					<a-button @click="closeModal">{{ $t('common.action.cancel') }}</a-button>
 					<a-button type="primary" :disabled="expired || setupLoading || !qrDataUrl" @click="goStep2">
 						<template #icon><IconRight /></template>
-						我已扫码，下一步
+						{{ $t('system.twofactor.next') }}
 					</a-button>
 				</template>
 				<template v-else-if="step === 2">
-					<a-button @click="goStep1">上一步</a-button>
-					<a-button type="primary" :loading="verifyLoading" @click="onEnable"><template #icon><IconSafe /></template>确认开启</a-button>
+					<a-button @click="goStep1">{{ $t('system.twofactor.prev') }}</a-button>
+					<a-button type="primary" :loading="verifyLoading" @click="onEnable"><template #icon><IconSafe /></template>{{ $t('system.twofactor.confirmEnable') }}</a-button>
 				</template>
 				<template v-else>
-					<a-button type="primary" :disabled="!savedConfirmed" @click="finish"><template #icon><IconCheck /></template>完成</a-button>
+					<a-button type="primary" :disabled="!savedConfirmed" @click="finish"><template #icon><IconCheck /></template>{{ $t('system.twofactor.finish') }}</a-button>
 				</template>
 			</div>
 		</div>

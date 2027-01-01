@@ -1,4 +1,6 @@
 <script lang="ts">
+import { tr } from '@/i18n'
+
 // 行数据结构导出（<script setup> 不支持 export，类型声明放前置块）
 export interface ParamConditionRow {
 	path: string
@@ -56,25 +58,25 @@ export function paramRulePayloadFrom(rows: ParamRuleRow[]): { payload?: any[]; e
 	const payload: any[] = []
 	for (const [i, rule] of rows.entries()) {
 		if (rule.multiplier <= 0 || rule.multiplier > 100) {
-			return { error: `参数倍率规则 ${i + 1} 倍率需在 (0, 100] 区间` }
+			return { error: tr('ai.paramRules.errMultiplierRange', { index: i + 1 }) }
 		}
 		if (rule.conditions.length === 0) {
-			return { error: `参数倍率规则 ${i + 1} 至少需要一个条件` }
+			return { error: tr('ai.paramRules.errNoCondition', { index: i + 1 }) }
 		}
 		const conditions: any[] = []
 		for (const [j, cond] of rule.conditions.entries()) {
 			const path = cond.path.trim()
 			if (!path) {
-				return { error: `参数倍率规则 ${i + 1} 条件 ${j + 1} 路径为空` }
+				return { error: tr('ai.paramRules.errPathEmpty', { index: i + 1, cond: j + 1 }) }
 			}
 			const value = conditionValuePayloadFrom(cond)
 			if (matchNeedsValue(cond.match) && (value === null || value === '')) {
-				return { error: `参数倍率规则 ${i + 1} 条件 ${j + 1} 需要填写比对值` }
+				return { error: tr('ai.paramRules.errValueRequired', { index: i + 1, cond: j + 1 }) }
 			}
 			conditions.push(matchNeedsValue(cond.match) ? { path, match: cond.match, value } : { path, match: cond.match })
 		}
 		// 命中说明：空 = 默认「规则N」（随序号，删除上方规则后自动顺延）
-		payload.push({ conditions, multiplier: rule.multiplier, note: rule.note.trim() || `规则 ${i + 1}` })
+		payload.push({ conditions, multiplier: rule.multiplier, note: rule.note.trim() || tr('ai.paramRules.defaultNote', { index: i + 1 }) })
 	}
 	return { payload }
 }
@@ -95,19 +97,19 @@ const props = withDefaults(
 		hint?: string
 	}>(),
 	{
-		title: '参数倍率',
-		hint: '按归一化任务体参数匹配（如含参考图 / 时长档位 / 视频输入），命中规则连乘；所有计费模式共享',
+		title: tr('ai.paramRules.defaultTitle'),
+		hint: tr('ai.paramRules.defaultHint'),
 	},
 )
 
 const paramMatchOptions = [
-	{ label: '有值', value: 'has_value' },
-	{ label: '等于', value: 'equals' },
-	{ label: '大于', value: 'gt' },
-	{ label: '大于等于', value: 'gte' },
-	{ label: '小于', value: 'lt' },
-	{ label: '小于等于', value: 'lte' },
-	{ label: '区间', value: 'between' },
+	{ label: tr('ai.paramRules.matchHasValue'), value: 'has_value' },
+	{ label: tr('layout.rules.op.eq'), value: 'equals' },
+	{ label: tr('layout.rules.op.gt'), value: 'gt' },
+	{ label: tr('layout.rules.op.gte'), value: 'gte' },
+	{ label: tr('layout.rules.op.lt'), value: 'lt' },
+	{ label: tr('layout.rules.op.lte'), value: 'lte' },
+	{ label: tr('ai.paramRules.matchBetween'), value: 'between' },
 ]
 
 // 常用路径预设（归一化任务体，规则跟语义走不跟入口协议走）
@@ -263,23 +265,23 @@ defineExpose({ loadParamMultipliers, resetParamRules, buildParamMultipliersPaylo
 			<!-- 头行：命中说明（默认占位"规则N"）跨前两列 · 命中倍率对齐「值」列 · 删除列 -->
 			<div class="param-rule-head">
 				<div class="param-field param-field--note">
-					<span class="field-label field-label--required">说明</span>
+					<span class="field-label field-label--required">{{ $t('ai.paramRules.fieldNote') }}</span>
 					<AInput
 						v-model="rule.note"
-						:placeholder="`规则 ${ruleIndex + 1}`"
+						:placeholder="$t('ai.paramRules.notePlaceholder', { index: ruleIndex + 1 })"
 						:max-length="64"
 						allow-clear
 						class="param-note-input"
 					/>
 				</div>
 				<div class="param-field param-field--mult">
-					<span class="field-label field-label--required">倍率</span>
+					<span class="field-label field-label--required">{{ $t('ai.paramRules.fieldMultiplier') }}</span>
 					<AInputNumber
 						v-model="rule.multiplier"
 						:min="0.0001"
 						:max="100"
 						:precision="4"
-						title="命中倍率"
+						:title="$t('ai.paramRules.multiplierTitle')"
 						class="param-multiplier-input"
 					>
 						<template #suffix>×</template>
@@ -290,7 +292,7 @@ defineExpose({ loadParamMultipliers, resetParamRules, buildParamMultipliersPaylo
 					class="param-head-remove"
 					size="mini"
 					status="danger"
-					title="删除该规则"
+					:title="$t('ai.paramRules.removeRuleTitle')"
 					@click="removeParamRule(ruleIndex)"
 				>
 					<IconDelete />
@@ -304,28 +306,28 @@ defineExpose({ loadParamMultipliers, resetParamRules, buildParamMultipliersPaylo
 				class="param-condition-grid"
 			>
 				<div class="param-field param-field--path">
-					<span class="field-label field-label--required">路径</span>
+					<span class="field-label field-label--required">{{ $t('ai.paramRules.fieldPath') }}</span>
 					<ASelect
 						v-model="cond.path"
 						:options="paramPathPresets.map((p) => ({ label: p, value: p }))"
 						allow-create
 						allow-search
-						placeholder="如 metadata.image"
+						:placeholder="$t('ai.paramRules.pathPlaceholder')"
 						class="param-path-select"
 					/>
 				</div>
 				<div class="param-field param-field--match">
-					<span class="field-label field-label--required">匹配</span>
+					<span class="field-label field-label--required">{{ $t('ai.paramRules.fieldMatch') }}</span>
 					<ASelect v-model="cond.match" :options="paramMatchOptions" class="param-match-select" />
 				</div>
 				<div
 					class="param-field param-field--value"
 					:class="{ 'is-empty': !conditionNeedsValue(cond.match) }"
 				>
-					<span class="field-label field-label--required">值</span>
+					<span class="field-label field-label--required">{{ $t('ai.paramRules.fieldValue') }}</span>
 					<AInput
 						v-model="cond.value"
-						:placeholder="cond.match === 'between' ? 'min,max（如 8,12）' : '比对值'"
+						:placeholder="cond.match === 'between' ? $t('ai.paramRules.valueBetweenPlaceholder') : $t('ai.paramRules.valuePlaceholder')"
 						class="param-value-input"
 					/>
 				</div>
@@ -334,41 +336,41 @@ defineExpose({ loadParamMultipliers, resetParamRules, buildParamMultipliersPaylo
 					class="param-cond-remove"
 					size="mini"
 					status="danger"
-					title="移除该条件"
+					:title="$t('ai.paramRules.removeCondTitle')"
 					:disabled="rule.conditions.length <= 1"
 					@click="removeParamCondition(ruleIndex, condIndex)"
 				>−</AButton>
 			</div>
-			<AButton size="mini" type="text" @click="addParamCondition(ruleIndex)">+ 添加条件（全部满足才命中）</AButton>
+			<AButton size="mini" type="text" @click="addParamCondition(ruleIndex)">{{ $t('ai.paramRules.addCondition') }}</AButton>
 		</div>
-		<AButton type="dashed" long class="mt-3" @click="addParamRule">+ 添加规则</AButton>
+		<AButton type="dashed" long class="mt-3" @click="addParamRule">{{ $t('ai.paramRules.addRule') }}</AButton>
 
 		<!-- 试匹配：粘贴任务体 JSON 即时验证规则命中 -->
 		<div v-if="rules.length" class="param-try-match">
-			<div class="combo-preview-title">试匹配（粘贴归一化任务体 JSON 验证命中）</div>
+			<div class="combo-preview-title">{{ $t('ai.paramRules.tryMatchTitle') }}</div>
 			<ATextarea
 				v-model="tryMatchInput"
 				:auto-size="{ minRows: 3, maxRows: 8 }"
-				placeholder='如 {"model":"...","prompt":"...","seconds":"8","metadata":{"image":"https://...","duration":8}}'
+				:placeholder="$t('ai.paramRules.tryMatchPlaceholder')"
 			/>
 			<template v-if="tryMatchResult()">
 				<div class="combo-row">
-					<span class="combo-name">命中规则</span>
+					<span class="combo-name">{{ $t('ai.paramRules.matchedRules') }}</span>
 					<span class="combo-value">
 						<template v-if="tryMatchResult()!.hits.length">
 							<ATag v-for="(h, i) in tryMatchResult()!.hits" :key="i" size="small" color="arcoblue">
 								{{ h.label }} ×{{ h.multiplier }}
 							</ATag>
 						</template>
-						<template v-else>无（按原价）</template>
+						<template v-else>{{ $t('ai.paramRules.noHit') }}</template>
 					</span>
 				</div>
 				<div class="combo-row">
-					<span class="combo-name">总倍率</span>
+					<span class="combo-name">{{ $t('ai.paramRules.totalMultiplier') }}</span>
 					<span class="combo-value">×{{ tryMatchResult()!.total }}</span>
 				</div>
 			</template>
-			<div v-else-if="tryMatchInput.trim()" class="combo-preview-hint">JSON 解析失败或为空</div>
+			<div v-else-if="tryMatchInput.trim()" class="combo-preview-hint">{{ $t('ai.paramRules.tryMatchInvalid') }}</div>
 		</div>
 	</div>
 </template>

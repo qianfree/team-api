@@ -12,6 +12,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	do "github.com/qianfree/team-api/internal/model/do"
 	relaycommon "github.com/qianfree/team-api/relay/common"
@@ -91,14 +92,16 @@ func (s *sAdmin) TaskList(ctx context.Context, req *v1.TaskListReq) (*v1.TaskLis
 	list := make([]v1.ModelTaskItem, 0, len(tasks))
 	for _, t := range tasks {
 		item := v1.ModelTaskItem{
-			ID:              t.Id,
-			PublicTaskID:    t.PublicTaskId,
-			Platform:        t.Platform,
-			Action:          t.Action,
-			Status:          t.Status,
-			Progress:        t.Progress,
-			ModelName:       t.ModelName,
-			FailReason:      t.FailReason,
+			ID:           t.Id,
+			PublicTaskID: t.PublicTaskId,
+			Platform:     t.Platform,
+			Action:       t.Action,
+			Status:       t.Status,
+			Progress:     t.Progress,
+			ModelName:    t.ModelName,
+			// fail_reason 混有系统写入的中文固定值与上游原文：固定值按请求语言翻译，
+			// 上游原文匹配不到词典时原样回落
+			FailReason:      i18n.T(ctx, t.FailReason),
 			PreDeductAmount: t.PreDeductAmount,
 			ActualCost:      t.ActualCost,
 			BillingSettled:  t.BillingSettled,
@@ -161,15 +164,16 @@ func (s *sAdmin) TaskDetail(ctx context.Context, req *v1.TaskDetailReq) (*v1.Tas
 	}
 
 	item := v1.ModelTaskItem{
-		ID:              task.Id,
-		PublicTaskID:    task.PublicTaskId,
-		Platform:        task.Platform,
-		Action:          task.Action,
-		Status:          task.Status,
-		Progress:        task.Progress,
-		ModelName:       task.ModelName,
-		UpstreamModel:   task.UpstreamModel,
-		FailReason:      task.FailReason,
+		ID:            task.Id,
+		PublicTaskID:  task.PublicTaskId,
+		Platform:      task.Platform,
+		Action:        task.Action,
+		Status:        task.Status,
+		Progress:      task.Progress,
+		ModelName:     task.ModelName,
+		UpstreamModel: task.UpstreamModel,
+		// 同 TaskList：fail_reason 固定值出口翻译
+		FailReason:      i18n.T(ctx, task.FailReason),
 		PreDeductAmount: task.PreDeductAmount,
 		ActualCost:      task.ActualCost,
 		BillingSettled:  task.BillingSettled,

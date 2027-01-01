@@ -6,13 +6,14 @@ import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
 import { tableScrollX } from '@/utils/renderUtils'
 import { relayErrorCodes, relayErrorResponse, claudeErrorResponse, mgmtErrorResponse, type ErrorCodeRow } from './catalog/errorCodes'
 import { useCopyKey } from './useCopyKey'
+import { tr } from '@/i18n'
 
 /** 错误码章节：三种错误响应格式 + 中继端点错误码一览 */
 const { copiedKey, copy } = useCopyKey()
 
 const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 	{
-		title: 'HTTP 状态码',
+		title: tr('docs.errors.colStatus'),
 		key: 'status',
 		width: 120,
 		render: (row) =>
@@ -25,13 +26,13 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 		render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.type),
 	},
 	{
-		title: '说明',
+		title: tr('docs.errors.colDesc'),
 		key: 'desc',
 		width: 280,
 		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.desc),
 	},
 	{
-		title: '示例消息',
+		title: tr('docs.errors.colExample'),
 		key: 'example',
 		width: 240,
 		render: (row) => h('span', { class: 'text-xs text-ink-3 font-mono' }, row.example),
@@ -42,16 +43,16 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 <template>
 	<div class="docs-stack">
 		<p class="docs-intro">
-			中继端点（<code class="code">/v1/*</code>、<code class="code">/v1beta/*</code>）使用 OpenAI 兼容错误格式，其中
-			<code class="code">/v1/messages</code>（Claude 协议）单独使用 Claude 原生格式；管理类端点（<code class="code">/api/*</code>）使用统一响应格式。
+			{{ $t('docs.errors.introPrefix') }}<code class="code">/v1/*</code>{{ $t('docs.errors.introJoiner') }}<code class="code">/v1beta/*</code>{{ $t('docs.errors.introRelayNote') }}
+			<code class="code">/v1/messages</code>{{ $t('docs.errors.introClaudeNote') }}<code class="code">/api/*</code>{{ $t('docs.errors.introSuffix') }}
 		</p>
 
 		<!-- Error response format examples -->
 		<div class="docs-error-cards">
 			<div class="card">
 				<div class="card-header">
-					<h3 class="font-semibold text-ink">OpenAI 兼容错误格式</h3>
-					<p class="text-xs text-ink-3">/v1/* 与 /v1beta/* 端点；code / param 恒为 null</p>
+					<h3 class="font-semibold text-ink">{{ $t('docs.errors.relayFormatTitle') }}</h3>
+					<p class="text-xs text-ink-3">{{ $t('docs.errors.relayFormatSub') }}</p>
 				</div>
 				<div class="docs-error-block">
 					<pre class="code-block !text-xs rounded-t-none"><code>{{ relayErrorResponse }}</code></pre>
@@ -60,14 +61,14 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 						:class="{ 'is-copied': copiedKey === 'relay-err' }"
 						@click="copy(relayErrorResponse, 'relay-err')"
 					>
-						{{ copiedKey === 'relay-err' ? '✓' : '复制' }}
+						{{ copiedKey === 'relay-err' ? '✓' : $t('docs.common.copy') }}
 					</button>
 				</div>
 			</div>
 			<div class="card">
 				<div class="card-header">
-					<h3 class="font-semibold text-ink">Claude 错误格式</h3>
-					<p class="text-xs text-ink-3">仅 /v1/messages；type 取 Claude 官方词表，附 x-should-retry 头</p>
+					<h3 class="font-semibold text-ink">{{ $t('docs.errors.claudeFormatTitle') }}</h3>
+					<p class="text-xs text-ink-3">{{ $t('docs.errors.claudeFormatSub') }}</p>
 				</div>
 				<div class="docs-error-block">
 					<pre class="code-block !text-xs rounded-t-none"><code>{{ claudeErrorResponse }}</code></pre>
@@ -76,14 +77,14 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 						:class="{ 'is-copied': copiedKey === 'claude-err' }"
 						@click="copy(claudeErrorResponse, 'claude-err')"
 					>
-						{{ copiedKey === 'claude-err' ? '✓' : '复制' }}
+						{{ copiedKey === 'claude-err' ? '✓' : $t('docs.common.copy') }}
 					</button>
 				</div>
 			</div>
 			<div class="card">
 				<div class="card-header">
-					<h3 class="font-semibold text-ink">管理类端点错误格式</h3>
-					<p class="text-xs text-ink-3">/api/* 端点；业务码 ≥ 10000 映射 HTTP 422，成功响应同结构（code 为 0）</p>
+					<h3 class="font-semibold text-ink">{{ $t('docs.errors.mgmtFormatTitle') }}</h3>
+					<p class="text-xs text-ink-3">{{ $t('docs.errors.mgmtFormatSub') }}</p>
 				</div>
 				<div class="docs-error-block">
 					<pre class="code-block !text-xs rounded-t-none"><code>{{ mgmtErrorResponse }}</code></pre>
@@ -92,7 +93,7 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 						:class="{ 'is-copied': copiedKey === 'mgmt-err' }"
 						@click="copy(mgmtErrorResponse, 'mgmt-err')"
 					>
-						{{ copiedKey === 'mgmt-err' ? '✓' : '复制' }}
+						{{ copiedKey === 'mgmt-err' ? '✓' : $t('docs.common.copy') }}
 					</button>
 				</div>
 			</div>
@@ -101,7 +102,7 @@ const errorColumns = computed<DataTableColumns<ErrorCodeRow>>(() => [
 		<!-- Error code table -->
 		<div class="card">
 			<div class="card-header">
-				<h3 class="font-semibold text-ink">中继端点错误码一览</h3>
+				<h3 class="font-semibold text-ink">{{ $t('docs.errors.relayCodesTitle') }}</h3>
 			</div>
 			<div class="card-body !pt-0">
 				<ResponsiveDataTable

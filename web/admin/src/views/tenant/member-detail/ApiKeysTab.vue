@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
 import { hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   memberId: string
@@ -33,9 +34,9 @@ const pagination = reactive({
 })
 
 const statusOptions = [
-  { label: '正常', value: 'active' },
-  { label: '已禁用', value: 'disabled' },
-  { label: '已过期', value: 'expired' },
+  { label: tr('tenant.enum.keyStatusActive'), value: 'active' },
+  { label: tr('tenant.enum.keyStatusDisabled'), value: 'disabled' },
+  { label: tr('tenant.enum.keyStatusExpired'), value: 'expired' },
 ]
 
 const statusColor: Record<string, string> = {
@@ -44,18 +45,18 @@ const statusColor: Record<string, string> = {
   expired: 'gray',
 }
 const statusLabel: Record<string, string> = {
-  active: '正常',
-  disabled: '已禁用',
-  expired: '已过期',
+  active: tr('tenant.enum.keyStatusActive'),
+  disabled: tr('tenant.enum.keyStatusDisabled'),
+  expired: tr('tenant.enum.keyStatusExpired'),
 }
 
 const scopeLabel: Record<string, string> = {
-  full: '全部',
-  chat_only: '仅对话',
-  embeddings_only: '仅嵌入',
-  images_only: '仅图像',
-  read_only: '只读',
-  custom: '自定义',
+  full: tr('tenant.enum.scopeFull'),
+  chat_only: tr('tenant.enum.scopeChatOnly'),
+  embeddings_only: tr('tenant.enum.scopeEmbeddingsOnly'),
+  images_only: tr('tenant.enum.scopeImagesOnly'),
+  read_only: tr('tenant.enum.scopeReadOnly'),
+  custom: tr('tenant.enum.scopeCustom'),
 }
 
 async function fetchKeys() {
@@ -86,7 +87,7 @@ async function toggleKeyStatus(record: any) {
     await request.put(`/admin/members/${props.memberId}/api-keys/${record.id}/status`, {
       status: nextStatus,
     })
-    Message.success(nextStatus === 'disabled' ? '已禁用该 API Key' : '已启用该 API Key')
+    Message.success(nextStatus === 'disabled' ? tr('tenant.apiKeys.disabledMsg') : tr('tenant.apiKeys.enabledMsg'))
     fetchKeys()
     emit('refresh-detail')
   } catch {
@@ -106,9 +107,9 @@ function goKeyUsage(record: any) {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '名称', dataIndex: 'name', width: 140, ellipsis: true },
+  { title: tr('tenant.apiKeys.colName'), dataIndex: 'name', width: 140, ellipsis: true },
   {
-    title: 'Key 前缀',
+    title: tr('tenant.apiKeys.colKeyPrefix'),
     dataIndex: 'key_prefix',
     width: 140,
     render({ record }) {
@@ -116,19 +117,19 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '类型',
+    title: tr('tenant.apiKeys.colType'),
     dataIndex: 'key_type',
     width: 130,
     render({ record }) {
       const isProject = record.key_type === 'project'
       return h(Space, { size: 4 }, () => [
-        h(Tag, { color: isProject ? 'arcoblue' : 'gray', size: 'small' }, () => isProject ? '项目' : '个人'),
+        h(Tag, { color: isProject ? 'arcoblue' : 'gray', size: 'small' }, () => isProject ? tr('tenant.enum.keyTypeProject') : tr('tenant.enum.keyTypePersonal')),
         record.project_name ? h('span', { class: 'text-xs text-[var(--color-text-3)]' }, record.project_name) : null,
       ])
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 90,
     render({ record }) {
@@ -136,45 +137,45 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '权限范围',
+    title: tr('tenant.apiKeys.colScope'),
     dataIndex: 'scope',
     width: 110,
     render({ record }) {
       const label = scopeLabel[record.scope] || record.scope || '-'
-      return record.model_count > 0 ? `${label} (${record.model_count}模型)` : label
+      return record.model_count > 0 ? `${label}${tr('tenant.apiKeys.scopeModelsSuffix', { count: record.model_count })}` : label
     },
   },
   {
-    title: '已用 / 额度',
+    title: tr('tenant.apiKeys.colQuota'),
     dataIndex: 'used_quota',
     width: 150,
     render({ record }) {
       const used = formatBilling(record.used_quota || 0, 4)
-      const total = record.total_quota != null ? formatBilling(record.total_quota, 2) : '不限'
+      const total = record.total_quota != null ? formatBilling(record.total_quota, 2) : tr('tenant.common.unlimited')
       return h('span', { class: 'font-mono text-xs' }, `${used} / ${total}`)
     },
   },
   {
-    title: 'QPS / 并发',
+    title: tr('tenant.apiKeys.colRateLimit'),
     dataIndex: 'rate_limit_qps',
     width: 110,
     render({ record }) {
-      const qps = record.rate_limit_qps ?? '默认'
-      const conc = record.rate_limit_concurrency ?? '默认'
+      const qps = record.rate_limit_qps ?? tr('tenant.apiKeys.rateDefault')
+      const conc = record.rate_limit_concurrency ?? tr('tenant.apiKeys.rateDefault')
       return `${qps} / ${conc}`
     },
   },
   {
-    title: '过期时间',
+    title: tr('tenant.apiKeys.colExpiresAt'),
     dataIndex: 'expires_at',
     width: 170,
     render({ record }) {
-      return record.expires_at || '永不过期'
+      return record.expires_at || tr('tenant.apiKeys.neverExpires')
     },
   },
-  { title: '创建时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('tenant.common.createdAt'), dataIndex: 'created_at', width: 170 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 160,
     fixed: 'right',
@@ -185,15 +186,15 @@ const columns: TableColumnData[] = [
         actions.push(
           h(Popconfirm, {
             content: isActive
-              ? `确定立即禁用 API Key「${record.name}」？禁用后网关将立刻拦截该 Key 的请求。`
-              : `确定重新启用 API Key「${record.name}」？`,
+              ? tr('tenant.apiKeys.confirmDisable', { name: record.name })
+              : tr('tenant.apiKeys.confirmEnable', { name: record.name }),
             onOk: () => toggleKeyStatus(record),
           }, {
             default: () => h(Button, {
               type: 'outline',
               size: 'mini',
               status: isActive ? 'warning' : 'success',
-            }, () => isActive ? '禁用' : '启用'),
+            }, () => isActive ? tr('tenant.enum.memberActionDisable') : tr('tenant.enum.memberActionEnable')),
           }),
         )
       }
@@ -203,7 +204,7 @@ const columns: TableColumnData[] = [
             type: 'outline',
             size: 'mini',
             onClick: () => goKeyUsage(record),
-          }, () => '用量'),
+          }, () => tr('tenant.apiKeys.actionUsage')),
         )
       }
       if (actions.length === 0) {
@@ -233,14 +234,14 @@ function handleFilter() {
         <ASelect
           v-model="filterStatus"
           :options="statusOptions"
-          placeholder="状态筛选"
+          :placeholder="$t('tenant.apiKeys.statusFilterPlaceholder')"
           allow-clear
           style="width: 140px"
           @change="handleFilter"
         />
-        <AButton @click="fetchKeys">刷新</AButton>
+        <AButton @click="fetchKeys">{{ $t('tenant.common.refresh') }}</AButton>
       </ASpace>
-      <span class="text-xs text-[var(--color-text-3)]">仅展示前缀，严禁暴露完整密钥</span>
+      <span class="text-xs text-[var(--color-text-3)]">{{ $t('tenant.apiKeys.prefixHint') }}</span>
     </div>
 
     <ResponsiveTable

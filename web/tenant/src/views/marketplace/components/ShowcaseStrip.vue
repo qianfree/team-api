@@ -5,6 +5,7 @@ import VendorLogo from '@/components/common/VendorLogo.vue'
 import type { MarketplaceModel } from '@/api/marketplace'
 import { getCardView, getCategoryMeta, getCardBadge, relativeCreatedAt } from '../marketplaceMeta'
 import { vendorLabel } from '@/constants/vendor'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
 	/** 条带语义：recommended=推荐模型 / newest=新上线 */
@@ -17,7 +18,7 @@ const emit = defineEmits<{
 	viewAll: []
 }>()
 
-const title = computed(() => (props.variant === 'recommended' ? '推荐模型' : '新上线'))
+const title = computed(() => (props.variant === 'recommended' ? tr('marketplace.strip.recommended') : tr('marketplace.strip.newest')))
 const iconName = computed(() => (props.variant === 'recommended' ? 'star' : 'bolt'))
 
 // 条带卡价格：单行紧凑（主锚 + 次锚），按次/按秒模型自适应单位
@@ -25,13 +26,13 @@ function priceLine(model: MarketplaceModel): string {
 	const view = getCardView(model)
 	const [first, second] = view.price.slots
 	const shortUnit = (unit: string) => unit.replace('/1M tokens', '/M').replace('/ ', '/')
-	if (!second) return `${first.value}${shortUnit(first.unit)}${view.price.fromNote ? ' 起' : ''}`
+	if (!second) return `${first.value}${shortUnit(first.unit)}${view.price.fromNote ? tr('marketplace.price.fromSuffix') : ''}`
 	return `${first.value}${shortUnit(first.unit)} · ${second.value}${shortUnit(second.unit)}`
 }
 
 function metaLine(model: MarketplaceModel): string {
 	const category = getCategoryMeta(model.category)
-	const vendor = model.vendor ? vendorLabel(model.vendor) : '未分类'
+	const vendor = vendorLabel(model.vendor)
 	return `${vendor} · ${category.label}`
 }
 
@@ -49,7 +50,7 @@ function categoryFallback(model: MarketplaceModel): string {
 				{{ title }}
 			</h2>
 			<button v-if="variant === 'newest'" type="button" class="mp-strip-more" @click="emit('viewAll')">
-				查看全部
+				{{ $t('marketplace.strip.viewAll') }}
 				<Icon name="arrowRight" size="xs" />
 			</button>
 		</header>
@@ -62,7 +63,7 @@ function categoryFallback(model: MarketplaceModel): string {
 				:class="`is-${variant}`"
 				role="button"
 				tabindex="0"
-				:aria-label="`查看 ${model.model_name || model.model_id} 详情`"
+				:aria-label="$t('marketplace.card.viewAria', { name: model.model_name || model.model_id })"
 				@click="emit('open', model)"
 				@keydown.enter.prevent="emit('open', model)"
 			>

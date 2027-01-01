@@ -3,6 +3,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   tenantId: string
@@ -70,7 +71,7 @@ async function saveEdit() {
   editLoading.value = true
   try {
     await request.put(`/admin/tenants/${props.tenantId}`, editForm)
-    Message.success('更新成功')
+    Message.success(tr('tenant.list.updated'))
     emit('refresh-detail')
   } catch {
   } finally {
@@ -84,67 +85,67 @@ onMounted(fetchLevelOptions)
 <template>
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
     <!-- 左：可编辑配置（主操作区） -->
-    <ACard :bordered="false" title="基本配置" class="lg:col-span-3">
+    <ACard :bordered="false" :title="$t('tenant.info.configTitle')" class="lg:col-span-3">
       <template #extra>
-        <AButton type="primary" size="small" :loading="editLoading" @click="saveEdit">保存</AButton>
+        <AButton type="primary" size="small" :loading="editLoading" @click="saveEdit">{{ $t('tenant.info.save') }}</AButton>
       </template>
       <AForm :model="editForm" layout="vertical">
         <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-          <AFormItem label="租户名称">
+          <AFormItem :label="$t('tenant.list.name')">
             <AInput v-model="editForm.name" />
           </AFormItem>
-          <AFormItem label="等级" extra="调整等级会同步重置成员数与并发上限为该等级配置">
-            <ASelect v-model="editForm.level" allow-clear placeholder="选择等级">
+          <AFormItem :label="$t('tenant.info.level')" :extra="$t('tenant.info.levelExtra')">
+            <ASelect v-model="editForm.level" allow-clear :placeholder="$t('tenant.info.levelPlaceholder')">
               <AOption v-for="opt in levelOptions" :key="opt.level" :value="opt.level">
-                {{ opt.name }}（{{ (opt.price_multiplier * 100).toFixed(0) }}%）
+                {{ opt.name }}{{ $t('tenant.common.levelPercent', { percent: (opt.price_multiplier * 100).toFixed(0) }) }}
               </AOption>
             </ASelect>
           </AFormItem>
-          <AFormItem label="最大成员数" extra="留空跟随等级配置">
-            <AInputNumber v-model="editForm.max_members" :min="1" allow-clear placeholder="跟随等级" />
+          <AFormItem :label="$t('tenant.list.maxMembers')" :extra="$t('tenant.info.followLevelExtra')">
+            <AInputNumber v-model="editForm.max_members" :min="1" allow-clear :placeholder="$t('tenant.info.followLevelPlaceholder')" />
           </AFormItem>
-          <AFormItem label="并发上限" extra="留空跟随等级配置，0 表示不限">
-            <AInputNumber v-model="editForm.max_concurrency" :min="0" allow-clear placeholder="跟随等级" />
+          <AFormItem :label="$t('tenant.list.concurrency')" :extra="$t('tenant.info.concurrencyExtra')">
+            <AInputNumber v-model="editForm.max_concurrency" :min="0" allow-clear :placeholder="$t('tenant.info.followLevelPlaceholder')" />
           </AFormItem>
-          <AFormItem label="标签" extra="最多 10 个，每个不超过 30 字符" class="md:col-span-2">
-            <AInputTag v-model="editForm.tags" :max-tag-count="10" placeholder="输入后回车添加标签" allow-clear />
+          <AFormItem :label="$t('tenant.list.tags')" :extra="$t('tenant.list.tagsExtra')" class="md:col-span-2">
+            <AInputTag v-model="editForm.tags" :max-tag-count="10" :placeholder="$t('tenant.list.tagsPlaceholder')" allow-clear />
           </AFormItem>
-          <AFormItem label="备注" extra="仅管理后台可见" class="md:col-span-2" :style="{ marginBottom: 0 }">
-            <ATextarea v-model="editForm.remark" placeholder="运营备注（最长 1000 字符）" :max-length="1000" show-word-limit :auto-size="{ minRows: 3, maxRows: 6 }" />
+          <AFormItem :label="$t('tenant.list.remark')" :extra="$t('tenant.list.remarkExtra')" class="md:col-span-2" :style="{ marginBottom: 0 }">
+            <ATextarea v-model="editForm.remark" :placeholder="$t('tenant.list.remarkPlaceholder')" :max-length="1000" show-word-limit :auto-size="{ minRows: 3, maxRows: 6 }" />
           </AFormItem>
         </div>
       </AForm>
     </ACard>
 
     <!-- 右：当前生效值（只读参照） -->
-    <ACard :bordered="false" title="当前生效" class="lg:col-span-2">
+    <ACard :bordered="false" :title="$t('tenant.info.currentTitle')" class="lg:col-span-2">
       <ADescriptions :column="1" bordered size="medium" :label-style="{ width: '96px' }">
-        <ADescriptionsItem label="等级">
+        <ADescriptionsItem :label="$t('tenant.info.level')">
           <template v-if="currentLevel">
             {{ currentLevel.name }}
             <ATag v-if="currentLevel.price_multiplier" size="small" color="green" class="ml-1">
-              价格 {{ (currentLevel.price_multiplier * 100).toFixed(0) }}%
+              {{ $t('tenant.info.priceTag', { percent: (currentLevel.price_multiplier * 100).toFixed(0) }) }}
             </ATag>
           </template>
           <template v-else>{{ detail.level_name || (detail.level ? `Lv.${detail.level}` : '-') }}</template>
         </ADescriptionsItem>
-        <ADescriptionsItem label="成员上限">
-          {{ detail.member_count || 0 }} / {{ getEffectiveMaxMembers() || '不限' }}
+        <ADescriptionsItem :label="$t('tenant.info.membersLimit')">
+          {{ detail.member_count || 0 }} / {{ getEffectiveMaxMembers() || $t('tenant.common.unlimited') }}
           <ATag size="small" :color="detail.max_members != null ? 'arcoblue' : 'gray'" class="ml-1">
-            {{ detail.max_members != null ? '自定义' : '跟随等级' }}
+            {{ detail.max_members != null ? $t('tenant.common.customTag') : $t('tenant.common.followLevel') }}
           </ATag>
         </ADescriptionsItem>
-        <ADescriptionsItem label="并发上限">
-          {{ getEffectiveMaxConcurrency() || '不限' }}
+        <ADescriptionsItem :label="$t('tenant.list.concurrency')">
+          {{ getEffectiveMaxConcurrency() || $t('tenant.common.unlimited') }}
           <ATag size="small" :color="detail.max_concurrency != null ? 'arcoblue' : 'gray'" class="ml-1">
-            {{ detail.max_concurrency != null ? '自定义' : '跟随等级' }}
+            {{ detail.max_concurrency != null ? $t('tenant.common.customTag') : $t('tenant.common.followLevel') }}
           </ATag>
         </ADescriptionsItem>
-        <ADescriptionsItem label="累计消费">
+        <ADescriptionsItem :label="$t('tenant.common.totalConsumed')">
           <span class="money">{{ formatBilling(detail.total_consumed, 6) }}</span>
         </ADescriptionsItem>
-        <ADescriptionsItem label="创建时间">{{ detail.created_at }}</ADescriptionsItem>
-        <ADescriptionsItem label="更新时间">{{ detail.updated_at }}</ADescriptionsItem>
+        <ADescriptionsItem :label="$t('tenant.common.createdAt')">{{ detail.created_at }}</ADescriptionsItem>
+        <ADescriptionsItem :label="$t('tenant.common.updatedAt')">{{ detail.updated_at }}</ADescriptionsItem>
       </ADescriptions>
     </ACard>
   </div>

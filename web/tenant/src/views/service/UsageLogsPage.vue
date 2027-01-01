@@ -14,6 +14,7 @@ import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
 import { toast } from '@/utils/toast'
 import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 // timestamp(ms) ↔ 后端字符串 YYYY-MM-DD HH:mm:ss
 function tsToStr(ts: number): string {
@@ -101,12 +102,12 @@ const shouldUseAsyncExport = computed(() => {
 const asyncExportReason = computed(() => {
 	const reasons: string[] = []
 	if (exportSpanDays.value !== null && exportSpanDays.value >= SYNC_EXPORT_MAX_DAYS) {
-		reasons.push(`时间跨度 ${exportSpanDays.value.toFixed(1)} 天（≥ 10 天）`)
+		reasons.push(tr('service.usage.reasonTimeSpan', { days: exportSpanDays.value.toFixed(1) }))
 	}
 	if (total.value >= SYNC_EXPORT_MAX_ROWS) {
-		reasons.push(`记录数 ${total.value.toLocaleString()} 条（≥ 30 万条）`)
+		reasons.push(tr('service.usage.reasonRowCount', { count: total.value.toLocaleString() }))
 	}
-	return reasons.join('，')
+	return reasons.join(tr('service.usage.reasonJoiner'))
 })
 
 const asyncExportTasks = ref<TenantAsyncExportTask[]>([])
@@ -117,12 +118,13 @@ let asyncPollTimer: ReturnType<typeof setTimeout> | null = null
 // 连续失败计数：达到上限自动停止轮询，网络/服务异常时不反复触发全局错误提示
 let asyncPollFailures = 0
 
+// 导出任务状态枚举显示名：键保持原值，未知值回退原值
 const exportTaskStatusLabel: Record<string, string> = {
-	pending: '排队中',
-	running: '导出中',
-	succeeded: '已完成',
-	failed: '失败',
-	cancelled: '已取消',
+	pending: tr('service.usage.taskStatusPending'),
+	running: tr('service.usage.taskStatusRunning'),
+	succeeded: tr('service.usage.taskStatusSucceeded'),
+	failed: tr('service.usage.taskStatusFailed'),
+	cancelled: tr('service.usage.taskStatusCancelled'),
 }
 
 const exportTaskStatusClass: Record<string, string> = {
@@ -213,7 +215,7 @@ function openExportModal() {
 
 async function submitAsyncExport() {
 	if (!filters.value.start_date) {
-		toast.error('请先选择开始时间（异步导出时间跨度不超过 366 天）')
+		toast.error(tr('service.usage.errStartTimeAsync'))
 		return
 	}
 	asyncSubmitting.value = true
@@ -222,7 +224,7 @@ async function submitAsyncExport() {
 			...buildExportFilterParams(),
 			format: exportFormat.value,
 		})
-		toast.success('已自动创建后台异步导出任务，完成后可直接在下方下载 ZIP')
+		toast.success(tr('service.usage.asyncExportCreated'))
 		await fetchAsyncExportTasks()
 	} catch {
 		// 统一由拦截器提示
@@ -233,7 +235,7 @@ async function submitAsyncExport() {
 
 async function handleUnifiedExport() {
 	if (!filters.value.start_date) {
-		toast.error('请先选择开始时间')
+		toast.error(tr('service.usage.errStartTime'))
 		return
 	}
 	if (shouldUseAsyncExport.value) {
@@ -245,7 +247,7 @@ async function handleUnifiedExport() {
 	if (result === 'ok') {
 		exportModalVisible.value = false
 	} else if (result === 'fallback_async') {
-		toast.info('当前导出量超过同步上限，已自动转为后台异步导出')
+		toast.info(tr('service.usage.exportFallbackAsync'))
 		await submitAsyncExport()
 	}
 }
@@ -253,7 +255,7 @@ async function handleUnifiedExport() {
 async function cancelAsyncExportTask(taskId: number) {
 	try {
 		await request.post(`/tenant/usage-logs/export-tasks/${taskId}/cancel`)
-		toast.success('已取消导出任务')
+		toast.success(tr('service.usage.exportCancelled'))
 		await fetchAsyncExportTasks()
 	} catch {
 		// 统一由拦截器提示
@@ -266,7 +268,7 @@ async function downloadAsyncExportTask(task: TenantAsyncExportTask) {
 		const res: any = await request.get(`/tenant/usage-logs/export-tasks/${task.id}/download`)
 		const info = res.data?.data
 		if (!info?.download_url) {
-			toast.error('获取下载链接失败')
+			toast.error(tr('service.usage.downloadUrlFailed'))
 			return
 		}
 		if (info.direct) {
@@ -277,7 +279,7 @@ async function downloadAsyncExportTask(task: TenantAsyncExportTask) {
 			document.body.appendChild(a)
 			a.click()
 			document.body.removeChild(a)
-			toast.success('已开始下载')
+			toast.success(tr('service.usage.downloadStarted'))
 			return
 		}
 		const blobRes = await request.get(info.download_url, {
@@ -293,7 +295,7 @@ async function downloadAsyncExportTask(task: TenantAsyncExportTask) {
 		a.click()
 		document.body.removeChild(a)
 		URL.revokeObjectURL(url)
-		toast.success('下载成功')
+		toast.success(tr('service.usage.downloadSuccess'))
 	} catch {
 		// 统一由拦截器提示
 	} finally {
@@ -339,12 +341,13 @@ const statusBadgeClass: Record<string, string> = {
 	cancelled: 'bg-surface-3 text-ink',
 }
 
+// 状态枚举显示名：键保持原值，未知值回退原值
 const statusLabel: Record<string, string> = {
-	success: '成功',
-	error: '失败',
-	interrupted: '中断',
-	timeout: '超时',
-	cancelled: '已取消',
+	success: tr('service.usage.statusSuccess'),
+	error: tr('service.usage.statusError'),
+	interrupted: tr('service.usage.statusInterrupted'),
+	timeout: tr('service.usage.statusTimeout'),
+	cancelled: tr('service.usage.statusCancelled'),
 }
 
 const requestTypeBadge: Record<number, string> = {
@@ -355,9 +358,9 @@ const requestTypeBadge: Record<number, string> = {
 }
 
 const requestTypeLabel: Record<number, string> = {
-	1: '同步',
-	2: '流式',
-	3: '异步',
+	1: tr('service.usage.typeSync'),
+	2: tr('service.usage.typeStream'),
+	3: tr('service.usage.typeAsync'),
 		4: 'WebSocket',
 }
 
@@ -386,38 +389,38 @@ const reasoningEffortBadge: Record<string, string> = {
 }
 
 const billingModeLabel: Record<string, string> = {
-	token: '按量',
-	per_request: '按次',
-	tiered: '阶梯',
-	per_second: '按秒',
-	special: '特殊计费',
+	token: tr('service.usage.billingToken'),
+	per_request: tr('service.usage.billingPerRequest'),
+	tiered: tr('service.usage.billingTiered'),
+	per_second: tr('service.usage.billingPerSecond'),
+	special: tr('service.usage.billingSpecial'),
 }
 
 const billingSourceLabel: Record<string, string> = {
-	base: '基础定价',
-	tenant_custom: '租户独立价',
-	tenant: '租户定价',
-	custom: '自定义',
-	plan: '套餐价',
+	base: tr('service.usage.srcBase'),
+	tenant_custom: tr('service.usage.srcTenantCustom'),
+	tenant: tr('service.usage.srcTenant'),
+	custom: tr('service.usage.srcCustom'),
+	plan: tr('service.usage.srcPlan'),
 	// 历史值：2026-10 前失败/超时任务行曾写 "task"，现统一为定价来源语义；保留翻译供存量行展示，勿删
-	task: '异步任务',
+	task: tr('service.usage.srcTask'),
 }
 
 // 流结束原因：client_gone（流中途断开，客户端已收到部分输出）与 client_gone_no_resp
 //（首字节前断开，客户端未收到任何输出——多为客户端后台任务超时或用户提前取消）是两种
 // 不同形态，前者红色值得关注，后者灰色属客户端自身行为
 const streamEndReasonLabel: Record<string, string> = {
-	done: '正常结束',
-	client_gone: '客户端断开·流中途',
-	client_gone_no_resp: '客户端断开·未输出',
-	timeout: '上游超时中断',
-	upstream_truncated: '上游截断',
-	handler_stop: '传输中止',
-	scanner_err: '流解析错误',
-	ping_fail: '保活失败',
-	eof: '异常结束',
-	panic: '处理异常',
-	error: '错误',
+	done: tr('service.usage.streamDone'),
+	client_gone: tr('service.usage.streamClientGone'),
+	client_gone_no_resp: tr('service.usage.streamClientGoneNoResp'),
+	timeout: tr('service.usage.streamTimeout'),
+	upstream_truncated: tr('service.usage.streamUpstreamTruncated'),
+	handler_stop: tr('service.usage.streamHandlerStop'),
+	scanner_err: tr('service.usage.streamScannerErr'),
+	ping_fail: tr('service.usage.streamPingFail'),
+	eof: tr('service.usage.streamEof'),
+	panic: tr('service.usage.streamPanic'),
+	error: tr('service.usage.streamError'),
 }
 
 const streamEndReasonClass: Record<string, string> = {
@@ -590,14 +593,14 @@ function hideTokenTooltip() {
 const columns = computed<DataTableColumns<any>>(() => [
 	// 时间列置于首列，便于按时间快速浏览
 	{
-		title: '时间',
+		title: tr('service.common.colTime'),
 		key: 'created_at',
 		width: 170,
 		render: (row) =>
 			h('span', { class: 'text-sm text-ink-2 whitespace-nowrap' }, formatTime(row.created_at)),
 	},
 	{
-		title: '用户/项目',
+		title: tr('service.common.colUserProject'),
 		key: 'user',
 		width: 160,
 		render: (row) =>
@@ -612,13 +615,13 @@ const columns = computed<DataTableColumns<any>>(() => [
 		render: (row) => h('span', { class: 'text-sm text-ink-2' }, row.api_key_name || row.api_key_id || '-'),
 	},
 	{
-		title: '模型',
+		title: tr('service.common.colModel'),
 		key: 'model',
 		width: 170,
 		render: (row) => h('span', { class: 'font-medium text-ink break-all' }, row.model_name),
 	},
 	{
-		title: '类型',
+		title: tr('service.common.colType'),
 		key: 'type',
 		width: 120,
 		render: (row) => {
@@ -652,7 +655,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		},
 	},
 	{
-		title: '思考强度',
+		title: tr('service.usage.reasoningEffort'),
 		key: 'reasoning_effort',
 		width: 110,
 		render: (row) => {
@@ -670,7 +673,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		},
 	},
 	{
-		title: '规格',
+		title: tr('service.common.colSpec'),
 		key: 'request_meta',
 		width: 170,
 		render: (row) => renderRequestMetaCell(row.request_meta),
@@ -719,7 +722,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 			]),
 	},
 	{
-		title: '费用',
+		title: tr('service.common.colCost'),
 		key: 'cost',
 		width: 120,
 		render: (row) =>
@@ -744,7 +747,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 			]),
 	},
 	{
-		title: '用时',
+		title: tr('service.usage.colDuration'),
 		key: 'latency',
 		width: 110,
 		render: (row) => {
@@ -756,7 +759,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 		},
 	},
 	{
-		title: '状态',
+		title: tr('service.common.colStatus'),
 		key: 'status',
 		width: 100,
 		render: (row) => {
@@ -778,7 +781,7 @@ const columns = computed<DataTableColumns<any>>(() => [
 						'span',
 						{
 							class: 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight bg-amber-100 text-amber-600',
-							title: '重试 ' + row.retry_index + ' 次',
+							title: tr('service.usage.retryTitle', { n: row.retry_index }),
 						},
 						'R' + row.retry_index
 					)
@@ -788,13 +791,13 @@ const columns = computed<DataTableColumns<any>>(() => [
 		},
 	},
 	{
-		title: '操作',
+		title: tr('service.common.colActions'),
 		key: 'actions',
 		width: 80,
 		fixed: 'right',
 		align: 'right',
 		render: (row) =>
-			h(NButton, { text: true, type: 'primary', size: 'small', onClick: () => openDetail(row) }, { default: () => '详情' }),
+			h(NButton, { text: true, type: 'primary', size: 'small', onClick: () => openDetail(row) }, { default: () => tr('service.common.detail') }),
 	},
 ])
 
@@ -828,36 +831,36 @@ onMounted(() => {
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
-						<n-input v-model:value="filters.username" placeholder="搜索用户" style="width:120px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.username') }}</label>
+						<n-input v-model:value="filters.username" :placeholder="$t('finance.tx.searchUserPlaceholder')" style="width:120px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">模型名称</label>
-						<n-input v-model:value="filters.model" placeholder="例如：gpt-4o" style="width:160px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.usage.modelNameLabel') }}</label>
+						<n-input v-model:value="filters.model" :placeholder="$t('finance.tx.modelPlaceholder')" style="width:160px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">状态</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.common.colStatus') }}</label>
 						<n-select
 							v-model:value="filters.status"
 							:options="[
-								{ value: '', label: '全部' },
-								{ value: 'success', label: '成功' },
-								{ value: 'error', label: '失败' },
-								{ value: 'interrupted', label: '中断' },
-								{ value: 'timeout', label: '超时' },
+								{ value: '', label: $t('service.common.all') },
+								{ value: 'success', label: $t('service.usage.statusSuccess') },
+								{ value: 'error', label: $t('service.usage.statusError') },
+								{ value: 'interrupted', label: $t('service.usage.statusInterrupted') },
+								{ value: 'timeout', label: $t('service.usage.statusTimeout') },
 							]"
 							style="width:100px"
 						/>
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">请求类型</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.usage.requestTypeLabel') }}</label>
 						<n-select
 							v-model:value="filters.requestType"
 							:options="[
-								{ value: '', label: '全部' },
-								{ value: '1', label: '同步' },
-								{ value: '2', label: '流式' },
-								{ value: '3', label: '异步' },
+								{ value: '', label: $t('service.common.all') },
+								{ value: '1', label: $t('service.usage.typeSync') },
+								{ value: '2', label: $t('service.usage.typeStream') },
+								{ value: '3', label: $t('service.usage.typeAsync') },
 							]"
 							style="width:100px"
 						/>
@@ -865,14 +868,14 @@ onMounted(() => {
 					<div class="ml-auto flex items-center gap-2">
 						<button type="submit" class="btn btn-primary btn-sm">
 							<Icon name="search" size="sm" />
-							搜索
+							{{ $t('layout.filter.search') }}
 						</button>
-						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
+						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ $t('layout.filter.reset') }}</button>
 						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true" />
 						<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading" @click="openExportModal">
 							<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 							<Icon v-else name="download" size="sm" />
-							导出对账单
+							{{ $t('service.usage.exportStatement') }}
 						</button>
 					</div>
 				</form>
@@ -910,8 +913,8 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="document" size="xl" class="empty-state-icon" />
-						<p class="empty-state-title">暂无用量日志</p>
-						<p class="empty-state-description">日志将在 API 调用后展示</p>
+						<p class="empty-state-title">{{ $t('service.usage.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('service.usage.emptyHint') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>
@@ -919,11 +922,11 @@ onMounted(() => {
 			<!-- 底部栏：左统计汇总、右分页（PC 同一行，窄屏自动换行；与列表共用筛选口径） -->
 			<div class="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-line-soft px-4 py-1.5">
 				<div v-if="summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-					<span>总费用：<span class="font-semibold tabular-nums text-primary-600">{{ formatCost(summary.total_cost) }}</span></span>
+					<span>{{ $t('service.usage.totalCostLabel') }}<span class="font-semibold tabular-nums text-primary-600">{{ formatCost(summary.total_cost) }}</span></span>
 					<span class="hidden h-3 w-px bg-surface-3 sm:block" />
-					<span>总输出 Token：<span class="font-semibold tabular-nums text-emerald-600">{{ (summary.total_output_tokens || 0).toLocaleString() }}</span></span>
+					<span>{{ $t('service.usage.totalOutputTokensLabel') }}<span class="font-semibold tabular-nums text-emerald-600">{{ (summary.total_output_tokens || 0).toLocaleString() }}</span></span>
 					<span class="hidden h-3 w-px bg-surface-3 sm:block" />
-					<span>缓存读取占比：<span class="font-semibold tabular-nums text-amber-600">{{ (summary.cache_read_ratio || 0).toFixed(2) }}%</span></span>
+					<span>{{ $t('service.usage.cacheReadRatioLabel') }}<span class="font-semibold tabular-nums text-amber-600">{{ (summary.cache_read_ratio || 0).toFixed(2) }}%</span></span>
 				</div>
 				<BasePagination
 					:model-value="page"
@@ -940,25 +943,25 @@ onMounted(() => {
 		</div>
 
 		<!-- 导出对账单弹窗：选择导出格式，系统按时间跨度(<10天)与记录数(<30万条)自动分流同步直下或后台异步导出 -->
-		<n-modal v-model:show="exportModalVisible" preset="card" title="导出对账单" class="max-w-2xl" :bordered="false">
+		<n-modal v-model:show="exportModalVisible" preset="card" :title="$t('service.usage.exportTitle')" class="max-w-2xl" :bordered="false">
 			<div class="space-y-4">
 				<div
 					class="rounded-lg p-3 text-xs leading-relaxed"
 					:class="shouldUseAsyncExport ? 'bg-amber-50 text-amber-800' : 'bg-surface-2 text-ink-2'"
 				>
 					<p class="font-medium" :class="shouldUseAsyncExport ? 'text-amber-900' : 'text-ink-2'">
-						范围：{{ filters.start_date || '未选择开始时间' }} ~ {{ filters.end_date || '至今' }}（当前约 {{ total.toLocaleString() }} 条）
+						{{ $t('service.usage.exportRange', { start: filters.start_date || $t('service.usage.noStartTime'), end: filters.end_date || $t('service.usage.untilNow'), count: total.toLocaleString() }) }}
 					</p>
 					<p v-if="shouldUseAsyncExport" class="mt-1">
-						{{ asyncExportReason }}，系统将自动走<strong class="font-semibold">后台异步导出</strong>（最高 5000 万条，按所选格式分片 +《00_对账汇总.xlsx》打包为 ZIP）。
+						{{ $t('service.usage.exportAsyncLead', { reason: asyncExportReason }) }}<strong class="font-semibold">{{ $t('service.usage.exportAsyncMode') }}</strong>{{ $t('service.usage.exportAsyncTail') }}
 					</p>
 					<p v-else class="mt-1">
-						符合同步导出条件（&lt; 10 天且 &lt; 30 万条），点击后将<strong class="font-semibold">立即直接下载</strong>。
+						{{ $t('service.usage.exportSyncLead') }}<strong class="font-semibold">{{ $t('service.usage.exportSyncMode') }}</strong>{{ $t('service.usage.exportSyncTail') }}
 					</p>
 				</div>
 
 				<div>
-					<p class="mb-2 text-sm font-medium">导出格式</p>
+					<p class="mb-2 text-sm font-medium">{{ $t('service.usage.exportFormatLabel') }}</p>
 					<div class="grid grid-cols-2 gap-2">
 						<button
 							type="button"
@@ -968,7 +971,7 @@ onMounted(() => {
 						>
 							<span class="block text-sm font-medium">Excel (.xlsx)</span>
 							<span class="mt-0.5 block text-xs text-ink-3">
-								{{ shouldUseAsyncExport ? '异步按 20 万行/片生成 Excel + 汇总表打包 ZIP' : '含「对账汇总」页 + 明细页，推荐对账' }}
+								{{ shouldUseAsyncExport ? $t('service.usage.exportExcelAsyncDesc') : $t('service.usage.exportExcelSyncDesc') }}
 							</span>
 						</button>
 						<button
@@ -979,35 +982,35 @@ onMounted(() => {
 						>
 							<span class="block text-sm font-medium">CSV (.csv)</span>
 							<span class="mt-0.5 block text-xs text-ink-3">
-								{{ shouldUseAsyncExport ? '异步按 50 万行/片生成 CSV + 汇总表打包 ZIP（百万级推荐）' : '轻量通用格式，支持 Excel 打开不乱码' }}
+								{{ shouldUseAsyncExport ? $t('service.usage.exportCsvAsyncDesc') : $t('service.usage.exportCsvSyncDesc') }}
 							</span>
 						</button>
 					</div>
 				</div>
 
 				<div class="flex justify-end gap-2">
-					<button type="button" class="btn btn-secondary btn-sm" @click="exportModalVisible = false">关闭</button>
+					<button type="button" class="btn btn-secondary btn-sm" @click="exportModalVisible = false">{{ $t('layout.common.close') }}</button>
 					<button type="button" class="btn btn-primary btn-sm" :disabled="exporting || asyncSubmitting" @click="handleUnifiedExport">
 						<Icon v-if="exporting || asyncSubmitting" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="download" size="sm" />
-						{{ shouldUseAsyncExport ? '提交后台异步导出' : '立即导出' }}
+						{{ shouldUseAsyncExport ? $t('service.usage.submitAsyncExport') : $t('service.usage.exportNow') }}
 					</button>
 				</div>
 
 				<div class="border-t border-line pt-3">
 					<div class="mb-2 flex items-center justify-between">
-						<span class="text-xs font-semibold text-ink-2">异步导出任务记录</span>
+						<span class="text-xs font-semibold text-ink-2">{{ $t('service.usage.asyncTaskRecords') }}</span>
 						<button type="button" class="btn btn-secondary btn-xs" :disabled="asyncTasksLoading" @click="fetchAsyncExportTasks()">
-							刷新
+							{{ $t('finance.common.refresh') }}
 						</button>
 					</div>
 
 					<div class="max-h-60 overflow-y-auto rounded-lg border border-line divide-y divide-line">
 						<div v-if="asyncTasksLoading && asyncExportTasks.length === 0" class="py-6 text-center text-xs text-ink-3">
-							加载中…
+							{{ $t('layout.common.loading') }}
 						</div>
 						<div v-else-if="asyncExportTasks.length === 0" class="py-5 text-center text-xs text-ink-3">
-							暂无后台导出任务
+							{{ $t('service.usage.noAsyncTasks') }}
 						</div>
 						<div v-for="t in asyncExportTasks" :key="t.id" class="p-3 text-xs">
 							<div class="flex items-center justify-between gap-2">
@@ -1022,11 +1025,11 @@ onMounted(() => {
 								</div>
 							</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-3">
-								<span>已导出：{{ (t.exported_rows || 0).toLocaleString() }} 条</span>
-								<span v-if="t.part_count > 0">· {{ t.part_count }} 个分片</span>
+								<span>{{ $t('service.usage.exportedRows', { count: (t.exported_rows || 0).toLocaleString() }) }}</span>
+								<span v-if="t.part_count > 0">{{ $t('service.usage.partCount', { count: t.part_count }) }}</span>
 								<span v-if="t.file_size > 0">· {{ formatFileSize(t.file_size) }}</span>
-								<span v-if="t.stage === 'uploading' && t.status === 'running'" class="text-primary-600">· 正在上传压缩包…</span>
-								<span v-if="t.truncated" class="text-amber-600">· 已达 5000 万条上限</span>
+								<span v-if="t.stage === 'uploading' && t.status === 'running'" class="text-primary-600">{{ $t('service.usage.uploadingZip') }}</span>
+								<span v-if="t.truncated" class="text-amber-600">{{ $t('service.usage.truncatedAtLimit') }}</span>
 							</div>
 							<p v-if="t.error_message" class="mt-1 text-red-600">{{ t.error_message }}</p>
 							<div class="mt-2 flex items-center justify-between">
@@ -1038,7 +1041,7 @@ onMounted(() => {
 										class="btn btn-secondary btn-xs"
 										@click="cancelAsyncExportTask(t.id)"
 									>
-										取消
+										{{ $t('common.action.cancel') }}
 									</button>
 									<button
 										v-if="t.status === 'succeeded'"
@@ -1047,7 +1050,7 @@ onMounted(() => {
 										:disabled="asyncDownloadingId === t.id"
 										@click="downloadAsyncExportTask(t)"
 									>
-										{{ asyncDownloadingId === t.id ? '准备中…' : '下载 ZIP' }}
+										{{ asyncDownloadingId === t.id ? $t('service.usage.downloadPreparing') : $t('service.usage.downloadZip') }}
 									</button>
 								</div>
 							</div>
@@ -1067,50 +1070,50 @@ onMounted(() => {
 				<div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl">
 					<div class="space-y-1.5">
 						<div>
-							<div class="text-xs font-semibold text-ink-weak mb-1">Token 详情</div>
+							<div class="text-xs font-semibold text-ink-weak mb-1">{{ $t('service.usage.tokenDetailTitle') }}</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">输入 Token</span>
+								<span class="text-ink-3">{{ $t('service.usage.inputTokens') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.input_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">输出 Token</span>
+								<span class="text-ink-3">{{ $t('service.usage.outputTokens') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.output_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存创建</span>
+								<span class="text-ink-3">{{ $t('service.common.cacheCreation') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存读取</span>
+								<span class="text-ink-3">{{ $t('service.common.cacheRead') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_read_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存创建(标准TTL)</span>
+								<span class="text-ink-3">{{ $t('service.usage.cacheCreation5m') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_5m_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div  class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存创建(长时TTL)</span>
+								<span class="text-ink-3">{{ $t('service.usage.cacheCreation1h') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.cache_creation_1h_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.reasoning_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">推理 Token</span>
+								<span class="text-ink-3">{{ $t('service.usage.reasoningTokens') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.reasoning_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.audio_input_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">音频输入</span>
+								<span class="text-ink-3">{{ $t('service.usage.audioInput') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.audio_input_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.audio_output_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">音频输出</span>
+								<span class="text-ink-3">{{ $t('service.usage.audioOutput') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.audio_output_tokens || 0).toLocaleString() }}</span>
 							</div>
 							<div v-if="tokenTooltipData.image_output_tokens > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">图像输出</span>
+								<span class="text-ink-3">{{ $t('service.usage.imageOutput') }}</span>
 								<span class="font-medium text-white">{{ (tokenTooltipData.image_output_tokens || 0).toLocaleString() }}</span>
 							</div>
 						</div>
 						<div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">
-							<span class="text-ink-3">合计</span>
+							<span class="text-ink-3">{{ $t('service.usage.totalLabel') }}</span>
 							<span class="font-semibold text-blue-400">{{ ((tokenTooltipData.input_tokens || 0) + (tokenTooltipData.output_tokens || 0) + (tokenTooltipData.cache_creation_tokens || 0) + (tokenTooltipData.cache_read_tokens || 0) + (tokenTooltipData.cache_creation_5m_tokens || 0) + (tokenTooltipData.cache_creation_1h_tokens || 0) + (tokenTooltipData.reasoning_tokens || 0) + (tokenTooltipData.audio_input_tokens || 0) + (tokenTooltipData.audio_output_tokens || 0) + (tokenTooltipData.image_output_tokens || 0)).toLocaleString() }}</span>
 						</div>
 					</div>
@@ -1129,34 +1132,34 @@ onMounted(() => {
 				<div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl">
 					<div class="space-y-1.5">
 						<div class="mb-2 border-b border-gray-700 pb-1.5">
-							<div class="text-xs font-semibold text-ink-weak mb-1">费用明细</div>
+							<div class="text-xs font-semibold text-ink-weak mb-1">{{ $t('service.usage.costDetailTitle') }}</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">输入费用</span>
+								<span class="text-ink-3">{{ $t('service.usage.inputCost') }}</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.input_cost || 0) }}</span>
 							</div>
 							<div class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">输出费用</span>
+								<span class="text-ink-3">{{ $t('service.usage.outputCost') }}</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.output_cost || 0) }}</span>
 							</div>
 							<div v-if="costTooltipData.cache_creation_cost > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存创建费用</span>
+								<span class="text-ink-3">{{ $t('service.usage.cacheCreationCost') }}</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.cache_creation_cost) }}</span>
 							</div>
 							<div v-if="costTooltipData.cache_read_cost > 0" class="flex items-center justify-between gap-4">
-								<span class="text-ink-3">缓存读取费用</span>
+								<span class="text-ink-3">{{ $t('service.usage.cacheReadCost') }}</span>
 								<span class="font-medium text-white">{{ formatCost(costTooltipData.cache_read_cost) }}</span>
 							</div>
 						</div>
 						<div v-if="costTooltipData.rate_multiplier && costTooltipData.rate_multiplier !== 1" class="flex items-center justify-between gap-6">
-							<span class="text-ink-3">费率倍率</span>
+							<span class="text-ink-3">{{ $t('service.usage.rateMultiplier') }}</span>
 							<span class="font-semibold text-blue-400">{{ Number(costTooltipData.rate_multiplier).toFixed(4) }}x</span>
 						</div>
 						<div class="flex items-center justify-between gap-6">
-							<span class="text-ink-3">基础费用</span>
+							<span class="text-ink-3">{{ $t('service.usage.baseCost') }}</span>
 							<span class="font-medium text-white">{{ formatCost(costTooltipData.total_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between gap-6">
-							<span class="text-ink-3">实际费用</span>
+							<span class="text-ink-3">{{ $t('service.common.actualCost') }}</span>
 							<span class="font-semibold text-emerald-400">{{ formatCost(costTooltipData.actual_cost || 0) }}</span>
 						</div>
 					</div>
@@ -1168,7 +1171,7 @@ onMounted(() => {
 		<!-- Detail Modal -->
 		<BaseModal
 			:show="detailModal"
-			title="用量详情"
+			:title="$t('service.usage.detailTitle')"
 			width="extra-wide"
 			@close="detailModal = false"
 		>
@@ -1181,58 +1184,58 @@ onMounted(() => {
 				<div>
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
-						基本信息
+						{{ $t('service.common.basicInfo') }}
 					</h4>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex justify-between">
-							<span class="text-ink-3">请求 ID</span>
+							<span class="text-ink-3">{{ $t('service.usage.requestId') }}</span>
 							<span class="font-mono text-xs flex items-center gap-1">
 								{{ detailLog.request_id }}
-								<button class="text-ink-3 hover:text-primary-500" aria-label="复制请求 ID" @click.stop="copyText(detailLog.request_id)">
+								<button class="text-ink-3 hover:text-primary-500" :aria-label="$t('service.usage.copyRequestIdAria')" @click.stop="copyText(detailLog.request_id)">
 									<Icon name="copy" size="xs" />
 								</button>
 								<button class="text-xs text-primary-500 hover:text-primary-700 ml-1" @click.stop="viewAuditLog(detailLog.request_id, detailLog.task_id || undefined)">
-									查看审计日志
+									{{ $t('service.usage.viewAuditLog') }}
 								</button>
 							</span>
 						</div>
 						<div v-if="detailLog.task_id" class="flex justify-between">
-							<span class="text-ink-3">关联任务</span>
+							<span class="text-ink-3">{{ $t('service.usage.relatedTask') }}</span>
 							<span class="font-mono text-xs flex items-center gap-1">
 								{{ detailLog.task_id }}
-								<button class="text-xs text-primary-500 hover:text-primary-700 ml-1" @click.stop="$router.push({ path: '/tenant/task-logs', query: { public_task_id: detailLog.task_id } })">查看任务</button>
+								<button class="text-xs text-primary-500 hover:text-primary-700 ml-1" @click.stop="$router.push({ path: '/tenant/task-logs', query: { public_task_id: detailLog.task_id } })">{{ $t('service.usage.viewTask') }}</button>
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">请求类型</span>
+							<span class="text-ink-3">{{ $t('service.usage.requestTypeLabel') }}</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="requestTypeBadge[detailLog.request_type] || 'bg-surface-3 text-ink'">
 								{{ requestTypeLabel[detailLog.request_type] || '-' }}
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">计费模式</span>
+							<span class="text-ink-3">{{ $t('service.usage.billingModeLabel') }}</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="billingModeBadge[detailLog.billing_mode] || 'bg-surface-3 text-ink'">
 								{{ billingModeLabel[detailLog.billing_mode] || '-' }}
 							</span>
 						</div>
 						<div v-if="detailLog.reasoning_effort" class="flex justify-between">
-							<span class="text-ink-3">思考强度</span>
+							<span class="text-ink-3">{{ $t('service.usage.reasoningEffort') }}</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="reasoningEffortBadge[detailLog.reasoning_effort] || 'bg-emerald-100 text-emerald-700'">
 								{{ detailLog.reasoning_effort }}
 							</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">状态</span>
+							<span class="text-ink-3">{{ $t('service.common.colStatus') }}</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass[detailLog.status] || 'bg-surface-3 text-ink'">
 								{{ statusLabel[detailLog.status] || detailLog.status }}
 							</span>
 						</div>
 						<div v-if="detailLog.retry_index > 0" class="flex justify-between">
-							<span class="text-ink-3">重试次数</span>
+							<span class="text-ink-3">{{ $t('service.usage.retryCount') }}</span>
 							<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight bg-amber-100 text-amber-600">{{ detailLog.retry_index }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">成员</span>
+							<span class="text-ink-3">{{ $t('service.common.member') }}</span>
 							<span class="text-ink-2">{{ detailLog.username || '-' }}</span>
 						</div>
 						<div class="flex justify-between">
@@ -1240,19 +1243,19 @@ onMounted(() => {
 							<span class="text-ink-2">{{ detailLog.api_key_name || '-' }}</span>
 						</div>
 						<div v-if="detailLog.project_name" class="flex justify-between">
-							<span class="text-ink-3">项目</span>
+							<span class="text-ink-3">{{ $t('service.usage.project') }}</span>
 							<span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-medium text-primary-700">{{ detailLog.project_name }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">时间</span>
+							<span class="text-ink-3">{{ $t('service.common.colTime') }}</span>
 							<span>{{ formatTime(detailLog.created_at) }}</span>
 						</div>
 						<div class="flex justify-between">
-							<span class="text-ink-3">首Token/总用时</span>
+							<span class="text-ink-3">{{ $t('service.usage.firstTokenAndTotal') }}</span>
 							<span>{{ formatMs(detailLog.first_token_ms) }} / {{ formatMs(detailLog.latency_ms) }}</span>
 						</div>
 						<div v-if="detailLog.stream_end_reason" class="flex justify-between">
-							<span class="text-ink-3">流结束原因</span>
+							<span class="text-ink-3">{{ $t('service.usage.streamEndReason') }}</span>
 							<span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="streamEndReasonClass[detailLog.stream_end_reason] || 'bg-surface-3 text-ink-2'">
 								{{ streamEndReasonLabel[detailLog.stream_end_reason] || detailLog.stream_end_reason }}
 							</span>
@@ -1264,7 +1267,7 @@ onMounted(() => {
 				<div v-if="requestMetaEntries(detailLog.request_meta).length">
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="document" size="sm" class="text-primary-500" />
-						请求规格
+						{{ $t('service.common.requestSpec') }}
 					</h4>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div v-for="entry in requestMetaEntries(detailLog.request_meta)" :key="entry.label" class="flex justify-between">
@@ -1278,19 +1281,19 @@ onMounted(() => {
 				<details class="group rounded-lg border border-line px-4 py-2.5">
 					<summary class="cursor-pointer list-none text-sm font-semibold text-ink-3 select-none flex items-center gap-2 hover:text-ink-2">
 						<Icon name="chevronRight" size="xs" class="text-ink-3 transition-transform group-open:rotate-90" />
-						技术详情
+						{{ $t('service.usage.techDetails') }}
 					</summary>
 					<div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
 						<div class="flex justify-between">
-							<span class="text-ink-3">代理模式</span>
+							<span class="text-ink-3">{{ $t('service.usage.relayMode') }}</span>
 							<span class="font-mono text-xs">{{ detailLog.relay_mode || '-' }}</span>
 						</div>
 						<div v-if="detailLog.inbound_endpoint" class="flex justify-between">
-							<span class="text-ink-3">请求端点</span>
+							<span class="text-ink-3">{{ $t('service.usage.inboundEndpoint') }}</span>
 							<span class="font-mono text-xs">{{ detailLog.inbound_endpoint }}</span>
 						</div>
 						<div v-if="detailLog.client_ip" class="flex justify-between">
-							<span class="text-ink-3">客户端 IP</span>
+							<span class="text-ink-3">{{ $t('service.common.clientIp') }}</span>
 							<span class="font-mono text-xs">{{ detailLog.client_ip }}</span>
 						</div>
 						<div v-if="detailLog.user_agent" class="col-span-2 flex justify-between">
@@ -1308,52 +1311,52 @@ onMounted(() => {
 				<div>
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="chart" size="sm" class="text-primary-500" />
-						Token 使用量
+						{{ $t('service.usage.tokenUsage') }}
 					</h4>
 					<div class="grid grid-cols-2 gap-2 text-sm">
 						<div class="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-1.5">
-							<span class="text-emerald-700">输入</span>
+							<span class="text-emerald-700">{{ $t('service.common.input') }}</span>
 							<span class="font-semibold text-emerald-800 tabular-nums">{{ (detailLog.input_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div class="flex items-center justify-between rounded-lg bg-violet-50 px-3 py-1.5">
-							<span class="text-violet-700">输出</span>
+							<span class="text-violet-700">{{ $t('service.common.output') }}</span>
 							<span class="font-semibold text-violet-800 tabular-nums">{{ (detailLog.output_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div class="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-1.5">
-							<span class="text-sky-700">缓存读取</span>
+							<span class="text-sky-700">{{ $t('service.common.cacheRead') }}</span>
 							<span class="font-semibold text-sky-800 tabular-nums">{{ (detailLog.cache_read_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div class="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-1.5">
-							<span class="text-amber-700">缓存创建</span>
+							<span class="text-amber-700">{{ $t('service.common.cacheCreation') }}</span>
 							<span class="font-semibold text-amber-800 tabular-nums">{{ (detailLog.cache_creation_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div class="flex items-center justify-between rounded-lg bg-orange-50 px-3 py-1.5">
-							<span class="text-orange-700">缓存创建(标准TTL)</span>
+							<span class="text-orange-700">{{ $t('service.usage.cacheCreation5m') }}</span>
 							<span class="font-semibold text-orange-800 tabular-nums">{{ (detailLog.cache_creation_5m_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div class="flex items-center justify-between rounded-lg bg-pink-50 px-3 py-1.5">
-							<span class="text-pink-700">缓存创建(长时TTL)</span>
+							<span class="text-pink-700">{{ $t('service.usage.cacheCreation1h') }}</span>
 							<span class="font-semibold text-pink-800 tabular-nums">{{ (detailLog.cache_creation_1h_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div v-if="detailLog.reasoning_tokens > 0" class="flex items-center justify-between rounded-lg bg-violet-50 px-3 py-1.5">
-							<span class="text-violet-700">推理</span>
+							<span class="text-violet-700">{{ $t('service.usage.reasoning') }}</span>
 							<span class="font-semibold text-violet-800 tabular-nums">{{ (detailLog.reasoning_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div v-if="detailLog.audio_input_tokens > 0" class="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-1.5">
-							<span class="text-blue-700">音频输入</span>
+							<span class="text-blue-700">{{ $t('service.usage.audioInput') }}</span>
 							<span class="font-semibold text-blue-800 tabular-nums">{{ (detailLog.audio_input_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div v-if="detailLog.audio_output_tokens > 0" class="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-1.5">
-							<span class="text-blue-700">音频输出</span>
+							<span class="text-blue-700">{{ $t('service.usage.audioOutput') }}</span>
 							<span class="font-semibold text-blue-800 tabular-nums">{{ (detailLog.audio_output_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div v-if="detailLog.image_output_tokens > 0" class="flex items-center justify-between rounded-lg bg-red-50 px-3 py-1.5">
-							<span class="text-red-700">图像输出</span>
+							<span class="text-red-700">{{ $t('service.usage.imageOutput') }}</span>
 							<span class="font-semibold text-red-800 tabular-nums">{{ (detailLog.image_output_tokens || 0).toLocaleString() }}</span>
 						</div>
 						<div v-if="detailLog.image_count > 0" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-1.5">
-							<span class="text-ink-2">生成图片</span>
-							<span class="font-semibold text-ink">{{ detailLog.image_count }} 张<span v-if="detailLog.image_size" class="text-xs text-ink-3 ml-1">{{ detailLog.image_size }}</span></span>
+							<span class="text-ink-2">{{ $t('service.usage.generatedImages') }}</span>
+							<span class="font-semibold text-ink">{{ $t('service.usage.generatedImagesCount', { n: detailLog.image_count }) }}<span v-if="detailLog.image_size" class="text-xs text-ink-3 ml-1">{{ detailLog.image_size }}</span></span>
 						</div>
 					</div>
 				</div>
@@ -1362,39 +1365,39 @@ onMounted(() => {
 				<div>
 					<h4 class="text-sm font-semibold text-ink-2 mb-3 flex items-center gap-2">
 						<Icon name="creditCard" size="sm" class="text-primary-500" />
-						费用明细
+						{{ $t('service.usage.costDetailTitle') }}
 					</h4>
 					<div class="space-y-2 text-sm">
 						<div class="flex items-center justify-between">
-							<span class="text-ink-3">输入费用</span>
+							<span class="text-ink-3">{{ $t('service.usage.inputCost') }}</span>
 							<span>{{ formatCost(detailLog.input_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-ink-3">输出费用</span>
+							<span class="text-ink-3">{{ $t('service.usage.outputCost') }}</span>
 							<span>{{ formatCost(detailLog.output_cost || 0) }}</span>
 						</div>
 						<div v-if="detailLog.cache_creation_cost > 0" class="flex items-center justify-between">
-							<span class="text-ink-3">缓存创建费用</span>
+							<span class="text-ink-3">{{ $t('service.usage.cacheCreationCost') }}</span>
 							<span>{{ formatCost(detailLog.cache_creation_cost) }}</span>
 						</div>
 						<div v-if="detailLog.cache_read_cost > 0" class="flex items-center justify-between">
-							<span class="text-ink-3">缓存读取费用</span>
+							<span class="text-ink-3">{{ $t('service.usage.cacheReadCost') }}</span>
 							<span>{{ formatCost(detailLog.cache_read_cost) }}</span>
 						</div>
 						<!-- 工具调用附加费（联网搜索/云端工具按次计费，已含在实际费用中）：小字展示各工具调用次数 -->
 						<div v-if="detailLog.tool_surcharge_cost > 0" class="flex items-center justify-between">
-							<span class="text-ink-3">工具附加费</span>
+							<span class="text-ink-3">{{ $t('service.usage.toolSurcharge') }}</span>
 							<span>
 								{{ formatCost(detailLog.tool_surcharge_cost) }}
 								<span v-if="toolUsageText(detailLog.tool_usage)" class="text-xs text-ink-3 ml-1">{{ toolUsageText(detailLog.tool_usage) }}</span>
 							</span>
 						</div>
 						<div class="flex items-center justify-between border-t border-line pt-2 font-semibold">
-							<span class="text-ink-2">实际费用</span>
+							<span class="text-ink-2">{{ $t('service.common.actualCost') }}</span>
 							<span class="text-emerald-600">{{ formatCost(detailLog.actual_cost || 0) }}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-ink-3">定价来源</span>
+							<span class="text-ink-3">{{ $t('service.usage.pricingSource') }}</span>
 							<span>{{ billingSourceLabel[detailLog.billing_source] || detailLog.billing_source || '-' }}</span>
 						</div>
 					</div>
@@ -1404,7 +1407,7 @@ onMounted(() => {
 				<details v-if="detailLog.billing_summary" class="group rounded-lg border border-line px-4 py-2.5">
 					<summary class="cursor-pointer list-none text-sm font-semibold text-ink-3 select-none flex items-center gap-2 hover:text-ink-2">
 						<Icon name="chevronRight" size="xs" class="text-ink-3 transition-transform group-open:rotate-90" />
-						计费过程
+						{{ $t('service.usage.billingProcess') }}
 					</summary>
 					<pre class="mt-3 whitespace-pre-wrap rounded-lg bg-gray-900 px-4 py-3 text-xs leading-relaxed text-gray-100">{{ detailLog.billing_summary }}</pre>
 				</details>
@@ -1413,7 +1416,7 @@ onMounted(() => {
 				<div v-if="detailLog.error_message">
 					<h4 class="text-sm font-semibold text-red-600 mb-3 flex items-center gap-2">
 						<Icon name="xCircle" size="sm" />
-						错误信息
+						{{ $t('service.usage.errorMessage') }}
 					</h4>
 					<div class="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700 font-mono text-xs break-all">
 						{{ detailLog.error_message }}

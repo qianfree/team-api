@@ -6,6 +6,8 @@ import request from '@/utils/request'
 import axios from 'axios'
 import { markSystemInitialized } from '@/router'
 import { IconGithub, IconStar } from '@arco-design/web-vue/es/icon'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const repoUrl = 'https://github.com/qianfree/team-api'
@@ -35,15 +37,15 @@ onMounted(async () => {
 
 async function handleSetup() {
   if (!form.username) {
-    Message.error('请输入用户名')
+    Message.error(tr('auth.setup.usernameRequired'))
     return
   }
   if (!form.password) {
-    Message.error('请输入密码')
+    Message.error(tr('auth.setup.passwordRequired'))
     return
   }
   if (form.password !== form.confirmPassword) {
-    Message.error('两次输入的密码不一致')
+    Message.error(tr('auth.setup.passwordMismatch'))
     return
   }
 
@@ -56,7 +58,7 @@ async function handleSetup() {
       confirmPassword: form.confirmPassword,
       currency: form.currency,
     })
-    Message.success('初始化成功，正在跳转登录页...')
+    Message.success(tr('auth.setup.success'))
     markSystemInitialized()
     router.replace('/admin/login')
   } catch {
@@ -78,28 +80,28 @@ async function handleSetup() {
       <div class="login-brand__content">
         <div class="login-brand__logo">T</div>
         <h1 class="login-brand__title">Team-API</h1>
-        <p class="login-brand__desc">多租户 大模型 API 网关管理平台</p>
+        <p class="login-brand__desc">{{ $t('auth.setup.brandDesc') }}</p>
 
         <div class="login-brand__features">
           <div class="login-brand__feature">
             <div class="login-brand__feature-dot" style="background: #0d9488" />
             <div>
-              <div class="login-brand__feature-title">统一接口</div>
-              <div class="login-brand__feature-desc">OpenAI / Claude / Gemini 一键接入</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureUnified') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.setup.featureUnifiedDesc') }}</div>
             </div>
           </div>
           <div class="login-brand__feature">
             <div class="login-brand__feature-dot" style="background: #10b981" />
             <div>
-              <div class="login-brand__feature-title">智能计费</div>
-              <div class="login-brand__feature-desc">实时用量统计，精准费用核算</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureBilling') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.setup.featureBillingDesc') }}</div>
             </div>
           </div>
           <div class="login-brand__feature">
             <div class="login-brand__feature-dot" style="background: #f59e0b" />
             <div>
-              <div class="login-brand__feature-title">安全可控</div>
-              <div class="login-brand__feature-desc">多租户隔离，细粒度权限管控</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureSecurity') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.setup.featureSecurityDesc') }}</div>
             </div>
           </div>
         </div>
@@ -111,8 +113,8 @@ async function handleSetup() {
             <IconGithub />
           </div>
           <div class="setup-star__text">
-            <div class="setup-star__title">开源不易，欢迎 Star 支持</div>
-            <div class="setup-star__desc">如果这个项目对你有帮助，欢迎在 GitHub 点赞</div>
+            <div class="setup-star__title">{{ $t('auth.setup.starTitle') }}</div>
+            <div class="setup-star__desc">{{ $t('auth.setup.starDesc') }}</div>
           </div>
           <a
             :href="repoUrl"
@@ -121,7 +123,7 @@ async function handleSetup() {
             class="setup-star__btn"
           >
             <IconStar />
-            前往点赞
+            {{ $t('auth.setup.starGo') }}
           </a>
         </div>
       </div>
@@ -133,13 +135,18 @@ async function handleSetup() {
 
     <!-- Right: Setup Form -->
     <div class="login-form-wrapper">
+      <!-- Language Switcher：右上角 -->
+      <div class="login-lang-switch">
+        <LanguageSwitcher />
+      </div>
+
       <div v-if="checking" class="login-form" style="text-align: center; padding: 80px 36px;">
         <ASpin size="32" />
       </div>
       <div v-else class="login-form">
         <div class="login-form__header">
-          <h2 class="login-form__title">系统初始化</h2>
-          <p class="login-form__subtitle">首次使用，请创建管理员账号</p>
+          <h2 class="login-form__title">{{ $t('auth.setup.title') }}</h2>
+          <p class="login-form__subtitle">{{ $t('auth.setup.subtitle') }}</p>
         </div>
 
         <AForm
@@ -150,69 +157,69 @@ async function handleSetup() {
         >
           <AFormItem
             field="username"
-            label="用户名"
+            :label="$t('auth.setup.usernameLabel')"
             :rules="[
-              { required: true, message: '请输入用户名' },
-              { match: /^[a-zA-Z0-9_]{3,20}$/, message: '仅支持字母、数字和下划线，长度3-20' },
+              { required: true, message: $t('auth.setup.usernameRequired') },
+              { match: /^[a-zA-Z0-9_]{3,20}$/, message: $t('auth.setup.usernameFormat') },
             ]"
           >
             <AInput
               v-model="form.username"
-              placeholder="3-20位，字母/数字/下划线"
+              :placeholder="$t('auth.setup.usernamePlaceholder')"
               autocomplete="off"
               @keydown.enter="handleSetup"
             />
           </AFormItem>
           <AFormItem
             field="displayName"
-            label="显示名称"
-            extra="可选，用于界面显示"
+            :label="$t('auth.setup.displayNameLabel')"
+            :extra="$t('auth.setup.displayNameExtra')"
           >
             <AInput
               v-model="form.displayName"
-              placeholder="管理员显示名称"
+              :placeholder="$t('auth.setup.displayNamePlaceholder')"
               autocomplete="off"
             />
           </AFormItem>
           <AFormItem
             field="password"
-            label="密码"
+            :label="$t('auth.setup.passwordLabel')"
             :rules="[
-              { required: true, message: '请输入密码' },
-              { minLength: 8, message: '密码长度不能少于8位' },
+              { required: true, message: $t('auth.setup.passwordRequired') },
+              { minLength: 8, message: $t('auth.setup.passwordLength') },
             ]"
           >
             <AInputPassword
               v-model="form.password"
-              placeholder="至少8位，含字母和数字"
+              :placeholder="$t('auth.setup.passwordPlaceholder')"
               @keydown.enter="handleSetup"
             />
           </AFormItem>
           <AFormItem
             field="confirmPassword"
-            label="确认密码"
+            :label="$t('auth.setup.confirmLabel')"
             :rules="[
-              { required: true, message: '请再次输入密码' },
+              { required: true, message: $t('auth.setup.confirmRequired') },
               { validator: (value: string, callback: (err?: string) => void) => {
-                if (value !== form.password) callback('两次输入的密码不一致')
+                if (value !== form.password) callback($t('auth.setup.passwordMismatch'))
                 else callback()
               }},
             ]"
           >
             <AInputPassword
               v-model="form.confirmPassword"
-              placeholder="再次输入密码"
+              :placeholder="$t('auth.setup.confirmPlaceholder')"
               @keydown.enter="handleSetup"
             />
           </AFormItem>
           <AFormItem
             field="currency"
-            label="本位币"
-            extra="决定系统内部记账与全站显示货币（模型定价按本位币配置），初始化后不可更改"
+            :label="$t('auth.setup.currencyLabel')"
+            :extra="$t('auth.setup.currencyExtra')"
           >
             <ARadioGroup v-model="form.currency">
-              <ARadio value="USD">USD（美元）· 与上游模型报价对齐</ARadio>
-              <ARadio value="CNY">CNY（人民币）· 面向国内运营</ARadio>
+              <ARadio value="USD">{{ $t('auth.setup.currencyUsd') }}</ARadio>
+              <ARadio value="CNY">{{ $t('auth.setup.currencyCny') }}</ARadio>
             </ARadioGroup>
           </AFormItem>
           <AFormItem>
@@ -223,7 +230,7 @@ async function handleSetup() {
               :loading="loading"
               @click="handleSetup"
             >
-              初始化系统
+              {{ $t('auth.setup.submit') }}
             </AButton>
           </AFormItem>
         </AForm>
@@ -424,6 +431,14 @@ async function handleSetup() {
 .login-form-wrapper {
   flex: 1; display: flex; align-items: center;
   justify-content: center; padding: 40px; background: var(--ta-bg-page);
+  position: relative;
+}
+
+.login-lang-switch {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 10;
 }
 
 .login-form {

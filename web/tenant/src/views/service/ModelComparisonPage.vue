@@ -7,6 +7,7 @@ import { tableScrollX } from '@/utils/renderUtils'
 import { formatBilling } from '@/composables/useCurrency'
 import Icon from '@/components/common/Icon.vue'
 import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
+import { tr } from '@/i18n'
 
 interface ModelItem { model_id: string; model_name: string; category: string }
 interface ComparisonItem {
@@ -41,7 +42,7 @@ const unregisterBackButton = inject<() => void>('unregisterBackButton')
 
 onMounted(() => {
 	registerBackButton?.({
-		title: '返回可用模型',
+		title: tr('service.compare.backToModels'),
 		handler: () => router.push('/tenant/models'),
 	})
 	loadModels()
@@ -147,17 +148,17 @@ function modelColor(idx: number): string {
 // NDataTable 列定义
 const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 	{
-		title: '模型',
+		title: tr('service.common.colModel'),
 		key: 'model_name',
 		width: 160,
 		render: (row) =>
 			h('div', { class: 'flex items-center gap-2' }, [
 				h('span', { class: 'font-medium text-ink text-sm' }, row.model_name),
-				row.is_recommended ? h('span', { class: 'badge badge-success text-xs' }, '推荐') : undefined,
+				row.is_recommended ? h('span', { class: 'badge badge-success text-xs' }, tr('service.compare.recommended')) : undefined,
 			]),
 	},
 	{
-		title: '请求数',
+		title: tr('service.compare.colRequests'),
 		key: 'requests',
 		width: 110,
 		render: (row) =>
@@ -168,7 +169,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: '成功率',
+		title: tr('service.compare.colSuccessRate'),
 		key: 'success_rate',
 		width: 120,
 		render: (row) =>
@@ -179,7 +180,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: '平均延迟',
+		title: tr('service.compare.colAvgLatency'),
 		key: 'avg_latency_ms',
 		width: 130,
 		render: (row) =>
@@ -190,7 +191,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: 'P95 延迟',
+		title: tr('service.compare.colP95Latency'),
 		key: 'p95_latency_ms',
 		width: 130,
 		render: (row) =>
@@ -201,7 +202,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: '总费用',
+		title: tr('service.compare.colTotalCost'),
 		key: 'total_cost',
 		width: 120,
 		render: (row) =>
@@ -212,7 +213,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: '平均费用/次',
+		title: tr('service.compare.colAvgCostPerRequest'),
 		key: 'avg_cost_per_request',
 		width: 150,
 		render: (row) =>
@@ -234,7 +235,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			),
 	},
 	{
-		title: '评分',
+		title: tr('service.compare.colScore'),
 		key: 'score',
 		width: 110,
 		render: (row) =>
@@ -252,15 +253,15 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 <template>
 	<div>
 		<div class="page-header">
-			<h1 class="page-title">模型对比</h1>
-			<p class="page-description">对比不同模型的费用、延迟和成功率，选择最适合您的模型</p>
+			<h1 class="page-title">{{ $t('route.modelComparison.title') }}</h1>
+			<p class="page-description">{{ $t('service.compare.description') }}</p>
 		</div>
 
 		<!-- Model Selection -->
 		<div class="card mb-6">
 			<div class="card-header">
-				<h3 class="text-sm font-semibold text-ink">选择模型</h3>
-				<span class="text-xs text-ink-3">已选 {{ selectedModels.length }} / 4</span>
+				<h3 class="text-sm font-semibold text-ink">{{ $t('service.compare.selectModels') }}</h3>
+				<span class="text-xs text-ink-3">{{ $t('service.compare.selectedCount', { n: selectedModels.length }) }}</span>
 			</div>
 			<div class="card-body">
 				<div class="flex flex-wrap gap-2 mb-4">
@@ -278,7 +279,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 				</div>
 				<div class="flex items-center gap-4">
 					<div class="flex items-center gap-2">
-						<span class="text-sm text-ink-3">时间范围</span>
+						<span class="text-sm text-ink-3">{{ $t('service.compare.timeRange') }}</span>
 						<div class="tabs !inline-flex">
 							<button
 								v-for="d in dayOptions"
@@ -287,7 +288,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 								class="tab !px-3 !py-1 text-xs"
 								:class="days === d ? 'tab-active' : ''"
 							>
-								{{ d }}天
+								{{ $t('service.compare.daysOption', { n: d }) }}
 							</button>
 						</div>
 					</div>
@@ -298,7 +299,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					>
 						<Icon v-if="loading" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="chart" size="sm" />
-						开始对比
+						{{ $t('service.compare.startCompare') }}
 					</button>
 				</div>
 			</div>
@@ -314,7 +315,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					</div>
 					<div class="min-w-0 flex-1 text-right">
 						<div class="stat-value">{{ summary.total_requests.toLocaleString() }}</div>
-						<div class="stat-label">总请求数</div>
+						<div class="stat-label">{{ $t('service.compare.totalRequests') }}</div>
 					</div>
 				</div>
 				<div class="stat-card flex items-center gap-4">
@@ -323,7 +324,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					</div>
 					<div class="min-w-0 flex-1 text-right">
 						<div class="stat-value">{{ formatCost(summary.total_cost) }}</div>
-						<div class="stat-label">总费用</div>
+						<div class="stat-label">{{ $t('service.compare.colTotalCost') }}</div>
 					</div>
 				</div>
 				<div class="stat-card flex items-center gap-4">
@@ -332,7 +333,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					</div>
 					<div class="min-w-0 flex-1 text-right">
 						<div class="stat-value">{{ summary.recommended || '-' }}</div>
-						<div class="stat-label">{{ summary.reason || '推荐模型' }}</div>
+						<div class="stat-label">{{ summary.reason || $t('service.compare.recommendedModel') }}</div>
 					</div>
 				</div>
 			</div>
@@ -340,7 +341,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			<!-- Comparison Table -->
 			<div class="card mb-6">
 				<div class="card-header">
-					<h3 class="text-sm font-semibold text-ink">详细对比</h3>
+					<h3 class="text-sm font-semibold text-ink">{{ $t('service.compare.detailCompare') }}</h3>
 				</div>
 				<div class="table-container">
 					<ResponsiveDataTable
@@ -355,7 +356,7 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 					>
 						<template #empty>
 							<div class="empty-state">
-								<p class="text-sm text-ink-3">暂无对比数据</p>
+								<p class="text-sm text-ink-3">{{ $t('service.compare.emptyData') }}</p>
 							</div>
 						</template>
 					</ResponsiveDataTable>
@@ -363,11 +364,11 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 			</div>
 
 			<!-- Trend Chart (CSS bars) -->
-			<div v-if="chartDays.length > 0" class="card">
-				<div class="card-header">
-					<h3 class="text-sm font-semibold text-ink">费用趋势</h3>
-					<span class="text-xs text-ink-3">最近 {{ chartDays.length }} 天</span>
-				</div>
+				<div v-if="chartDays.length > 0" class="card">
+					<div class="card-header">
+						<h3 class="text-sm font-semibold text-ink">{{ $t('service.compare.costTrend') }}</h3>
+						<span class="text-xs text-ink-3">{{ $t('service.compare.lastDays', { n: chartDays.length }) }}</span>
+					</div>
 				<div class="card-body">
 					<div class="flex items-end gap-1 h-40">
 						<div v-for="(day, di) in chartDays" :key="day.date" class="flex-1 flex flex-col items-center gap-1">
@@ -403,8 +404,8 @@ const columns = computed<DataTableColumns<ComparisonItem>>(() => [
 				<div class="empty-state-icon">
 					<Icon name="chart" size="xl" />
 				</div>
-				<h3 class="empty-state-title">选择模型开始对比</h3>
-				<p class="empty-state-description">选择 2-4 个模型，设定时间范围，点击「开始对比」查看详细数据</p>
+				<h3 class="empty-state-title">{{ $t('service.compare.emptyTitle') }}</h3>
+				<p class="empty-state-description">{{ $t('service.compare.emptyHint') }}</p>
 			</div>
 		</div>
 	</div>

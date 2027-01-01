@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import SettingsSection from './SettingsSection.vue'
 import { useFormValues } from './useSettings'
+import { tr } from '@/i18n'
 const values = useFormValues()
 
 // 计算 CNY→USD（直接读取存储值）
@@ -19,33 +20,36 @@ function updateCnyToUsd(usdToCny: number | undefined) {
 	// 存储倒数（CNY→USD = 1 / USD→CNY）
 	values['payment_exchange_rate_cny_to_usd'] = 1 / usdToCny
 }
+
+// 充值折扣 JSON 示例（纯 ASCII，随词条占位符注入帮助文案）
+const DISCOUNT_EXAMPLE = '{"100":0.9}'
 </script>
 
 <template>
 	<div class="tab-content">
 		<!-- 基础设置 -->
-		<SettingsSection title="基础设置" size="half">
+		<SettingsSection :title="$t('system.settingsPayment.sectionBasic')" size="half">
 			<div class="section-grid">
-				<AFormItem label="本位币" help="系统记账与全站显示货币，初始化时选定，不可更改">
+				<AFormItem :label="$t('system.settingsPayment.labelCurrency')" :help="$t('system.settingsPayment.helpCurrency')">
 					<AInput :model-value="values['billing_currency'] || 'USD'" disabled style="width: 100%" />
 				</AFormItem>
-				<AFormItem label="最低充值金额">
+				<AFormItem :label="$t('system.settingsPayment.labelMinTopup')">
 					<AInputNumber
 						:model-value="values['payment_min_topup'] as number"
 						@change="(v: number | undefined) => values['payment_min_topup'] = v"
 						:min="1" style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="支付回调基础 URL" help="为空则使用请求 Host" class="field-full">
+				<AFormItem :label="$t('system.settingsPayment.labelCallbackUrl')" :help="$t('system.settingsPayment.helpCallbackUrl')" class="field-full">
 					<AInput v-model="values['payment_callback_base_url']" placeholder="https://api.example.com" />
 				</AFormItem>
 			</div>
 		</SettingsSection>
 
 		<!-- 货币兑换 -->
-		<SettingsSection title="货币兑换" size="half">
+		<SettingsSection :title="$t('system.settingsPayment.sectionExchange')" size="half">
 			<div class="section-grid">
-				<AFormItem label="USD → CNY" help="1 美元兑换多少人民币（常用汇率约 7.0~7.3）">
+				<AFormItem label="USD → CNY" :help="$t('system.settingsPayment.helpUsdToCny')">
 					<AInputNumber
 						:model-value="(1 / (values['payment_exchange_rate_cny_to_usd'] as number || 0.14)) as number"
 						@change="updateCnyToUsd"
@@ -53,26 +57,26 @@ function updateCnyToUsd(usdToCny: number | undefined) {
 						style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="CNY → USD" help="自动取上方汇率的倒数，确保往返闭合">
+				<AFormItem label="CNY → USD" :help="$t('system.settingsPayment.helpCnyToUsd')">
 					<AInput :model-value="computedCnyToUsd.toFixed(6)" disabled style="width: 100%" />
 				</AFormItem>
 				<div class="field-full exchange-hint">
-					💡 系统以 USD→CNY 为输入（更符合习惯），内部自动取倒数存储，确保往返换算闭合
+					{{ $t('system.settingsPayment.exchangeHint') }}
 				</div>
 			</div>
 		</SettingsSection>
 
 		<!-- 充值选项 -->
-		<SettingsSection title="充值选项">
+		<SettingsSection :title="$t('system.settingsPayment.sectionTopupOptions')">
 			<div class="section-grid">
-				<AFormItem label="充值金额选项" help="JSON 数组，预设充值面额" class="field-full">
+				<AFormItem :label="$t('system.settingsPayment.labelAmountOptions')" :help="$t('system.settingsPayment.helpAmountOptions')" class="field-full">
 					<ATextarea
 						v-model="values['payment_amount_options']"
 						:auto-size="{ minRows: 2, maxRows: 4 }"
 						placeholder='[10, 20, 50, 100, 200, 500]'
 					/>
 				</AFormItem>
-				<AFormItem label="充值折扣" help='JSON 对象，如 {"100":0.9} 表示充100享9折' class="field-full">
+				<AFormItem :label="$t('system.settingsPayment.labelDiscount')" :help="$t('system.settingsPayment.helpDiscount', { example: DISCOUNT_EXAMPLE })" class="field-full">
 					<ATextarea
 						v-model="values['payment_amount_discount']"
 						:auto-size="{ minRows: 2, maxRows: 4 }"
@@ -83,17 +87,17 @@ function updateCnyToUsd(usdToCny: number | undefined) {
 		</SettingsSection>
 
 		<!-- 支付说明 -->
-		<SettingsSection title="支付说明">
+		<SettingsSection :title="$t('system.settingsPayment.sectionNotice')">
 			<div class="section-grid">
 				<AFormItem
-					label="钱包页说明"
-					help="展示在租户端钱包充值页，支持纯文本或 HTML 代码（如提示充值后不支持退款、指定渠道折扣活动等）。纯文本换行需用 <br>"
+					:label="$t('system.settingsPayment.labelNotice')"
+					:help="$t('system.settingsPayment.helpNotice')"
 					class="field-full"
 				>
 					<ATextarea
 						v-model="values['payment_notice']"
 						:auto-size="{ minRows: 3, maxRows: 10 }"
-						placeholder="例如：充值后不支持退款；使用支付宝支付享 95 折；指定渠道优惠见说明..."
+						:placeholder="$t('system.settingsPayment.placeholderNotice')"
 					/>
 				</AFormItem>
 			</div>

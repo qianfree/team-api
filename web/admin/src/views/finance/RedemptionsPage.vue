@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
 
@@ -18,30 +19,30 @@ const statusFilter = ref<string | undefined>('')
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '兑换码', dataIndex: 'code', width: 150, render({ record }) { return h('span', { class: 'font-mono text-xs' }, record.code) } },
-  { title: '类型', dataIndex: 'type', width: 80, render({ record }) {
-    const labels: any = { quota: '额度', plan: '套餐', duration: '时长' }
+  { title: tr('finance.redemptions.colCode'), dataIndex: 'code', width: 150, render({ record }) { return h('span', { class: 'font-mono text-xs' }, record.code) } },
+  { title: tr('monitor.col.type'), dataIndex: 'type', width: 80, render({ record }) {
+    const labels: any = { quota: tr('finance.redemptions.typeQuota'), plan: tr('finance.redemptions.typePlan'), duration: tr('finance.redemptions.typeDuration') }
     return h(Tag, { size: 'small' }, () => labels[record.type] || record.type)
   }},
-  { title: '值', dataIndex: 'value', width: 100, render({ record }) { return record.type === 'quota' ? record.value.toLocaleString() : record.value } },
-  { title: '套餐ID', dataIndex: 'plan_id', width: 80 },
-  { title: '时长(天)', dataIndex: 'duration_days', width: 80 },
-  { title: '批次', dataIndex: 'batch_no', width: 120 },
-  { title: '已用/总', dataIndex: 'usage', width: 90, render({ record }) { return `${record.used_count || 0}/${record.max_uses}` } },
-  { title: '过期时间', dataIndex: 'expires_at', width: 170, render({ record }) { return record.expires_at?.substring(0, 19) || '-' } },
-  { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
+  { title: tr('finance.redemptions.colValue'), dataIndex: 'value', width: 100, render({ record }) { return record.type === 'quota' ? record.value.toLocaleString() : record.value } },
+  { title: tr('finance.redemptions.colPlanId'), dataIndex: 'plan_id', width: 80 },
+  { title: tr('finance.redemptions.colDurationDays'), dataIndex: 'duration_days', width: 80 },
+  { title: tr('finance.redemptions.colBatch'), dataIndex: 'batch_no', width: 120 },
+  { title: tr('finance.redemptions.colUsage'), dataIndex: 'usage', width: 90, render({ record }) { return `${record.used_count || 0}/${record.max_uses}` } },
+  { title: tr('finance.redemptions.colExpiresAt'), dataIndex: 'expires_at', width: 170, render({ record }) { return record.expires_at?.substring(0, 19) || '-' } },
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 80, render({ record }) {
     const map: Record<string, string | undefined> = { active: 'green', disabled: 'orangered', expired: undefined }
-    const labels: Record<string, string> = { active: '启用', disabled: '禁用', expired: '已过期' }
+    const labels: Record<string, string> = { active: tr('monitor.state.enabled'), disabled: tr('monitor.state.disabled'), expired: tr('finance.common.expired') }
     return h(Tag, { color: map[record.status], size: 'small' }, () => labels[record.status] || record.status)
   }},
   {
-    title: '操作', dataIndex: 'actions', width: 160, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 160, fixed: 'right',
     render({ record }) {
       const btns = [
-        h(Button, { size: 'small', onClick: () => showUsageDetail(record) }, () => '使用记录'),
+        h(Button, { size: 'small', onClick: () => showUsageDetail(record) }, () => tr('finance.common.usageRecords')),
       ]
       if (record.status === 'active') {
-        btns.push(h(Button, { size: 'small', status: 'warning', onClick: () => disableCode(record) }, () => '禁用'))
+        btns.push(h(Button, { size: 'small', status: 'warning', onClick: () => disableCode(record) }, () => tr('monitor.state.disabled')))
       }
       return h(Space, { size: 'small' }, () => btns)
     },
@@ -63,7 +64,7 @@ async function fetchRedemptions() {
 
 function disableCode(row: any) {
   request.put(`/admin/redemptions/${row.id}/disable`).then(() => {
-    Message.success('已禁用'); fetchRedemptions()
+    Message.success(tr('finance.redemptions.disabledMsg')); fetchRedemptions()
   }).catch(() => { /* interceptor handles error toast */ })
 }
 
@@ -76,7 +77,7 @@ async function handleCreate(done: () => void) {
   createLoading.value = true
   try {
     await request.post('/admin/redemptions', createForm)
-    Message.success(`成功生成 ${createForm.count} 个兑换码`)
+    Message.success(tr('finance.redemptions.createdMsg', { count: createForm.count }))
     done(); fetchRedemptions()
   } catch { return false } finally { createLoading.value = false }
 }
@@ -109,10 +110,10 @@ async function fetchUsages() {
 
 // 弹窗内同一兑换码的类型/面值恒定，只保留兑换方与时间信息
 const usageColumns: TableColumnData[] = [
-  { title: '组织名称', dataIndex: 'tenant_name', width: 160 },
-  { title: '兑换人', dataIndex: 'username', width: 130 },
-  { title: '面值', dataIndex: 'value', width: 120, render({ record }) { return record.type === 'quota' ? formatBilling(record.value, 6, true) : '-' } },
-  { title: '时间', dataIndex: 'created_at', width: 180, render({ record }) { return record.created_at?.substring(0, 19) || '-' } },
+  { title: tr('finance.redemptions.colTenantName'), dataIndex: 'tenant_name', width: 160 },
+  { title: tr('finance.redemptions.colRedeemer'), dataIndex: 'username', width: 130 },
+  { title: tr('finance.redemptions.colFaceValue'), dataIndex: 'value', width: 120, render({ record }) { return record.type === 'quota' ? formatBilling(record.value, 6, true) : '-' } },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 180, render({ record }) { return record.created_at?.substring(0, 19) || '-' } },
 ]
 
 // 组件名与路由名一致：keep-alive 按名字缓存本页（AdminLayout 的 include 由路由 meta 派生）
@@ -141,20 +142,20 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="兑换码管理" description="管理兑换码的生成、查看和禁用">
+    <PageHeader :title="$t('route.redemptions')" :description="$t('finance.redemptions.desc')">
       <template #actions>
         <ASelect v-model="statusFilter" :options="[
-          { label: '全部', value: '' }, { label: '可用', value: 'active' },
-          { label: '已禁用', value: 'disabled' }, { label: '已过期', value: 'expired' },
+          { label: $t('channel.status.all'), value: '' }, { label: $t('finance.redemptions.statusActive'), value: 'active' },
+          { label: $t('finance.redemptions.statusDisabled'), value: 'disabled' }, { label: $t('finance.common.expired'), value: 'expired' },
         ]" style="width: 120px" @change="() => { pagination.current = 1; fetchRedemptions() }" />
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('channel.action.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
-        <AButton type="primary" @click="showCreateModal = true">兑换码生成</AButton>
+        <AButton type="primary" @click="showCreateModal = true">{{ $t('finance.redemptions.generate') }}</AButton>
       </template>
     </PageHeader>
 
@@ -176,26 +177,26 @@ const { exporting, exportFile } = useExport({
       </div>
     </ACard>
 
-    <AModal v-model:visible="showCreateModal" title="批量生成兑换码" :width="450" :mask-closable="false" :on-before-ok="handleCreate" :ok-loading="createLoading">
+    <AModal v-model:visible="showCreateModal" :title="$t('finance.redemptions.batchTitle')" :width="450" :mask-closable="false" :on-before-ok="handleCreate" :ok-loading="createLoading">
       <AForm :model="createForm" :auto-label-width="true" layout="vertical">
-        <AFormItem label="数量"><AInputNumber v-model="createForm.count" :min="1" :max="1000" class="w-full" /></AFormItem>
-        <AFormItem label="类型">
+        <AFormItem :label="$t('finance.redemptions.labelCount')"><AInputNumber v-model="createForm.count" :min="1" :max="1000" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('monitor.col.type')">
           <ASelect v-model="createForm.type" :options="[
-            { label: '额度', value: 'quota' }, { label: '套餐时长', value: 'plan' }, { label: '时长(天)', value: 'duration' },
+            { label: $t('finance.redemptions.typeQuota'), value: 'quota' }, { label: $t('finance.redemptions.typePlanDuration'), value: 'plan' }, { label: $t('finance.redemptions.colDurationDays'), value: 'duration' },
           ]" />
         </AFormItem>
-        <AFormItem v-if="createForm.type === 'quota'" label="额度值"><AInputNumber v-model="createForm.value" :min="0" class="w-full" /></AFormItem>
-        <AFormItem v-if="createForm.type === 'plan'" label="套餐ID"><AInputNumber v-model="createForm.plan_id" :min="1" class="w-full" placeholder="套餐ID" /></AFormItem>
-        <AFormItem v-if="createForm.type === 'duration'" label="天数"><AInputNumber v-model="createForm.duration_days" :min="1" class="w-full" /></AFormItem>
-        <AFormItem label="单码可用次数" extra="大于 1 为多人共享码，每个组织限兑一次">
+        <AFormItem v-if="createForm.type === 'quota'" :label="$t('finance.redemptions.labelQuotaValue')"><AInputNumber v-model="createForm.value" :min="0" class="w-full" /></AFormItem>
+        <AFormItem v-if="createForm.type === 'plan'" :label="$t('finance.redemptions.colPlanId')"><AInputNumber v-model="createForm.plan_id" :min="1" class="w-full" :placeholder="$t('finance.redemptions.colPlanId')" /></AFormItem>
+        <AFormItem v-if="createForm.type === 'duration'" :label="$t('finance.redemptions.labelDays')"><AInputNumber v-model="createForm.duration_days" :min="1" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('finance.redemptions.labelMaxUses')" :extra="$t('finance.redemptions.maxUsesHint')">
           <AInputNumber v-model="createForm.max_uses" :min="1" :max="100000" class="w-full" />
         </AFormItem>
-        <AFormItem label="有效期(天)"><AInputNumber v-model="createForm.expires_days" :min="1" :max="730" class="w-full" /></AFormItem>
+        <AFormItem :label="$t('finance.redemptions.labelExpiresDays')"><AInputNumber v-model="createForm.expires_days" :min="1" :max="730" class="w-full" /></AFormItem>
       </AForm>
     </AModal>
 
     <!-- Usages Modal -->
-    <AModal v-model:visible="showUsages" :title="`使用记录 · ${usageCode}`" :width="700" :footer="false">
+    <AModal v-model:visible="showUsages" :title="`${$t('finance.common.usageRecords')} · ${usageCode}`" :width="700" :footer="false">
       <ATable :columns="usageColumns" :data="usages" :loading="usagesLoading" :pagination="false" row-key="id" />
       <div class="mt-4 flex justify-end">
         <APagination v-model:current="usagesPagination.current" v-model:page-size="usagesPagination.pageSize" :total="usagesPagination.total" show-page-size @change="fetchUsages" @page-size-change="() => { usagesPagination.current = 1; fetchUsages() }" />

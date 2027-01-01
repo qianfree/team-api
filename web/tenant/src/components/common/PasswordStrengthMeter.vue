@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
 	password?: string
 }>()
 
-// 强度档位：弱 / 中等 / 强 / 很强，颜色遵循租户端设计规范语义色
+// 强度档位样式（label 为 i18n key，展示文案在使用处经 tr 实时解析），颜色遵循租户端设计规范语义色
 const levels = [
-	{ label: '弱', bar: 'bg-red-500', text: 'text-red-500' },
-	{ label: '中等', bar: 'bg-amber-500', text: 'text-amber-600' },
-	{ label: '强', bar: 'bg-primary-500', text: 'text-primary-600' },
-	{ label: '很强', bar: 'bg-emerald-500', text: 'text-emerald-600' },
+	{ key: 'weak', bar: 'bg-red-500', text: 'text-red-500' },
+	{ key: 'medium', bar: 'bg-amber-500', text: 'text-amber-600' },
+	{ key: 'strong', bar: 'bg-primary-500', text: 'text-primary-600' },
+	{ key: 'veryStrong', bar: 'bg-emerald-500', text: 'text-emerald-600' },
 ] as const
 
 // 评分规则：长度 + 字符多样性，映射到 1~4 档；空密码返回 0（不渲染）
@@ -32,7 +33,10 @@ const score = computed(() => {
 	return 4
 })
 
-const current = computed(() => levels[score.value - 1])
+const current = computed(() => {
+	const level = levels[score.value - 1]
+	return { ...level, label: tr(`auth.strength.${level.key}`) }
+})
 </script>
 
 <template>

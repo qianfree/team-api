@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { AxiosInstance } from 'axios'
+import { tr } from '@/i18n'
 
 /**
  * createPlaygroundApi 创建一个独立的 axios 实例，用于 Playground 直接调用 /v1/* 端点。
@@ -37,14 +38,14 @@ export function createPlaygroundApi(apiKey: string): AxiosInstance {
 			// 解析 OpenAI 错误格式: {error: {type, message, code}}
 			if (data?.error) {
 				const relayError = data.error
-				const msg = relayError.message || '请求失败'
+				const msg = relayError.message || tr('common.request.failed')
 				const err = new Error(msg)
 				;(err as any).relayError = relayError
 				return Promise.reject(err)
 			}
 			// 网络或其它错误
 			if (!error.response) {
-				return Promise.reject(new Error('网络连接异常，请稍后重试'))
+				return Promise.reject(new Error(tr('layout.playground.networkError')))
 			}
 			return Promise.reject(error)
 		},

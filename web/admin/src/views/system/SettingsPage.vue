@@ -7,6 +7,7 @@ import {
 	IconThunderbolt, IconFilter, IconShareInternal, IconCloud, IconStorage, IconFile, IconRecord,
 } from '@arco-design/web-vue/es/icon'
 import PageHeader from '@/components/PageHeader.vue'
+import { tr } from '@/i18n'
 import { useSettings } from './settings/useSettings'
 
 import GeneralTab from './settings/GeneralTab.vue'
@@ -89,7 +90,7 @@ async function testStorage() {
 		const { default: request } = await import('@/utils/request')
 		const res: any = await request.post('/admin/settings/storage/test', { ...formValues })
 		const d = res.data?.data || {}
-		Message.success(d.message || '对象存储配置正常')
+		Message.success(d.message || tr('system.settings.storageTestOk'))
 	} catch {
 		// 失败提示由响应拦截器统一弹出（后端返回中文错误信息）
 	} finally {
@@ -110,7 +111,7 @@ async function testEmail(): Promise<boolean> {
 			to: emailTestTo.value.trim(),
 		})
 		const d = res.data?.data || {}
-		Message.success(d.message || '测试邮件已发送')
+		Message.success(d.message || tr('system.settings.emailTestOk'))
 		return true
 	} catch {
 		// 失败提示由响应拦截器统一弹出（后端透出真实 SMTP 错误）；返回 false 保持弹窗打开便于改收件人重试
@@ -151,66 +152,66 @@ onMounted(() => {
 </script>
 
 <template>
-	<div class="settings-page">
-		<PageHeader title="系统设置" description="管理平台全局配置，按分类查看和编辑" />
+		<div class="settings-page">
+			<PageHeader :title="$t('route.settings')" :description="$t('system.settings.desc')" />
 
-		<div class="settings-layout">
-			<!-- 左侧分类菜单（吸顶） -->
-			<div class="settings-sidebar">
-				<AMenu :selected-keys="[activeTab]" @menu-item-click="handleTabChange">
-					<AMenuItem v-for="cat in categories" :key="cat.key">
-						<template #icon>
-							<component :is="iconMap[cat.icon] || IconSettings" />
-						</template>
-						{{ cat.label }}
-					</AMenuItem>
-				</AMenu>
-			</div>
+			<div class="settings-layout">
+				<!-- 左侧分类菜单（吸顶） -->
+				<div class="settings-sidebar">
+					<AMenu :selected-keys="[activeTab]" @menu-item-click="handleTabChange">
+						<AMenuItem v-for="cat in categories" :key="cat.key">
+							<template #icon>
+								<component :is="iconMap[cat.icon] || IconSettings" />
+							</template>
+							{{ cat.label }}
+						</AMenuItem>
+					</AMenu>
+				</div>
 
-			<!-- 右侧内容区域：分区卡片流 + 吸底保存栏 -->
-			<div class="settings-content">
-				<ASpin :loading="loading" class="settings-spin">
-					<component :is="categoryMap[activeTab]" v-if="categoryMap[activeTab]" />
-				</ASpin>
+				<!-- 右侧内容区域：分区卡片流 + 吸底保存栏 -->
+				<div class="settings-content">
+					<ASpin :loading="loading" class="settings-spin">
+						<component :is="categoryMap[activeTab]" v-if="categoryMap[activeTab]" />
+					</ASpin>
 
-				<div class="settings-footer">
-					<div class="footer-status">
-						<span class="footer-dot" :class="{ 'footer-dot--dirty': dirty }" />
-						<span class="footer-label">
-							{{ activeLabel }}{{ dirty ? ' · 有未保存的更改' : '' }}
-						</span>
-					</div>
-					<div class="footer-actions">
-						<AButton
-							v-if="activeTab === 'storage'"
-							:loading="testing"
-							@click="testStorage"
-						>测试连接</AButton>
-						<AButton
-							v-if="activeTab === 'email'"
-							@click="emailTestVisible = true"
-						>发送测试邮件</AButton>
-						<AButton type="primary" :loading="saving" @click="handleSave">保存设置</AButton>
+					<div class="settings-footer">
+						<div class="footer-status">
+							<span class="footer-dot" :class="{ 'footer-dot--dirty': dirty }" />
+							<span class="footer-label">
+								{{ activeLabel }}{{ dirty ? $t('system.settings.dirtySuffix') : '' }}
+							</span>
+						</div>
+						<div class="footer-actions">
+							<AButton
+								v-if="activeTab === 'storage'"
+								:loading="testing"
+								@click="testStorage"
+							>{{ $t('system.settings.testConnection') }}</AButton>
+							<AButton
+								v-if="activeTab === 'email'"
+								@click="emailTestVisible = true"
+							>{{ $t('system.settings.sendTestEmail') }}</AButton>
+							<AButton type="primary" :loading="saving" @click="handleSave">{{ $t('system.settings.saveSettings') }}</AButton>
+						</div>
 					</div>
 				</div>
 			</div>
-		</div>
 
-		<!-- 发送测试邮件 -->
-		<AModal
-			v-model:visible="emailTestVisible"
-			title="发送测试邮件"
-			:width="480"
-			:ok-loading="testing"
-			:on-before-ok="testEmail"
-			ok-text="发送"
-		>
-			<AFormItem label="收件人">
-				<AInput v-model="emailTestTo" placeholder="留空则发送给当前管理员邮箱" allow-clear />
-			</AFormItem>
-			<p class="email-test-hint">将使用当前表单中的邮件配置发送（无需先保存）；密码留空时使用已保存的值。</p>
-		</AModal>
-	</div>
+			<!-- 发送测试邮件 -->
+			<AModal
+				v-model:visible="emailTestVisible"
+				:title="$t('system.settings.sendTestEmail')"
+				:width="480"
+				:ok-loading="testing"
+				:on-before-ok="testEmail"
+				:ok-text="$t('system.settings.send')"
+			>
+				<AFormItem :label="$t('system.settings.labelRecipient')">
+					<AInput v-model="emailTestTo" :placeholder="$t('system.settings.recipientPlaceholder')" allow-clear />
+				</AFormItem>
+				<p class="email-test-hint">{{ $t('system.settings.emailTestHint') }}</p>
+			</AModal>
+		</div>
 </template>
 
 <style scoped>

@@ -14,6 +14,7 @@ import { useTableColumns } from '@/composables/useTableColumns'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 
@@ -33,10 +34,10 @@ const filterTag = ref('')
 const filterLevel = ref<number | null>(null)
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '正常', value: 'active' },
-  { label: '暂停', value: 'suspended' },
-  { label: '已关闭', value: 'closed' },
+  { label: tr('tenant.list.statusAll'), value: '' },
+  { label: tr('tenant.enum.tenantStatusActive'), value: 'active' },
+  { label: tr('tenant.enum.tenantStatusSuspended'), value: 'suspended' },
+  { label: tr('tenant.enum.tenantStatusClosed'), value: 'closed' },
 ]
 
 const statusTagColor: Record<string, string> = {
@@ -45,9 +46,9 @@ const statusTagColor: Record<string, string> = {
   closed: undefined,
 }
 const statusTagLabel: Record<string, string> = {
-  active: '正常',
-  suspended: '暂停',
-  closed: '已关闭',
+  active: tr('tenant.enum.tenantStatusActive'),
+  suspended: tr('tenant.enum.tenantStatusSuspended'),
+  closed: tr('tenant.enum.tenantStatusClosed'),
 }
 
 // Level config options
@@ -55,7 +56,7 @@ const levelOptions = ref<any[]>([])
 
 // Edit modal
 const showModal = ref(false)
-const modalTitle = ref('编辑租户')
+const modalTitle = ref(tr('tenant.list.edit'))
 const formRef = ref<FormInstance | null>(null)
 const formLoading = ref(false)
 const editingId = ref<number | null>(null)
@@ -122,7 +123,7 @@ async function handleCreateSubmit(done: () => void) {
     if (createForm.max_members != null) payload.max_members = createForm.max_members
     if (createForm.max_concurrency != null) payload.max_concurrency = createForm.max_concurrency
     await request.post('/admin/tenants', payload)
-    Message.success('租户创建成功')
+    Message.success(tr('tenant.list.created'))
     done()
     fetchData()
   } catch {
@@ -135,36 +136,36 @@ async function handleCreateSubmit(done: () => void) {
 // 列定义为 computed：钱包余额列头币种跟随本位币（配置异步加载后自动更新）
 const baseColumns = computed<TableColumnData[]>(() => [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '租户名', dataIndex: 'name', width: 160, ellipsis: true },
-  { title: '代码', dataIndex: 'code', width: 120 },
-  { title: '所有者', dataIndex: 'owner_name', width: 100, ellipsis: true },
+  { title: tr('tenant.list.colName'), dataIndex: 'name', width: 160, ellipsis: true },
+  { title: tr('tenant.list.colCode'), dataIndex: 'code', width: 120 },
+  { title: tr('tenant.list.colOwner'), dataIndex: 'owner_name', width: 100, ellipsis: true },
   {
-    title: '成员数',
+    title: tr('tenant.list.colMembers'),
     dataIndex: 'member_count',
     width: 100,
     render({ record }) {
       const limit = record.effective_max_members ?? record.max_members
-      return `${record.member_count || 0}/${limit ? limit : '不限'}`
+      return `${record.member_count || 0}/${limit ? limit : tr('tenant.common.unlimited')}`
     },
   },
   {
-    title: '并发上限',
+    title: tr('tenant.list.colConcurrency'),
     dataIndex: 'effective_max_concurrency',
     width: 110,
     render({ record }) {
       const val = record.effective_max_concurrency ?? record.max_concurrency
-      const text = val ? `${val}` : '不限'
+      const text = val ? `${val}` : tr('tenant.common.unlimited')
       if (record.max_concurrency != null) {
         return h(Space, { size: 4 }, () => [
           h('span', text),
-          h(Tag, { color: 'arcoblue', size: 'small' }, () => '自定义'),
+          h(Tag, { color: 'arcoblue', size: 'small' }, () => tr('tenant.common.customTag')),
         ])
       }
       return text
     },
   },
   {
-    title: '等级',
+    title: tr('tenant.list.colLevel'),
     dataIndex: 'level',
     width: 130,
     render({ record }) {
@@ -176,13 +177,13 @@ const baseColumns = computed<TableColumnData[]>(() => [
       ]
       if (lvConfig && lvConfig.price_multiplier != null && lvConfig.price_multiplier < 1) {
         const discount = Math.round((1 - lvConfig.price_multiplier) * 100)
-        tags.push(h(Tag, { color: 'green', size: 'small' }, () => `${discount}%折扣`))
+        tags.push(h(Tag, { color: 'green', size: 'small' }, () => tr('tenant.list.discountTag', { discount })))
       }
       return h(Space, { size: 4 }, () => tags)
     },
   },
   {
-    title: `钱包余额(${displayCurrency.value})`,
+    title: tr('tenant.list.colWalletBalance', { currency: displayCurrency.value }),
     dataIndex: 'wallet_balance',
     width: 120,
     render({ record }) {
@@ -191,7 +192,7 @@ const baseColumns = computed<TableColumnData[]>(() => [
     },
   },
   {
-    title: `累计消费(${displayCurrency.value})`,
+    title: tr('tenant.list.colTotalConsumed', { currency: displayCurrency.value }),
     dataIndex: 'total_consumed',
     width: 130,
     render({ record }) {
@@ -200,7 +201,7 @@ const baseColumns = computed<TableColumnData[]>(() => [
     },
   },
   {
-    title: '标签',
+    title: tr('tenant.list.colTags'),
     dataIndex: 'tags',
     width: 140,
     render({ record }) {
@@ -212,23 +213,23 @@ const baseColumns = computed<TableColumnData[]>(() => [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 80,
     render({ record }) {
       return h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusTagLabel[record.status] || record.status)
     },
   },
-  { title: '创建时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('tenant.common.createdAt'), dataIndex: 'created_at', width: 170 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 140,
     fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', type: 'primary', onClick: () => openDetail(record) }, () => '详情'),
-        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => '编辑'),
+        h(Button, { size: 'small', type: 'primary', onClick: () => openDetail(record) }, () => tr('channel.action.detail')),
+        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
       ])
     },
   },
@@ -282,7 +283,7 @@ function handleFilter() {
 }
 
 function openEdit(row: any) {
-  modalTitle.value = '编辑租户'
+  modalTitle.value = tr('tenant.list.edit')
   editingId.value = row.id
   editingVersion.value = row.version || 0
   form.name = row.name
@@ -312,7 +313,7 @@ async function handleSubmit(done: () => void) {
       tags: form.tags,
       remark: form.remark,
     })
-    Message.success('更新成功')
+    Message.success(tr('tenant.list.updated'))
     done()
     fetchData()
   } catch {
@@ -367,9 +368,9 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="租户列表" subtitle="管理平台上的所有租户组织">
+    <PageHeader :title="$t('route.tenants')" :description="$t('tenant.list.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建租户</AButton>
+        <AButton type="primary" @click="openCreate">{{ $t('tenant.list.create') }}</AButton>
       </template>
     </PageHeader>
 
@@ -379,14 +380,14 @@ const { exporting, exportFile } = useExport({
         <ASelect
           v-model="filterStatus"
           :options="statusOptions"
-          placeholder="状态"
+          :placeholder="$t('monitor.col.status')"
           allow-clear
           style="width: 120px"
           @change="handleFilter"
         />
         <ASelect
           v-model="filterLevel"
-          placeholder="等级"
+          :placeholder="$t('tenant.list.colLevel')"
           allow-clear
           style="width: 140px"
           @change="handleFilter"
@@ -397,7 +398,7 @@ const { exporting, exportFile } = useExport({
         </ASelect>
         <AInput
           v-model="filterSearch"
-          placeholder="搜索租户名/代码..."
+          :placeholder="$t('tenant.list.searchPlaceholder')"
           allow-clear
           style="width: 220px"
           @keydown.enter="handleFilter"
@@ -405,14 +406,14 @@ const { exporting, exportFile } = useExport({
         />
         <AInput
           v-model="filterTag"
-          placeholder="按标签筛选..."
+          :placeholder="$t('tenant.list.tagPlaceholder')"
           allow-clear
           style="width: 160px"
           @keydown.enter="handleFilter"
           @clear="handleFilter"
         />
         <div class="filter-actions">
-          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
+          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
         </div>
       </div>
     </ACard>
@@ -429,7 +430,7 @@ const { exporting, exportFile } = useExport({
           @click="fetchData"
         >
           <template #icon><IconSync /></template>
-          刷新
+          {{ $t('tenant.common.refresh') }}
         </AButton>
         <div class="flex items-center gap-0.5">
           <ADropdown trigger="hover">
@@ -440,11 +441,11 @@ const { exporting, exportFile } = useExport({
               :loading="exporting"
             >
               <template #icon><IconDownload /></template>
-              导出报表
+              {{ $t('tenant.list.exportReport') }}
             </AButton>
             <template #content>
-              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+              <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+              <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
             </template>
           </ADropdown>
           <TableColumnSetting
@@ -503,34 +504,34 @@ const { exporting, exportFile } = useExport({
       :ok-loading="formLoading"
     >
       <AForm ref="formRef" :model="form" :auto-label-width="true" layout="vertical">
-        <AFormItem field="name" label="租户名称" :rules="[{ required: true, message: '请输入租户名称' }]">
-          <AInput v-model="form.name" placeholder="请输入租户名称" />
+        <AFormItem field="name" :label="$t('tenant.list.name')" :rules="[{ required: true, message: $t('tenant.list.nameRequired') }]">
+          <AInput v-model="form.name" :placeholder="$t('tenant.list.nameRequired')" />
         </AFormItem>
-        <AFormItem field="level" label="租户等级">
+        <AFormItem field="level" :label="$t('tenant.list.level')">
           <ASelect
             v-model="form.level"
-            placeholder="请选择等级"
+            :placeholder="$t('tenant.list.levelPlaceholder')"
             allow-clear
             class="w-full"
           >
             <AOption v-for="opt in levelOptions" :key="opt.level" :value="opt.level">
-              {{ opt.name }}（{{ opt.price_multiplier != null ? Math.round((1 - opt.price_multiplier) * 100) : 0 }}%）
+              {{ opt.name }}{{ $t('tenant.common.levelPercent', { percent: opt.price_multiplier != null ? Math.round((1 - opt.price_multiplier) * 100) : 0 }) }}
             </AOption>
           </ASelect>
         </AFormItem>
         <ASpace :size="16" class="w-full">
-          <AFormItem field="max_members" label="最大成员数" extra="留空跟随等级" class="flex-1">
-            <AInputNumber v-model="form.max_members" :min="1" :max="10000" placeholder="最大成员数" allow-clear class="w-full" />
+          <AFormItem field="max_members" :label="$t('tenant.list.maxMembers')" :extra="$t('tenant.list.followLevelExtra')" class="flex-1">
+            <AInputNumber v-model="form.max_members" :min="1" :max="10000" :placeholder="$t('tenant.list.maxMembers')" allow-clear class="w-full" />
           </AFormItem>
-          <AFormItem field="max_concurrency" label="并发上限" extra="留空跟随等级" class="flex-1">
-            <AInputNumber v-model="form.max_concurrency" :min="0" placeholder="并发上限" allow-clear class="w-full" />
+          <AFormItem field="max_concurrency" :label="$t('tenant.list.concurrency')" :extra="$t('tenant.list.followLevelExtra')" class="flex-1">
+            <AInputNumber v-model="form.max_concurrency" :min="0" :placeholder="$t('tenant.list.concurrency')" allow-clear class="w-full" />
           </AFormItem>
         </ASpace>
-        <AFormItem field="tags" label="标签" extra="最多 10 个，每个不超过 30 字符">
-          <AInputTag v-model="form.tags" :max-tag-count="10" placeholder="输入后回车添加标签" allow-clear />
+        <AFormItem field="tags" :label="$t('tenant.list.tags')" :extra="$t('tenant.list.tagsExtra')">
+          <AInputTag v-model="form.tags" :max-tag-count="10" :placeholder="$t('tenant.list.tagsPlaceholder')" allow-clear />
         </AFormItem>
-        <AFormItem field="remark" label="备注" extra="仅管理后台可见">
-          <ATextarea v-model="form.remark" placeholder="运营备注（最长 1000 字符）" :max-length="1000" show-word-limit :auto-size="{ minRows: 2, maxRows: 5 }" />
+        <AFormItem field="remark" :label="$t('tenant.list.remark')" :extra="$t('tenant.list.remarkExtra')">
+          <ATextarea v-model="form.remark" :placeholder="$t('tenant.list.remarkPlaceholder')" :max-length="1000" show-word-limit :auto-size="{ minRows: 2, maxRows: 5 }" />
         </AFormItem>
       </AForm>
     </AModal>
@@ -538,41 +539,41 @@ const { exporting, exportFile } = useExport({
     <!-- Create Tenant Modal -->
     <AModal
       v-model:visible="showCreateModal"
-      title="创建租户"
+      :title="$t('tenant.list.create')"
       :mask-closable="false"
       :width="560"
       :on-before-ok="handleCreateSubmit"
       :ok-loading="createFormLoading"
     >
       <AForm ref="createFormRef" :model="createForm" :auto-label-width="true" layout="vertical">
-        <AFormItem field="tenant_name" label="租户名称" :rules="[{ required: true, message: '请输入租户名称' }, { minLength: 2, maxLength: 100, message: '租户名称长度为2-100位' }]">
-          <AInput v-model="createForm.tenant_name" placeholder="如：示例科技有限公司" />
+        <AFormItem field="tenant_name" :label="$t('tenant.list.name')" :rules="[{ required: true, message: $t('tenant.list.nameRequired') }, { minLength: 2, maxLength: 100, message: $t('tenant.list.nameLength') }]">
+          <AInput v-model="createForm.tenant_name" :placeholder="$t('tenant.create.namePlaceholder')" />
         </AFormItem>
-        <AFormItem field="tenant_code" label="租户代码" :rules="[{ required: true, message: '请输入租户代码' }, { minLength: 3, maxLength: 30, message: '租户代码为3-30位' }, { match: /^[a-z0-9][a-z0-9-]*[a-z0-9]$/, message: '仅允许小写字母、数字、中划线' }]">
-          <AInput v-model="createForm.tenant_code" placeholder="如：my-company" />
+        <AFormItem field="tenant_code" :label="$t('tenant.create.code')" :rules="[{ required: true, message: $t('tenant.create.codeRequired') }, { minLength: 3, maxLength: 30, message: $t('tenant.create.codeLength') }, { match: /^[a-z0-9][a-z0-9-]*[a-z0-9]$/, message: $t('tenant.create.codeRule') }]">
+          <AInput v-model="createForm.tenant_code" :placeholder="$t('tenant.create.codePlaceholder')" />
         </AFormItem>
-        <AFormItem field="username" label="管理员用户名" :rules="[{ required: true, message: '请输入管理员用户名' }, { minLength: 3, maxLength: 50, message: '用户名长度为3-50位' }]">
-          <AInput v-model="createForm.username" placeholder="租户管理员登录用户名" />
+        <AFormItem field="username" :label="$t('tenant.create.ownerUsername')" :rules="[{ required: true, message: $t('tenant.create.ownerUsernameRequired') }, { minLength: 3, maxLength: 50, message: $t('tenant.create.ownerUsernameLength') }]">
+          <AInput v-model="createForm.username" :placeholder="$t('tenant.create.ownerUsernamePlaceholder')" />
         </AFormItem>
-        <AFormItem field="email" label="管理员邮箱" :rules="[{ required: true, message: '请输入邮箱' }, { type: 'email', message: '邮箱格式不正确' }]">
-          <AInput v-model="createForm.email" placeholder="管理员邮箱" />
+        <AFormItem field="email" :label="$t('tenant.create.ownerEmail')" :rules="[{ required: true, message: $t('tenant.create.emailRequired') }, { type: 'email', message: $t('tenant.create.emailInvalid') }]">
+          <AInput v-model="createForm.email" :placeholder="$t('tenant.create.ownerEmail')" />
         </AFormItem>
-        <AFormItem field="password" label="管理员密码" :rules="[{ required: true, message: '请输入密码' }, { minLength: 8, maxLength: 64, message: '密码长度为8-64位' }]">
-          <AInput v-model="createForm.password" type="password" placeholder="需包含字母和数字，至少8位" />
+        <AFormItem field="password" :label="$t('tenant.create.ownerPassword')" :rules="[{ required: true, message: $t('tenant.create.passwordRequired') }, { minLength: 8, maxLength: 64, message: $t('tenant.create.passwordLength') }]">
+          <AInput v-model="createForm.password" type="password" :placeholder="$t('tenant.create.passwordPlaceholder')" />
         </AFormItem>
         <ASpace :size="16" class="w-full">
-          <AFormItem field="max_members" label="最大成员数" extra="留空跟随等级" class="flex-1">
-            <AInputNumber v-model="createForm.max_members" :min="1" :max="10000" placeholder="留空跟随等级" allow-clear class="w-full" />
+          <AFormItem field="max_members" :label="$t('tenant.list.maxMembers')" :extra="$t('tenant.list.followLevelExtra')" class="flex-1">
+            <AInputNumber v-model="createForm.max_members" :min="1" :max="10000" :placeholder="$t('tenant.list.followLevelExtra')" allow-clear class="w-full" />
           </AFormItem>
-          <AFormItem field="max_concurrency" label="并发上限" extra="留空跟随等级" class="flex-1">
-            <AInputNumber v-model="createForm.max_concurrency" :min="0" placeholder="留空跟随等级" allow-clear class="w-full" />
+          <AFormItem field="max_concurrency" :label="$t('tenant.list.concurrency')" :extra="$t('tenant.list.followLevelExtra')" class="flex-1">
+            <AInputNumber v-model="createForm.max_concurrency" :min="0" :placeholder="$t('tenant.list.followLevelExtra')" allow-clear class="w-full" />
           </AFormItem>
         </ASpace>
-        <AFormItem field="tags" label="标签" extra="最多 10 个，每个不超过 30 字符">
-          <AInputTag v-model="createForm.tags" :max-tag-count="10" placeholder="输入后回车添加标签" allow-clear />
+        <AFormItem field="tags" :label="$t('tenant.list.tags')" :extra="$t('tenant.list.tagsExtra')">
+          <AInputTag v-model="createForm.tags" :max-tag-count="10" :placeholder="$t('tenant.list.tagsPlaceholder')" allow-clear />
         </AFormItem>
-        <AFormItem field="remark" label="备注" extra="仅管理后台可见">
-          <ATextarea v-model="createForm.remark" placeholder="运营备注（最长 1000 字符）" :max-length="1000" show-word-limit :auto-size="{ minRows: 2, maxRows: 5 }" />
+        <AFormItem field="remark" :label="$t('tenant.list.remark')" :extra="$t('tenant.list.remarkExtra')">
+          <ATextarea v-model="createForm.remark" :placeholder="$t('tenant.list.remarkPlaceholder')" :max-length="1000" show-word-limit :auto-size="{ minRows: 2, maxRows: 5 }" />
         </AFormItem>
       </AForm>
     </AModal>

@@ -1,4 +1,5 @@
 import type { ShortcutType } from '@arco-design/web-vue'
+import { tr } from '@/i18n'
 
 // 日期辅助（native，避免引入 dayjs 依赖）
 function pad2(n: number): string {
@@ -41,10 +42,10 @@ export function useDateRange() {
 		return [`${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} 00:00:00`, defaultEnd]
 	}
 	const quickDateRanges: ShortcutType[] = [
-		{ label: '今天', value: defaultTodayRange },
-		{ label: '昨天', value: () => [dateStartStr(1), dateEndStr(1)] },
-		{ label: '近三天', value: () => [dateStartStr(2), defaultEnd] },
-		{ label: '近一周', value: () => [dateStartStr(6), defaultEnd] },
+		{ label: tr('layout.range.today'), value: defaultTodayRange },
+		{ label: tr('layout.range.yesterday'), value: () => [dateStartStr(1), dateEndStr(1)] },
+		{ label: tr('layout.range.last3days'), value: () => [dateStartStr(2), defaultEnd] },
+		{ label: tr('layout.range.lastWeek'), value: () => [dateStartStr(6), defaultEnd] },
 	]
 	return { defaultEnd, defaultTodayRange, quickDateRanges }
 }
@@ -54,9 +55,9 @@ export function useDateRange() {
 // 不能复用上面的 datetime 快捷项——带时分的值会被后端再拼一次时间导致非法日期。
 export function useDayShortcuts(): ShortcutType[] {
 	return [
-		{ label: '今天', value: () => [dateOnlyStr(0), dateOnlyStr(0)] },
-		{ label: '昨天', value: () => [dateOnlyStr(1), dateOnlyStr(1)] },
-		{ label: '近七天', value: () => [dateOnlyStr(6), dateOnlyStr(0)] },
-		{ label: '近三十天', value: () => [dateOnlyStr(29), dateOnlyStr(0)] },
+		{ label: tr('layout.range.today'), value: () => [dateOnlyStr(0), dateOnlyStr(0)] },
+		{ label: tr('layout.range.yesterday'), value: () => [dateOnlyStr(1), dateOnlyStr(1)] },
+		{ label: tr('layout.range.last7days'), value: () => [dateOnlyStr(6), dateOnlyStr(0)] },
+		{ label: tr('layout.range.last30days'), value: () => [dateOnlyStr(29), dateOnlyStr(0)] },
 	]
 }

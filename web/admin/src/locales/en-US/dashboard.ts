@@ -1,0 +1,123 @@
+// dashboard module entries: operations overview (views/OverviewPage.vue) + dashboard widgets (components/dashboard)
+export default {
+	action: {
+		refresh: 'Refresh',
+	},
+	header: {
+		desc: 'Check pending items first, then business trends',
+		updated: 'Updated at {time} · every 60s',
+		onlyUrgent: 'Critical only',
+	},
+	domain: {
+		availability: 'Service availability',
+		money: 'Fund safety',
+		customer: 'Customer operations',
+		system: 'System security',
+	},
+	severity: {
+		p0: 'Critical',
+		p1: 'Today',
+		p2: 'This week',
+	},
+	time: {
+		justNow: 'Just now',
+		minutesAgo: '{n} min ago',
+		hoursAgo: '{n} h ago',
+		daysAgo: '{n} d ago',
+	},
+	tiles: {
+		revenue: 'Revenue today',
+		requests: 'Requests today',
+		tokens: 'Tokens today',
+		successRate: 'Success rate',
+		activeTenants: 'Active tenants',
+		err5m: '5-min error rate',
+		errFootHigh: 'Last 5 min · elevated',
+		errFootNormal: 'Last 5 min · normal',
+	},
+	inbox: {
+		allDone: 'All caught up',
+		allDoneHint: 'An empty workbench is normal and does not mean there is no data',
+	},
+	banner: {
+		urgentCount: '{count} critical items',
+		urgentDesc: 'Affecting service availability or fund safety, handle them promptly',
+		viewOnly: 'View these',
+	},
+	todo: {
+		title: 'Pending items',
+		goHandle: 'Handle',
+		emptyFiltered: 'No pending items under the current filter',
+	},
+	chart: {
+		modelCost: 'Model cost',
+		modelCostScope: 'Hourly · stacked',
+		day3: '3 days',
+		noCostData: 'No cost data in this period',
+		revenueLegend: 'Revenue ({currency})',
+		requests: 'Requests',
+		others: 'Others',
+		last30Total: 'Last 30 days total',
+	},
+	trend: {
+		title: 'Revenue and request trend',
+		scope: 'Last {days} days',
+		d7: '7 days',
+		d30: '30 days',
+		d90: '90 days',
+	},
+	share: {
+		title: 'Model cost share',
+		scope: 'Last 30 days · Top 8',
+	},
+	topTenants: {
+		title: 'Top 10 tenants',
+		scope: 'By cost · last 30 days',
+		all: 'All',
+	},
+	channel: {
+		allModels: 'All models',
+		channelLevel: 'Channel-level circuit breaker',
+		modelLevel: 'Model-level circuit breaker',
+		probing: 'Probing',
+		breakerOpen: 'Circuit open',
+		availableChannels: 'Available channels {available} / {total}',
+		noAvailable: 'No channel',
+		degraded: 'Degraded',
+		healthSub: 'Success rate {rate} · {latency}',
+		scoreTag: '{score} pts',
+	},
+	channelCard: {
+		title: 'Channel status',
+		scope: 'Issues first',
+		active: 'Active channels',
+		degradedModels: 'Degraded models',
+		allNormal: 'All channels are healthy',
+	},
+	alertLevel: {
+		critical: 'Critical',
+		warning: 'Warning',
+		info: 'Info',
+	},
+	alerts: {
+		title: 'Recent alerts',
+		firing: 'Firing',
+		empty: 'No alerts',
+	},
+	ipbl: {
+		title: 'IP blocklist',
+		enabled: 'Enabled',
+		disabled: 'Disabled',
+		totalBlocked: 'Total blocked',
+		times: '{count} times',
+		empty: 'No blocked requests',
+	},
+	empty: {
+		noData: 'No data',
+	},
+	loadFailed: 'Failed to load overview',
+	stat: {
+		deltaLabel: 'vs yesterday same time',
+		flat: 'Flat',
+	},
+}

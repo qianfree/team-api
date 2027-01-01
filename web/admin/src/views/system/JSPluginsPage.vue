@@ -25,6 +25,7 @@ import JSPluginOpsDrawer from '@/components/jsplugin/JSPluginOpsDrawer.vue'
 import { fetchModeLabel, pluginStatus, type JSPlugin } from '@/components/jsplugin/pluginMeta'
 import { hasPermission } from '@/utils/permission'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<JSPlugin[]>([])
@@ -49,17 +50,17 @@ const statusTabs = computed(() => {
     counts[s.key]++
   }
   return [
-    { value: 'all' as const, label: '全部', count: counts.all },
-    { value: 'live' as const, label: '服务中', count: counts.live },
-    { value: 'pending' as const, label: '待生效', count: counts.pending },
-    { value: 'off' as const, label: '未启用', count: counts.off },
+    { value: 'all' as const, label: tr('channel.status.all'), count: counts.all },
+    { value: 'live' as const, label: tr('system.jsplugins.statusLive'), count: counts.live },
+    { value: 'pending' as const, label: tr('system.jsplugins.statusPending'), count: counts.pending },
+    { value: 'off' as const, label: tr('system.jsplugins.statusOff'), count: counts.off },
   ]
 })
 
 const originOptions = [
-  { label: '全部来源', value: 'all' },
-  { label: '内置', value: 'builtin' },
-  { label: '上传', value: 'upload' },
+  { label: tr('system.jsplugins.allSource'), value: 'all' },
+  { label: tr('system.jsplugins.originBuiltin'), value: 'builtin' },
+  { label: tr('system.jsplugins.originUpload'), value: 'upload' },
 ]
 
 // 列表顺序：服务中 → 待生效 → 未启用，同级按启用版本多的在前、名称升序
@@ -118,7 +119,7 @@ async function doEnable(key: string, enabled: boolean) {
   enablingKeys.value.add(key)
   try {
     await request.post(`/admin/js-plugins/${key}/enable`, { enabled })
-    Message.success(enabled ? '已启用，路由将在 generation 重载后生效' : '已禁用，路由已摘除')
+    Message.success(enabled ? tr('system.jsplugins.enableMsg') : tr('system.jsplugins.disableMsg'))
     fetchData()
   } catch {
     // 拦截器已提示
@@ -182,7 +183,7 @@ function openConfig(key: string) {
 // ── 表格列 ────────────────────────────────────────────────
 const columns: TableColumnData[] = [
   {
-    title: '名称',
+    title: tr('channel.list.colName'),
     dataIndex: 'key',
     width: 176,
     render({ record }: any) {
@@ -211,27 +212,27 @@ const columns: TableColumnData[] = [
         h('span', {
           style: `width:5px;height:5px;border-radius:50%;flex-shrink:0;background:${builtin ? '#7c3aed' : 'var(--color-fill-5)'};`,
         }),
-        builtin ? '内置' : '上传',
+        builtin ? tr('system.jsplugins.originBuiltin') : tr('system.jsplugins.originUpload'),
       ])
     },
   },
   {
-    title: '描述',
+    title: tr('tenant.tx.colDescription'),
     dataIndex: 'description',
     width: 300,
     ellipsis: true,
     tooltip: true,
     render: ({ record }: any) =>
       h('span', { style: record.description ? '' : 'color:var(--color-text-3);' },
-        record.description || '未填写'),
+        record.description || tr('system.jsplugins.notFilled')),
   },
   {
-    title: '适用模型',
+    title: tr('system.jsplugins.colModels'),
     dataIndex: 'models',
     width: 186,
     render({ record }: any) {
       const models: string[] = record.models || []
-      if (!models.length) return h('span', { style: 'color: var(--color-text-3);' }, '全部模型')
+      if (!models.length) return h('span', { style: 'color: var(--color-text-3);' }, tr('system.jsplugins.allModels'))
       // 单行 186px：按字符宽度估算法挑选，长名宁可只放一个也不折行
       const picked: string[] = []
       let used = 0
@@ -257,7 +258,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'enabled',
     width: 88,
     render({ record }: any) {
@@ -273,7 +274,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '激活版本',
+    title: tr('system.jsplugins.colActiveVersion'),
     dataIndex: 'active_version',
     width: 112,
     render: ({ record }: any) =>
@@ -282,17 +283,17 @@ const columns: TableColumnData[] = [
           style: 'display:block;font-family: JetBrains Mono, Consolas, monospace; font-size: 12px;color:var(--color-text-1);',
         }, record.active_version || '—'),
         h('span', { style: 'font-size: 11px;color:var(--color-text-3);' },
-          `${record.versions?.length || 0} 个版本`),
+          tr('system.jsplugins.versionsCount', { count: record.versions?.length || 0 })),
       ]),
   },
   {
-    title: '轮询',
+    title: tr('system.jsplugins.colFetchMode'),
     dataIndex: 'fetch_mode',
     width: 92,
     render: ({ record }: any) => fetchModeLabel(record.fetch_mode),
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 176,
     fixed: 'right',
@@ -301,18 +302,18 @@ const columns: TableColumnData[] = [
       btns.push(
         record.enabled
           ? h(Popconfirm, {
-            content: `禁用「${record.key}」？路由会被立即摘除。`,
+            content: tr('system.jsplugins.disableConfirm', { key: record.key }),
             onOk: () => doEnable(record.key, false),
-          }, () => h(Button, { size: 'small', type: 'outline', status: 'warning' }, () => '禁用'))
+          }, () => h(Button, { size: 'small', type: 'outline', status: 'warning' }, () => tr('system.plugins.disable')))
           : h(Popconfirm, {
             content: record.active_version
-              ? `启用「${record.key}」？将挂载 /pjs/${record.key}/ 路由。`
-              : `「${record.key}」还没有激活版本，启用后不会生效，仍要启用？`,
+              ? tr('system.jsplugins.enableConfirm', { key: record.key })
+              : tr('system.jsplugins.enableNoVersionConfirm', { key: record.key }),
             onOk: () => doEnable(record.key, true),
-          }, () => h(Button, { size: 'small', type: 'primary' }, () => '启用')),
+          }, () => h(Button, { size: 'small', type: 'primary' }, () => tr('system.plugins.enable'))),
       )
-      btns.push(h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => '详情'))
-      btns.push(h(Button, { size: 'small', type: 'text', onClick: () => openConfig(record.key) }, () => '配置'))
+      btns.push(h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => tr('system.jsplugins.detail')))
+      btns.push(h(Button, { size: 'small', type: 'text', onClick: () => openConfig(record.key) }, () => tr('system.plugins.config')))
       return h(Space, { size: 2 }, () => btns)
     },
   },
@@ -338,23 +339,23 @@ onMounted(fetchData)
 <template>
   <div class="page-table">
     <PageHeader
-      title="JS 任务插件"
-      description="上传 plugin.js 源码、管理版本与启用状态；启用后路由挂载在 /pjs/{key}/ 下"
+      :title="$t('route.jsPlugins')"
+      :description="$t('system.jsplugins.desc')"
     >
       <template #actions>
         <Button v-if="canGenerate" type="secondary" @click="showGenerator = true">
-          <template #icon><IconRobot /></template>插件生成
+          <template #icon><IconRobot /></template>{{ $t('system.jsplugins.generate') }}
         </Button>
         <Button type="primary" @click="showUpload = true">
-          <template #icon><IconUpload /></template>上传插件
+          <template #icon><IconUpload /></template>{{ $t('system.jsplugins.upload') }}
         </Button>
         <Button type="secondary" @click="showMetrics = true">
-          <template #icon><IconBarChart /></template>运行指标
+          <template #icon><IconBarChart /></template>{{ $t('system.jsplugins.metrics') }}
         </Button>
         <Button type="secondary" @click="showOps = true">
-          <template #icon><IconDashboard /></template>运营统计
+          <template #icon><IconDashboard /></template>{{ $t('system.jsplugins.ops') }}
         </Button>
-        <Button :loading="loading" title="刷新列表" @click="fetchData">
+        <Button :loading="loading" :title="$t('system.jsplugins.refreshTitle')" @click="fetchData">
           <template #icon><IconRefresh /></template>
         </Button>
       </template>
@@ -381,7 +382,7 @@ onMounted(fetchData)
           v-model="keyword"
           class="jp-search"
           allow-clear
-          placeholder="搜索名称 / 标识 / 描述 / 模型"
+          :placeholder="$t('system.jsplugins.searchPlaceholder')"
         >
           <template #prefix><IconSearch /></template>
         </Input>
@@ -389,14 +390,14 @@ onMounted(fetchData)
           v-model="originFilter"
           class="jp-origin"
           :options="originOptions"
-          placeholder="来源"
+          :placeholder="$t('system.jsplugins.colOrigin')"
         />
         <div class="jp-view">
           <button
             type="button"
             class="jp-view__btn"
             :class="{ 'is-active': viewMode === 'card' }"
-            title="卡片视图"
+            :title="$t('system.jsplugins.viewCard')"
             @click="setViewMode('card')"
           >
             <IconApps />
@@ -405,7 +406,7 @@ onMounted(fetchData)
             type="button"
             class="jp-view__btn"
             :class="{ 'is-active': viewMode === 'table' }"
-            title="表格视图"
+            :title="$t('system.jsplugins.viewTable')"
             @click="setViewMode('table')"
           >
             <IconList />
@@ -443,18 +444,18 @@ onMounted(fetchData)
 
       <div v-else class="jp-empty">
         <div class="jp-empty__icon"><IconApps :size="26" /></div>
-        <p class="jp-empty__title">{{ isFiltering ? '没有匹配的插件' : '还没有 JS 任务插件' }}</p>
+        <p class="jp-empty__title">{{ isFiltering ? $t('system.jsplugins.emptyTitleFiltered') : $t('system.jsplugins.emptyTitleNone') }}</p>
         <p class="jp-empty__desc">
-          {{ isFiltering ? '换个关键词，或清空筛选条件再看看。' : '上传 plugin.js 源码即可创建第一个插件，上传后默认未启用。' }}
+          {{ isFiltering ? $t('system.jsplugins.emptyDescFiltered') : $t('system.jsplugins.emptyDescNone') }}
         </p>
-        <Button v-if="isFiltering" size="small" @click="resetFilters">清空筛选</Button>
-        <Button v-else size="small" type="primary" @click="showUpload = true">上传插件</Button>
+        <Button v-if="isFiltering" size="small" @click="resetFilters">{{ $t('system.jsplugins.clearFilters') }}</Button>
+        <Button v-else size="small" type="primary" @click="showUpload = true">{{ $t('system.jsplugins.upload') }}</Button>
       </div>
 
       <div v-if="!loading && filtered.length" class="jp-footer">
         <TableStats :total="filtered.length">
-          <span v-if="isFiltering">已筛选，共 {{ data.length }} 个</span>
-          <span v-else>服务中 {{ statusTabs[1].count }} 个</span>
+          <span v-if="isFiltering">{{ $t('system.jsplugins.filteredTotal', { count: data.length }) }}</span>
+          <span v-else>{{ $t('system.jsplugins.liveCount', { count: statusTabs[1].count }) }}</span>
         </TableStats>
       </div>
     </div>
@@ -476,15 +477,15 @@ onMounted(fetchData)
       >
         <template #empty>
           <div class="jp-empty jp-empty--inline">
-            <p class="jp-empty__title">{{ isFiltering ? '没有匹配的插件' : '还没有 JS 任务插件' }}</p>
-            <Button v-if="isFiltering" size="small" @click="resetFilters">清空筛选</Button>
+            <p class="jp-empty__title">{{ isFiltering ? $t('system.jsplugins.emptyTitleFiltered') : $t('system.jsplugins.emptyTitleNone') }}</p>
+            <Button v-if="isFiltering" size="small" @click="resetFilters">{{ $t('system.jsplugins.clearFilters') }}</Button>
           </div>
         </template>
       </ResponsiveTable>
       <div class="table-footer">
         <TableStats :total="filtered.length">
-          <span v-if="isFiltering">已筛选，共 {{ data.length }} 个</span>
-          <span v-else>服务中 {{ statusTabs[1].count }} 个</span>
+          <span v-if="isFiltering">{{ $t('system.jsplugins.filteredTotal', { count: data.length }) }}</span>
+          <span v-else>{{ $t('system.jsplugins.liveCount', { count: statusTabs[1].count }) }}</span>
         </TableStats>
       </div>
     </ACard>

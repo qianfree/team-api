@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/response"
 )
@@ -145,7 +146,7 @@ func writeConflictResponse(r *ghttp.Request) {
 	r.Response.WriteJson(g.Map{
 		"error": g.Map{
 			"type":    "conflict",
-			"message": "请求正在处理中，请勿重复提交",
+			"message": i18n.T(r.Context(), "请求正在处理中，请勿重复提交"),
 			"code":    "409",
 		},
 	})

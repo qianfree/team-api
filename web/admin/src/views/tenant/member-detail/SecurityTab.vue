@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, watch, h } from 'vue'
 import { Tag, Button, Popconfirm, Message } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import type { TableColumnData } from '@arco-design/web-vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   memberId: string
@@ -52,7 +54,7 @@ async function fetchSessions() {
 async function revokeSession(sessionId: number) {
   try {
     await request.delete(`/admin/members/${props.memberId}/sessions/${sessionId}`)
-    Message.success('会话已吊销')
+    Message.success(tr('tenant.security.sessionRevoked'))
     fetchSessions()
     emit('refresh-detail')
   } catch {
@@ -63,7 +65,7 @@ async function revokeSession(sessionId: number) {
 async function revokeAllSessions() {
   try {
     await request.delete(`/admin/members/${props.memberId}/sessions`)
-    Message.success('已强制下线全部会话')
+    Message.success(tr('tenant.security.allRevoked'))
     fetchSessions()
     emit('refresh-detail')
   } catch {
@@ -72,9 +74,9 @@ async function revokeAllSessions() {
 }
 
 const sessionColumns: TableColumnData[] = [
-  { title: '会话 ID', dataIndex: 'id', width: 90 },
+  { title: tr('tenant.security.colSessionId'), dataIndex: 'id', width: 90 },
   {
-    title: '设备信息',
+    title: tr('tenant.security.colDevice'),
     dataIndex: 'device_info',
     ellipsis: true,
     render({ record }) {
@@ -82,27 +84,27 @@ const sessionColumns: TableColumnData[] = [
     },
   },
   {
-    title: '登录 IP',
+    title: tr('tenant.security.colIp'),
     dataIndex: 'ip_address',
     width: 150,
     render({ record }) {
       return h('span', { class: 'font-mono text-xs' }, record.ip_address || '-')
     },
   },
-  { title: '登录时间', dataIndex: 'created_at', width: 170 },
-  { title: '过期时间', dataIndex: 'expires_at', width: 170 },
+  { title: tr('tenant.security.colLoginTime'), dataIndex: 'created_at', width: 170 },
+  { title: tr('tenant.security.colExpiresAt'), dataIndex: 'expires_at', width: 170 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 100,
     fixed: 'right',
     render({ record }) {
       if (!canManage) return h('span', { style: 'color: var(--color-text-3)' }, '—')
       return h(Popconfirm, {
-        content: '确定吊销该会话并强制该设备下线？',
+        content: tr('tenant.security.confirmRevoke'),
         onOk: () => revokeSession(record.id),
       }, {
-        default: () => h(Button, { type: 'outline', size: 'mini', status: 'danger' }, () => '踢下线'),
+        default: () => h(Button, { type: 'outline', size: 'mini', status: 'danger' }, () => tr('tenant.security.kickOffline')),
       })
     },
   },
@@ -118,10 +120,10 @@ const historyPagination = reactive({
 })
 
 const methodLabel: Record<string, string> = {
-  password: '密码',
-  totp: '双因素',
-  sso: 'SSO',
-  backup_code: '恢复码',
+  password: tr('tenant.enum.loginPassword'),
+  totp: tr('tenant.enum.loginTotp'),
+  sso: tr('tenant.enum.loginSso'),
+  backup_code: tr('tenant.enum.loginBackupCode'),
 }
 
 async function fetchLoginHistory() {
@@ -147,17 +149,17 @@ async function fetchLoginHistory() {
 }
 
 const historyColumns: TableColumnData[] = [
-  { title: '登录时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('tenant.security.colLoginTime'), dataIndex: 'created_at', width: 170 },
   {
-    title: '结果',
+    title: tr('tenant.security.colResult'),
     dataIndex: 'success',
     width: 85,
     render({ record }) {
-      return h(Tag, { color: record.success ? 'green' : 'red', size: 'small' }, () => record.success ? '成功' : '失败')
+      return h(Tag, { color: record.success ? 'green' : 'red', size: 'small' }, () => record.success ? tr('tenant.enum.usageSuccess') : tr('tenant.enum.usageFailed'))
     },
   },
   {
-    title: '方式',
+    title: tr('tenant.security.colMethod'),
     dataIndex: 'login_method',
     width: 90,
     render({ record }) {
@@ -165,24 +167,24 @@ const historyColumns: TableColumnData[] = [
     },
   },
   {
-    title: 'IP 地址',
+    title: tr('tenant.security.colIpAddress'),
     dataIndex: 'ip_address',
     width: 140,
     render({ record }) {
       return h('span', { class: 'font-mono text-xs' }, record.ip_address || '-')
     },
   },
-  { title: '归属地', dataIndex: 'location', width: 130, ellipsis: true, render({ record }) { return record.location || '-' } },
+  { title: tr('tenant.security.colLocation'), dataIndex: 'location', width: 130, ellipsis: true, render({ record }) { return record.location || '-' } },
   {
-    title: '新设备',
+    title: tr('tenant.security.colNewDevice'),
     dataIndex: 'is_new_device',
     width: 80,
     render({ record }) {
-      return record.is_new_device ? h(Tag, { color: 'orange', size: 'small' }, () => '新设备') : '-'
+      return record.is_new_device ? h(Tag, { color: 'orange', size: 'small' }, () => tr('tenant.security.newDeviceTag')) : '-'
     },
   },
   {
-    title: '失败原因',
+    title: tr('tenant.security.colFailReason'),
     dataIndex: 'fail_reason',
     width: 180,
     ellipsis: true,
@@ -205,16 +207,16 @@ watch(() => props.active, (val) => {
 <template>
   <div class="flex flex-col gap-4">
     <!-- 活跃会话 -->
-    <ACard :bordered="false" title="当前活跃会话">
+    <ACard :bordered="false" :title="$t('tenant.security.sessionsTitle')">
       <template #extra>
         <ASpace>
-          <AButton size="small" @click="fetchSessions">刷新</AButton>
+          <AButton size="small" @click="fetchSessions">{{ $t('tenant.common.refresh') }}</AButton>
           <Popconfirm
             v-if="canManage && sessions.length > 0"
-            content="确定吊销该成员全部活跃会话？成员将在所有设备上立即退出登录。"
+            :content="$t('tenant.security.confirmRevokeAll')"
             @ok="revokeAllSessions"
           >
-            <AButton size="small" status="danger">全部强制下线</AButton>
+            <AButton size="small" status="danger">{{ $t('tenant.security.revokeAll') }}</AButton>
           </Popconfirm>
         </ASpace>
       </template>
@@ -233,13 +235,15 @@ watch(() => props.active, (val) => {
     </ACard>
 
     <!-- 登录历史 -->
-    <ACard :bordered="false" title="登录历史">
+    <ACard :bordered="false" :title="$t('tenant.security.historyTitle')">
       <template #extra>
-        <AButton v-if="canViewAudit" size="small" @click="fetchLoginHistory">刷新</AButton>
+        <AButton v-if="canViewAudit" size="small" @click="fetchLoginHistory">{{ $t('tenant.common.refresh') }}</AButton>
       </template>
 
       <AAlert v-if="!canViewAudit" type="info">
-        当前账号缺少 <code>audit:view</code> 权限，无法查看登录历史。
+        <I18nT keypath="tenant.security.noAuditPerm" tag="span" scope="global">
+          <template #perm><code>audit:view</code></template>
+        </I18nT>
       </AAlert>
 
       <template v-else>

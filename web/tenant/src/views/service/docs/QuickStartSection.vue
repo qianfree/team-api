@@ -34,11 +34,11 @@ function goToPlayground() {
 				</button>
 			</div>
 			<div class="docs-fact">
-				<span class="docs-fact-label">认证方式</span>
+				<span class="docs-fact-label">{{ $t('docs.quickstart.authMethod') }}</span>
 				<span class="docs-fact-value">Bearer API Key</span>
 			</div>
 			<div class="docs-fact">
-				<span class="docs-fact-label">兼容协议</span>
+				<span class="docs-fact-label">{{ $t('docs.quickstart.compatibleProtocols') }}</span>
 				<span class="docs-fact-value">OpenAI · Claude · Gemini</span>
 			</div>
 		</div>
@@ -48,19 +48,19 @@ function goToPlayground() {
 			<div class="docs-step-head">
 				<span class="docs-step-num">1</span>
 				<div class="step-text">
-					<h3 class="docs-step-title">获取 API Key</h3>
-					<p class="docs-step-sub">密钥可限定模型与速率，请勿提交到版本控制</p>
+					<h3 class="docs-step-title">{{ $t('docs.quickstart.step1Title') }}</h3>
+					<p class="docs-step-sub">{{ $t('docs.quickstart.step1Sub') }}</p>
 				</div>
 				<router-link to="/tenant/api-keys" class="btn btn-secondary btn-sm docs-step-action ml-auto shrink-0">
 					<Icon name="key" size="sm" />
-					管理密钥
+					{{ $t('docs.quickstart.manageKeys') }}
 				</router-link>
 			</div>
 			<div class="card-body !pt-0">
 				<p class="text-sm leading-relaxed text-ink-2">
-					在控制台的
-					<router-link to="/tenant/api-keys" class="text-primary-600 hover:underline">API 密钥</router-link>
-					页面创建新密钥。每个密钥可限定特定模型并配置速率限制。请妥善保管——不要分享或提交到版本控制中。
+					{{ $t('docs.quickstart.step1BodyPrefix') }}
+					<router-link to="/tenant/api-keys" class="text-primary-600 hover:underline">{{ $t('docs.quickstart.step1BodyLink') }}</router-link>
+					{{ $t('docs.quickstart.step1BodySuffix') }}
 				</p>
 			</div>
 		</div>
@@ -70,8 +70,8 @@ function goToPlayground() {
 			<div class="docs-step-head">
 				<span class="docs-step-num">2</span>
 				<div class="step-text">
-					<h3 class="docs-step-title">发起第一次请求</h3>
-					<p class="docs-step-sub">兼容 OpenAI SDK，只需替换 base_url 与 API Key</p>
+					<h3 class="docs-step-title">{{ $t('docs.quickstart.step2Title') }}</h3>
+					<p class="docs-step-sub">{{ $t('docs.quickstart.step2Sub') }}</p>
 				</div>
 			</div>
 			<div class="card-body !pt-0">
@@ -93,7 +93,7 @@ function goToPlayground() {
 							@click="copy(quickStartExamples[activeCodeTab], activeCodeTab)"
 						>
 							<Icon :name="copiedKey === activeCodeTab ? 'check' : 'copy'" size="xs" />
-							{{ copiedKey === activeCodeTab ? '已复制' : '复制' }}
+							{{ copiedKey === activeCodeTab ? $t('docs.common.copied') : $t('docs.common.copy') }}
 						</button>
 					</div>
 					<pre class="code-block !rounded-none !rounded-b-xl"><code>{{ quickStartExamples[activeCodeTab] }}</code></pre>
@@ -106,23 +106,23 @@ function goToPlayground() {
 			<div class="docs-step-head">
 				<span class="docs-step-num">3</span>
 				<div class="step-text">
-					<h3 class="docs-step-title">探索与测试</h3>
-					<p class="docs-step-sub">多协议并行可用，模型列表以接口返回为准</p>
+					<h3 class="docs-step-title">{{ $t('docs.quickstart.step3Title') }}</h3>
+					<p class="docs-step-sub">{{ $t('docs.quickstart.step3Sub') }}</p>
 				</div>
 			</div>
 			<div class="card-body !pt-0">
 				<p class="mb-4 text-sm leading-relaxed text-ink-2">
-					使用 Playground 在线调试不同参数组合，或通过
+					{{ $t('docs.quickstart.step3BodyPrefix') }}
 					<code class="code">/v1/models</code>
-					接口查询当前密钥可用的完整模型列表。
+					{{ $t('docs.quickstart.step3BodySuffix') }}
 				</p>
 				<div class="flex flex-wrap gap-2">
 					<button class="btn btn-primary btn-sm" @click="goToPlayground">
 						<Icon name="play" size="sm" />
-						打开 Playground
+						{{ $t('docs.quickstart.openPlayground') }}
 					</button>
 					<button class="btn btn-secondary btn-sm" @click="emit('open-overview')">
-						查看 API 参考
+						{{ $t('docs.quickstart.viewApiReference') }}
 						<Icon name="arrowRight" size="sm" />
 					</button>
 				</div>
@@ -134,7 +134,7 @@ function goToPlayground() {
 			<div class="docs-compat-item">
 				<Icon name="chat" size="md" class="docs-compat-icon" />
 				<div>
-					<div class="docs-compat-title">OpenAI 协议</div>
+					<div class="docs-compat-title">{{ $t('docs.quickstart.compatOpenai') }}</div>
 					<div class="docs-compat-sub">Chat / Embeddings / Images / Audio</div>
 					<code class="code text-xs">base_url = ".../v1"</code>
 				</div>
@@ -142,7 +142,7 @@ function goToPlayground() {
 			<div class="docs-compat-item">
 				<Icon name="star" size="md" class="docs-compat-icon" />
 				<div>
-					<div class="docs-compat-title">Claude 协议</div>
+					<div class="docs-compat-title">{{ $t('docs.quickstart.compatClaude') }}</div>
 					<div class="docs-compat-sub">Anthropic Messages API</div>
 					<!-- Anthropic SDK 会在 base_url 后自动拼接 /v1/messages，这里必须填站点根地址 -->
 					<code class="code text-xs">base_url = "https://your-site"</code>
@@ -151,7 +151,7 @@ function goToPlayground() {
 			<div class="docs-compat-item">
 				<Icon name="cube" size="md" class="docs-compat-icon" />
 				<div>
-					<div class="docs-compat-title">Gemini 协议</div>
+					<div class="docs-compat-title">{{ $t('docs.quickstart.compatGemini') }}</div>
 					<div class="docs-compat-sub">Google GenerateContent API</div>
 					<code class="code text-xs">/v1beta/models/...:generateContent</code>
 				</div>

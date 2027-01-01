@@ -3,6 +3,11 @@
 		<div class="pointer-events-none fixed inset-0 bg-mesh-gradient"></div>
 
 		<div class="relative z-10 flex min-h-[100dvh] flex-col">
+			<!-- 登录前语言切换：右上角 -->
+			<div class="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
+				<LanguageSwitcher />
+			</div>
+
 			<main id="main-content" tabindex="-1" class="flex flex-1 items-center justify-center outline-none px-4 py-10 sm:py-14">
 				<div class="w-full max-w-md">
 					<!-- Logo/Brand -->
@@ -13,7 +18,7 @@
 							</div>
 							<h1 class="text-2xl font-bold leading-tight text-ink">{{ siteName }}</h1>
 						</div>
-						<p class="mt-3 text-sm text-ink-3">{{ publicSettings.site_description || '开源自托管的多租户 大模型 API 网关平台' }}</p>
+						<p class="mt-3 text-sm text-ink-3">{{ publicSettings.site_description || $t('auth.layout.defaultSlogan') }}</p>
 					</div>
 
 					<!-- Card Container -->
@@ -40,6 +45,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePublicSettings } from '@/composables/usePublicSettings'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 
 const { settings: publicSettings } = usePublicSettings()
 const siteName = computed(() => publicSettings.value.site_name || 'Team-API')

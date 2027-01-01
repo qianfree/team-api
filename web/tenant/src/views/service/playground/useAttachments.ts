@@ -1,5 +1,6 @@
 import { ref, computed, onUnmounted } from 'vue'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 /**
  * Playground 附件管理
@@ -16,7 +17,7 @@ export type AttachmentKind = 'image' | 'audio' | 'video'
 export interface Attachment {
 	id: number
 	kind: AttachmentKind
-	/** 引用名，如「图片1」「音频1」，即 [@图片1] 标记里的那部分 */
+	/** 引用名，如「图片1」「Image1」，即 [@图片1]/[@Image1] 标记里的那部分（随语言生成） */
 	name: string
 	/** 原始文件名，用于 tooltip 展示 */
 	fileName: string
@@ -48,10 +49,13 @@ export const MAX_TOTAL_BYTES = 6 * 1024 * 1024
 const COMPRESS_MAX_EDGE = 2048
 const COMPRESS_QUALITY = 0.85
 
-const KIND_LABEL: Record<AttachmentKind, string> = {
-	image: '图片',
-	audio: '音频',
-	video: '视频',
+// 各类型的引用显示名：直接作为 [@名称] 标记的内容，随语言生成（zh=图片1 / en=Image1）。
+// 英文名刻意不带空格，保证 MENTION_RE（[^\]\n]+）与生成/还原两侧一致；
+// 中文旧标记也能被同一正则解析，互不影响
+function kindLabel(kind: AttachmentKind): string {
+	if (kind === 'image') return tr('playground.attachment.kindImage')
+	if (kind === 'audio') return tr('playground.attachment.kindAudio')
+	return tr('playground.attachment.kindVideo')
 }
 
 export function formatBytes(bytes: number): string {
@@ -71,7 +75,7 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader()
 		reader.onload = () => resolve(String(reader.result || ''))
-		reader.onerror = () => reject(new Error('读取文件失败'))
+		reader.onerror = () => reject(new Error(tr('playground.attachment.fileReadError')))
 		reader.readAsDataURL(blob)
 	})
 }
@@ -110,7 +114,7 @@ async function compressImage(file: File): Promise<Blob | null> {
 		const img = await new Promise<HTMLImageElement>((resolve, reject) => {
 			const el = new Image()
 			el.onload = () => resolve(el)
-			el.onerror = () => reject(new Error('图片解码失败'))
+			el.onerror = () => reject(new Error(tr('playground.attachment.imageDecodeError')))
 			el.src = bitmapUrl
 		})
 
@@ -161,7 +165,7 @@ export function useAttachments(options: UseAttachmentsOptions) {
 		const incoming = Array.from(files)
 		for (const file of incoming) {
 			if (list.value.length >= max) {
-				toast.warning(`最多上传 ${max} 个附件`)
+				toast.warning(tr('playground.attachment.maxExceeded', { max }))
 				return
 			}
 			await addOne(file)
@@ -171,7 +175,7 @@ export function useAttachments(options: UseAttachmentsOptions) {
 	async function addOne(file: File) {
 		const kind = detectKind(file)
 		if (!kind || !kinds.value.includes(kind)) {
-			toast.error(`不支持的文件类型：${file.name}`)
+			toast.error(tr('playground.attachment.unsupportedType', { name: file.name }))
 			return
 		}
 
@@ -181,13 +185,13 @@ export function useAttachments(options: UseAttachmentsOptions) {
 		if (kind === 'image' && file.size > MAX_IMAGE_BYTES) {
 			const compressed = await compressImage(file)
 			if (!compressed || compressed.size > MAX_IMAGE_BYTES) {
-				toast.error(`${file.name} 超过 ${formatBytes(MAX_IMAGE_BYTES)}，压缩后仍过大`)
+				toast.error(tr('playground.attachment.imageTooLargeAfterCompress', { name: file.name, limit: formatBytes(MAX_IMAGE_BYTES) }))
 				return
 			}
 			source = compressed
 			mimeType = compressed.type
 		} else if (kind !== 'image' && file.size > MAX_MEDIA_BYTES) {
-			toast.error(`${file.name} 超过 ${formatBytes(MAX_MEDIA_BYTES)}`)
+			toast.error(tr('playground.attachment.fileTooLarge', { name: file.name, limit: formatBytes(MAX_MEDIA_BYTES) }))
 			return
 		}
 
@@ -195,13 +199,13 @@ export function useAttachments(options: UseAttachmentsOptions) {
 		try {
 			dataUrl = await readAsDataUrl(source)
 		} catch {
-			toast.error(`${file.name} 读取失败`)
+			toast.error(tr('playground.attachment.readFailed', { name: file.name }))
 			return
 		}
 
 		const bytes = dataUrl.length
 		if (totalBytes.value + bytes > MAX_TOTAL_BYTES) {
-			toast.error(`附件合计超过 ${formatBytes(MAX_TOTAL_BYTES)}，请先删除部分附件`)
+			toast.error(tr('playground.attachment.totalExceeded', { limit: formatBytes(MAX_TOTAL_BYTES) }))
 			return
 		}
 
@@ -209,7 +213,7 @@ export function useAttachments(options: UseAttachmentsOptions) {
 		const att: Attachment = {
 			id: nextId++,
 			kind,
-			name: `${KIND_LABEL[kind]}${counters[kind]}`,
+			name: `${kindLabel(kind)}${counters[kind]}`,
 			fileName: file.name,
 			dataUrl,
 			previewUrl: URL.createObjectURL(source),

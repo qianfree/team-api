@@ -1,4 +1,5 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
+import { tr } from '@/i18n'
 
 interface WatermarkOptions {
   text: string
@@ -44,7 +45,7 @@ export function useWatermark(text: Ref<string>) {
   let observer: MutationObserver | null = null
 
   function updateStyle() {
-    const t = text.value || '演示环境'
+    const t = text.value || tr('layout.watermark.demo')
     bgStyle.value = {
       'background-image': `url("${generateWatermarkSvg({ text: t })}")`,
       'background-repeat': 'repeat',
@@ -65,7 +66,7 @@ export function useWatermark(text: Ref<string>) {
     })
 
     const apply = () => {
-      const t = text.value || '演示环境'
+      const t = text.value || tr('layout.watermark.demo')
       overlay.style.backgroundImage = `url("${generateWatermarkSvg({ text: t })}")`
     }
     apply()

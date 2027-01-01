@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
@@ -25,30 +26,30 @@ const resolveLoading = ref(false)
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '规则名称', dataIndex: 'rule_name', width: 150 },
-  { title: '指标', dataIndex: 'metric_type', width: 150 },
+  { title: tr('monitor.rules.colName'), dataIndex: 'rule_name', width: 150 },
+  { title: tr('monitor.rules.colMetric'), dataIndex: 'metric_type', width: 150 },
   {
-    title: '级别',
+    title: tr('monitor.rules.colLevel'),
     dataIndex: 'level',
     width: 80,
     render({ record }: { record: any }) {
       const colorMap: any = { info: 'arcoblue', warning: 'orange', critical: 'red' }
-      const labelMap: any = { info: '信息', warning: '警告', critical: '严重' }
+      const labelMap: any = { info: tr('monitor.level.info'), warning: tr('monitor.level.warning'), critical: tr('monitor.level.critical') }
       return h(Tag, { color: colorMap[record.level] || 'blue', size: 'small' }, () => labelMap[record.level] || record.level)
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 90,
     render({ record }: { record: any }) {
       const colorMap: any = { firing: 'red', acknowledged: 'orange', resolved: 'green' }
-      const labelMap: any = { firing: '触发中', acknowledged: '已确认', resolved: '已恢复' }
+      const labelMap: any = { firing: tr('monitor.events.statusFiring'), acknowledged: tr('monitor.events.statusAcknowledged'), resolved: tr('monitor.events.statusResolved') }
       return h(Tag, { color: colorMap[record.status] || 'blue', size: 'small' }, () => labelMap[record.status] || record.status)
     },
   },
   {
-    title: '触发值',
+    title: tr('monitor.events.colTriggerValue'),
     dataIndex: 'trigger_value',
     width: 100,
     render({ record }: { record: any }) {
@@ -56,7 +57,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '阈值',
+    title: tr('monitor.rules.threshold'),
     dataIndex: 'threshold_value',
     width: 100,
     render({ record }: { record: any }) {
@@ -64,13 +65,13 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '触发消息',
+    title: tr('monitor.events.colTriggerMessage'),
     dataIndex: 'trigger_message',
     ellipsis: true,
     width: 200,
   },
   {
-    title: '触发时间',
+    title: tr('monitor.events.colTriggerTime'),
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
@@ -78,19 +79,19 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     width: 160,
     fixed: 'right',
     render({ record }: { record: any }) {
       const buttons: any[] = []
       if (record.status === 'firing') {
-        buttons.push(h(Button, { size: 'small', type: 'primary', onClick: () => acknowledgeEvent(record.id) }, () => '确认'))
+        buttons.push(h(Button, { size: 'small', type: 'primary', onClick: () => acknowledgeEvent(record.id) }, () => tr('monitor.events.ack')))
       }
       if (record.status === 'firing' || record.status === 'acknowledged') {
-        buttons.push(h(Button, { size: 'small', status: 'success', onClick: () => openResolve(record.id) }, () => '解决'))
+        buttons.push(h(Button, { size: 'small', status: 'success', onClick: () => openResolve(record.id) }, () => tr('monitor.events.resolve')))
       }
       if (record.status === 'resolved' && record.resolve_notes) {
-        buttons.push(h(Button, { size: 'small', onClick: () => Message.info(record.resolve_notes) }, () => '备注'))
+        buttons.push(h(Button, { size: 'small', onClick: () => Message.info(record.resolve_notes) }, () => tr('monitor.events.notes')))
       }
       return h(Space, { size: 4 }, () => buttons)
     },
@@ -116,7 +117,7 @@ async function fetchData() {
 async function acknowledgeEvent(id: number) {
   try {
     await request.put(`/admin/alert/events/${id}/acknowledge`)
-    Message.success('已确认')
+    Message.success(tr('monitor.events.statusAcknowledged'))
     fetchData()
   } catch {
     // error auto-shown by Axios interceptor
@@ -134,7 +135,7 @@ async function handleResolve() {
   resolveLoading.value = true
   try {
     await request.put(`/admin/alert/events/${resolveEventId.value}/resolve`, { notes: resolveNotes.value })
-    Message.success('已解决')
+    Message.success(tr('monitor.events.resolvedMsg'))
     showResolveModal.value = false
     fetchData()
   } catch {
@@ -152,15 +153,15 @@ function handlePageChange(page: number) {
 // 清空全部告警记录（硬删除）：异常频发时事件表会迅速膨胀拖累数据库，需二次确认。
 function clearEvents() {
   Modal.confirm({
-    title: '清空全部告警记录',
-    content: '将硬删除全部告警记录（含已恢复的历史告警），此操作不可恢复，确定继续？',
-    okText: '清空',
+    title: tr('monitor.events.clearTitle'),
+    content: tr('monitor.events.clearContent'),
+    okText: tr('monitor.action.clear'),
     okButtonProps: { status: 'danger' },
-    cancelText: '取消',
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete('/admin/alert/events/clear')
-        Message.success('告警记录已清空')
+        Message.success(tr('monitor.events.cleared'))
         fetchData()
       } catch {
         // error auto-shown by Axios interceptor
@@ -193,29 +194,29 @@ onUnmounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="告警记录" description="查看和管理告警事件">
+    <PageHeader :title="$t('route.alertEvents')" :description="$t('monitor.events.desc')">
       <template #actions>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearEvents">
           <template #icon><IconDelete /></template>
-          清空记录
+          {{ $t('monitor.events.clearBtn') }}
         </a-button>
       </template>
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
       <div class="filter-bar">
-        <a-select v-model="filterStatus" placeholder="状态" allow-clear style="width: 120px">
-          <a-option value="firing">触发中</a-option>
-          <a-option value="acknowledged">已确认</a-option>
-          <a-option value="resolved">已恢复</a-option>
+        <a-select v-model="filterStatus" :placeholder="$t('monitor.col.status')" allow-clear style="width: 120px">
+          <a-option value="firing">{{ $t('monitor.events.statusFiring') }}</a-option>
+          <a-option value="acknowledged">{{ $t('monitor.events.statusAcknowledged') }}</a-option>
+          <a-option value="resolved">{{ $t('monitor.events.statusResolved') }}</a-option>
         </a-select>
-        <a-select v-model="filterLevel" placeholder="级别" allow-clear style="width: 120px">
-          <a-option value="info">信息</a-option>
-          <a-option value="warning">警告</a-option>
-          <a-option value="critical">严重</a-option>
+        <a-select v-model="filterLevel" :placeholder="$t('monitor.rules.colLevel')" allow-clear style="width: 120px">
+          <a-option value="info">{{ $t('monitor.level.info') }}</a-option>
+          <a-option value="warning">{{ $t('monitor.level.warning') }}</a-option>
+          <a-option value="critical">{{ $t('monitor.level.critical') }}</a-option>
         </a-select>
         <div class="filter-actions">
-          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
         </div>
       </div>
     </a-card>
@@ -243,10 +244,10 @@ onUnmounted(() => {
       </div>
     </a-card>
 
-    <a-modal v-model:visible="showResolveModal" title="解决告警" :on-before-ok="handleResolve" :ok-loading="resolveLoading">
+    <a-modal v-model:visible="showResolveModal" :title="$t('monitor.events.resolveTitle')" :on-before-ok="handleResolve" :ok-loading="resolveLoading">
       <a-form :model="{ notes: resolveNotes }" layout="vertical">
-        <a-form-item label="处理备注">
-          <a-textarea v-model="resolveNotes" placeholder="请输入处理说明..." :auto-size="{ minRows: 3, maxRows: 6 }" />
+        <a-form-item :label="$t('monitor.events.notesLabel')">
+          <a-textarea v-model="resolveNotes" :placeholder="$t('monitor.events.notesPlaceholder')" :auto-size="{ minRows: 3, maxRows: 6 }" />
         </a-form-item>
       </a-form>
     </a-modal>

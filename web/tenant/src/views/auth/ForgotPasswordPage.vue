@@ -8,6 +8,7 @@ import Icon from '@/components/common/Icon.vue'
 import SlideCaptcha from '@/components/common/SlideCaptcha.vue'
 import PasswordStrengthMeter from '@/components/common/PasswordStrengthMeter.vue'
 import request, { extractApiError } from '@/utils/request'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const authStore = useTenantAuthStore()
@@ -54,7 +55,7 @@ onMounted(() => {
 
 async function sendCode() {
 	if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-		errors.email = '请输入有效的邮箱地址'
+		errors.email = tr('auth.forgot.errEmailValid')
 		return
 	}
 
@@ -71,10 +72,10 @@ async function sendCode() {
 		const apiErr = extractApiError(err)
 		if (isCaptchaError(apiErr)) {
 			// 滑块验证已过期：引导用户返回第一步重新验证
-			errors.code = apiErr?.message || '滑块验证已过期，请返回重新验证'
+			errors.code = apiErr?.message || tr('auth.forgot.errSlideExpired')
 			return
 		}
-		errors.code = apiErr?.message || '发送验证码失败'
+		errors.code = apiErr?.message || tr('auth.forgot.errSendCode')
 	} finally {
 		codeSending.value = false
 	}
@@ -95,9 +96,9 @@ function startCountdown() {
 function validateStep1(): boolean {
 	clearErrors()
 	if (!form.email.trim()) {
-		errors.email = '请输入邮箱'
+		errors.email = tr('auth.forgot.errEmailRequired')
 	} else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-		errors.email = '邮箱格式不正确'
+		errors.email = tr('auth.forgot.errEmailFormat')
 	}
 	return Object.keys(errors).length === 0
 }
@@ -105,17 +106,17 @@ function validateStep1(): boolean {
 function validateStep2(): boolean {
 	clearErrors()
 	if (!form.code.trim()) {
-		errors.code = '请输入验证码'
+		errors.code = tr('auth.forgot.errCodeRequired')
 	}
 	if (!form.newPassword) {
-		errors.newPassword = '请输入新密码'
+		errors.newPassword = tr('auth.forgot.errPasswordRequired')
 	} else if (form.newPassword.length < 8) {
-		errors.newPassword = '密码长度至少 8 位'
+		errors.newPassword = tr('auth.forgot.errPasswordLength')
 	}
 	if (!form.confirmPassword) {
-		errors.confirmPassword = '请确认新密码'
+		errors.confirmPassword = tr('auth.forgot.errConfirmRequired')
 	} else if (form.newPassword !== form.confirmPassword) {
-		errors.confirmPassword = '两次输入的密码不一致'
+		errors.confirmPassword = tr('auth.forgot.errConfirmMismatch')
 	}
 	return Object.keys(errors).length === 0
 }
@@ -125,7 +126,7 @@ async function goToStep2() {
 	// 必须先完成滑块验证才允许发送验证码（captchaKey 在图片加载后即非空，
 	// 无法据此判断是否真的拖动过，改用 captchaVerified 判断服务端验证通过状态）
 	if (!captchaVerified.value) {
-		errors.captcha = '请先完成滑块验证'
+		errors.captcha = tr('auth.forgot.errSlideRequired')
 		return
 	}
 
@@ -142,11 +143,11 @@ async function goToStep2() {
 	} catch (err: any) {
 		const apiErr = extractApiError(err)
 		if (isCaptchaError(apiErr)) {
-			errors.captcha = apiErr?.message || '请重新完成滑块验证'
+			errors.captcha = apiErr?.message || tr('auth.forgot.errSlideRetry')
 			captchaRef.value?.resetCaptcha()
 			return
 		}
-		errors.captcha = apiErr?.message || '发送验证码失败'
+		errors.captcha = apiErr?.message || tr('auth.forgot.errSendCode')
 	} finally {
 		codeSending.value = false
 	}
@@ -168,10 +169,10 @@ async function handleReset() {
 	} catch (err: any) {
 		const apiErr = extractApiError(err)
 		if (isCaptchaError(apiErr)) {
-			errors.code = apiErr?.message || '滑块验证已过期，请返回重新验证'
+			errors.code = apiErr?.message || tr('auth.forgot.errSlideExpired')
 			return
 		}
-		errors.code = apiErr?.message || '重置密码失败'
+		errors.code = apiErr?.message || tr('auth.forgot.errReset')
 	} finally {
 		loading.value = false
 	}
@@ -186,9 +187,9 @@ function goBack() {
 <template>
 	<AuthLayout>
 		<div class="mb-6 text-center">
-			<h2 class="text-xl font-bold text-ink">重置密码</h2>
+			<h2 class="text-xl font-bold text-ink">{{ $t('auth.forgot.title') }}</h2>
 			<p class="mt-1 text-sm text-ink-3">
-				{{ step === 1 ? '输入邮箱以接收重置验证码' : '输入验证码和新密码' }}
+				{{ step === 1 ? $t('auth.forgot.step1Subtitle') : $t('auth.forgot.step2Subtitle') }}
 			</p>
 		</div>
 
@@ -212,7 +213,7 @@ function goBack() {
 		<!-- Step 1: Email -->
 		<form v-if="step === 1" @submit.prevent="goToStep2" class="space-y-5">
 			<div>
-				<label class="input-label">邮箱地址</label>
+				<label class="input-label">{{ $t('auth.forgot.emailLabel') }}</label>
 				<n-input
 					v-model:value="form.email"
 					type="email"
@@ -233,7 +234,7 @@ function goBack() {
 					class="btn btn-primary btn-lg w-full"
 				>
 					<div v-if="codeSending" class="spinner h-4 w-4 border-white"></div>
-					{{ codeSending ? '发送中...' : '发送重置验证码' }}
+					{{ codeSending ? $t('auth.forgot.sending') : $t('auth.forgot.sendCode') }}
 				</button>
 				<p v-if="errors.captcha" class="input-error-text mt-2 text-center">{{ errors.captcha }}</p>
 			</div>
@@ -244,15 +245,15 @@ function goBack() {
 			<!-- 防枚举文案：后端对未注册/非主账号邮箱静默按成功响应，此处用条件式表述
 			     提示真实用户核对地址与垃圾邮件箱，而不泄露邮箱是否注册 -->
 			<p class="rounded-xl bg-primary-50 px-4 py-3 text-sm text-ink-2">
-				如果 <span class="font-medium text-ink">{{ form.email }}</span> 已注册，验证码已发送至该邮箱，请查收（含垃圾邮件箱）；若长时间未收到，请返回核对邮箱地址
+				{{ $t('auth.forgot.sentNotice', { email: form.email }) }}
 			</p>
 			<div>
-				<label class="input-label">验证码</label>
+				<label class="input-label">{{ $t('auth.forgot.codeLabel') }}</label>
 				<div class="flex gap-2">
 					<n-input
 						v-model:value="form.code"
 						type="text"
-						placeholder="请输入 6 位验证码"
+						:placeholder="$t('auth.forgot.codePlaceholder')"
 						maxlength="6"
 						class="flex-1"
 						:status="errors.code ? 'error' : undefined"
@@ -263,19 +264,19 @@ function goBack() {
 						:disabled="countdown > 0 || codeSending"
 						class="btn btn-secondary flex-shrink-0 whitespace-nowrap"
 					>
-						{{ countdown > 0 ? `${countdown}s` : '重新发送' }}
+						{{ countdown > 0 ? `${countdown}s` : $t('auth.forgot.resend') }}
 					</button>
 				</div>
 				<p v-if="errors.code" class="input-error-text">{{ errors.code }}</p>
 			</div>
 
 			<div>
-				<label class="input-label">新密码</label>
+				<label class="input-label">{{ $t('auth.forgot.newPasswordLabel') }}</label>
 				<n-input
 					v-model:value="form.newPassword"
 					type="password"
 					show-password-on="click"
-					placeholder="至少 8 位字符"
+					:placeholder="$t('auth.forgot.newPasswordPlaceholder')"
 					:status="errors.newPassword ? 'error' : undefined"
 				/>
 				<p v-if="errors.newPassword" class="input-error-text">{{ errors.newPassword }}</p>
@@ -283,12 +284,12 @@ function goBack() {
 			</div>
 
 			<div>
-				<label class="input-label">确认新密码</label>
+				<label class="input-label">{{ $t('auth.forgot.confirmLabel') }}</label>
 				<n-input
 					v-model:value="form.confirmPassword"
 					type="password"
 					show-password-on="click"
-					placeholder="请再次输入新密码"
+					:placeholder="$t('auth.forgot.confirmPlaceholder')"
 					:status="errors.confirmPassword ? 'error' : undefined"
 				/>
 				<p v-if="errors.confirmPassword" class="input-error-text">{{ errors.confirmPassword }}</p>
@@ -300,7 +301,7 @@ function goBack() {
 					@click="goBack"
 					class="btn btn-secondary flex-1"
 				>
-					返回
+					{{ $t('auth.forgot.back') }}
 				</button>
 				<button
 					type="submit"
@@ -308,16 +309,16 @@ function goBack() {
 					class="btn btn-primary flex-1"
 				>
 					<div v-if="loading" class="spinner h-4 w-4 border-white"></div>
-					{{ loading ? '重置中...' : '重置密码' }}
+					{{ loading ? $t('auth.forgot.submitting') : $t('auth.forgot.submit') }}
 				</button>
 			</div>
 		</form>
 
 		<template #footer>
 			<p class="text-ink-3">
-				想起密码了？
+				{{ $t('auth.forgot.remembered') }}
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
-					返回登录
+					{{ $t('auth.forgot.backToLogin') }}
 				</router-link>
 			</p>
 		</template>

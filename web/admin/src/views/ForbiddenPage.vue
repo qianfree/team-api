@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { hasPermission } from '@/utils/permission'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -15,9 +17,9 @@ const hasNoRole = computed(
 
 const subtitle = computed(() => {
   if (hasNoRole.value) {
-    return '你的账号尚未分配角色，请联系超级管理员分配后再访问。'
+    return tr('auth.forbidden.noRole')
   }
-  return '你的角色没有访问该页面的权限，如需使用请联系管理员调整角色权限。'
+  return tr('auth.forbidden.noPermission')
 })
 
 // 仪表盘对预置角色都可见；若某个自定义角色连它都没有，就退回个人信息页
@@ -40,11 +42,16 @@ function goHome() {
 
 <template>
   <div class="forbidden-page">
-    <AResult status="403" title="无权访问" :subtitle="subtitle">
+    <!-- Language Switcher：右上角 -->
+    <div class="forbidden-lang-switch">
+      <LanguageSwitcher />
+    </div>
+
+    <AResult status="403" :title="$t('auth.forbidden.title')" :subtitle="subtitle">
       <template #extra>
         <ASpace>
-          <AButton type="primary" @click="goHome">返回首页</AButton>
-          <AButton @click="goBack">返回上一页</AButton>
+          <AButton type="primary" @click="goHome">{{ $t('auth.forbidden.goHome') }}</AButton>
+          <AButton @click="goBack">{{ $t('auth.forbidden.goBack') }}</AButton>
         </ASpace>
       </template>
     </AResult>
@@ -54,8 +61,16 @@ function goHome() {
 <style scoped>
 .forbidden-page {
   display: flex;
+  position: relative;
   min-height: min(520px, calc(100vh - 160px));
   align-items: center;
   justify-content: center;
+}
+
+.forbidden-lang-switch {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
 }
 </style>

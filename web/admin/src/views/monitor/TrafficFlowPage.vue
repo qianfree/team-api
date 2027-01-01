@@ -8,6 +8,7 @@ import VChart from 'vue-echarts'
 import PageHeader from '@/components/PageHeader.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatBilling } from '@/composables/useCurrency'
 import { useChartTheme } from '@/utils/chartTheme'
 
@@ -30,9 +31,9 @@ const links = ref<FlowLink[]>([])
 const sankeyOption = shallowRef<any>({})
 
 const metricLabel: Record<string, string> = {
-  cost: '成本',
-  tokens: 'Token',
-  requests: '请求数',
+  cost: tr('monitor.flow.metricCost'),
+  tokens: tr('monitor.flow.metricTokens'),
+  requests: tr('monitor.flow.metricRequests'),
 }
 
 // --- 日期辅助（native，避免引入 dayjs 依赖） ---
@@ -122,14 +123,14 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHeader title="流量流向" description="按 租户 → 模型 → 渠道 → 状态 展示流量与成本分布（按日聚合统计）">
+    <PageHeader :title="$t('route.trafficFlow')" :description="$t('monitor.flow.desc')">
       <template #actions>
         <a-space>
           <ResponsiveRangePicker v-model="dateRange" value-format="YYYY-MM-DD" style="width: 260px" @change="fetchFlow" />
           <a-radio-group v-model="metric" type="button" @change="fetchFlow">
-            <a-radio value="cost">成本</a-radio>
-            <a-radio value="tokens">Token</a-radio>
-            <a-radio value="requests">请求数</a-radio>
+            <a-radio value="cost">{{ $t('monitor.flow.metricCost') }}</a-radio>
+            <a-radio value="tokens">{{ $t('monitor.flow.metricTokens') }}</a-radio>
+            <a-radio value="requests">{{ $t('monitor.flow.metricRequests') }}</a-radio>
           </a-radio-group>
         </a-space>
       </template>
@@ -139,13 +140,13 @@ onMounted(() => {
       <a-card :bordered="false">
         <template #title>
           <div class="card-title">
-            <span>流量流向桑基图</span>
-            <a-tag color="arcoblue" size="small">指标：{{ metricLabel[metric] }}</a-tag>
+            <span>{{ $t('monitor.flow.sankeyTitle') }}</span>
+            <a-tag color="arcoblue" size="small">{{ $t('monitor.flow.metricChip', { metric: metricLabel[metric] }) }}</a-tag>
             <a-tag v-if="dateRange && dateRange.length === 2" size="small">{{ dateRange[0] }} ~ {{ dateRange[1] }}</a-tag>
           </div>
         </template>
         <v-chart v-if="nodes.length > 0" :option="sankeyOption" :theme="chartTheme" style="height: 560px" autoresize />
-        <a-empty v-else description="所选区间暂无用量数据" style="padding: 120px 0" />
+        <a-empty v-else :description="$t('monitor.flow.empty')" style="padding: 120px 0" />
       </a-card>
     </a-spin>
   </div>

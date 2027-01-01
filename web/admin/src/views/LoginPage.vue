@@ -12,8 +12,10 @@ import request from '@/utils/request'
 import { getDeviceId } from '@/utils/deviceId'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import OtpInput from '@/components/OtpInput.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useSiteName } from '@/composables/useSiteName'
 import { useThemeStore } from '@/stores/theme'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const route = useRoute()
@@ -64,7 +66,7 @@ function proceedAfterLogin() {
     showAgreements.value = true
     return
   }
-  Message.success('登录成功')
+  Message.success(tr('auth.login.success'))
   const redirect = (route.query.redirect as string) || '/admin'
   router.push(redirect)
 }
@@ -77,7 +79,7 @@ async function loadAgreementContent(item: PendingAgreement) {
     const res = await request.get(`/admin/agreements/${item.id}`)
     agreementContent.value = res.data?.data?.content || ''
   } catch {
-    agreementContent.value = '加载失败，请重试'
+    agreementContent.value = tr('auth.login.loadFailed')
   } finally {
     agreementLoading.value = false
   }
@@ -85,7 +87,7 @@ async function loadAgreementContent(item: PendingAgreement) {
 
 async function acceptAgreements() {
   if (!allChecked.value) {
-    Message.warning('请先阅读并勾选同意所有协议')
+    Message.warning(tr('auth.login.agreeFirst'))
     return
   }
   acceptLoading.value = true
@@ -95,7 +97,7 @@ async function acceptAgreements() {
     })
     authStore.clearPendingAgreements()
     showAgreements.value = false
-    Message.success('登录成功')
+    Message.success(tr('auth.login.success'))
     const redirect = (route.query.redirect as string) || '/admin'
     router.push(redirect)
   } catch {
@@ -136,7 +138,7 @@ async function handleLogin() {
   } catch (err: any) {
     const apiErr = extractApiError(err)
     if (apiErr?.code === 10058) {
-      Message.error('滑块验证失败，请重新拖动')
+      Message.error(tr('auth.login.slideFailed'))
     }
     captchaRef.value?.resetCaptcha()
   } finally {
@@ -147,7 +149,7 @@ async function handleLogin() {
 async function handle2FAVerify() {
   if (totpLoading.value) return
   if (totpCode.value.length !== 6) {
-    totpError.value = '请输入完整的 6 位验证码'
+    totpError.value = tr('auth.login.totpIncomplete')
     return
   }
   totpError.value = ''
@@ -167,7 +169,7 @@ async function handle2FAVerify() {
     proceedAfterLogin()
   } catch (err: any) {
     const apiErr = extractApiError(err)
-    totpError.value = apiErr?.message || '验证码不正确，请重新输入'
+    totpError.value = apiErr?.message || tr('auth.login.totpWrong')
     totpCode.value = ''
     nextTick(() => otpRef.value?.focusFirst())
   } finally {
@@ -210,7 +212,7 @@ function backToLogin() {
         </div>
 
         <h1 class="login-brand__title">{{ siteName }}</h1>
-        <p class="login-brand__desc">多租户大模型 API 网关管理平台</p>
+        <p class="login-brand__desc">{{ $t('auth.login.brandDesc') }}</p>
 
         <div class="login-brand__features">
           <div class="login-brand__feature">
@@ -222,8 +224,8 @@ function backToLogin() {
               </svg>
             </div>
             <div>
-              <div class="login-brand__feature-title">统一接口</div>
-              <div class="login-brand__feature-desc">OpenAI / Claude / Gemini 一键接入与灵活路由</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureUnified') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.login.featureUnifiedDesc') }}</div>
             </div>
           </div>
           <div class="login-brand__feature">
@@ -234,8 +236,8 @@ function backToLogin() {
               </svg>
             </div>
             <div>
-              <div class="login-brand__feature-title">智能计费</div>
-              <div class="login-brand__feature-desc">实时用量统计、多维定价策略与精准费用核算</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureBilling') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.login.featureBillingDesc') }}</div>
             </div>
           </div>
           <div class="login-brand__feature">
@@ -246,8 +248,8 @@ function backToLogin() {
               </svg>
             </div>
             <div>
-              <div class="login-brand__feature-title">安全可控</div>
-              <div class="login-brand__feature-desc">多租户数据隔离、审计日志与细粒度权限管控</div>
+              <div class="login-brand__feature-title">{{ $t('auth.setup.featureSecurity') }}</div>
+              <div class="login-brand__feature-desc">{{ $t('auth.login.featureSecurityDesc') }}</div>
             </div>
           </div>
         </div>
@@ -269,12 +271,17 @@ function backToLogin() {
 
     <!-- Right: Login Form -->
     <div class="login-form-wrapper">
+      <!-- Language Switcher：与主题切换并排在右上角 -->
+      <div class="login-lang-switch">
+        <LanguageSwitcher />
+      </div>
+
       <!-- Theme Switcher -->
       <button
         type="button"
         class="login-theme-toggle"
-        :title="themeStore.isDark ? '切换为亮色模式' : '切换为暗色模式'"
-        :aria-label="themeStore.isDark ? '切换为亮色模式' : '切换为暗色模式'"
+        :title="themeStore.isDark ? $t('auth.login.themeLight') : $t('auth.login.themeDark')"
+        :aria-label="themeStore.isDark ? $t('auth.login.themeLight') : $t('auth.login.themeDark')"
         @click="themeStore.toggle()"
       >
         <svg v-if="themeStore.isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -291,7 +298,7 @@ function backToLogin() {
         <img src="/logo.svg" :alt="siteName" class="login-brand__logo" />
         <div class="login-mobile-brand__text">
           <span class="login-mobile-brand__name">{{ siteName }}</span>
-          <span class="login-mobile-brand__sub">管理后台</span>
+          <span class="login-mobile-brand__sub">{{ $t('auth.login.mobileBrand') }}</span>
         </div>
       </div>
 
@@ -306,8 +313,8 @@ function backToLogin() {
               </svg>
             </div>
 
-            <h2 class="twofa__title">双因素认证</h2>
-            <p class="twofa__subtitle">打开身份验证器 App，输入当前 6 位动态验证码</p>
+            <h2 class="twofa__title">{{ $t('auth.login.twofaTitle') }}</h2>
+            <p class="twofa__subtitle">{{ $t('auth.login.twofaSubtitle') }}</p>
 
             <OtpInput
               ref="otpRef"
@@ -341,22 +348,22 @@ function backToLogin() {
               :loading="totpLoading"
               @click="handle2FAVerify"
             >
-              验证并登录
+              {{ $t('auth.login.verify') }}
             </AButton>
 
             <button type="button" class="twofa__back" @click="backToLogin">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M15 18l-6-6 6-6" />
               </svg>
-              返回登录
+              {{ $t('auth.login.back') }}
             </button>
           </div>
         </template>
 
         <template v-else>
           <div class="login-form__header">
-            <h2 class="login-form__title">欢迎回来</h2>
-            <p class="login-form__subtitle">请登录管理后台</p>
+            <h2 class="login-form__title">{{ $t('auth.login.title') }}</h2>
+            <p class="login-form__subtitle">{{ $t('auth.login.subtitle') }}</p>
           </div>
 
           <AForm
@@ -368,12 +375,12 @@ function backToLogin() {
           >
             <AFormItem
               field="username"
-              label="用户名"
-              :rules="[{ required: true, message: '请输入用户名' }]"
+              :label="$t('auth.login.usernameLabel')"
+              :rules="[{ required: true, message: $t('auth.login.usernameRequired') }]"
             >
               <AInput
                 v-model="form.username"
-                placeholder="请输入管理员用户名"
+                :placeholder="$t('auth.login.usernamePlaceholder')"
                 autocomplete="username"
                 allow-clear
                 @keydown.enter="handleLogin"
@@ -388,12 +395,12 @@ function backToLogin() {
             </AFormItem>
             <AFormItem
               field="password"
-              label="密码"
-              :rules="[{ required: true, message: '请输入密码' }]"
+              :label="$t('auth.login.passwordLabel')"
+              :rules="[{ required: true, message: $t('auth.login.passwordRequired') }]"
             >
               <AInputPassword
                 v-model="form.password"
-                placeholder="请输入登录密码"
+                :placeholder="$t('auth.login.passwordPlaceholder')"
                 autocomplete="current-password"
                 @keydown.enter="handleLogin"
               >
@@ -412,7 +419,7 @@ function backToLogin() {
             <!-- Remember Me -->
             <AFormItem class="login-form__remember-item">
               <ACheckbox v-model="form.remember" class="login-remember-checkbox">
-                记住登录状态（7天免登录）
+                {{ $t('auth.login.remember') }}
               </ACheckbox>
             </AFormItem>
             <AFormItem class="login-form__submit-item">
@@ -424,7 +431,7 @@ function backToLogin() {
                 :loading="loading"
                 @click="handleLogin"
               >
-                登 录
+                {{ $t('auth.login.submit') }}
               </AButton>
             </AFormItem>
           </AForm>
@@ -452,7 +459,7 @@ function backToLogin() {
           <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
-          <span>请阅读并同意以下协议</span>
+          <span>{{ $t('auth.login.agreementTitle') }}</span>
         </div>
       </template>
 
@@ -479,7 +486,7 @@ function backToLogin() {
       <!-- Accept checkbox + button -->
       <div class="agreement-footer">
         <ACheckbox v-model="allChecked">
-          我已阅读并同意以上{{ agreements.length > 1 ? '所有' : '' }}协议
+          {{ $t('auth.agreement.acceptLine', { all: agreements.length > 1 ? $t('auth.agreement.allWord') : '' }) }}
         </ACheckbox>
         <AButton
           type="primary"
@@ -487,7 +494,7 @@ function backToLogin() {
           :disabled="!allChecked"
           @click="acceptAgreements"
         >
-          同意并继续
+          {{ $t('auth.agreement.accept') }}
         </AButton>
       </div>
     </AModal>
@@ -732,6 +739,14 @@ function backToLogin() {
     var(--ta-bg-page);
 }
 
+/* 语言切换：与主题按钮并排（主题在 right:24px，宽 38px） */
+.login-lang-switch {
+  position: absolute;
+  top: 24px;
+  right: 70px;
+  z-index: 10;
+}
+
 .login-theme-toggle {
   position: absolute;
   top: 24px;
@@ -932,6 +947,11 @@ function backToLogin() {
   .login-theme-toggle {
     top: 16px;
     right: 16px;
+  }
+
+  .login-lang-switch {
+    top: 16px;
+    right: 62px;
   }
 
   .login-form {

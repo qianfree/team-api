@@ -3,6 +3,7 @@ import { ref, computed, onMounted, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import EpayChannelCard from './payment-channels/EpayChannelCard.vue'
 
 // 渠道类型 → 配置卡片组件映射：后端新增渠道类型时在此登记对应组件即可，
@@ -13,7 +14,7 @@ const channelCards: Record<string, Component> = {
 
 // 渠道中文名（侧栏 Tab 与占位提示展示用）
 const channelNames: Record<string, string> = {
-	epay: '易支付',
+	epay: tr('finance.payChannels.epay'),
 }
 
 interface ChannelItem {
@@ -56,12 +57,12 @@ function gotoPaymentSettings() {
 
 <template>
 	<div>
-		<PageHeader title="支付渠道" description="管理租户充值可用的支付方式，按渠道类型独立配置和启停" />
+		<PageHeader :title="$t('route.paymentChannels')" :description="$t('finance.payChannels.desc')" />
 
 		<!-- 启用任一渠道前必须先配置回调地址（后端保存时强校验），为空时提前引导 -->
 		<AAlert v-if="!loading && !callbackBaseURL" type="warning" class="callback-alert">
-			支付回调基础 URL 未配置，启用渠道前请先前往「系统设置 → 支付」完成配置，否则支付成功后无法回调入账。
-			<AButton type="text" size="mini" @click="gotoPaymentSettings">前往配置</AButton>
+			{{ $t('finance.payChannels.callbackAlert') }}
+			<AButton type="text" size="mini" @click="gotoPaymentSettings">{{ $t('finance.payChannels.gotoSettings') }}</AButton>
 		</AAlert>
 
 		<div class="channels-layout">
@@ -72,7 +73,7 @@ function gotoPaymentSettings() {
 						{{ channelNames[ch.channel] || ch.channel }}
 					</AMenuItem>
 					<!-- 更多渠道接入开发中：禁用态占位，点击无响应 -->
-					<AMenuItem key="coming-soon" disabled>敬请期待</AMenuItem>
+					<AMenuItem key="coming-soon" disabled>{{ $t('finance.payChannels.comingSoon') }}</AMenuItem>
 				</AMenu>
 			</div>
 
@@ -88,10 +89,10 @@ function gotoPaymentSettings() {
 								:initial-config="activeChannelItem.config"
 							/>
 							<div v-else class="unsupported-card">
-								{{ channelNames[activeChannelItem.channel] || activeChannelItem.channel }}渠道已注册，但当前版本暂未提供配置界面
+								{{ $t('finance.payChannels.unsupportedConfig', { name: channelNames[activeChannelItem.channel] || activeChannelItem.channel }) }}
 							</div>
 						</template>
-						<div v-else-if="!loading" class="unsupported-card">暂无可用支付渠道</div>
+						<div v-else-if="!loading" class="unsupported-card">{{ $t('finance.payChannels.none') }}</div>
 					</ASpin>
 				</ACard>
 			</div>

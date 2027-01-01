@@ -25,13 +25,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
           </svg>
-          模型广场
+          {{ $t('route.marketplace.title') }}
         </router-link>
         <a class="nav__link" href="https://docs.team-api.net" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/>
           </svg>
-          文档
+          {{ $t('landing.nav.docs') }}
         </a>
         <a class="nav__link" href="https://github.com/qianfree/team-api" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" fill="currentColor">
@@ -42,18 +42,18 @@
       </div>
 
       <div class="nav__actions">
-        <button v-if="announcements.length" class="icon-btn" title="查看公告" aria-label="查看公告" @click="openAnnouncements">
+        <button v-if="announcements.length" class="icon-btn" :title="$t('landing.nav.viewAnnouncements')" :aria-label="$t('landing.nav.viewAnnouncements')" @click="openAnnouncements">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
         </button>
-        <button class="icon-btn" title="切换明暗主题" aria-label="切换明暗主题" @click="toggleTheme">
+        <button class="icon-btn" :title="$t('landing.nav.toggleTheme')" :aria-label="$t('landing.nav.toggleTheme')" @click="toggleTheme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
             <circle cx="12" cy="12" r="4.2"/>
             <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>
           </svg>
         </button>
-        <router-link class="btn btn--ghost" :to="{ name: 'TenantRegister' }">注册</router-link>
+        <router-link class="btn btn--ghost" :to="{ name: 'TenantRegister' }">{{ $t('landing.nav.register') }}</router-link>
         <router-link class="btn btn--solid" :to="{ name: 'TenantLogin' }">
-          免费开始
+          {{ $t('landing.nav.freeStart') }}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"/>
           </svg>
@@ -68,31 +68,31 @@
       <section class="hero">
         <div class="pill">
           <span class="pill__dot"></span>
-          <span>开源自托管 · AGPL-3.0</span>
+          <span>{{ $t('landing.pill.openSource') }}</span>
           <span class="pill__sep">/</span>
-          <span>五层额度 · 预算熔断</span>
+          <span>{{ $t('landing.pill.quota') }}</span>
         </div>
 
         <h1 class="title">
-          <span class="title__line"><span>一个 Key，</span></span>
-          <span class="title__line"><span class="title__grad">接入所有大模型</span></span>
+          <span class="title__line"><span>{{ $t('landing.hero.titleLine1') }}</span></span>
+          <span class="title__line"><span class="title__grad">{{ $t('landing.hero.titleLine2') }}</span></span>
         </h1>
 
         <p class="sub">
-          企业级多租户 AI 网关。<b>团队统一充值、按人按项目分额、用量实时入账</b> ——
-          谁花了多少、花在哪个项目，一眼看清；预算触线自动熔断，账单不再失控。
-          你的代码一行都不用改。
+          {{ $t('landing.hero.subPrefix') }}
+          <b>{{ $t('landing.hero.subBold') }}</b> ——
+          {{ $t('landing.hero.subSuffix') }}
         </p>
 
         <div class="cta-row">
           <router-link class="btn btn--solid btn--lg" :to="{ name: 'TenantLogin' }">
-            免费开始使用
+            {{ $t('landing.hero.startFree') }}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h13M12.5 5.5L19 12l-6.5 6.5"/>
             </svg>
           </router-link>
-          <a class="btn btn--ghost btn--lg" href="https://docs.team-api.net" target="_blank" rel="noopener noreferrer">查看接入文档</a>
-          <span class="hint">无需信用卡</span>
+          <a class="btn btn--ghost btn--lg" href="https://docs.team-api.net" target="_blank" rel="noopener noreferrer">{{ $t('landing.hero.viewDocs') }}</a>
+          <span class="hint">{{ $t('landing.hero.noCreditCard') }}</span>
         </div>
 
         <div class="snippet">
@@ -101,8 +101,8 @@
           <button
             class="snippet__copy"
             :class="{ 'is-copied': copied }"
-            :title="copied ? '已复制' : '复制'"
-            :aria-label="copied ? '已复制接入地址' : '复制接入地址'"
+            :title="copied ? $t('landing.hero.snippetCopied') : $t('landing.hero.snippetCopy')"
+            :aria-label="copied ? $t('landing.hero.snippetCopiedAria') : $t('landing.hero.snippetCopyAria')"
             @click="copyBaseUrl"
           >
             <svg v-if="copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -116,20 +116,20 @@
 
         <div class="stats">
           <div class="stat">
-            <div class="stat__num"><span>实时</span></div>
-            <div class="stat__label">用量与账单</div>
+            <div class="stat__num"><span>{{ $t('landing.stats.live') }}</span></div>
+            <div class="stat__label">{{ $t('landing.stats.liveLabel') }}</div>
           </div>
           <div class="stat">
             <div class="stat__num"><span data-count="100" data-decimals="0">100</span><i>%</i></div>
-            <div class="stat__label">OpenAI 协议兼容</div>
+            <div class="stat__label">{{ $t('landing.stats.compatLabel') }}</div>
           </div>
           <div class="stat">
-            <div class="stat__num"><span data-count="1" data-decimals="0">1</span><i>行</i></div>
-            <div class="stat__label">代码改动量</div>
+            <div class="stat__num"><span data-count="1" data-decimals="0">1</span><i>{{ $t('landing.stats.lineUnit') }}</i></div>
+            <div class="stat__label">{{ $t('landing.stats.lineLabel') }}</div>
           </div>
           <div class="stat">
-            <div class="stat__num"><span data-count="5" data-decimals="0">5</span><i>层</i></div>
-            <div class="stat__label">额度管控模型</div>
+            <div class="stat__num"><span data-count="5" data-decimals="0">5</span><i>{{ $t('landing.stats.layerUnit') }}</i></div>
+            <div class="stat__label">{{ $t('landing.stats.layerLabel') }}</div>
           </div>
         </div>
       </section>
@@ -144,7 +144,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M13 3l-1.5 7.5H17l-6 10.5 1.5-7.5H7L13 3z"/>
                 </svg>
-                用量与路由
+                {{ $t('landing.panel.title') }}
                 <span class="tag-live"><i></i>LIVE</span>
               </div>
             </header>
@@ -251,7 +251,7 @@
                   <text x="684" y="25" class="sup-name">GPT-4o</text>
                   <text x="684" y="45" class="sup-sub">OpenAI</text>
                   <text x="866" y="25" text-anchor="end" class="sup-lat">112ms</text>
-                  <text x="866" y="45" text-anchor="end" class="sup-sub">健康 98</text>
+                  <text x="866" y="45" text-anchor="end" class="sup-sub">{{ $t('landing.stage.health', { n: 98 }) }}</text>
                 </g>
                 <g class="sup-node">
                   <rect x="638" y="102" width="246" height="60" rx="14"/>
@@ -259,7 +259,7 @@
                   <text x="684" y="123" class="sup-name">Claude Sonnet</text>
                   <text x="684" y="143" class="sup-sub">Anthropic</text>
                   <text x="866" y="123" text-anchor="end" class="sup-lat">204ms</text>
-                  <text x="866" y="143" text-anchor="end" class="sup-sub">健康 96</text>
+                  <text x="866" y="143" text-anchor="end" class="sup-sub">{{ $t('landing.stage.health', { n: 96 }) }}</text>
                 </g>
                 <g class="sup-node">
                   <rect x="638" y="200" width="246" height="60" rx="14"/>
@@ -267,23 +267,23 @@
                   <text x="684" y="221" class="sup-name">Gemini 2.5 Pro</text>
                   <text x="684" y="241" class="sup-sub">Google</text>
                   <text x="866" y="221" text-anchor="end" class="sup-lat">163ms</text>
-                  <text x="866" y="241" text-anchor="end" class="sup-sub">健康 97</text>
+                  <text x="866" y="241" text-anchor="end" class="sup-sub">{{ $t('landing.stage.health', { n: 97 }) }}</text>
                 </g>
                 <g class="sup-node sup-node--warn">
                   <rect x="638" y="298" width="246" height="60" rx="14"/>
                   <circle cx="664" cy="328" r="4.5" fill="var(--amber)" class="sup-dot" style="animation-delay:1.2s"/>
                   <text x="684" y="319" class="sup-name">DeepSeek V3</text>
-                  <text x="684" y="339" class="sup-sub">DeepSeek · 已降权</text>
+                  <text x="684" y="339" class="sup-sub">DeepSeek · {{ $t('landing.stage.demoted') }}</text>
                   <text x="866" y="319" text-anchor="end" class="sup-lat">1 280ms</text>
-                  <text x="866" y="339" text-anchor="end" class="sup-sub">健康 71</text>
+                  <text x="866" y="339" text-anchor="end" class="sup-sub">{{ $t('landing.stage.health', { n: 71 }) }}</text>
                 </g>
                 <g class="sup-node">
                   <rect x="638" y="396" width="246" height="60" rx="14"/>
                   <circle cx="664" cy="426" r="4.5" fill="var(--teal)" class="sup-dot" style="animation-delay:1.6s"/>
                   <text x="684" y="417" class="sup-name">Qwen-Max</text>
-                  <text x="684" y="437" class="sup-sub">阿里云</text>
+                  <text x="684" y="437" class="sup-sub">{{ $t('landing.stage.alibabaCloud') }}</text>
                   <text x="866" y="417" text-anchor="end" class="sup-lat">141ms</text>
-                  <text x="866" y="437" text-anchor="end" class="sup-sub">健康 95</text>
+                  <text x="866" y="437" text-anchor="end" class="sup-sub">{{ $t('landing.stage.health', { n: 95 }) }}</text>
                 </g>
 
                 <!-- 流动数据包：光晕与内核合并在单个 <g> 中，SMIL 动画数量减半且无高斯模糊滤镜 -->
@@ -321,9 +321,9 @@
             </div>
 
             <div class="logs" data-logs>
-              <div class="log-line"><span>成员 <b>王五</b> 额度 91%</span><span class="warn">已触发预警</span></div>
-              <div class="log-line"><span>预扣 {{ currencySymbol }}0.0123 → 结算 {{ currencySymbol }}0.0098</span><span class="ok">退回 {{ currencySymbol }}0.0025</span></div>
-              <div class="log-line"><span>项目「客服机器人」预算 {{ currencySymbol }}86.2/{{ currencySymbol }}100</span><span class="warn">接近上限</span></div>
+              <div class="log-line" v-html="$t('landing.demo.logQuota')"></div>
+              <div class="log-line" v-html="$t('landing.demo.logSettle', { symbol: currencySymbol, paid: '0.0123', settled: '0.0098', refund: '0.0025' })"></div>
+              <div class="log-line" v-html="$t('landing.demo.logProjectBudget', { symbol: currencySymbol })"></div>
             </div>
           </div>
 
@@ -331,33 +331,33 @@
                而不是铺成面板顶部的一整行 —— 所以它是浮层，不占 grid 行。 -->
     <div class="dash">
                 <div class="dash__col">
-                  <div class="dash__label">组织与权限</div>
-                  <div class="dash__row"><span class="dot dot--rose"></span><b>Owner</b><span>全部</span></div>
-                  <div class="dash__row"><span class="dot dot--violet"></span><b>Admin</b><span>计费·成员</span></div>
-                  <div class="dash__row"><span class="dot dot--teal"></span><b>Member</b><span>仅调用</span></div>
+                  <div class="dash__label">{{ $t('landing.dash.orgTitle') }}</div>
+                  <div class="dash__row"><span class="dot dot--rose"></span><b>Owner</b><span>{{ $t('landing.dash.ownerScope') }}</span></div>
+                  <div class="dash__row"><span class="dot dot--violet"></span><b>Admin</b><span>{{ $t('landing.dash.adminScope') }}</span></div>
+                  <div class="dash__row"><span class="dot dot--teal"></span><b>Member</b><span>{{ $t('landing.dash.memberScope') }}</span></div>
                 </div>
 
                 <div class="dash__col">
-                  <div class="dash__label">五层额度</div>
+                  <div class="dash__label">{{ $t('landing.dash.quotaTitle') }}</div>
                   <!-- 递减横条 = 一层套一层。比用 › 连成一串准确：那是包含关系，不是流程。 -->
                   <div class="dash__quota">
-                    <span>租户钱包</span><i style="--w:100%"></i>
-                    <span>套餐额度</span><i style="--w:80%"></i>
-                    <span>成员额度</span><i style="--w:60%"></i>
-                    <span>项目预算</span><i style="--w:42%"></i>
-                    <span>Key 限额</span><i style="--w:26%"></i>
+                    <span>{{ $t('landing.dash.layerWallet') }}</span><i style="--w:100%"></i>
+                    <span>{{ $t('landing.dash.layerPlan') }}</span><i style="--w:80%"></i>
+                    <span>{{ $t('landing.dash.layerMember') }}</span><i style="--w:60%"></i>
+                    <span>{{ $t('landing.dash.layerProject') }}</span><i style="--w:42%"></i>
+                    <span>{{ $t('landing.dash.layerKey') }}</span><i style="--w:26%"></i>
                   </div>
                 </div>
 
                 <div class="dash__col">
-                  <div class="dash__label">本月消耗</div>
+                  <div class="dash__label">{{ $t('landing.dash.spendTitle') }}</div>
                   <div class="dash__spend">
                     <span data-spend>{{ currencySymbol }}128.50</span><small>/ {{ currencySymbol }}200.00</small><em data-pct>64%</em>
                   </div>
                   <div class="dash__track"><span class="dash__fill"></span></div>
                   <div class="dash__meta">
-                    <span>熔断 <b>0</b> 次</span>
-                    <span>成员 <b>12</b> 人</span>
+                    <span v-html="$t('landing.dash.breaksHtml', { n: 0 })"></span>
+                    <span v-html="$t('landing.dash.membersHtml', { n: 12 })"></span>
                   </div>
                 </div>
               </div>
@@ -367,8 +367,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 9v3.75m0 3.75h.008M10.34 3.94L2.7 17.06A1.5 1.5 0 004 19.3h16a1.5 1.5 0 001.3-2.24L13.66 3.94a1.5 1.5 0 00-2.6 0z"/>
             </svg>
-            <span>成员 赵六 本月预算超限</span>
-            <em>→ 请求已熔断</em>
+            <span>{{ $t('landing.demo.toastText') }}</span>
+            <em>{{ $t('landing.demo.toastAction') }}</em>
           </div>
         </div>
       </section>
@@ -380,29 +380,29 @@
 
          跑马灯占中间，版权信息挂在右端做固定锚点 ——
          不新增行高，因此不会挤压 hero / 面板那一屏的空间。 -->
-    <footer class="band" aria-label="平台能力与版权信息">
+    <footer class="band" :aria-label="$t('landing.band.aria')">
       <span class="band__label">Capabilities</span>
       <span class="band__sep" aria-hidden="true"></span>
       <div class="band__viewport">
         <div class="band__track" data-band>
-          <span class="vendor"><i></i>团队统一充值</span>
-          <span class="vendor"><i></i>五层额度管控</span>
-          <span class="vendor"><i></i>按成员分配额度</span>
-          <span class="vendor"><i></i>项目预算</span>
-          <span class="vendor"><i></i>Key 限额</span>
-          <span class="vendor"><i></i>预算超限熔断</span>
-          <span class="vendor"><i></i>并发预扣防超额</span>
-          <span class="vendor"><i></i>实时计费结算</span>
-          <span class="vendor"><i></i>成员用量排行</span>
-          <span class="vendor"><i></i>用量明细可查</span>
-          <span class="vendor"><i></i>请求日志审计</span>
-          <span class="vendor"><i></i>操作审计</span>
-          <span class="vendor"><i></i>RBAC 三级权限</span>
-          <span class="vendor"><i></i>渠道健康监控</span>
-          <span class="vendor"><i></i>多渠道告警</span>
-          <span class="vendor"><i></i>用量报表导出</span>
-          <span class="vendor"><i></i>OpenAI 协议兼容</span>
-          <span class="vendor"><i></i>自托管部署</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.unifiedTopUp') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.quotaControl') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.memberQuotas') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.projectBudget') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.keyLimit') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.budgetCutoff') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.preDeduct') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.realtimeBilling') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.memberRanking') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.usageDetail') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.requestAudit') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.operationAudit') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.rbac') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.channelHealth') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.channelAlerts') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.usageExport') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.openaiCompat') }}</span>
+          <span class="vendor"><i></i>{{ $t('landing.band.selfHosted') }}</span>
         </div>
       </div>
       <span class="band__sep" aria-hidden="true"></span>
@@ -430,7 +430,7 @@
                 </div>
                 <h2 class="announce-title">{{ announcementItem.title }}</h2>
               </div>
-              <button class="announce-close" @click="closeAnnouncement" title="关闭" aria-label="关闭公告">
+              <button class="announce-close" @click="closeAnnouncement" :title="$t('layout.common.close')" :aria-label="$t('layout.announcement.closeAria')">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M12 4L4 12M4 4l8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
               </button>
             </div>
@@ -457,7 +457,7 @@
                 </button>
               </div>
               <button class="announce-btn" @click="closeAnnouncement">
-                <span>我知道了</span>
+                <span>{{ $t('landing.announce.gotIt') }}</span>
               </button>
             </div>
           </div>
@@ -476,6 +476,7 @@ import { currencySymbol } from '@/composables/useCurrency'
 import { marked } from 'marked'
 import { sanitizeHtml } from '@/utils/sanitize'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const { settings: publicSettings, fetchSettings } = usePublicSettings()
 const siteName = computed(() => publicSettings.value.site_name || 'Team-API')
@@ -593,13 +594,13 @@ function renderMarkdown(text: string): string {
 
 /* ==================== SEO ==================== */
 useSeo({
-  title: `${siteName.value} — 团队统一充值、按人分额、用量实时入账 | 企业级多租户 AI 网关`,
+  title: tr('landing.seo.title', { name: siteName.value }),
   description:
     publicSettings.value.site_description ||
-    `${siteName.value} 是开源自托管的企业级多租户 AI 网关。团队统一充值、按成员与项目分配额度、用量实时入账，预算触线自动熔断 —— 完全兼容 OpenAI SDK，一个 Key 接入所有大模型，只需改一行 base_url。`,
+    tr('landing.seo.description', { name: siteName.value }),
   siteName: siteName.value,
   keywords:
-    'Team-API, 大模型网关, API Gateway, 多租户, 额度管控, 预算熔断, 团队管理, 用量计费, RBAC 权限, 请求审计, 操作审计, 开源, 自托管, OpenAI 兼容, 渠道调度, SSE 流式',
+    tr('landing.seo.keywords'),
   canonicalUrl: 'https://team-api.net/',
 })
 
@@ -620,7 +621,7 @@ useHead({
         name: siteName.value,
         description:
           publicSettings.value.site_description ||
-          '企业级多租户 AI 网关：团队统一充值、按人按项目分额、用量实时入账、预算超限自动熔断，完全兼容 OpenAI SDK。',
+          tr('landing.seo.jsonLdDescription'),
         url: 'https://github.com/qianfree/team-api',
         applicationCategory: 'DeveloperApplication',
         operatingSystem: 'Linux, macOS, Windows',
@@ -628,15 +629,15 @@ useHead({
           '@type': 'Offer',
           price: '0',
           priceCurrency: 'USD',
-          description: '社区版开源免费，采用 AGPL-3.0-or-later 协议',
+          description: tr('landing.seo.offerDescription'),
         },
         featureList: [
-          '团队与额度管理（租户 → 套餐 → 成员 → 项目 → Key 五层）',
-          '预算管控（超限自动熔断、并发预扣防超额）',
-          '实时计费引擎（预扣 → 结算 → 退款）',
-          'RBAC 三级权限与全链路审计',
-          '统一网关（一个 Key 接入所有大模型，兼容 OpenAI SDK）',
-          '智能渠道调度（优先级 / 权重 / 健康评分）',
+          tr('landing.seo.feature1'),
+          tr('landing.seo.feature2'),
+          tr('landing.seo.feature3'),
+          tr('landing.seo.feature4'),
+          tr('landing.seo.feature5'),
+          tr('landing.seo.feature6'),
         ],
         programmingLanguage: 'Go, Vue, TypeScript',
         license: 'https://opensource.org/licenses/AGPL-3.0',
@@ -660,7 +661,7 @@ useHead({
         '@type': 'WebSite',
         name: siteName.value,
         url: 'https://team-api.net/',
-        description: publicSettings.value.site_description || '企业级多租户 AI 网关平台',
+        description: publicSettings.value.site_description || tr('landing.seo.siteDescription'),
         potentialAction: {
           '@type': 'SearchAction',
           target: 'https://github.com/qianfree/team-api/search?q={search_term_string}',
@@ -716,16 +717,16 @@ function setupPanelFx() {
 
   /* 日志滚动：口径围绕成员额度 / 项目预算 / 熔断 */
   const logPool = [
-    '<span>成员 <b>王五</b> 额度 91%</span><span class="warn">已触发预警</span>',
-    `<span>预扣 ${currencySymbol.value}0.0310 → 结算 ${currencySymbol.value}0.0287</span><span class="ok">退回 ${currencySymbol.value}0.0023</span>`,
-    `<span>项目「客服机器人」预算 ${currencySymbol.value}86.2/${currencySymbol.value}100</span><span class="warn">接近上限</span>`,
-    `<span>Owner 为 <b>李四</b> 追加额度</span><span class="ok">+${currencySymbol.value}50.00</span>`,
+    tr('landing.demo.logQuota'),
+    tr('landing.demo.logSettle', { symbol: currencySymbol.value, paid: '0.0310', settled: '0.0287', refund: '0.0023' }),
+    tr('landing.demo.logProjectBudget', { symbol: currencySymbol.value }),
+    tr('landing.demo.logOwnerTopUp', { symbol: currencySymbol.value }),
     '<b>POST /v1/chat/completions</b><span class="ok">→ claude-sonnet-4</span>',
-    '<span>Key「prod-01」本月用量 85%</span><span class="warn">预警</span>',
-    '<span>成员 <b>赵六</b> 预算超限</span><span class="warn">请求已熔断</span>',
-    `<span>9 月用量报表已导出</span><span class="ok">CSV · 1 284 行</span>`,
-    `<span>套餐额度已重置</span><span class="ok">团队 ${currencySymbol.value}2.00 万</span>`,
-    '<span>RBAC：<b>Admin</b> 修改成员额度</span><span class="ok">已记录审计</span>',
+    tr('landing.demo.logKeyUsage'),
+    tr('landing.demo.logMemberOverBudget'),
+    tr('landing.demo.logExport'),
+    tr('landing.demo.logPlanReset', { symbol: currencySymbol.value }),
+    tr('landing.demo.logRbac'),
   ]
   const logs = root.querySelector<HTMLElement>('[data-logs]')
   let li = 0

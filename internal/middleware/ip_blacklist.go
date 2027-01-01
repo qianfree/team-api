@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
@@ -83,6 +84,8 @@ func IpBlacklist(r *ghttp.Request) {
 // 其余用 OpenAI 格式），管理类端点走平台统一 JSON 格式——与 ApiMaintenance 的分流方式一致。
 func writeIpBlacklistedResponse(r *ghttp.Request) {
 	const message = "IP 已被列入黑名单，禁止访问"
+	// 统一 JSON 分支按请求语言翻译；AI 代理分支保持供应商原生格式的中文原文不变
+	msg := i18n.T(r.Context(), message)
 	path := r.URL.Path
 
 	r.Response.Header().Set("Content-Type", "application/json")
@@ -104,7 +107,7 @@ func writeIpBlacklistedResponse(r *ghttp.Request) {
 	default:
 		r.Response.WriteJson(g.Map{
 			"code":       consts.CodeForbidden,
-			"message":    message,
+			"message":    msg,
 			"data":       nil,
 			"request_id": r.GetCtxVar("RequestId"),
 		})

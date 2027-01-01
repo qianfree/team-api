@@ -7,12 +7,12 @@ const values = useFormValues()
 <template>
 	<div class="tab-content">
 		<!-- SMTP 连接 -->
-		<SettingsSection title="SMTP 连接" size="half">
+		<SettingsSection :title="$t('system.settingsEmail.sectionSmtp')" size="half">
 			<div class="section-grid">
-				<AFormItem label="SMTP 服务器">
+				<AFormItem :label="$t('system.settingsEmail.labelSmtpHost')">
 					<AInput v-model="values['email_smtp_host']" placeholder="smtp.example.com" />
 				</AFormItem>
-				<AFormItem label="SMTP 端口">
+				<AFormItem :label="$t('system.settingsEmail.labelSmtpPort')">
 					<AInputNumber
 						:model-value="values['email_smtp_port'] as number"
 						@change="(v: number | undefined) => values['email_smtp_port'] = v"
@@ -21,30 +21,30 @@ const values = useFormValues()
 						style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="SMTP 用户名">
+				<AFormItem :label="$t('system.settingsEmail.labelSmtpUser')">
 					<AInput v-model="values['email_smtp_username']" placeholder="user@example.com" />
 				</AFormItem>
-				<AFormItem label="SMTP 密码">
-					<AInputPassword v-model="values['email_smtp_password']" placeholder="留空则不修改" />
+				<AFormItem :label="$t('system.settingsEmail.labelSmtpPassword')">
+					<AInputPassword v-model="values['email_smtp_password']" :placeholder="$t('system.common.unchangedHint')" />
 				</AFormItem>
 			</div>
 		</SettingsSection>
 
 		<!-- 发件设置 -->
-		<SettingsSection title="发件设置" size="half">
+		<SettingsSection :title="$t('system.settingsEmail.sectionSender')" size="half">
 			<div class="section-grid">
-				<AFormItem label="发件人地址" help="格式: noreply@example.com">
+				<AFormItem :label="$t('system.settingsEmail.labelFrom')" :help="$t('system.settingsEmail.helpFrom')">
 					<AInput v-model="values['email_smtp_from']" placeholder="noreply@example.com" />
 				</AFormItem>
-				<AFormItem label="发件人名称" help="收件人看到的发件人显示名，留空则使用站点名称">
+				<AFormItem :label="$t('system.settingsEmail.labelFromName')" :help="$t('system.settingsEmail.helpFromName')">
 					<AInput v-model="values['email_smtp_from_name']" placeholder="team-api" />
 				</AFormItem>
 			</div>
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用 TLS</div>
-						<div class="switch-item__desc">587/465 端口建议开启</div>
+						<div class="switch-item__label">{{ $t('system.settingsEmail.labelTls') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsEmail.descTls') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['email_smtp_tls']"

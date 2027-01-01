@@ -2,12 +2,14 @@
 import { ref, reactive, watch, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { Tag, Tooltip } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import type { TableColumnData } from '@arco-design/web-vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
 import { hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   memberId: string
@@ -39,19 +41,19 @@ const statusColor: Record<string, string> = {
   cancelled: 'gray',
 }
 const statusLabel: Record<string, string> = {
-  success: '成功',
-  failed: '失败',
-  error: '失败',
-  interrupted: '中断',
-  timeout: '超时',
-  cancelled: '已取消',
+  success: tr('tenant.enum.usageSuccess'),
+  failed: tr('tenant.enum.usageFailed'),
+  error: tr('tenant.enum.usageFailed'),
+  interrupted: tr('tenant.enum.usageInterrupted'),
+  timeout: tr('tenant.enum.usageTimeout'),
+  cancelled: tr('tenant.enum.usageCancelled'),
 }
 
 const requestTypeLabel: Record<string, string> = {
-  '1': '同步',
-  '2': '流式',
-  '3': '异步',
-  '4': 'WebSocket',
+  '1': tr('tenant.enum.reqSync'),
+  '2': tr('tenant.enum.reqStream'),
+  '3': tr('tenant.enum.reqAsync'),
+  '4': tr('tenant.enum.reqWebsocket'),
 }
 
 function formatDateYMD(d: Date): string {
@@ -96,9 +98,9 @@ function goFullUsageLogs() {
 }
 
 const columns: TableColumnData[] = [
-  { title: '时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 170 },
   {
-    title: '模型',
+    title: tr('monitor.col.model'),
     dataIndex: 'model',
     width: 180,
     ellipsis: true,
@@ -107,7 +109,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '类型',
+    title: tr('monitor.col.type'),
     dataIndex: 'request_type',
     width: 85,
     render({ record }) {
@@ -115,7 +117,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 90,
     render({ record }) {
@@ -127,7 +129,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '输入 / 输出 Token',
+    title: tr('tenant.recent.colTokens'),
     dataIndex: 'total_tokens',
     width: 150,
     render({ record }) {
@@ -137,7 +139,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '费用',
+    title: tr('tenant.recent.colCost'),
     dataIndex: 'total_cost',
     width: 110,
     render({ record }) {
@@ -145,7 +147,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '耗时',
+    title: tr('tenant.recent.colLatency'),
     dataIndex: 'latency_ms',
     width: 90,
     render({ record }) {
@@ -153,7 +155,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: 'API Key',
+    title: tr('tenant.recent.colApiKey'),
     dataIndex: 'api_key_name',
     width: 130,
     ellipsis: true,
@@ -162,7 +164,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '错误信息',
+    title: tr('tenant.recent.colError'),
     dataIndex: 'error_message',
     width: 220,
     ellipsis: true,
@@ -190,21 +192,23 @@ function handleStatusChange() {
 <template>
   <ACard :bordered="false">
     <AAlert v-if="!canViewBilling" type="info">
-      当前账号缺少 <code>billing:view</code> 权限，无法查看调用日志。
+      <I18nT keypath="tenant.recent.noBillingPerm" tag="span" scope="global">
+        <template #perm><code>billing:view</code></template>
+      </I18nT>
     </AAlert>
 
     <template v-else>
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
         <ASpace>
           <ARadioGroup v-model="filterStatus" type="button" size="small" @change="handleStatusChange">
-            <ARadio value="">近 7 天全部</ARadio>
-            <ARadio value="error">仅失败</ARadio>
-            <ARadio value="timeout">仅超时</ARadio>
+            <ARadio value="">{{ $t('tenant.recent.filterAll') }}</ARadio>
+            <ARadio value="error">{{ $t('tenant.recent.filterErrorOnly') }}</ARadio>
+            <ARadio value="timeout">{{ $t('tenant.recent.filterTimeoutOnly') }}</ARadio>
           </ARadioGroup>
-          <AButton size="small" @click="fetchLogs">刷新</AButton>
+          <AButton size="small" @click="fetchLogs">{{ $t('tenant.common.refresh') }}</AButton>
         </ASpace>
         <AButton type="outline" size="small" @click="goFullUsageLogs">
-          在用量日志中查看全部
+          {{ $t('tenant.recent.viewAll') }}
         </AButton>
       </div>
 

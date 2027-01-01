@@ -8,6 +8,7 @@ import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import type { Endpoint, Param, ReqExample } from './types'
 import { methodTone } from './env'
 import { useCopyKey } from './useCopyKey'
+import { tr } from '@/i18n'
 
 /** 端点详情：参数表 + 多场景请求示例 + 响应示例 + 上一页 / 下一页 */
 const props = defineProps<{
@@ -26,31 +27,31 @@ const { copiedKey, copy } = useCopyKey()
 
 const paramColumns = computed<DataTableColumns<Param>>(() => [
 	{
-		title: '字段',
+		title: tr('docs.detail.colField'),
 		key: 'field',
 		width: 140,
 		render: (row) => h('code', { class: 'font-mono text-primary-600 text-xs' }, row.field),
 	},
 	{
-		title: '类型',
+		title: tr('docs.detail.colType'),
 		key: 'type',
 		width: 110,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.type),
 	},
 	{
-		title: '必填',
+		title: tr('docs.detail.colRequired'),
 		key: 'required',
 		width: 70,
 		// 未声明 required 的参数一律视为可选，避免出现 undefined 文本
 		render: (row) =>
 			renderBadge(
 				row.required ? 'true' : 'false',
-				{ 'true': '必填', 'false': '可选' },
+				{ 'true': tr('docs.detail.required'), 'false': tr('docs.detail.optional') },
 				{ 'true': 'badge-danger', 'false': 'badge-gray' },
 			),
 	},
 	{
-		title: '说明',
+		title: tr('docs.detail.colDesc'),
 		key: 'desc',
 		width: 300,
 		render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.desc),
@@ -76,7 +77,7 @@ function goToPlayground() {
 	<div class="docs-stack">
 		<button class="docs-back" @click="emit('back')">
 			<Icon name="arrowLeft" size="xs" />
-			全部接口
+			{{ $t('docs.detail.backToAll') }}
 		</button>
 
 		<article class="card docs-detail">
@@ -87,7 +88,7 @@ function goToPlayground() {
 					<code>{{ endpoint.path }}</code>
 					<button
 						class="docs-detail-copy"
-						:aria-label="'复制路径 ' + endpoint.path"
+						:aria-label="$t('docs.detail.copyPathAria', { path: endpoint.path })"
 						@click="copy(endpoint.path, 'path-' + endpoint.id)"
 					>
 						<Icon :name="copiedKey === 'path-' + endpoint.id ? 'check' : 'copy'" size="xs" />
@@ -97,7 +98,7 @@ function goToPlayground() {
 			</header>
 
 			<section v-if="endpoint.params.length" class="docs-detail-section">
-				<h4 class="docs-detail-label">请求参数</h4>
+				<h4 class="docs-detail-label">{{ $t('docs.detail.paramsTitle') }}</h4>
 				<ResponsiveDataTable
 					:show-pagination="false"
 					:columns="paramColumns"
@@ -114,18 +115,18 @@ function goToPlayground() {
 				<div class="docs-auth-hint">
 					<Icon name="infoCircle" size="sm" />
 					<span>
-						所有请求需携带
+						{{ $t('docs.detail.authHintPrefix') }}
 						<code>Authorization: Bearer sk-your-api-key</code>
-						头
+						{{ $t('docs.detail.authHintSuffix') }}
 					</span>
 				</div>
 
 				<div v-if="endpoint.example.reqs?.length && activeReqExample">
 					<div class="docs-code-caption">
-						<span>请求示例（按场景切换）</span>
+						<span>{{ $t('docs.detail.reqExamplesTabbed') }}</span>
 					</div>
 					<div class="docs-code">
-						<div class="docs-code-bar docs-code-bar-wrap" role="tablist" aria-label="请求示例场景">
+						<div class="docs-code-bar docs-code-bar-wrap" role="tablist" :aria-label="$t('docs.detail.reqExamplesTabbed')">
 							<button
 								v-for="(item, idx) in endpoint.example.reqs"
 								:key="item.key"
@@ -146,7 +147,7 @@ function goToPlayground() {
 								@click="copy(activeReqExample.req, `req-${endpoint.id}-${activeReqExample.key}`)"
 							>
 								<Icon :name="copiedKey === `req-${endpoint.id}-${activeReqExample.key}` ? 'check' : 'copy'" size="xs" />
-								{{ copiedKey === `req-${endpoint.id}-${activeReqExample.key}` ? '已复制' : '复制' }}
+								{{ copiedKey === `req-${endpoint.id}-${activeReqExample.key}` ? $t('docs.common.copied') : $t('docs.common.copy') }}
 							</button>
 						</div>
 						<div v-if="activeReqExample.desc" class="docs-code-note">
@@ -158,14 +159,14 @@ function goToPlayground() {
 
 				<div v-else-if="endpoint.example.req">
 					<div class="docs-code-caption">
-						<span>请求示例</span>
+						<span>{{ $t('docs.detail.reqExample') }}</span>
 						<button
 							class="docs-code-copy"
 							:class="{ 'is-copied': copiedKey === 'req-' + endpoint.id }"
 							@click="copy(endpoint.example.req, 'req-' + endpoint.id)"
 						>
 							<Icon :name="copiedKey === 'req-' + endpoint.id ? 'check' : 'copy'" size="xs" />
-							{{ copiedKey === 'req-' + endpoint.id ? '已复制' : '复制' }}
+							{{ copiedKey === 'req-' + endpoint.id ? $t('docs.common.copied') : $t('docs.common.copy') }}
 						</button>
 					</div>
 					<pre class="code-block !text-xs"><code>{{ endpoint.example.req }}</code></pre>
@@ -173,14 +174,14 @@ function goToPlayground() {
 
 				<div v-if="endpoint.example.resp">
 					<div class="docs-code-caption">
-						<span>响应示例</span>
+						<span>{{ $t('docs.detail.respExample') }}</span>
 						<button
 							class="docs-code-copy"
 							:class="{ 'is-copied': copiedKey === 'resp-' + endpoint.id }"
 							@click="copy(endpoint.example.resp, 'resp-' + endpoint.id)"
 						>
 							<Icon :name="copiedKey === 'resp-' + endpoint.id ? 'check' : 'copy'" size="xs" />
-							{{ copiedKey === 'resp-' + endpoint.id ? '已复制' : '复制' }}
+							{{ copiedKey === 'resp-' + endpoint.id ? $t('docs.common.copied') : $t('docs.common.copy') }}
 						</button>
 					</div>
 					<pre class="code-block !text-xs"><code>{{ endpoint.example.resp }}</code></pre>
@@ -189,8 +190,8 @@ function goToPlayground() {
 
 			<footer class="docs-detail-foot">
 				<span class="docs-detail-foot-note">
-					<template v-if="endpoint.method === 'POST'">可在 Playground 中直接调试该端点</template>
-					<template v-else>该端点为只读查询或任务操作，无需额外配置</template>
+					<template v-if="endpoint.method === 'POST'">{{ $t('docs.detail.footDebuggable') }}</template>
+					<template v-else>{{ $t('docs.detail.footReadonly') }}</template>
 				</span>
 				<button
 					v-if="endpoint.method === 'POST'"
@@ -198,20 +199,20 @@ function goToPlayground() {
 					@click="goToPlayground"
 				>
 					<Icon name="play" size="sm" />
-					在 Playground 中测试
+					{{ $t('docs.detail.testInPlayground') }}
 				</button>
 			</footer>
 		</article>
 
 		<!-- 上一个 / 下一个 -->
-		<nav class="docs-pager" aria-label="接口翻页">
+		<nav class="docs-pager" :aria-label="$t('docs.detail.pagerAria')">
 			<button v-if="prev" class="docs-pager-btn" @click="$emit('open-endpoint', prev.id)">
-				<span class="docs-pager-dir"><Icon name="arrowLeft" size="xs" /> 上一个</span>
+				<span class="docs-pager-dir"><Icon name="arrowLeft" size="xs" /> {{ $t('docs.detail.prev') }}</span>
 				<span class="docs-pager-name">{{ prev.title }}</span>
 			</button>
 			<span v-else class="docs-pager-spacer"></span>
 			<button v-if="next" class="docs-pager-btn docs-pager-btn-next" @click="$emit('open-endpoint', next.id)">
-				<span class="docs-pager-dir">下一个 <Icon name="arrowRight" size="xs" /></span>
+				<span class="docs-pager-dir">{{ $t('docs.detail.next') }} <Icon name="arrowRight" size="xs" /></span>
 				<span class="docs-pager-name">{{ next.title }}</span>
 			</button>
 		</nav>

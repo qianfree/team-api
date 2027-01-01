@@ -11,6 +11,8 @@ import {
 } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { downloadTextFile } from '@/utils/download'
+import { I18nT } from 'vue-i18n'
+import { tr } from '@/i18n'
 import { fetchModeLabel } from './pluginMeta'
 
 const props = defineProps<{ visible: boolean; presetSource?: string }>()
@@ -79,6 +81,13 @@ const failCount = computed(() => dryRun.value?.checks.filter((c) => c.status ===
 const warnCount = computed(() => dryRun.value?.checks.filter((c) => c.status === 'warn').length || 0)
 const passCount = computed(() => dryRun.value?.checks.filter((c) => c.status === 'pass').length || 0)
 const hasFail = computed(() => failCount.value > 0)
+// 结论行：通过/提示/缺陷三段拼接（仅非零段显示）
+const verdictText = computed(() => {
+  const parts = [tr('jsplugin.upload.verdictPass', { count: passCount.value })]
+  if (warnCount.value) parts.push(tr('jsplugin.upload.verdictWarn', { count: warnCount.value }))
+  if (failCount.value) parts.push(tr('jsplugin.upload.verdictFail', { count: failCount.value }))
+  return parts.join(' · ')
+})
 // 报告整体色调：全过=绿 / 仅有提示=橙 / 有缺陷=红
 const dryRunVariant = computed(() => {
   if (!dryRun.value) return ''
@@ -94,15 +103,15 @@ watch(source, () => {
 
 async function runDryRun() {
   if (!canSubmit.value) {
-    Message.warning('请先选择 plugin.js 文件或粘贴源码')
+    Message.warning(tr('jsplugin.upload.needSourceForDryRun'))
     return
   }
   dryRunning.value = true
   try {
     const res: any = await request.post('/admin/js-plugins/dry-run', { source: source.value })
     dryRun.value = res.data?.data || null
-    if (dryRun.value?.pass) Message.success('试运行通过，可以上传')
-    else if (dryRun.value) Message.warning(`试运行发现 ${failCount.value} 项缺陷，建议先修复`)
+    if (dryRun.value?.pass) Message.success(tr('jsplugin.upload.dryRunPassed'))
+    else if (dryRun.value) Message.warning(tr('jsplugin.upload.dryRunFailed', { count: failCount.value }))
   } catch {
     // 拦截器已提示（编译失败等场景后端也可能以 code!=0 返回）
   } finally {
@@ -117,7 +126,7 @@ async function downloadTemplate() {
     const res: any = await request.get('/admin/js-plugins/template')
     const d = res.data?.data || {}
     if (!d.source) {
-      Message.warning('模板内容为空')
+      Message.warning(tr('jsplugin.upload.templateEmpty'))
       return
     }
     downloadTextFile(
@@ -152,11 +161,11 @@ const MAX_SOURCE = 2 * 1024 * 1024
 
 function readSource(file: File) {
   if (!/\.(js|mjs|cjs|ts)$/i.test(file.name)) {
-    Message.warning('仅支持 .js / .mjs / .cjs / .ts 源码文件')
+    Message.warning(tr('jsplugin.upload.extUnsupported'))
     return
   }
   if (file.size > MAX_SOURCE) {
-    Message.warning('源码文件需 ≤ 2 MiB')
+    Message.warning(tr('jsplugin.upload.sourceTooLarge'))
     return
   }
   const reader = new FileReader()
@@ -165,7 +174,7 @@ function readSource(file: File) {
     fileName.value = file.name
     fileSize.value = file.size
   }
-  reader.onerror = () => Message.error('读取文件失败')
+  reader.onerror = () => Message.error(tr('jsplugin.upload.readFailed'))
   reader.readAsText(file)
 }
 
@@ -202,11 +211,11 @@ function onIconChange(ev: Event) {
   input.value = ''
   if (!file) return
   if (!/\.(svg|png)$/i.test(file.name)) {
-    Message.warning('图标仅支持 SVG / PNG')
+    Message.warning(tr('jsplugin.upload.iconUnsupported'))
     return
   }
   if (file.size > 512 * 1024) {
-    Message.warning('图标需 ≤ 512 KiB')
+    Message.warning(tr('jsplugin.upload.iconTooLarge'))
     return
   }
   const reader = new FileReader()
@@ -216,7 +225,7 @@ function onIconChange(ev: Event) {
   }
   reader.onerror = () => {
     // 读取失败必须提示：静默会让用户以为图标已选上，提交后却没有图标
-    Message.warning('图标读取失败，请重试')
+    Message.warning(tr('jsplugin.upload.iconReadFailed'))
     iconURI.value = ''
     iconName.value = ''
   }
@@ -230,7 +239,7 @@ function clearIcon() {
 
 async function submit(): Promise<boolean> {
   if (!canSubmit.value) {
-    Message.warning('请选择 plugin.js 文件或粘贴源码')
+    Message.warning(tr('jsplugin.upload.needSource'))
     return false
   }
   uploading.value = true
@@ -241,7 +250,12 @@ async function submit(): Promise<boolean> {
       remark: remark.value,
     })
     const manifest = res.data?.data?.manifest || {}
-    Message.success(`上传成功：${manifest.key || '未知'} @ ${manifest.version || '未知版本'}`)
+    Message.success(
+      tr('jsplugin.upload.success', {
+        key: manifest.key || tr('jsplugin.upload.unknown'),
+        version: manifest.version || tr('jsplugin.upload.unknownVersion'),
+      }),
+    )
     emit('uploaded', manifest)
     close()
     return true
@@ -257,10 +271,10 @@ async function submit(): Promise<boolean> {
 function onUploadClick() {
   if (hasFail.value) {
     Modal.confirm({
-      title: '试运行发现缺陷，仍要上传？',
-      content: `当前源码试运行有 ${failCount.value} 项缺陷（fail），上传大概率会被契约校验拒绝或生成不可用插件。建议先按报告修复。`,
-      okText: '仍要上传',
-      cancelText: '返回修改',
+      title: tr('jsplugin.upload.confirmFailTitle'),
+      content: tr('jsplugin.upload.confirmFailContent', { count: failCount.value }),
+      okText: tr('jsplugin.upload.uploadAnyway'),
+      cancelText: tr('jsplugin.upload.backToFix'),
       onOk: () => submit(),
     })
     return
@@ -272,16 +286,16 @@ function onUploadClick() {
 <template>
   <Modal
     :visible="visible"
-    title="上传 JS 任务插件"
+    :title="$t('jsplugin.upload.title')"
     :width="800"
     :mask-closable="false"
     @cancel="close"
     @update:visible="(v: boolean) => emit('update:visible', v)"
   >
-    <div class="up-banner">
-      上传只做 <strong>esbuild 编译 + manifest 契约校验</strong>，入库后默认未启用；
-      需要先在列表里激活版本并启用，才会挂载到 <code>/pjs/{key}/</code>。
-    </div>
+    <I18nT keypath="jsplugin.upload.banner" tag="div" class="up-banner" scope="global">
+      <template #compile><strong>{{ $t('jsplugin.upload.compileLabel') }}</strong></template>
+      <template #route><code>/pjs/{key}/</code></template>
+    </I18nT>
 
     <!-- 源码：拖拽区（未选文件时）/ 文件条（已选文件时） -->
     <div v-if="!fileName" class="up-drop" :class="{ 'is-dragging': dragging }"
@@ -292,17 +306,20 @@ function onUploadClick() {
     >
       <input ref="fileInput" type="file" accept=".js,.mjs,.cjs,.ts" hidden @change="onFileChange" />
       <div class="up-drop__icon"><IconUpload :size="22" /></div>
-      <div class="up-drop__title">拖入 <code>plugin.js</code>，或<span class="up-drop__link">点击选择文件</span></div>
-      <div class="up-drop__hint">支持 .js / .mjs / .cjs / .ts，单文件 ≤ 2 MiB</div>
+      <I18nT keypath="jsplugin.upload.dropTitle" tag="div" class="up-drop__title" scope="global">
+        <template #file><code>plugin.js</code></template>
+        <template #link><span class="up-drop__link">{{ $t('jsplugin.upload.dropLink') }}</span></template>
+      </I18nT>
+      <div class="up-drop__hint">{{ $t('jsplugin.upload.dropHint') }}</div>
     </div>
 
     <div v-else class="up-file">
       <div class="up-file__icon"><IconFile :size="18" /></div>
       <div class="up-file__meta">
         <span class="up-file__name">{{ fileName }}</span>
-        <span class="up-file__size">{{ prettySize }} · {{ lineCount }} 行</span>
+        <span class="up-file__size">{{ $t('jsplugin.upload.fileMeta', { size: prettySize, lines: lineCount }) }}</span>
       </div>
-      <Button size="mini" type="text" @click="pickFile">换一个</Button>
+      <Button size="mini" type="text" @click="pickFile">{{ $t('jsplugin.upload.changeFile') }}</Button>
       <Button size="mini" type="text" status="danger" @click="clearFile">
         <template #icon><IconClose /></template>
       </Button>
@@ -310,20 +327,20 @@ function onUploadClick() {
 
     <div class="up-editor">
       <div class="up-editor__head">
-        <span>源码</span>
+        <span>{{ $t('jsplugin.upload.sourceLabel') }}</span>
         <span class="up-editor__tools">
           <button
             type="button"
             class="up-editor__tpl"
             :disabled="templateLoading"
-            title="下载插件作者模板（golden 参考实现）"
+            :title="$t('jsplugin.upload.templateTitle')"
             @click="downloadTemplate"
           >
-            <IconDownload />{{ templateLoading ? '获取中…' : '下载模板' }}
+            <IconDownload />{{ templateLoading ? $t('jsplugin.upload.fetchingTemplate') : $t('jsplugin.upload.downloadTemplate') }}
           </button>
           <span class="up-editor__meta">
-            {{ lineCount }} 行 · {{ source.length.toLocaleString() }} 字符
-            <em v-if="fileName">（已从文件载入，可直接修改）</em>
+            {{ $t('jsplugin.upload.editorMeta', { lines: lineCount, chars: source.length.toLocaleString() }) }}
+            <em v-if="fileName">{{ $t('jsplugin.upload.loadedFromFile') }}</em>
           </span>
         </span>
       </div>
@@ -331,17 +348,15 @@ function onUploadClick() {
         v-model="source"
         class="up-editor__area"
         spellcheck="false"
-        placeholder="// 在此粘贴 plugin.js 源码，或从上方拖入文件…"
+        :placeholder="$t('jsplugin.upload.pastePlaceholder')"
       />
     </div>
 
     <!-- 试运行报告：manifest 摘要 + 检查项平铺；源码改动即清空 -->
     <div v-if="dryRun" class="up-dryrun" :class="dryRunVariant">
       <div class="up-dryrun__head">
-        <span class="up-dryrun__title">试运行报告</span>
-        <span class="up-dryrun__verdict">
-          {{ passCount }} 项通过<template v-if="warnCount"> · {{ warnCount }} 项提示</template><template v-if="failCount"> · {{ failCount }} 项缺陷</template>
-        </span>
+        <span class="up-dryrun__title">{{ $t('jsplugin.upload.dryRunTitle') }}</span>
+        <span class="up-dryrun__verdict">{{ verdictText }}</span>
       </div>
       <!-- 编译失败时后端只回 checks，无 manifest 摘要 -->
       <div v-if="dryRun.key" class="up-dryrun__manifest">
@@ -349,9 +364,9 @@ function onUploadClick() {
         <span class="up-dryrun__name">{{ dryRun.name }}</span>
         <span class="up-dryrun__ver">v{{ dryRun.version }}</span>
         <span class="up-dryrun__sep">·</span>
-        <span>模型 {{ (dryRun.models || []).length }} 个</span>
+        <span>{{ $t('jsplugin.upload.modelsCount', { count: (dryRun.models || []).length }) }}</span>
         <span class="up-dryrun__sep">·</span>
-        <span>路由 {{ (dryRun.routes || []).length }} 条</span>
+        <span>{{ $t('jsplugin.upload.routesCount', { count: (dryRun.routes || []).length }) }}</span>
         <span class="up-dryrun__sep">·</span>
         <span>{{ fetchModeLabel(dryRun.fetch_mode) }}</span>
       </div>
@@ -367,34 +382,34 @@ function onUploadClick() {
     </div>
 
     <button type="button" class="up-more" @click="showMore = !showMore">
-      <span>{{ showMore ? '收起' : '展开' }}图标与备注（可选）</span>
+      <span>{{ showMore ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}{{ $t('jsplugin.upload.moreLabel') }}</span>
       <IconDown class="up-more__chev" :class="{ 'is-open': showMore }" />
     </button>
 
     <div v-if="showMore" class="up-more__body">
       <div class="up-field">
-        <label class="up-field__label">品牌图标</label>
+        <label class="up-field__label">{{ $t('jsplugin.upload.iconLabel') }}</label>
         <div class="up-field__row">
           <input ref="iconInput" type="file" accept=".svg,.png" hidden @change="onIconChange" />
           <div class="up-icon-preview" :class="{ 'is-empty': !iconURI }">
-            <img v-if="iconURI" :src="iconURI" alt="图标预览" />
-            <span v-else>无</span>
+            <img v-if="iconURI" :src="iconURI" :alt="$t('jsplugin.upload.iconPreviewAlt')" />
+            <span v-else>{{ $t('jsplugin.upload.none') }}</span>
           </div>
           <div class="up-field__col">
             <div class="up-field__buttons">
               <Button size="small" type="secondary" @click="pickIcon">
-                {{ iconName ? '重新选择' : '选择 SVG / PNG' }}
+                {{ iconName ? $t('jsplugin.upload.reselectIcon') : $t('jsplugin.upload.chooseIcon') }}
               </Button>
-              <Button v-if="iconURI" size="small" type="text" status="danger" @click="clearIcon">移除</Button>
+              <Button v-if="iconURI" size="small" type="text" status="danger" @click="clearIcon">{{ $t('jsplugin.upload.remove') }}</Button>
             </div>
-            <span class="up-field__hint">≤ 512 KiB；不传则用 manifest.icon（图标名或首字）</span>
+            <span class="up-field__hint">{{ $t('jsplugin.upload.iconHint') }}</span>
           </div>
         </div>
       </div>
 
       <div class="up-field">
-        <label class="up-field__label">版本备注</label>
-        <input v-model="remark" class="up-input" maxlength="200" placeholder="本次改动说明，便于在版本历史里辨认" />
+        <label class="up-field__label">{{ $t('jsplugin.upload.remarkLabel') }}</label>
+        <input v-model="remark" class="up-input" maxlength="200" :placeholder="$t('jsplugin.upload.remarkPlaceholder')" />
       </div>
     </div>
 
@@ -402,18 +417,18 @@ function onUploadClick() {
     <template #footer>
       <div class="up-footer">
         <Button :loading="dryRunning" :disabled="!canSubmit || uploading" @click="runDryRun">
-          <template #icon><IconExperiment /></template>试运行
+          <template #icon><IconExperiment /></template>{{ $t('jsplugin.upload.dryRun') }}
         </Button>
-        <span v-if="hasFail" class="up-footer__warn">试运行有 {{ failCount }} 项缺陷</span>
+        <span v-if="hasFail" class="up-footer__warn">{{ $t('jsplugin.upload.failWarn', { count: failCount }) }}</span>
         <span class="up-footer__spacer" />
-        <Button :disabled="uploading || dryRunning" @click="close">取消</Button>
+        <Button :disabled="uploading || dryRunning" @click="close">{{ $t('common.action.cancel') }}</Button>
         <Button
           :type="hasFail ? 'outline' : 'primary'"
           :status="hasFail ? 'warning' : undefined"
           :loading="uploading"
           :disabled="!canSubmit || dryRunning"
           @click="onUploadClick"
-        >上传并校验</Button>
+        >{{ $t('jsplugin.upload.submit') }}</Button>
       </div>
     </template>
   </Modal>

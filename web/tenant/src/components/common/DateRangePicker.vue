@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import Icon from './Icon.vue'
+import { tr } from '@/i18n'
 
 // 响应式日期范围选择器（纯日期，不含时间）：
 // - 桌面端：使用 Naive NDatePicker（daterange）+ 快捷选择按钮
@@ -90,12 +91,12 @@ function dayEnd(offsetDays: number): number {
 	return d.getTime()
 }
 
-// NDatePicker 面板内的快捷选项（点击后自动设置 start/end）
+// NDatePicker 面板内的快捷选项（点击后自动设置 start/end；label 直接作为对象键，用翻译后的字符串作键）
 const shortcuts = {
-	今日: () => [dayStart(0), dayEnd(0)] as [number, number],
-	昨天: () => [dayStart(-1), dayEnd(-1)] as [number, number],
-	近7天: () => [dayStart(-6), dayEnd(0)] as [number, number],
-	近30天: () => [dayStart(-29), dayEnd(0)] as [number, number],
+	[tr('layout.shortcuts.today')]: () => [dayStart(0), dayEnd(0)] as [number, number],
+	[tr('layout.shortcuts.yesterday')]: () => [dayStart(-1), dayEnd(-1)] as [number, number],
+	[tr('layout.shortcuts.last7Days')]: () => [dayStart(-6), dayEnd(0)] as [number, number],
+	[tr('layout.shortcuts.last30Days')]: () => [dayStart(-29), dayEnd(0)] as [number, number],
 }
 
 // 移动端：快捷按钮 + 自定义输入
@@ -200,7 +201,7 @@ onMounted(() => {
 				"
 				@click.prevent.stop="toggleCustom($event)"
 			>
-				<span>自定义</span>
+				<span>{{ $t('layout.shortcuts.custom') }}</span>
 				<Icon :name="showCustom ? 'chevronUp' : 'chevronDown'" size="xs" />
 			</button>
 		</div>
@@ -208,7 +209,7 @@ onMounted(() => {
 		<!-- 自定义范围：原生输入，移动端弹出系统全屏选择器 -->
 		<div v-if="showCustom" class="space-y-2">
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-ink-3">开始日期</span>
+				<span class="mb-1 block text-xs text-ink-3">{{ $t('layout.range.startDate') }}</span>
 				<input
 					v-model="customStart"
 					type="date"
@@ -217,7 +218,7 @@ onMounted(() => {
 				/>
 			</label>
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-ink-3">结束日期</span>
+				<span class="mb-1 block text-xs text-ink-3">{{ $t('layout.range.endDate') }}</span>
 				<input
 					v-model="customEnd"
 					type="date"

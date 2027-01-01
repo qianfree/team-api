@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { useDayShortcuts } from '@/composables/useDateRange'
 import { useTenantOptions } from '@/composables/useTenantOptions'
 import { formatBilling } from '@/composables/useCurrency'
@@ -27,33 +28,33 @@ const filterType = ref<string | undefined>(undefined)
 const dateRange = ref<string[] | undefined>(undefined)
 
 const typeOptions = [
-  { label: '全部', value: '' },
-  { label: '消费', value: 'consume' },
-  { label: '充值', value: 'recharge' },
-  { label: '兑换码', value: 'redemption' },
-  { label: '退款', value: 'refund' },
-  { label: '调整', value: 'adjust' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('finance.tx.type.consume'), value: 'consume' },
+  { label: tr('finance.tx.type.recharge'), value: 'recharge' },
+  { label: tr('finance.tx.type.redemption'), value: 'redemption' },
+  { label: tr('finance.tx.type.refund'), value: 'refund' },
+  { label: tr('finance.tx.type.adjust'), value: 'adjust' },
 ]
 
 const typeTagColor: Record<string, string> = {
   consume: 'orangered', recharge: 'green', redemption: 'green', refund: 'cyan', adjust: 'arcoblue',
 }
 const typeLabel: Record<string, string> = {
-  consume: '消费', recharge: '充值', redemption: '兑换码', refund: '退款', adjust: '调整',
+  consume: tr('finance.tx.type.consume'), recharge: tr('finance.tx.type.recharge'), redemption: tr('finance.tx.type.redemption'), refund: tr('finance.tx.type.refund'), adjust: tr('finance.tx.type.adjust'),
 }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 80 },
-  { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
-  { title: '用户', dataIndex: 'username', width: 120, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.tenant'), dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
+  { title: tr('tenant.tx.colUser'), dataIndex: 'username', width: 120, ellipsis: true, tooltip: true },
   {
-    title: '类型', dataIndex: 'type', width: 80,
+    title: tr('monitor.col.type'), dataIndex: 'type', width: 80,
     render({ record }) {
       return h(Tag, { color: typeTagColor[record.type], size: 'small' }, () => typeLabel[record.type] || record.type)
     },
   },
   {
-    title: '金额', dataIndex: 'amount', width: 130,
+    title: tr('tenant.tx.colAmount'), dataIndex: 'amount', width: 130,
     render({ record }) {
       const amount = record.amount || 0
       const color = amount > 0 ? 'rgb(var(--green-6))' : amount < 0 ? 'rgb(var(--red-6))' : undefined
@@ -62,12 +63,12 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '变动后余额', dataIndex: 'balance_after', width: 130,
+    title: tr('tenant.tx.colBalanceAfter'), dataIndex: 'balance_after', width: 130,
     render({ record }) { return formatBilling(record.balance_after || 0, 6) },
   },
-  { title: '描述', dataIndex: 'description', width: 180, ellipsis: true, tooltip: true },
-  { title: '模型', dataIndex: 'model_name', width: 140, ellipsis: true, tooltip: true },
-  { title: '时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('tenant.tx.colDescription'), dataIndex: 'description', width: 180, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.model'), dataIndex: 'model_name', width: 140, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 170 },
 ]
 
 async function fetchData() {
@@ -122,7 +123,7 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="交易流水" description="查看所有租户的钱包交易记录" />
+    <PageHeader :title="$t('route.transactions')" :description="$t('finance.tx.desc')" />
 
     <ACard :bordered="false" class="mb-4">
       <div class="filter-bar">
@@ -139,7 +140,7 @@ onMounted(() => {
         <ASelect
           v-model="filterTenantId"
           :options="tenantOptions"
-          placeholder="租户"
+          :placeholder="$t('monitor.col.tenant')"
           allow-search
           allow-clear
           :filter-option="false"
@@ -148,10 +149,10 @@ onMounted(() => {
           @change="resetAndFetch"
           @clear="resetAndFetch"
         />
-        <ASelect v-model="filterType" :options="typeOptions" placeholder="类型" style="width: 120px" allow-clear @change="resetAndFetch" />
+        <ASelect v-model="filterType" :options="typeOptions" :placeholder="$t('monitor.col.type')" style="width: 120px" allow-clear @change="resetAndFetch" />
         <div class="filter-actions">
-          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>搜索</AButton>
-          <AButton @click="handleReset">重置</AButton>
+          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+          <AButton @click="handleReset">{{ $t('monitor.action.reset') }}</AButton>
         </div>
       </div>
     </ACard>

@@ -2,7 +2,6 @@ package common
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 	"unicode"
@@ -123,7 +122,7 @@ const UsageLogExportMaxWindowDays = 31
 // 更长跨度的取数应按窗口分多次导出。
 func ValidateExportTimeWindow(start, end string, maxDays int) error {
 	if start == "" {
-		return NewBadRequestError(fmt.Sprintf("导出必须指定开始时间，且时间跨度不超过 %d 天", maxDays))
+		return NewBadRequestErrorf("导出必须指定开始时间，且时间跨度不超过 %d 天", maxDays)
 	}
 	startAt := gtime.NewFromStr(StartOfRange(start))
 	if startAt == nil {
@@ -139,7 +138,7 @@ func ValidateExportTimeWindow(start, end string, maxDays int) error {
 		return NewBadRequestError("结束时间不能早于开始时间")
 	}
 	if endAt.Sub(startAt) > time.Duration(maxDays)*24*time.Hour {
-		return NewBadRequestError(fmt.Sprintf("导出时间跨度不能超过 %d 天，请缩小范围后分批导出", maxDays))
+		return NewBadRequestErrorf("导出时间跨度不能超过 %d 天，请缩小范围后分批导出", maxDays)
 	}
 	return nil
 }

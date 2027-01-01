@@ -7,16 +7,16 @@ const values = useFormValues()
 <template>
 	<div class="tab-content">
 		<!-- 审计级别 -->
-		<SettingsSection title="审计级别">
+		<SettingsSection :title="$t('system.settingsAudit.sectionAudit')">
 			<div class="section-grid">
-				<AFormItem label="全局审计级别" help="full=完整记录（含请求头/响应头）, full_text=全量文本, masked=脱敏记录, question_only=仅提问, meta_only=仅留痕（不记内容，出错时记录错误原因）, none=不记录">
+				<AFormItem :label="$t('system.settingsAudit.labelAuditLevel')" :help="$t('system.settingsAudit.helpAuditLevel')">
 					<ASelect v-model="values['audit_level']">
-						<AOption value="full" label="完整记录 (full)" />
-						<AOption value="full_text" label="全量文本 (full_text)" />
-						<AOption value="masked" label="脱敏记录 (masked)" />
-						<AOption value="question_only" label="仅提问 (question_only)" />
-						<AOption value="meta_only" label="仅留痕 (meta_only)" />
-						<AOption value="none" label="不记录 (none)" />
+						<AOption value="full" :label="$t('system.settingsAudit.optionFull')" />
+						<AOption value="full_text" :label="$t('system.settingsAudit.optionFullText')" />
+						<AOption value="masked" :label="$t('system.settingsAudit.optionMasked')" />
+						<AOption value="question_only" :label="$t('system.settingsAudit.optionQuestionOnly')" />
+						<AOption value="meta_only" :label="$t('system.settingsAudit.optionMetaOnly')" />
+						<AOption value="none" :label="$t('system.settingsAudit.optionNone')" />
 					</ASelect>
 				</AFormItem>
 			</div>

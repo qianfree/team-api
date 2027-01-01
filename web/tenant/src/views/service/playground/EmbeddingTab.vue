@@ -4,6 +4,7 @@ import { NInput, NInputNumber } from 'naive-ui'
 import { createPlaygroundApi } from '@/utils/playgroundApi'
 import Icon from '@/components/common/Icon.vue'
 import BaseSelect from '../../../components/common/BaseSelect.vue'
+import { tr } from '@/i18n'
 
 interface ModelItem {
 	model_id: string
@@ -66,7 +67,7 @@ async function embed() {
 		tokenUsage.totalTokens = usage.total_tokens || 0
 	} catch (e) {
 		console.error(e)
-		errorMessage.value = (e as any)?.message || '请求失败，请重试'
+		errorMessage.value = (e as any)?.message || tr('playground.common.requestFailedRetry')
 	} finally {
 		sending.value = false
 	}
@@ -75,7 +76,7 @@ async function embed() {
 function formatEmbedding(values: number[], full: boolean) {
 	if (full) return `[${values.map(v => v.toFixed(6)).join(', ')}]`
 	const preview = values.slice(0, 8).map(v => v.toFixed(6)).join(', ')
-	return `[${preview}, ... (${values.length} 维)]`
+	return `[${preview}, ... (${tr('playground.embedding.dims', { n: values.length })})]`
 }
 
 // 空态里展示的模型名（列表由父组件异步加载，可能暂时查不到）
@@ -83,9 +84,9 @@ const selectedModelName = computed(() => selectedModelItem.value?.model_name || 
 
 // 结果卡右上角的状态徽标（无任务且无错误时不渲染）
 const resultStatus = computed<{ label: string; cls: string } | null>(() => {
-	if (errorMessage.value) return { label: '失败', cls: 'badge-danger' }
-	if (sending.value) return { label: '计算中', cls: 'badge-primary' }
-	if (embeddings.value.length) return { label: '已完成', cls: 'badge-success' }
+	if (errorMessage.value) return { label: tr('playground.common.failed'), cls: 'badge-danger' }
+	if (sending.value) return { label: tr('playground.embedding.statusComputing'), cls: 'badge-primary' }
+	if (embeddings.value.length) return { label: tr('playground.common.completed'), cls: 'badge-success' }
 	return null
 })
 </script>
@@ -99,32 +100,32 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 				<div class="card flex w-full flex-col overflow-hidden lg:h-full">
 					<div class="flex shrink-0 items-center gap-2 border-b border-line-soft px-4 py-3">
 						<Icon name="cube" size="sm" class="text-primary-500" />
-						<h3 class="text-sm font-semibold text-ink">嵌入参数</h3>
+						<h3 class="text-sm font-semibold text-ink">{{ $t('playground.embedding.title') }}</h3>
 					</div>
 
 					<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
 						<!-- 模型 -->
 						<div>
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">模型</label>
-								<span class="text-[11px] text-ink-3">共 {{ models.length }} 个可用</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.common.model') }}</label>
+							<span class="text-[11px] text-ink-3">{{ $t('playground.common.available', { n: models.length }) }}</span>
 							</div>
 							<BaseSelect v-model="selectedModel" :options="modelOptions" filterable />
 						</div>
 
 						<!-- 输入文本 -->
 						<div class="border-t border-line-soft pt-4">
-							<label class="mb-2 block text-xs font-semibold text-ink-3">输入文本</label>
-							<n-input v-model:value="inputText" type="textarea" :rows="5" placeholder="输入要嵌入的文本..." />
+							<label class="mb-2 block text-xs font-semibold text-ink-3">{{ $t('playground.embedding.inputLabel') }}</label>
+							<n-input v-model:value="inputText" type="textarea" :rows="5" :placeholder="$t('playground.embedding.inputPlaceholder')" />
 						</div>
 
 						<!-- 输出参数 -->
 						<div class="border-t border-line-soft pt-4">
 							<div class="mb-2 flex items-center justify-between">
-								<label class="text-xs font-semibold text-ink-3">维度</label>
-								<span class="text-[11px] text-ink-3">留空使用模型默认</span>
+								<label class="text-xs font-semibold text-ink-3">{{ $t('playground.embedding.dimensions') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('playground.embedding.dimensionsNote') }}</span>
 							</div>
-							<n-input-number v-model:value="dimensions" class="w-full" placeholder="留空使用默认" />
+							<n-input-number v-model:value="dimensions" class="w-full" :placeholder="$t('playground.embedding.dimensionsPlaceholder')" />
 						</div>
 					</div>
 
@@ -132,7 +133,7 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 					<div class="shrink-0 border-t border-line-soft px-4 py-3">
 						<button class="btn btn-primary w-full" :disabled="sending || !inputText.trim()" @click="embed">
 							<Icon name="cube" size="sm" />
-							{{ sending ? '计算中...' : '计算嵌入' }}
+							{{ sending ? $t('playground.embedding.computing') : $t('playground.embedding.compute') }}
 						</button>
 					</div>
 				</div>
@@ -144,7 +145,7 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 					<div class="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
 						<div class="flex items-center gap-2">
 							<Icon name="cube" size="sm" class="text-primary-500" />
-							<h3 class="text-sm font-semibold text-ink">嵌入结果</h3>
+							<h3 class="text-sm font-semibold text-ink">{{ $t('playground.embedding.resultTitle') }}</h3>
 						</div>
 						<span v-if="resultStatus" class="badge" :class="resultStatus.cls">{{ resultStatus.label }}</span>
 					</div>
@@ -157,7 +158,7 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 						>
 							<div class="flex items-center gap-2 text-red-700">
 								<Icon name="xCircle" size="sm" />
-								<span class="text-sm font-medium">计算失败</span>
+								<span class="text-sm font-medium">{{ $t('playground.embedding.failed') }}</span>
 							</div>
 							<p class="mt-2 text-sm text-red-600">{{ errorMessage }}</p>
 						</div>
@@ -167,23 +168,23 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
 								<Icon name="cube" size="lg" />
 							</div>
-							<h3 class="text-lg font-semibold text-ink">等待计算</h3>
+							<h3 class="text-lg font-semibold text-ink">{{ $t('playground.embedding.emptyTitle') }}</h3>
 							<p class="mt-1.5 max-w-sm text-sm text-ink-3">
 								<template v-if="selectedModel">
-									当前模型 <span class="font-medium text-ink-2">{{ selectedModelName }}</span>，输入文本后点击「计算嵌入」
+									{{ $t('playground.embedding.emptyModelPrefix') }}<span class="font-medium text-ink-2">{{ selectedModelName }}</span>{{ $t('playground.embedding.emptyModelSuffix') }}
 								</template>
-								<template v-else>请先在左侧选择一个嵌入模型</template>
+								<template v-else>{{ $t('playground.embedding.emptyNoModel') }}</template>
 							</p>
 							<p class="mt-6 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] text-amber-700">
 								<Icon name="exclamationTriangle" size="xs" />
-								计算将真实调用模型并产生费用
+								{{ $t('playground.embedding.realCostNotice') }}
 							</p>
 						</div>
 
 						<!-- 计算中 -->
 						<div v-if="sending" class="flex h-full min-h-[320px] flex-col items-center justify-center gap-3">
 							<div class="spinner h-8 w-8 text-primary-600"></div>
-							<span class="text-sm text-ink-3">计算嵌入向量中...</span>
+							<span class="text-sm text-ink-3">{{ $t('playground.embedding.computingLabel') }}</span>
 						</div>
 
 						<!-- 结果 -->
@@ -191,13 +192,13 @@ const resultStatus = computed<{ label: string; cls: string } | null>(() => {
 							<div v-for="emb in embeddings" :key="emb.index" class="rounded-xl border border-line p-4">
 								<div class="mb-2 flex items-center justify-between">
 									<span class="badge badge-purple">Index: {{ emb.index }}</span>
-									<span class="text-xs text-ink-3">{{ emb.embedding.length }} 维</span>
+									<span class="text-xs text-ink-3">{{ $t('playground.embedding.dims', { n: emb.embedding.length }) }}</span>
 								</div>
 								<code class="code-block block whitespace-pre-wrap break-all text-xs">
 									{{ formatEmbedding(emb.embedding, showFullEmbedding === emb.index) }}
 								</code>
 								<button v-if="emb.embedding.length > 8" class="mt-2 text-xs text-primary-600 hover:underline" @click="showFullEmbedding = showFullEmbedding === emb.index ? null : emb.index">
-									{{ showFullEmbedding === emb.index ? '收起' : '展开全部' }}
+									{{ showFullEmbedding === emb.index ? $t('playground.embedding.collapse') : $t('playground.embedding.expand') }}
 								</button>
 							</div>
 

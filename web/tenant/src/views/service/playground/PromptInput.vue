@@ -192,7 +192,7 @@ defineExpose({
 			class="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-lg animate-scale-in"
 		>
 			<div class="border-b border-line-soft px-3 py-1.5 text-xs font-medium text-ink-3">
-				引用附件
+				{{ $t('playground.prompt.mentionTitle') }}
 			</div>
 			<template v-if="candidates.length">
 				<button
@@ -220,7 +220,7 @@ defineExpose({
 				</button>
 			</template>
 			<div v-else class="px-3 py-3 text-xs text-ink-3">
-				{{ attachments.length ? '没有匹配的附件' : '还没有附件，先在上方上传' }}
+				{{ attachments.length ? $t('playground.prompt.noMatch') : $t('playground.prompt.emptyHint') }}
 			</div>
 		</div>
 

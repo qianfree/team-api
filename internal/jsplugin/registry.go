@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 	"github.com/gogf/gf/v2/os/glog"
 
 	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/jsplugin/contract"
 )
 
@@ -35,9 +35,11 @@ func pluginOpCode() gcode.Code {
 	return gcode.New(consts.CodeJSPluginOperation, "", nil)
 }
 
-// pluginOpError 创建带业务码的校验错误（Newf 语义）。
+// pluginOpError 创建带业务码的校验错误（Newf 语义），携带 *i18n.Message 供
+// response.Error 按请求语言渲染（中文输出与 NewCodef 逐字一致，见 errs.go）。
 func pluginOpError(format string, args ...any) error {
-	return gerror.NewCodef(pluginOpCode(), format, args...)
+	m := &i18n.Message{Template: format, Args: args}
+	return gerror.NewCode(gcode.New(consts.CodeJSPluginOperation, m.Text(), m), m.Text())
 }
 
 // PluginVersionRow js_plugin_versions 行。
@@ -321,14 +323,14 @@ func (r *Registry) Upload(ctx context.Context, source string, iconDataURI string
 	compiled, err := r.engine.Compile(source)
 	if err != nil {
 		// 编译/manifest 校验失败是源码问题（上传者可修复），带码透出文案
-		return nil, gerror.WrapCode(pluginOpCode(), err)
+		return nil, pluginOpCodeError(ctx, err)
 	}
 	// 加密配置字段类型限制：加密仅支持 string/text（写入侧只对这两型加密、读取侧
 	// 一律 GetSecret 解密），其余类型声明 encrypted 会明文落库——上传期拒绝。
 	// 不放 Manifest.Validate：它在 Compile 内还服务存量行装载（materialize），
 	// 会让 DB 里的坏行毒化整个 rebuildGeneration（全有或全无的热更新）。
 	if err := validateEncryptedConfigTypes(compiled.Manifest); err != nil {
-		return nil, gerror.WrapCode(pluginOpCode(), err)
+		return nil, pluginOpCodeError(ctx, err)
 	}
 	hash := sourceHash(source)
 	manifestJSON, _ := json.Marshal(*compiled.Manifest)
@@ -337,7 +339,7 @@ func (r *Registry) Upload(ctx context.Context, source string, iconDataURI string
 	// 品牌图标校验（失败拒绝上传）
 	if iconDataURI != "" {
 		if _, err := ValidateIconDataURI(iconDataURI); err != nil {
-			return nil, gerror.WrapCode(pluginOpCode(), err, "图标校验失败")
+			return nil, pluginWrapError(ctx, err, "图标校验失败")
 		}
 	}
 	existing, err := r.loadRow(ctx, compiled.Key, compiled.Version)
@@ -521,7 +523,7 @@ func (r *Registry) Activate(ctx context.Context, key, version string) error {
 	// 事务已提交但目标插件装载失败（如配置解密失败）：明确告知管理员
 	// 「已激活但未在服务」，而不是静默留下 DB 与运行时的分叉
 	if loadErr, ok := failed[key]; ok {
-		return gerror.Wrapf(loadErr, "插件 %s@%s 已激活但装载失败，暂不在服务中（其余插件不受影响）", key, version)
+		return pluginWrapError(ctx, loadErr, "插件 %s@%s 已激活但装载失败，暂不在服务中（其余插件不受影响）", key, version)
 	}
 	return nil
 }
@@ -558,7 +560,7 @@ func (r *Registry) Enable(ctx context.Context, key string, enabled bool) error {
 	r.PublishInvalidate(ctx) // 本实例已重建，广播其余实例
 	if enabled {
 		if loadErr, ok := failed[key]; ok {
-			return gerror.Wrapf(loadErr, "插件 %s 已启用但装载失败，暂不在服务中（其余插件不受影响）", key)
+			return pluginWrapError(ctx, loadErr, "插件 %s 已启用但装载失败，暂不在服务中（其余插件不受影响）", key)
 		}
 	}
 	return nil
@@ -642,8 +644,8 @@ func (r *Registry) UpdatePluginConfig(ctx context.Context, key string, values ma
 	if loadErr, ok := failed[key]; ok {
 		// 部分成功状态：配置已落库但新实例装载失败，运行中仍是旧值——管理员必须
 		// 在前端看到（带码透出），否则只能翻日志才能发现配置未生效
-		return gerror.WrapCode(pluginOpCode(), loadErr,
-			fmt.Sprintf("插件 %s 配置已保存但装载失败，运行中仍是旧配置（其余插件不受影响）", key))
+		return pluginWrapError(ctx, loadErr,
+			"插件 %s 配置已保存但装载失败，运行中仍是旧配置（其余插件不受影响）", key)
 	}
 	return nil
 }
@@ -742,12 +744,16 @@ func checkDeletePluginRows(rows []PluginVersionRow) PluginDeleteCheck {
 }
 
 // CheckDeletePlugin 整删预检（删除确认弹窗数据源，与 DeletePlugin 共用同一判定）。
+// Reason 为固定中文文案，按请求语言渲染（英文按词典、未命中回落中文原文）。
 func (r *Registry) CheckDeletePlugin(ctx context.Context, key string) (*PluginDeleteCheck, error) {
 	rows, err := r.loadKeyRows(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	check := checkDeletePluginRows(rows)
+	if !check.Allowed {
+		check.Reason = i18n.T(ctx, check.Reason)
+	}
 	return &check, nil
 }
 
@@ -762,7 +768,7 @@ func (r *Registry) DeletePlugin(ctx context.Context, key string) error {
 		return err
 	}
 	if check := checkDeletePluginRows(rows); !check.Allowed {
-		return pluginOpError("%s", check.Reason)
+		return pluginOpError("%s", i18n.T(ctx, check.Reason))
 	}
 	// 版本行先删：配置键清理失败不回滚（残留键惰性无害，无人读取），告警留痕
 	if _, err := g.DB().Model(tableName).Ctx(ctx).Where("plugin_key", key).Delete(); err != nil {

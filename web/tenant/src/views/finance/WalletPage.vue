@@ -11,6 +11,7 @@ import request, { extractApiError } from '@/utils/request'
 import { dispatchPayment } from '@/utils/payment'
 import { formatBilling, formatOrder, displayCurrency, currencySymbol, displayToCny, cnyToDisplay } from '@/composables/useCurrency'
 import { createPoller } from '@/composables/usePolling'
+import { tr, currentLocale } from '@/i18n'
 
 const route = useRoute()
 const wallet = ref<any>(null)
@@ -51,7 +52,12 @@ const redeemLoading = ref(false)
 const redeemResult = ref<any>(null)
 const redeemHistory = ref<any[]>([])
 const redeemHistoryLoading = ref(false)
-const redeemTypeLabels: Record<string, string> = { quota: '额度', plan: '套餐', duration: '时长' }
+// 兑换类型枚举显示名：键保持原值，未知值回退原值
+const redeemTypeLabels = computed<Record<string, string>>(() => ({
+	quota: tr('finance.redeem.typeQuota'),
+	plan: tr('finance.redeem.typePlan'),
+	duration: tr('finance.redeem.typeDuration'),
+}))
 const redeemTypeBadgeClasses: Record<string, string> = { quota: 'badge-success', plan: 'badge-primary', duration: 'badge-warning' }
 
 // Warning threshold
@@ -102,8 +108,8 @@ const thresholdActive = computed(() => Number(wallet.value?.warning_threshold) >
 
 const thresholdValidationError = computed(() => {
 	const val = Number(thresholdInput.value)
-	if (thresholdInput.value === null || isNaN(val)) return '请输入有效金额'
-	if (val < 0) return '阈值不能为负数'
+	if (thresholdInput.value === null || isNaN(val)) return tr('finance.threshold.errInvalid')
+	if (val < 0) return tr('finance.threshold.errNegative')
 	return ''
 })
 
@@ -128,8 +134,8 @@ const hasPayDiscount = computed(() => selectedDiscount.value < 1 || !!promoResul
 
 const rechargeValidationMessage = computed(() => {
 	if (!rechargeAmount.value) return ''
-	if (rechargeCnyAmount.value < minimumAmount.value) return `最低充值金额为 ${formatOrder(minimumAmount.value, 2)}`
-	if (rechargeCnyAmount.value > MAX_RECHARGE_CNY) return `单笔充值金额不能超过 ${formatOrder(MAX_RECHARGE_CNY, 0)}，更大额度请联系客服走线下充值`
+	if (rechargeCnyAmount.value < minimumAmount.value) return tr('finance.recharge.errMin', { amount: formatOrder(minimumAmount.value, 2) })
+	if (rechargeCnyAmount.value > MAX_RECHARGE_CNY) return tr('finance.recharge.errMax', { amount: formatOrder(MAX_RECHARGE_CNY, 0) })
 	return ''
 })
 
@@ -198,7 +204,7 @@ function selectPayMethod(method: { channel: string; type: string }) {
 
 function discountText(amount: number): string {
 	const ratio = Number(paymentInfo.value?.amount_discount?.[amount]) || 1
-	return ratio < 1 ? `省 ${Math.round((1 - ratio) * 100)}%` : ''
+	return ratio < 1 ? tr('finance.recharge.savePercent', { percent: Math.round((1 - ratio) * 100) }) : ''
 }
 
 async function handleValidatePromo() {
@@ -216,7 +222,7 @@ async function handleValidatePromo() {
 		}, { _suppressErrorMsg: true })
 		promoResult.value = res.data?.data
 	} catch (err) {
-		promoError.value = extractApiError(err)?.message || '优惠码验证失败，请稍后再试'
+		promoError.value = extractApiError(err)?.message || tr('finance.promo.validateFailed')
 	} finally {
 		promoChecking.value = false
 	}
@@ -322,19 +328,19 @@ async function fetchRedeemHistory() {
 // 兑换记录表格列
 const redeemHistoryColumns = computed<DataTableColumns<any>>(() => [
 	{
-		title: '兑换码',
+		title: tr('finance.redeem.colCode'),
 		key: 'code',
 		width: 180,
 		render: (row) => h('span', { class: 'font-mono text-xs' }, row.code || '-'),
 	},
 	{
-		title: '兑换类型',
+		title: tr('finance.redeem.colType'),
 		key: 'type',
 		width: 110,
-		render: (row) => renderBadge(row.type, redeemTypeLabels, redeemTypeBadgeClasses),
+		render: (row) => renderBadge(row.type, redeemTypeLabels.value, redeemTypeBadgeClasses),
 	},
 	{
-		title: '面值',
+		title: tr('finance.redeem.colValue'),
 		key: 'value',
 		width: 130,
 		// 兑换码面值属 bil 层（本位币），兑换入账恒为正数
@@ -344,7 +350,7 @@ const redeemHistoryColumns = computed<DataTableColumns<any>>(() => [
 				: h('span', { class: 'font-mono' }, '-'),
 	},
 	{
-		title: '时间',
+		title: tr('finance.tx.time'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at?.substring(0, 16)),
@@ -379,14 +385,14 @@ async function saveThreshold() {
 
 function formatTime(unix: number): string {
 	if (!unix) return '-'
-	return new Date(unix * 1000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+	return new Date(unix * 1000).toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 function formatRemaining(seconds: number): string {
-	if (seconds <= 0) return '即将到期'
+	if (seconds <= 0) return tr('finance.frozen.expiringSoon')
 	const m = Math.floor(seconds / 60)
 	const s = seconds % 60
-	return m > 0 ? `${m}分${s}秒` : `${s}秒`
+	return m > 0 ? tr('finance.frozen.remainingMinSec', { m, s }) : tr('finance.frozen.remainingSec', { s })
 }
 
 // ===== 未支付订单提醒（继续支付 / 取消）=====
@@ -420,7 +426,7 @@ function orderRemainingText(order: any): string {
 	const ts = typeof v === 'number' ? v : Math.floor(new Date(String(v).replace(' ', 'T')).getTime() / 1000)
 	if (!ts || Number.isNaN(ts)) return ''
 	const minutes = Math.ceil((ts - Date.now() / 1000) / 60)
-	return minutes <= 0 ? '即将过期' : `剩余 ${minutes} 分钟`
+	return minutes <= 0 ? tr('finance.pending.expiringSoon') : tr('finance.pending.remainingMinutes', { n: minutes })
 }
 
 // 继续支付：后端 OrderPay 对 pending 订单重新生成支付表单并整页跳转收银台
@@ -494,63 +500,63 @@ onBeforeUnmount(() => {
 		<!-- Page Header -->
 		<div class="page-header flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 			<div class="min-w-0">
-				<h1 class="page-title">钱包</h1>
-				<p class="page-description">查看余额并为账户充值</p>
+				<h1 class="page-title">{{ $t('route.wallet.title') }}</h1>
+				<p class="page-description">{{ $t('finance.wallet.description') }}</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start lg:self-auto">
 				<router-link to="/tenant/transactions" class="btn btn-secondary">
 					<Icon name="document" size="sm" />
-					交易记录
+					{{ $t('route.transactions.title') }}
 				</router-link>
 				<router-link to="/tenant/orders" class="btn btn-secondary">
 					<Icon name="receipt" size="sm" />
-					订单记录
+					{{ $t('route.orders.title') }}
 				</router-link>
 				<button class="btn btn-secondary" @click="openRedeemModal">
 					<Icon name="gift" size="sm" />
-					兑换码
+					{{ $t('route.redeem.title') }}
 				</button>
 			</div>
 		</div>
 
 		<!-- Pay Result Banner -->
 		<transition name="fade">
-			<div v-if="payResult === 'success'" class="pay-banner pay-banner-success">
-				<div class="pay-banner-icon">
-					<Icon name="checkCircle" size="sm" />
+				<div v-if="payResult === 'success'" class="pay-banner pay-banner-success">
+					<div class="pay-banner-icon">
+						<Icon name="checkCircle" size="sm" />
+					</div>
+					<div class="flex-1">
+						<p class="text-sm font-semibold">{{ $t('finance.pay.successTitle') }}</p>
+						<p class="text-xs opacity-80 mt-0.5">{{ $t('finance.pay.successDesc') }}</p>
+					</div>
+					<button class="opacity-60 hover:opacity-100 transition-opacity p-1" :aria-label="$t('finance.pay.closeResultAria')" @click="payResult = ''">
+						<Icon name="x" size="sm" />
+					</button>
 				</div>
-				<div class="flex-1">
-					<p class="text-sm font-semibold">充值成功</p>
-					<p class="text-xs opacity-80 mt-0.5">余额已更新，请查看钱包余额</p>
+				<div v-else-if="payResult === 'fail'" class="pay-banner pay-banner-fail">
+					<div class="pay-banner-icon">
+						<Icon name="xCircle" size="sm" />
+					</div>
+					<div class="flex-1">
+						<p class="text-sm font-semibold">{{ $t('finance.pay.failTitle') }}</p>
+						<p class="text-xs opacity-80 mt-0.5">{{ $t('finance.pay.failDesc') }}</p>
+					</div>
+					<button class="opacity-60 hover:opacity-100 transition-opacity p-1" :aria-label="$t('finance.pay.closeResultAria')" @click="payResult = ''">
+						<Icon name="x" size="sm" />
+					</button>
 				</div>
-				<button class="opacity-60 hover:opacity-100 transition-opacity p-1" aria-label="关闭支付结果提示" @click="payResult = ''">
-					<Icon name="x" size="sm" />
-				</button>
-			</div>
-			<div v-else-if="payResult === 'fail'" class="pay-banner pay-banner-fail">
-				<div class="pay-banner-icon">
-					<Icon name="xCircle" size="sm" />
+				<div v-else-if="payResult === 'processing'" class="pay-banner pay-banner-processing">
+					<div class="pay-banner-icon">
+						<Icon name="infoCircle" size="sm" />
+					</div>
+					<div class="flex-1">
+						<p class="text-sm font-semibold">{{ $t('finance.pay.processingTitle') }}</p>
+						<p class="text-xs opacity-80 mt-0.5">{{ $t('finance.pay.processingDesc') }}</p>
+					</div>
+					<button class="opacity-60 hover:opacity-100 transition-opacity p-1" :aria-label="$t('finance.pay.closeResultAria')" @click="payResult = ''">
+						<Icon name="x" size="sm" />
+					</button>
 				</div>
-				<div class="flex-1">
-					<p class="text-sm font-semibold">支付未完成</p>
-					<p class="text-xs opacity-80 mt-0.5">如果已扣款请联系客服处理</p>
-				</div>
-				<button class="opacity-60 hover:opacity-100 transition-opacity p-1" aria-label="关闭支付结果提示" @click="payResult = ''">
-					<Icon name="x" size="sm" />
-				</button>
-			</div>
-			<div v-else-if="payResult === 'processing'" class="pay-banner pay-banner-processing">
-				<div class="pay-banner-icon">
-					<Icon name="infoCircle" size="sm" />
-				</div>
-				<div class="flex-1">
-					<p class="text-sm font-semibold">支付结果确认中</p>
-					<p class="text-xs opacity-80 mt-0.5">正在等待到账，余额会在确认后自动更新</p>
-				</div>
-				<button class="opacity-60 hover:opacity-100 transition-opacity p-1" aria-label="关闭支付结果提示" @click="payResult = ''">
-					<Icon name="x" size="sm" />
-				</button>
-			</div>
 		</transition>
 
 		<!-- Pending Orders：未支付订单提醒（继续支付 / 取消），与挂起订单上限联动 -->
@@ -561,9 +567,9 @@ onBeforeUnmount(() => {
 				</div>
 				<div class="min-w-0">
 					<p class="text-sm font-semibold text-amber-900">
-						您有 {{ pendingOrders.length }} 笔未支付订单（合计 ¥{{ pendingTotalCny.toFixed(2) }}）
+						{{ $t('finance.pending.summary', { n: pendingOrders.length, amount: pendingTotalCny.toFixed(2) }) }}
 					</p>
-					<p class="mt-0.5 text-xs text-amber-700">订单 30 分钟未支付将自动过期；处理完未支付订单后才能发起新的充值，如有问题可提交站内工单</p>
+					<p class="mt-0.5 text-xs text-amber-700">{{ $t('finance.pending.notice') }}</p>
 				</div>
 			</div>
 			<div class="mt-3 space-y-2">
@@ -582,14 +588,14 @@ onBeforeUnmount(() => {
 						@click="handleResumePay(order)"
 					>
 						<Icon v-if="resumingOrderId === order.id" name="refresh" size="xs" class="animate-spin" />
-						继续支付
+						{{ $t('finance.pending.resumePay') }}
 					</button>
 					<button
 						class="btn btn-secondary btn-sm"
 						:disabled="cancellingOrderId === order.id"
 						@click="handlePendingCancel(order)"
 					>
-						{{ cancellingOrderId === order.id ? '取消中...' : '取消订单' }}
+						{{ cancellingOrderId === order.id ? $t('finance.pending.cancelling') : $t('finance.pending.cancelOrder') }}
 					</button>
 				</div>
 			</div>
@@ -611,15 +617,15 @@ onBeforeUnmount(() => {
 						<div class="flex items-center gap-3">
 							<div class="balance-icon"><Icon name="wallet" size="md" /></div>
 							<div>
-								<h2 class="text-base font-semibold text-ink">账户余额</h2>
-								<p class="mt-0.5 text-xs text-ink-3">当前可用于模型调用</p>
+								<h2 class="text-base font-semibold text-ink">{{ $t('finance.balance.title') }}</h2>
+								<p class="mt-0.5 text-xs text-ink-3">{{ $t('finance.balance.subtitle') }}</p>
 							</div>
 						</div>
 						<span class="currency-badge">{{ displayCurrency }}</span>
 					</div>
 
 					<div class="mt-8">
-						<p class="text-xs font-medium text-ink-3">余额</p>
+						<p class="text-xs font-medium text-ink-3">{{ $t('finance.balance.label') }}</p>
 						<div class="mt-1 flex items-baseline gap-1.5">
 							<strong class="balance-value">{{ formatBilling(wallet?.balance, 2) }}</strong>
 						</div>
@@ -628,7 +634,7 @@ onBeforeUnmount(() => {
 					<button class="frozen-balance-row mt-8" @click="openFrozenModal">
 						<div class="flex items-center gap-2.5">
 							<span class="h-2 w-2 rounded-full bg-amber-400"></span>
-							<span class="text-sm text-ink-3">冻结金额</span>
+							<span class="text-sm text-ink-3">{{ $t('finance.balance.frozen') }}</span>
 						</div>
 						<div class="flex items-center gap-2">
 							<strong class="text-sm font-semibold tabular-nums text-ink-2">{{ formatBilling(wallet?.frozen_balance, 2) }}</strong>
@@ -639,11 +645,11 @@ onBeforeUnmount(() => {
 					<button class="threshold-row mt-3" @click="openThresholdModal">
 						<div class="flex items-center gap-2.5">
 							<span class="h-2 w-2 rounded-full" :class="thresholdActive ? 'bg-primary-400' : 'bg-slate-300'"></span>
-							<span class="text-sm text-ink-3">余额预警</span>
+							<span class="text-sm text-ink-3">{{ $t('finance.balance.thresholdLabel') }}</span>
 						</div>
 						<div class="flex items-center gap-2">
 							<strong v-if="thresholdActive" class="text-sm font-semibold tabular-nums text-ink-2">{{ formatBilling(wallet?.warning_threshold, 2) }}</strong>
-							<span v-else class="text-sm text-ink-3">已关闭</span>
+							<span v-else class="text-sm text-ink-3">{{ $t('finance.balance.thresholdOff') }}</span>
 							<Icon name="chevronRight" size="xs" class="text-ink-weak" />
 						</div>
 					</button>
@@ -662,8 +668,8 @@ onBeforeUnmount(() => {
 					<div class="flex min-w-0 items-center gap-3">
 						<div class="recharge-icon"><Icon name="plus" size="md" /></div>
 						<div class="min-w-0">
-							<h2 class="text-base font-semibold text-ink">钱包充值</h2>
-							<p class="mt-0.5 text-xs text-ink-3">选择金额和支付方式后前往收银台</p>
+							<h2 class="text-base font-semibold text-ink">{{ $t('finance.recharge.title') }}</h2>
+							<p class="mt-0.5 text-xs text-ink-3">{{ $t('finance.recharge.subtitle') }}</p>
 						</div>
 					</div>
 				</div>
@@ -675,11 +681,11 @@ onBeforeUnmount(() => {
 				</div>
 
 				<div v-else class="p-5 sm:p-6">
-					<div>
-						<div class="flex items-center justify-between">
-							<label class="text-xs font-semibold text-ink-2">充值金额</label>
-							<span class="text-[11px] text-ink-3">最低 {{ formatOrder(minimumAmount, 2) }} · 最高 {{ formatOrder(MAX_RECHARGE_CNY, 0) }}</span>
-						</div>
+						<div>
+							<div class="flex items-center justify-between">
+								<label class="text-xs font-semibold text-ink-2">{{ $t('finance.recharge.amountLabel') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('finance.recharge.minMax', { min: formatOrder(minimumAmount, 2), max: formatOrder(MAX_RECHARGE_CNY, 0) }) }}</span>
+							</div>
 						<div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
 							<button
 								v-for="amount in presetAmounts"
@@ -701,7 +707,7 @@ onBeforeUnmount(() => {
 								:max="displayMaxAmount"
 								:step="0.01"
 								:status="rechargeValidationMessage ? 'error' : undefined"
-								placeholder="输入其他金额"
+								:placeholder="$t('finance.recharge.customPlaceholder')"
 								style="width: 100%; padding-left: 1.75rem"
 								@update:value="onCustomInput"
 							/>
@@ -711,8 +717,8 @@ onBeforeUnmount(() => {
 
 					<div class="my-5 border-t border-line-soft"></div>
 
-					<div>
-						<label class="text-xs font-semibold text-ink-2">支付方式</label>
+						<div>
+							<label class="text-xs font-semibold text-ink-2">{{ $t('finance.recharge.methodLabel') }}</label>
 						<div v-if="payMethods.length" class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
 							<button
 								v-for="method in payMethods"
@@ -726,74 +732,74 @@ onBeforeUnmount(() => {
 									'pay-method-icon-wxpay': method.type === 'wxpay',
 									'pay-method-icon-default': method.type !== 'alipay' && method.type !== 'wxpay',
 								}">
-									{{ method.type === 'alipay' ? '支' : method.type === 'wxpay' ? '微' : method.name.substring(0, 1) }}
+									{{ method.type === 'alipay' ? $t('finance.recharge.alipayIcon') : method.type === 'wxpay' ? $t('finance.recharge.wxpayIcon') : method.name.substring(0, 1) }}
 								</span>
 								<span class="min-w-0 flex-1 truncate text-left text-sm font-medium text-ink-2">{{ method.name }}</span>
 								<Icon v-if="selectedChannel === method.channel && selectedPaymentMethod === method.type" name="checkCircle" size="sm" class="text-primary-500" />
 							</button>
 						</div>
 						<div v-else class="mt-3 rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-ink-3">
-							暂无可用支付渠道
+							{{ $t('finance.recharge.noMethods') }}
 						</div>
 					</div>
 
 					<div class="my-5 border-t border-line-soft"></div>
 
-					<div>
-						<div class="flex items-center justify-between">
-							<label class="text-xs font-semibold text-ink-2">优惠码</label>
-							<span class="text-[11px] text-ink-3">可选</span>
-						</div>
-						<div class="mt-3 flex gap-2.5">
-							<div class="min-w-0 flex-1">
-								<n-input
-									v-model:value="promoCode"
-									placeholder="输入优惠码享受折扣"
-									class="font-mono"
-									:maxlength="64"
-									:disabled="!!promoResult"
-									@keyup.enter="handleValidatePromo"
-									@update:value="promoError = ''"
-								/>
+						<div>
+							<div class="flex items-center justify-between">
+								<label class="text-xs font-semibold text-ink-2">{{ $t('finance.promo.label') }}</label>
+								<span class="text-[11px] text-ink-3">{{ $t('finance.promo.optional') }}</span>
 							</div>
-							<button v-if="!promoResult" class="btn btn-secondary flex-shrink-0" :disabled="!promoCode.trim() || promoChecking" @click="handleValidatePromo">
-								<Icon v-if="promoChecking" name="refresh" size="sm" class="animate-spin" />
-								{{ promoChecking ? '验证中' : '验证' }}
-							</button>
-							<button v-else class="btn btn-secondary flex-shrink-0" @click="clearPromo">
-								<Icon name="x" size="sm" />
-								清除
-							</button>
+							<div class="mt-3 flex gap-2.5">
+								<div class="min-w-0 flex-1">
+									<n-input
+										v-model:value="promoCode"
+										:placeholder="$t('finance.promo.inputPlaceholder')"
+										class="font-mono"
+										:maxlength="64"
+										:disabled="!!promoResult"
+										@keyup.enter="handleValidatePromo"
+										@update:value="promoError = ''"
+									/>
+								</div>
+								<button v-if="!promoResult" class="btn btn-secondary flex-shrink-0" :disabled="!promoCode.trim() || promoChecking" @click="handleValidatePromo">
+									<Icon v-if="promoChecking" name="refresh" size="sm" class="animate-spin" />
+									{{ promoChecking ? $t('finance.promo.validating') : $t('finance.promo.validate') }}
+								</button>
+								<button v-else class="btn btn-secondary flex-shrink-0" @click="clearPromo">
+									<Icon name="x" size="sm" />
+									{{ $t('finance.promo.clear') }}
+								</button>
+							</div>
+							<p v-if="promoError" class="mt-1.5 text-xs text-red-500">{{ promoError }}</p>
+							<div v-if="promoResult" class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-600">
+								<Icon name="checkCircle" size="xs" />
+								{{ $t('finance.promo.discounted', { amount: formatOrder(promoResult.discount, 2) }) }}
+							</div>
+							<p v-else class="mt-1.5 text-[11px] text-ink-3">{{ $t('finance.promo.hint') }}</p>
 						</div>
-						<p v-if="promoError" class="mt-1.5 text-xs text-red-500">{{ promoError }}</p>
-						<div v-if="promoResult" class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-600">
-							<Icon name="checkCircle" size="xs" />
-							已抵扣 {{ formatOrder(promoResult.discount, 2) }}
-						</div>
-						<p v-else class="mt-1.5 text-[11px] text-ink-3">折扣作用于实付金额，到账金额不受影响</p>
-					</div>
 
 					<div class="recharge-summary mt-5">
 						<div class="min-w-0">
-							<p class="text-[11px] text-ink-3">本次实付</p>
+							<p class="text-[11px] text-ink-3">{{ $t('finance.recharge.payNow') }}</p>
 							<div class="mt-0.5 flex items-baseline gap-2">
 								<strong class="text-xl font-bold tabular-nums text-ink">{{ formatBilling(finalPayAmount, 2) }}</strong>
 								<span v-if="hasPayDiscount" class="text-xs text-ink-3 line-through">{{ formatBilling(rechargeAmount, 2) }}</span>
 							</div>
-							<p v-if="promoResult" class="mt-0.5 text-[11px] text-emerald-600">优惠码已抵扣 {{ formatOrder(promoResult.discount, 2) }}</p>
-							<p v-if="hasPayDiscount" class="mt-0.5 text-[11px] text-emerald-600">到账仍按 {{ formatBilling(rechargeAmount, 2) }} 全额折算</p>
+							<p v-if="promoResult" class="mt-0.5 text-[11px] text-emerald-600">{{ $t('finance.promo.appliedDiscount', { amount: formatOrder(promoResult.discount, 2) }) }}</p>
+							<p v-if="hasPayDiscount" class="mt-0.5 text-[11px] text-emerald-600">{{ $t('finance.recharge.creditedFull', { amount: formatBilling(rechargeAmount, 2) }) }}</p>
 						</div>
 						<button class="btn btn-primary min-w-32" :disabled="!rechargeReady || rechargeLoading" @click="handleRecharge">
 							<Icon v-if="rechargeLoading" name="refresh" size="sm" class="animate-spin" />
 							<Icon v-else name="creditCard" size="sm" />
-							{{ rechargeLoading ? '处理中' : '确认充值' }}
+							{{ rechargeLoading ? $t('finance.recharge.processing') : $t('finance.recharge.confirm') }}
 						</button>
 					</div>
 
 					<div class="recharge-note mt-3">
 						<Icon name="infoCircle" size="xs" class="mt-0.5 flex-shrink-0" />
-						<p v-if="displayCurrency === 'CNY'">支付金额为人民币，直接入账钱包。</p>
-						<p v-else>支付金额为人民币，到账后按平台汇率换算为美元钱包余额。</p>
+						<p v-if="displayCurrency === 'CNY'">{{ $t('finance.recharge.noteCny') }}</p>
+						<p v-else>{{ $t('finance.recharge.noteUsd') }}</p>
 					</div>
 				</div>
 			</div>
@@ -805,7 +811,7 @@ onBeforeUnmount(() => {
 		<n-modal
 			v-model:show="showFrozenModal"
 			preset="card"
-			title="冻结明细"
+			:title="$t('finance.frozen.title')"
 			:style="{ width: '640px' }"
 			@update:show="(v: boolean) => { if (!v) closeFrozenModal() }"
 		>
@@ -818,14 +824,14 @@ onBeforeUnmount(() => {
 				<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-2 mb-3">
 					<Icon name="checkCircle" size="lg" class="text-ink-weak" />
 				</div>
-				<p class="text-ink-3 text-sm">当前没有冻结的资金</p>
+				<p class="text-ink-3 text-sm">{{ $t('finance.frozen.empty') }}</p>
 			</div>
 			<!-- Items list -->
 			<div v-else class="space-y-2">
 				<div v-for="item in frozenItems" :key="item.request_id"
 					class="flex items-center justify-between p-3.5 bg-surface-2/80 rounded-xl hover:bg-surface-3/80 transition-colors">
 					<div class="min-w-0 flex-1">
-						<p class="text-sm font-medium text-ink truncate">{{ item.model_name || '未知模型' }}</p>
+						<p class="text-sm font-medium text-ink truncate">{{ item.model_name || $t('finance.frozen.unknownModel') }}</p>
 						<p class="text-xs text-ink-3 truncate mt-0.5">
 							{{ item.request_id.substring(0, 16) }}...
 							<span class="ml-2">{{ formatTime(item.created_at) }}</span>
@@ -833,7 +839,7 @@ onBeforeUnmount(() => {
 					</div>
 					<div class="text-right ml-3 flex-shrink-0">
 						<p class="text-sm font-semibold text-amber-600">{{ formatBilling(item.amount, 4) }}</p>
-						<p class="text-xs text-ink-3">剩余 {{ formatRemaining(item.remaining) }}</p>
+						<p class="text-xs text-ink-3">{{ $t('finance.frozen.remaining', { time: formatRemaining(item.remaining) }) }}</p>
 					</div>
 				</div>
 			</div>
@@ -841,9 +847,9 @@ onBeforeUnmount(() => {
 				<div class="flex items-center justify-between gap-3">
 					<p class="text-xs text-ink-3 flex-1 flex items-center gap-1.5">
 						<span class="w-1.5 h-1.5 rounded-full bg-primary-400 animate-pulse"></span>
-						自动刷新中 · 每 10 秒更新
+						{{ $t('finance.frozen.autoRefresh') }}
 					</p>
-					<button @click="closeFrozenModal" class="btn btn-secondary btn-sm">关闭</button>
+					<button @click="closeFrozenModal" class="btn btn-secondary btn-sm">{{ $t('layout.common.close') }}</button>
 				</div>
 			</template>
 		</n-modal>
@@ -854,20 +860,20 @@ onBeforeUnmount(() => {
 		<n-modal
 			v-model:show="showRedeemModal"
 			preset="card"
-			title="兑换码"
+			:title="$t('route.redeem.title')"
 			:style="{ width: '640px' }"
 			@update:show="(v: boolean) => { if (!v) closeRedeemModal() }"
 		>
 			<!-- Redeem input -->
 			<div>
-				<p class="text-sm text-ink-3 mb-3">输入兑换码领取额度、套餐时长等福利</p>
+				<p class="text-sm text-ink-3 mb-3">{{ $t('finance.redeem.intro') }}</p>
 				<div class="flex gap-3">
 					<div class="flex-1">
 						<n-input
 							v-model:value="redeemCode"
 							type="text"
 							class="font-mono"
-							placeholder="请输入兑换码"
+							:placeholder="$t('finance.redeem.inputPlaceholder')"
 							:maxlength="32"
 							@keyup.enter="handleRedeem"
 						/>
@@ -879,22 +885,22 @@ onBeforeUnmount(() => {
 					>
 						<Icon v-if="redeemLoading" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="check" size="sm" />
-						{{ redeemLoading ? '兑换中...' : '兑换' }}
+						{{ redeemLoading ? $t('finance.redeem.redeeming') : $t('finance.redeem.redeem') }}
 					</button>
 				</div>
 
 				<!-- Success -->
 				<div v-if="redeemResult" class="mt-3 flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
 					<Icon name="checkCircle" size="sm" />
-					兑换成功！
+					{{ $t('finance.redeem.successTitle') }}
 					<span v-if="redeemResult.type === 'quota'" class="font-medium">
-						获得 {{ redeemResult.credited?.toLocaleString() }} 额度
+						{{ $t('finance.redeem.gotQuota', { amount: redeemResult.credited?.toLocaleString() }) }}
 					</span>
 					<span v-else-if="redeemResult.type === 'plan'" class="font-medium">
-						获得 {{ redeemResult.months }} 个月套餐
+						{{ $t('finance.redeem.gotPlan', { months: redeemResult.months }) }}
 					</span>
 					<span v-else-if="redeemResult.type === 'duration'" class="font-medium">
-						账户有效期延长 {{ redeemResult.extended_days }} 天
+						{{ $t('finance.redeem.gotDuration', { days: redeemResult.extended_days }) }}
 					</span>
 				</div>
 			</div>
@@ -904,7 +910,7 @@ onBeforeUnmount(() => {
 
 			<!-- Redeem history -->
 			<div>
-				<h4 class="text-sm font-semibold text-ink mb-3">兑换记录</h4>
+				<h4 class="text-sm font-semibold text-ink mb-3">{{ $t('finance.redeem.historyTitle') }}</h4>
 
 				<!-- History table -->
 				<ResponsiveDataTable
@@ -924,14 +930,14 @@ onBeforeUnmount(() => {
 							<div class="mb-3 text-ink-weak">
 								<Icon name="document" size="lg" />
 							</div>
-							<p class="text-sm text-ink-3">暂无兑换记录</p>
+							<p class="text-sm text-ink-3">{{ $t('finance.redeem.historyEmpty') }}</p>
 						</div>
 					</template>
 				</ResponsiveDataTable>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button @click="closeRedeemModal" class="btn btn-secondary btn-sm">关闭</button>
+					<button @click="closeRedeemModal" class="btn btn-secondary btn-sm">{{ $t('layout.common.close') }}</button>
 				</div>
 			</template>
 		</n-modal>
@@ -942,17 +948,17 @@ onBeforeUnmount(() => {
 		<n-modal
 			v-model:show="showThresholdModal"
 			preset="card"
-			title="余额预警"
+			:title="$t('finance.balance.thresholdLabel')"
 			:style="{ width: '480px' }"
 			@update:show="(v: boolean) => { if (!v) closeThresholdModal() }"
 		>
 			<div class="space-y-4">
 				<div class="threshold-note">
 					<Icon name="infoCircle" size="sm" class="mt-0.5 flex-shrink-0 text-primary-500" />
-					<p>当可用余额低于预警线时，向组织 owner / admin 发送通知。设为 0 可关闭预警。</p>
+					<p>{{ $t('finance.threshold.note') }}</p>
 				</div>
 				<div>
-					<label class="text-xs font-semibold text-ink-2">预警阈值（{{ displayCurrency }}）</label>
+					<label class="text-xs font-semibold text-ink-2">{{ $t('finance.threshold.label', { currency: displayCurrency }) }}</label>
 					<div class="relative mt-3">
 						<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">{{ currencySymbol }}</span>
 						<n-input-number
@@ -960,17 +966,17 @@ onBeforeUnmount(() => {
 							:min="0"
 							:step="0.01"
 							:status="thresholdValidationError ? 'error' : undefined"
-							placeholder="例如 1.00"
+							:placeholder="$t('finance.threshold.placeholder')"
 							style="width: 100%; padding-left: 1.75rem"
 							@keyup.enter="saveThreshold"
 						/>
 					</div>
 					<p v-if="thresholdValidationError" class="mt-1.5 text-xs text-red-500">{{ thresholdValidationError }}</p>
-					<p v-else class="mt-1.5 text-xs text-ink-3">设为 0 表示关闭预警</p>
+					<p v-else class="mt-1.5 text-xs text-ink-3">{{ $t('finance.threshold.zeroHint') }}</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					<!-- 快捷按钮展示跟随本位币，thresholdInput 表单值保持存储币种原值不变 -->
-					<button type="button" class="threshold-quick" :class="{ 'threshold-quick-active': Number(thresholdInput) === 0 }" @click="thresholdInput = 0">关闭</button>
+					<button type="button" class="threshold-quick" :class="{ 'threshold-quick-active': Number(thresholdInput) === 0 }" @click="thresholdInput = 0">{{ $t('finance.threshold.disable') }}</button>
 					<button type="button" class="threshold-quick" :class="{ 'threshold-quick-active': Number(thresholdInput) === 1 }" @click="thresholdInput = 1">{{ formatBilling(1) }}</button>
 					<button type="button" class="threshold-quick" :class="{ 'threshold-quick-active': Number(thresholdInput) === 5 }" @click="thresholdInput = 5">{{ formatBilling(5) }}</button>
 					<button type="button" class="threshold-quick" :class="{ 'threshold-quick-active': Number(thresholdInput) === 10 }" @click="thresholdInput = 10">{{ formatBilling(10) }}</button>
@@ -978,11 +984,11 @@ onBeforeUnmount(() => {
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button @click="closeThresholdModal" class="btn btn-secondary btn-sm">取消</button>
+					<button @click="closeThresholdModal" class="btn btn-secondary btn-sm">{{ $t('common.action.cancel') }}</button>
 					<button class="btn btn-primary btn-sm" :disabled="thresholdSaving || !!thresholdValidationError" @click="saveThreshold">
 						<Icon v-if="thresholdSaving" name="refresh" size="sm" class="animate-spin" />
 						<Icon v-else name="check" size="sm" />
-						{{ thresholdSaving ? '保存中...' : '保存' }}
+						{{ thresholdSaving ? $t('finance.common.saving') : $t('finance.common.save') }}
 					</button>
 				</div>
 			</template>

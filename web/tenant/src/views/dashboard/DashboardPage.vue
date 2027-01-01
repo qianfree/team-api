@@ -6,6 +6,7 @@ import Icon from '@/components/common/Icon.vue'
 import ModelDistChart from '@/components/charts/ModelDistChart.vue'
 import TokenTrendChart from '@/components/charts/TokenTrendChart.vue'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
+import { tr, currentLocale } from '@/i18n'
 import request from '@/utils/request'
 import { createPoller } from '@/composables/usePolling'
 
@@ -163,14 +164,14 @@ function formatMs(value: unknown): string {
 
 const greeting = computed(() => {
 	const hour = new Date().getHours()
-	if (hour < 6) return '夜深了'
-	if (hour < 12) return '早上好'
-	if (hour < 18) return '下午好'
-	return '晚上好'
+	if (hour < 6) return tr('dashboard.greeting.lateNight')
+	if (hour < 12) return tr('dashboard.greeting.morning')
+	if (hour < 18) return tr('dashboard.greeting.afternoon')
+	return tr('dashboard.greeting.evening')
 })
 
 const formattedDate = computed(() =>
-	new Intl.DateTimeFormat('zh-CN', {
+	new Intl.DateTimeFormat(currentLocale(), {
 		year: 'numeric',
 		month: 'long',
 		day: 'numeric',
@@ -196,9 +197,9 @@ const coreStats = computed(() => {
 
 	cards.push({
 		key: 'balance',
-		label: '钱包可用余额',
+		label: tr('dashboard.stats.balanceLabel'),
 		value: formatCost(wallet.available),
-		sub: `另有 ${formatCost(wallet.frozen_balance)} 处于预扣冻结`,
+		sub: tr('dashboard.stats.balanceFrozenSub', { amount: formatCost(wallet.frozen_balance) }),
 		icon: 'wallet',
 		color: '#0d9488',
 		soft: 'rgba(13, 148, 136, 0.13)',
@@ -206,9 +207,9 @@ const coreStats = computed(() => {
 
 	cards.push({
 		key: 'today',
-		label: '今日消费',
+		label: tr('dashboard.stats.todayLabel'),
 		value: formatCost(data.today?.total_cost ?? 0),
-		sub: `${formatNumber(data.today?.requests ?? 0)} 次调用`,
+		sub: tr('dashboard.stats.callsSub', { n: formatNumber(data.today?.requests ?? 0) }),
 		icon: 'play',
 		color: '#8b5cf6',
 		soft: 'rgba(139, 92, 246, 0.13)',
@@ -216,11 +217,11 @@ const coreStats = computed(() => {
 
 	cards.push({
 		key: 'cost',
-		label: '本月消费',
+		label: tr('dashboard.stats.monthLabel'),
 		value: formatCost(trend?.current_cost ?? data.month?.total_cost ?? 0),
 		sub: trend?.has_previous
-			? `${formatNumber(data.month?.requests ?? 0)} 次调用 · 上月同期 ${formatCost(trend.previous_cost)}`
-			: `${formatNumber(data.month?.requests ?? 0)} 次调用 · 上月同期无数据`,
+			? tr('dashboard.stats.monthSubPrev', { n: formatNumber(data.month?.requests ?? 0), amount: formatCost(trend.previous_cost) })
+			: tr('dashboard.stats.monthSubNoPrev', { n: formatNumber(data.month?.requests ?? 0) }),
 		icon: 'currencyDollar',
 		color: '#f59e0b',
 		soft: 'rgba(245, 158, 11, 0.13)',
@@ -232,21 +233,24 @@ const coreStats = computed(() => {
 			: null,
 	})
 
-	let forecastValue = '充足'
-	let forecastSub = prediction?.message || '按当前速度余额稳定'
+	let forecastValue = tr('dashboard.stats.forecastOk')
+	let forecastSub = prediction?.message || tr('dashboard.stats.forecastStable')
 	let forecastColor = '#10b981'
 	let forecastSoft = 'rgba(16, 185, 129, 0.13)'
 	let forecastState = ''
 	if (prediction?.will_exhaust && prediction.days_until_exhaust !== undefined) {
-		forecastValue = `${prediction.days_until_exhaust} 天`
-		forecastSub = `按日均 ${formatCost(prediction.daily_avg_cost)} 估算 · 预计 ${prediction.exhaust_date || '近期'} 耗尽`
+		forecastValue = tr('dashboard.stats.forecastDays', { days: prediction.days_until_exhaust })
+		forecastSub = tr('dashboard.stats.forecastExhaustSub', {
+			amount: formatCost(prediction.daily_avg_cost),
+			date: prediction.exhaust_date || tr('dashboard.stats.forecastSoon'),
+		})
 		forecastState = prediction.days_until_exhaust <= 7 ? 'crit' : 'warn'
 		forecastColor = prediction.days_until_exhaust <= 7 ? '#ef4444' : '#f59e0b'
 		forecastSoft = prediction.days_until_exhaust <= 7 ? 'rgba(239, 68, 68, 0.13)' : 'rgba(245, 158, 11, 0.13)'
 	}
 	cards.push({
 		key: 'forecast',
-		label: '余额可支撑',
+		label: tr('dashboard.stats.forecastLabel'),
 		value: forecastValue,
 		sub: forecastSub,
 		icon: 'hourglass',
@@ -263,14 +267,14 @@ const alertItems = computed(() => {
 		id: `project-${item.id}`,
 		name: item.name,
 		percent: item.usage_percent,
-		type: '项目预算',
+		type: tr('dashboard.alert.projectBudget'),
 		detail: `${formatCost(item.used)} / ${formatCost(item.budget)}`,
 	}))
 	const members = memberAlerts.value.map((item) => ({
 		id: `member-${item.id}`,
 		name: item.display_name || item.username,
 		percent: item.usage_percent,
-		type: '成员额度',
+		type: tr('dashboard.alert.memberQuota'),
 		detail: `${formatCost(item.quota_used)} / ${formatCost(item.quota_limit)}`,
 	}))
 	return [...projects, ...members].sort((a, b) => b.percent - a.percent)
@@ -419,12 +423,12 @@ onBeforeUnmount(() => {
 		<section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div>
 				<h1 class="text-2xl font-bold tracking-tight text-ink md:text-[28px]">
-					{{ greeting }}，{{ authStore.user?.username || 'Admin' }} <span class="inline-block origin-bottom-right animate-wave">👋</span>
+					{{ $t('dashboard.header.title', { greeting: greeting, name: authStore.user?.username || 'Admin' }) }} <span class="inline-block origin-bottom-right animate-wave">👋</span>
 				</h1>
-				<p class="mt-1 text-sm text-ink-3">今天是 {{ formattedDate }}，以下是整个组织的用量与开支。</p>
+				<p class="mt-1 text-sm text-ink-3">{{ $t('dashboard.header.subtitle', { date: formattedDate }) }}</p>
 			</div>
 			<div class="flex items-center gap-3">
-				<div v-if="dashboardData" class="rate-pill" title="最近 60 秒滑动窗口实时速率">
+				<div v-if="dashboardData" class="rate-pill" :title="$t('dashboard.header.rateTitle')">
 					<span class="rate-pill-label">RPM</span>
 					<span class="rate-pill-value text-primary-600">{{ formatNumber(dashboardData.rpm) }}</span>
 					<span class="rate-pill-sep"></span>
@@ -433,7 +437,7 @@ onBeforeUnmount(() => {
 				</div>
 				<button class="refresh-button" :disabled="loading || chartsLoading" @click="refreshAll">
 					<Icon name="refresh" size="sm" :class="{ 'animate-spin': loading || chartsLoading }" />
-					刷新数据
+					{{ $t('dashboard.header.refresh') }}
 				</button>
 			</div>
 		</section>
@@ -476,19 +480,19 @@ onBeforeUnmount(() => {
 				:data="trendData"
 				:loading="chartsLoading"
 				:days="selectedDays"
-				title="消费趋势"
-				:subtitle="`近 ${selectedDays} 天，按天聚合`"
+				:title="$t('layout.trend.title')"
+				:subtitle="$t('dashboard.trend.subtitle', { days: selectedDays })"
 				@change-days="selectedDays = $event"
 			/>
 
 			<div class="card card-prominent flex flex-col">
 				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-ink">需要处理</h2>
-						<p class="mt-0.5 text-xs text-ink-3">超阈预算与被浪费掉的支出</p>
+						<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.alerts.title') }}</h2>
+						<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.alerts.subtitle') }}</p>
 					</div>
 					<span v-if="!alertsLoading" class="status-dot" :class="alertItems.length ? 'status-warning' : 'status-ok'">
-						{{ alertItems.length ? `${alertItems.length} 项` : '运行正常' }}
+						{{ alertItems.length ? $t('dashboard.alerts.count', { n: alertItems.length }) : $t('dashboard.status.ok') }}
 					</span>
 				</div>
 
@@ -518,27 +522,27 @@ onBeforeUnmount(() => {
 							</span>
 						</div>
 					</div>
-					<p v-else class="py-3 text-center text-xs text-ink-3">暂无超阈的项目预算或成员额度</p>
+					<p v-else class="py-3 text-center text-xs text-ink-3">{{ $t('dashboard.alerts.empty') }}</p>
 				</div>
 
 				<div v-if="dashboardData" class="mt-auto border-t border-line-soft/80 px-5 py-4 sm:px-6">
 					<div class="flex items-center justify-between gap-3">
 						<div>
-							<p class="text-sm font-semibold text-ink-2">无效支出</p>
-							<p class="mt-0.5 text-[11px] text-ink-3">本月失败请求已产生的费用</p>
+							<p class="text-sm font-semibold text-ink-2">{{ $t('dashboard.waste.title') }}</p>
+							<p class="mt-0.5 text-[11px] text-ink-3">{{ $t('dashboard.waste.subtitle') }}</p>
 						</div>
 						<div class="text-right">
 							<p class="text-base font-bold tabular-nums text-red-500">{{ formatCost(dashboardData.waste.wasted_cost) }}</p>
-							<p class="mt-0.5 text-[11px] text-ink-3">占本月 {{ dashboardData.waste.share_percent.toFixed(1) }}%</p>
+							<p class="mt-0.5 text-[11px] text-ink-3">{{ $t('dashboard.waste.share', { percent: dashboardData.waste.share_percent.toFixed(1) }) }}</p>
 						</div>
 					</div>
 					<div class="mt-3 grid grid-cols-2 gap-2.5">
 						<div class="mini-tile">
-							<p class="text-[11px] text-ink-3">失败请求</p>
+							<p class="text-[11px] text-ink-3">{{ $t('dashboard.waste.failedRequests') }}</p>
 							<p class="mt-0.5 text-sm font-bold tabular-nums text-ink-2">{{ formatNumber(dashboardData.waste.failed_requests) }}</p>
 						</div>
 						<div class="mini-tile">
-							<p class="text-[11px] text-ink-3">触发重试</p>
+							<p class="text-[11px] text-ink-3">{{ $t('dashboard.waste.retriedRequests') }}</p>
 							<p class="mt-0.5 text-sm font-bold tabular-nums text-ink-2">{{ formatNumber(dashboardData.waste.retried_requests) }}</p>
 						</div>
 					</div>
@@ -550,12 +554,12 @@ onBeforeUnmount(() => {
 			<div class="card card-prominent overflow-hidden">
 				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-ink">成员用量排行</h2>
+						<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.members.title') }}</h2>
 						<p class="mt-0.5 text-xs text-ink-3">
-							近 {{ selectedDays }} 天团队调用费用{{ memberPrevAvailable ? '，含环比' : '' }}
+							{{ memberPrevAvailable ? $t('dashboard.members.subtitleWithDelta', { days: selectedDays }) : $t('dashboard.members.subtitle', { days: selectedDays }) }}
 						</p>
 					</div>
-					<router-link to="/tenant/members" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">查看全部 →</router-link>
+					<router-link to="/tenant/members" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">{{ $t('dashboard.members.viewAll') }}</router-link>
 				</div>
 
 				<div v-if="memberUsageLoading" class="space-y-3 p-5 sm:p-6">
@@ -565,8 +569,8 @@ onBeforeUnmount(() => {
 					<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-400">
 						<Icon name="users" size="lg" />
 					</div>
-					<p class="mt-3 text-sm font-medium text-ink-2">暂无成员用量</p>
-					<p class="mt-1 text-xs text-ink-3">成员产生调用后将在这里展示</p>
+					<p class="mt-3 text-sm font-medium text-ink-2">{{ $t('dashboard.members.empty') }}</p>
+					<p class="mt-1 text-xs text-ink-3">{{ $t('dashboard.members.emptyHint') }}</p>
 				</div>
 				<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 					<div
@@ -586,11 +590,11 @@ onBeforeUnmount(() => {
 								<div class="flex items-center gap-2">
 									<p class="truncate text-sm font-medium text-ink-2">{{ member.display_name || member.username }}</p>
 									<span v-if="member.has_quota && member.quota_percent >= 80" class="quota-flag">
-										额度 {{ member.quota_percent.toFixed(0) }}%
+										{{ $t('dashboard.members.quotaFlag', { percent: member.quota_percent.toFixed(0) }) }}
 									</span>
 								</div>
 								<p class="truncate text-xs text-ink-3">
-									{{ formatNumber(member.requests) }} 次请求 · {{ formatNumber(member.input_tokens + member.output_tokens) }} Token
+									{{ $t('dashboard.members.requestStats', { n: formatNumber(member.requests), tokens: formatNumber(member.input_tokens + member.output_tokens) }) }}
 								</p>
 							</div>
 						</div>
@@ -615,11 +619,11 @@ onBeforeUnmount(() => {
 			<div class="card card-prominent overflow-hidden">
 				<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 					<div>
-						<h2 class="text-base font-semibold text-ink">项目预算</h2>
+						<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.budgets.title') }}</h2>
 						<!-- 预算是累计口径（与 CheckProjectBudget 同源），不随上方时间窗变化 -->
-						<p class="mt-0.5 text-xs text-ink-3">各项目累计已用与预算上限</p>
+						<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.budgets.subtitle') }}</p>
 					</div>
-					<router-link to="/tenant/projects" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">项目管理 →</router-link>
+					<router-link to="/tenant/projects" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">{{ $t('dashboard.budgets.manageLink') }}</router-link>
 				</div>
 
 				<div v-if="budgetLoading" class="space-y-3 p-5 sm:p-6">
@@ -629,8 +633,8 @@ onBeforeUnmount(() => {
 					<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-400">
 						<Icon name="project" size="lg" />
 					</div>
-					<p class="mt-3 text-sm font-medium text-ink-2">暂无设置预算的项目</p>
-					<p class="mt-1 text-xs text-ink-3">为项目设置预算后可在这里跟踪消耗</p>
+					<p class="mt-3 text-sm font-medium text-ink-2">{{ $t('dashboard.budgets.empty') }}</p>
+					<p class="mt-1 text-xs text-ink-3">{{ $t('dashboard.budgets.emptyHint') }}</p>
 				</div>
 				<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 					<div v-for="project in budgetedProjects" :key="project.id" class="py-3.5">
@@ -658,15 +662,15 @@ onBeforeUnmount(() => {
 			<div class="card card-prominent p-5 sm:p-6">
 				<div class="mb-4 flex items-center justify-between">
 					<div>
-						<h2 class="text-base font-semibold text-ink">团队运行质量</h2>
-						<p class="mt-0.5 text-xs text-ink-3">本月整体可靠性与性能</p>
+						<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.health.title') }}</h2>
+						<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.health.subtitle') }}</p>
 					</div>
 					<span
 						v-if="teamHealth"
 						class="status-dot"
 						:class="teamHealth.success_rate >= 0.99 ? 'status-ok' : teamHealth.success_rate >= 0.95 ? 'status-warning' : 'status-danger'"
 					>
-						{{ teamHealth.success_rate >= 0.99 ? '运行正常' : teamHealth.success_rate >= 0.95 ? '需关注' : '需处理' }}
+						{{ teamHealth.success_rate >= 0.99 ? $t('dashboard.status.ok') : teamHealth.success_rate >= 0.95 ? $t('dashboard.status.watch') : $t('dashboard.status.action') }}
 					</span>
 				</div>
 
@@ -675,31 +679,31 @@ onBeforeUnmount(() => {
 				</div>
 				<div v-else-if="teamHealth && teamHealth.total_requests > 0" class="grid grid-cols-2 gap-3">
 					<div class="mini-tile">
-						<p class="text-[11px] text-ink-3">调用成功率</p>
+						<p class="text-[11px] text-ink-3">{{ $t('dashboard.health.successRate') }}</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-emerald-600">{{ (teamHealth.success_rate * 100).toFixed(1) }}%</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-ink-3">P95 响应</p>
+						<p class="text-[11px] text-ink-3">{{ $t('dashboard.health.p95') }}</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(teamHealth.p95_ms) }}</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-ink-3">缓存命中率</p>
+						<p class="text-[11px] text-ink-3">{{ $t('dashboard.health.cacheHitRate') }}</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-cyan-600">{{ (teamHealth.cache_hit_ratio * 100).toFixed(1) }}%</p>
 					</div>
 					<div class="mini-tile">
-						<p class="text-[11px] text-ink-3">平均首 Token</p>
+						<p class="text-[11px] text-ink-3">{{ $t('dashboard.health.avgFirstToken') }}</p>
 						<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(teamHealth.avg_first_token_ms) }}</p>
 					</div>
 				</div>
-				<p v-else class="py-8 text-center text-xs text-ink-3">本月暂无调用记录</p>
+				<p v-else class="py-8 text-center text-xs text-ink-3">{{ $t('dashboard.health.empty') }}</p>
 			</div>
 		</section>
 
 		<div v-if="!loading && !dashboardData" class="card">
 			<div class="empty-state">
 				<Icon name="chart" size="xl" class="empty-state-icon" />
-				<p class="empty-state-title">暂无数据</p>
-				<p class="empty-state-description">API 使用数据将在首次调用后展示</p>
+				<p class="empty-state-title">{{ $t('layout.table.empty') }}</p>
+				<p class="empty-state-description">{{ $t('dashboard.empty.description') }}</p>
 			</div>
 		</div>
 	</div>

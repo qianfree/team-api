@@ -8,6 +8,7 @@ import { sanitizeHtml } from '@/utils/sanitize'
 import request from '@/utils/request'
 import RouteErrorBoundary from '@/components/RouteErrorBoundary.vue'
 import OnboardingTour from '@/components/onboarding/OnboardingTour.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useWatermark } from '@/composables/useWatermark'
 import { useSiteName } from '@/composables/useSiteName'
 import { createPoller } from '@/composables/usePolling'
@@ -82,6 +83,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { ADMIN_ROLES, hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 import AiAssistantWindow from '@/components/aiassistant/AiAssistantWindow.vue'
 import ServerStatusBlock from '@/components/ServerStatusBlock.vue'
 
@@ -93,9 +95,9 @@ const { siteName } = useSiteName()
 
 // 主题切换：点击循环（浅色 → 深色 → 跟随系统），图标反映当前模式
 const themeOptions: Array<{ value: ThemeMode; label: string }> = [
-  { value: 'light', label: '浅色模式' },
-  { value: 'dark', label: '深色模式' },
-  { value: 'auto', label: '跟随系统' },
+  { value: 'light', label: tr('layout.theme.light') },
+  { value: 'dark', label: tr('layout.theme.dark') },
+  { value: 'auto', label: tr('layout.theme.auto') },
 ]
 const currentThemeLabel = computed(
   () => themeOptions.find((o) => o.value === themeStore.mode)?.label ?? themeOptions[0].label,
@@ -230,10 +232,10 @@ async function executeUpdate() {
   executing.value = true
   try {
     await request.post('/admin/update/execute', { version: latestVersion.value })
-    Message.success('系统更新已启动')
+    Message.success(tr('layout.update.started'))
     startPolling()
   } catch (e: any) {
-    Message.error(e.response?.data?.message || '启动更新失败')
+    Message.error(e.response?.data?.message || tr('layout.update.startFailed'))
   } finally {
     executing.value = false
   }
@@ -243,10 +245,10 @@ async function doRollback() {
   rollingBack.value = true
   try {
     await request.post('/admin/update/rollback')
-    Message.success('回滚已启动，系统将重启...')
+    Message.success(tr('layout.update.rollbackStarted'))
     startPolling()
   } catch (e: any) {
-    Message.error(e.response?.data?.message || '回滚失败')
+    Message.error(e.response?.data?.message || tr('layout.update.rollbackFailed'))
   } finally {
     rollingBack.value = false
   }
@@ -254,8 +256,8 @@ async function doRollback() {
 
 function getPhaseLabel(phase: string): string {
   const map: Record<string, string> = {
-    downloading: '下载中', verifying: '校验中', backing_up: '备份中',
-    replacing: '替换中', restarting: '重启中', complete: '完成', failed: '失败',
+    downloading: tr('layout.update.phase.downloading'), verifying: tr('layout.update.phase.verifying'), backing_up: tr('layout.update.phase.backingUp'),
+    replacing: tr('layout.update.phase.replacing'), restarting: tr('layout.update.phase.restarting'), complete: tr('layout.update.phase.complete'), failed: tr('layout.update.phase.failed'),
   }
   return map[phase] || phase
 }
@@ -385,107 +387,108 @@ function onCollapseAfterLeave(el: Element) {
 
 // 菜单的完整定义。每项声明它需要的权限点，实际显隐由下方 menuGroups 派生 ——
 // 菜单是权限的投影，不存在独立的「菜单权限」配置。
+// label 在此处求值一次（词典先于本模块加载）；菜单与路由 title 中文相同的直接复用 route 词条保持单一来源
 const ALL_MENU_GROUPS = [
   {
     key: 'dashboard',
-    label: '数据看板',
+    label: tr('layout.menu.groupDashboard'),
     icon: IconEye,
     items: [
-      { name: 'AdminDashboard', label: '总览', icon: IconDashboard, perm: 'dashboard:view' },
-      { name: 'AdminRealtimeMonitor', label: '实时监控', icon: IconThunderbolt, perm: 'monitor:view' },
+      { name: 'AdminDashboard', label: tr('route.dashboard'), icon: IconDashboard, perm: 'dashboard:view' },
+      { name: 'AdminRealtimeMonitor', label: tr('route.realtime'), icon: IconThunderbolt, perm: 'monitor:view' },
     ],
   },
   {
     key: 'ai',
-    label: '大模型',
+    label: tr('layout.menu.groupAi'),
     icon: IconRobot,
     items: [
-      { name: 'AdminModels', label: '模型列表', icon: IconApps, perm: 'model:view' },
-      { name: 'AdminModelGroups', label: '模型分组', icon: IconLayers, perm: 'model:view' },
-      { name: 'AdminChannels', label: '渠道管理', icon: IconBranch, perm: 'channel:view' },
-      { name: 'AdminTaskLogs', label: '任务日志', icon: IconCalendar, perm: 'task:view' },
-      { name: 'AdminUsageLogs', label: '用量日志', icon: IconExperiment, perm: 'billing:view' },
-      { name: 'AdminRequestAuditLogs', label: '请求审计日志', icon: IconLink, perm: 'audit:view' },
+      { name: 'AdminModels', label: tr('layout.menu.modelList'), icon: IconApps, perm: 'model:view' },
+      { name: 'AdminModelGroups', label: tr('route.modelGroups'), icon: IconLayers, perm: 'model:view' },
+      { name: 'AdminChannels', label: tr('route.channels'), icon: IconBranch, perm: 'channel:view' },
+      { name: 'AdminTaskLogs', label: tr('route.taskLogs'), icon: IconCalendar, perm: 'task:view' },
+      { name: 'AdminUsageLogs', label: tr('route.usageLogs'), icon: IconExperiment, perm: 'billing:view' },
+      { name: 'AdminRequestAuditLogs', label: tr('route.requestAuditLogs'), icon: IconLink, perm: 'audit:view' },
     ],
   },
   {
     key: 'tenants',
-    label: '租户管理',
+    label: tr('layout.menu.groupTenants'),
     icon: IconUserGroup,
     items: [
-      { name: 'AdminTenantLevels', label: '租户级别', icon: IconTrophy, perm: 'tenant:view' },
-      { name: 'AdminTenants', label: '租户列表', icon: IconArchive, perm: 'tenant:view' },
-      { name: 'AdminMembers', label: '成员列表', icon: IconUser, perm: 'member:view' },
+      { name: 'AdminTenantLevels', label: tr('route.tenantLevels'), icon: IconTrophy, perm: 'tenant:view' },
+      { name: 'AdminTenants', label: tr('route.tenants'), icon: IconArchive, perm: 'tenant:view' },
+      { name: 'AdminMembers', label: tr('route.members'), icon: IconUser, perm: 'member:view' },
     ],
   },
   {
     key: 'finance',
-    label: '财务中心',
+    label: tr('layout.menu.groupFinance'),
     icon: IconIdcard,
     items: [
-      { name: 'AdminOrders', label: '订单管理', icon: IconOrderedList, perm: 'order:view' },
-      { name: 'AdminTransactions', label: '交易流水', icon: IconList, perm: 'billing:view' },
-      { name: 'AdminRedemptions', label: '兑换码管理', icon: IconGift, perm: 'redemption:view' },
-      { name: 'AdminPromoCodes', label: '优惠码管理', icon: IconTag, perm: 'promo:view' },
+      { name: 'AdminOrders', label: tr('route.orders'), icon: IconOrderedList, perm: 'order:view' },
+      { name: 'AdminTransactions', label: tr('route.transactions'), icon: IconList, perm: 'billing:view' },
+      { name: 'AdminRedemptions', label: tr('route.redemptions'), icon: IconGift, perm: 'redemption:view' },
+      { name: 'AdminPromoCodes', label: tr('route.promoCodes'), icon: IconTag, perm: 'promo:view' },
     ],
   },
   {
     key: 'security',
-    label: '安全审计',
+    label: tr('layout.menu.groupSecurity'),
     icon: IconSafe,
     items: [
-      { name: 'AdminLoginHistory', label: '后台登录历史', icon: IconHistory, perm: 'audit:view' },
-      { name: 'AdminTenantLoginHistory', label: '租户登录历史', icon: IconClockCircle, perm: 'audit:view' },
-      { name: 'AdminSessions', label: '会话管理', icon: IconComputer, perm: 'user:edit' },
-      { name: 'AdminAudit', label: '操作日志', icon: IconEdit, perm: 'audit:view' },
-      { name: 'AdminAiAnalysis', label: 'AI请求分析', icon: IconMindMapping, perm: 'ai_analysis:view' },
+      { name: 'AdminLoginHistory', label: tr('route.loginHistory'), icon: IconHistory, perm: 'audit:view' },
+      { name: 'AdminTenantLoginHistory', label: tr('route.tenantLoginHistory'), icon: IconClockCircle, perm: 'audit:view' },
+      { name: 'AdminSessions', label: tr('route.sessions'), icon: IconComputer, perm: 'user:edit' },
+      { name: 'AdminAudit', label: tr('route.audit'), icon: IconEdit, perm: 'audit:view' },
+      { name: 'AdminAiAnalysis', label: tr('route.aiAnalysis'), icon: IconMindMapping, perm: 'ai_analysis:view' },
     ],
   },
   {
     key: 'operations',
-    label: '运营管理',
+    label: tr('layout.menu.groupOperations'),
     icon: IconNotification,
     items: [
-      { name: 'AdminNotificationTemplates', label: '通知模板', icon: IconPen, perm: 'operation:view' },
-      { name: 'AdminMessages', label: '消息管理', icon: IconSend, perm: 'operation:view' },
-      { name: 'AdminEmailLogs', label: '邮件发送记录', icon: IconEmail, perm: 'operation:view' },
-      { name: 'AdminAnnouncements', label: '公告管理', icon: IconSound, perm: 'operation:view' },
-      { name: 'AdminTickets', label: '工单管理', icon: IconCustomerService, perm: 'support:view' },
-      { name: 'AdminFeedback', label: '反馈管理', icon: IconMessage, perm: 'support:view' },
-      { name: 'AdminAgreements', label: '用户协议', icon: IconCopyright, perm: 'system:view' },
-      { name: 'AdminHelpCategories', label: '帮助分类', icon: IconNav, perm: 'support:view' },
-      { name: 'AdminHelpArticles', label: '帮助文章', icon: IconBook, perm: 'support:view' },
+      { name: 'AdminNotificationTemplates', label: tr('route.notificationTemplates'), icon: IconPen, perm: 'operation:view' },
+      { name: 'AdminMessages', label: tr('route.messages'), icon: IconSend, perm: 'operation:view' },
+      { name: 'AdminEmailLogs', label: tr('route.emailLogs'), icon: IconEmail, perm: 'operation:view' },
+      { name: 'AdminAnnouncements', label: tr('route.announcements'), icon: IconSound, perm: 'operation:view' },
+      { name: 'AdminTickets', label: tr('route.tickets'), icon: IconCustomerService, perm: 'support:view' },
+      { name: 'AdminFeedback', label: tr('route.feedback'), icon: IconMessage, perm: 'support:view' },
+      { name: 'AdminAgreements', label: tr('route.agreements'), icon: IconCopyright, perm: 'system:view' },
+      { name: 'AdminHelpCategories', label: tr('route.helpCategories'), icon: IconNav, perm: 'support:view' },
+      { name: 'AdminHelpArticles', label: tr('route.helpArticles'), icon: IconBook, perm: 'support:view' },
     ],
   },
   {
     key: 'monitoring',
-    label: '运维监控',
+    label: tr('layout.menu.groupMonitoring'),
     icon: IconTool,
     items: [
-      { name: 'AdminMonitor', label: '系统监控', icon: IconCloud, perm: 'monitor:view' },
-      { name: 'AdminTrafficFlow', label: '流量流向', icon: IconShareAlt, perm: 'monitor:view' },
-      { name: 'AdminModelPerformance', label: '模型性能', icon: IconBarChart, perm: 'monitor:view' },
-      { name: 'AdminAlertRules', label: '告警规则', icon: IconFire, perm: 'monitor:view' },
-      { name: 'AdminAlertEvents', label: '告警记录', icon: IconRecord, perm: 'monitor:view' },
-      { name: 'AdminErrorLogs', label: '错误日志', icon: IconBug, perm: 'monitor:view' },
-      { name: 'AdminChannelErrors', label: '渠道错误监控', icon: IconExclamationCircle, perm: 'monitor:view' },
-      { name: 'AdminContentFilterLogs', label: '拦截日志', icon: IconFilter, perm: 'audit:view' },
-      { name: 'AdminCronJobs', label: '定时任务', icon: IconSchedule, perm: 'system:view' },
+      { name: 'AdminMonitor', label: tr('route.monitor'), icon: IconCloud, perm: 'monitor:view' },
+      { name: 'AdminTrafficFlow', label: tr('route.trafficFlow'), icon: IconShareAlt, perm: 'monitor:view' },
+      { name: 'AdminModelPerformance', label: tr('route.modelPerformance'), icon: IconBarChart, perm: 'monitor:view' },
+      { name: 'AdminAlertRules', label: tr('route.alertRules'), icon: IconFire, perm: 'monitor:view' },
+      { name: 'AdminAlertEvents', label: tr('route.alertEvents'), icon: IconRecord, perm: 'monitor:view' },
+      { name: 'AdminErrorLogs', label: tr('layout.menu.errorLogs'), icon: IconBug, perm: 'monitor:view' },
+      { name: 'AdminChannelErrors', label: tr('route.channelErrors'), icon: IconExclamationCircle, perm: 'monitor:view' },
+      { name: 'AdminContentFilterLogs', label: tr('route.contentFilterLogs'), icon: IconFilter, perm: 'audit:view' },
+      { name: 'AdminCronJobs', label: tr('route.cronJobs'), icon: IconSchedule, perm: 'system:view' },
     ],
   },
   {
     key: 'system',
-    label: '系统',
+    label: tr('layout.menu.groupSystem'),
     icon: IconCommand,
     items: [
-      { name: 'AdminUsers', label: '用户管理', icon: IconUserAdd, perm: 'user:view' },
-      { name: 'AdminPermissions', label: '角色权限', icon: IconLock, superOnly: true },
-      { name: 'AdminPlugins', label: '插件管理', icon: IconCodeSandbox, perm: 'system:plugin' },
-      { name: 'AdminJSPlugins', label: 'JS 任务插件', icon: IconCode, perm: 'plugin:upload' },
-      { name: 'AdminSettings', label: '系统设置', icon: IconSettings, perm: 'system:view' },
-      { name: 'AdminPaymentChannels', label: '支付渠道', icon: IconQrcode, perm: 'payment:view' },
-      { name: 'AdminFiles', label: '文件管理', icon: IconFolder, perm: 'file:view' },
-      { name: 'AdminAbout', label: '关于', icon: IconInfoCircle },
+      { name: 'AdminUsers', label: tr('route.users'), icon: IconUserAdd, perm: 'user:view' },
+      { name: 'AdminPermissions', label: tr('route.permissions'), icon: IconLock, superOnly: true },
+      { name: 'AdminPlugins', label: tr('route.plugins'), icon: IconCodeSandbox, perm: 'system:plugin' },
+      { name: 'AdminJSPlugins', label: tr('route.jsPlugins'), icon: IconCode, perm: 'plugin:upload' },
+      { name: 'AdminSettings', label: tr('route.settings'), icon: IconSettings, perm: 'system:view' },
+      { name: 'AdminPaymentChannels', label: tr('route.paymentChannels'), icon: IconQrcode, perm: 'payment:view' },
+      { name: 'AdminFiles', label: tr('route.files'), icon: IconFolder, perm: 'file:view' },
+      { name: 'AdminAbout', label: tr('route.about'), icon: IconInfoCircle },
     ],
   },
 ]
@@ -602,11 +605,11 @@ async function handleLogout() {
   } catch {
     // best-effort
   }
-  Message.success('已退出登录')
+  Message.success(tr('layout.nav.logoutSuccess'))
   router.push({ name: 'AdminLogin' })
 }
 
-const displayLabel = computed(() => authStore.user?.display_name || authStore.user?.username || '管理员')
+const displayLabel = computed(() => authStore.user?.display_name || authStore.user?.username || tr('layout.nav.defaultAdmin'))
 
 // --- 新手引导（模型接入五步走，聚光高亮式） ---
 // 引导控制器挂在本布局底部，可见状态由 useOnboarding 模块级单例承载，
@@ -781,7 +784,7 @@ onMounted(() => {
     const settings = res.data?.data?.settings
     if (settings) {
       demoMode.value = !!settings.demo_mode
-      demoMessage.value = settings.demo_message || '演示环境，数据不可修改'
+      demoMessage.value = settings.demo_message || tr('layout.demoMessage')
       if (demoMode.value) {
         mountWatermark(document.body)
       }
@@ -811,7 +814,7 @@ onUnmounted(() => {
             {{ siteName || 'Team-API' }}
             <span class="admin-sidebar__version">
               {{ appVersion === 'dev' ? 'dev' : 'v' + appVersion }}
-              <span v-if="canUpdate" class="admin-sidebar__update-dot" title="有新版本可用"></span>
+              <span v-if="canUpdate" class="admin-sidebar__update-dot" :title="$t('layout.update.newVersionTip')"></span>
             </span>
           </span>
         </Transition>
@@ -961,12 +964,15 @@ onUnmounted(() => {
         </div>
 
         <div class="admin-header__right">
+          <!-- 语言切换：放在主题切换旁 -->
+          <LanguageSwitcher confirm />
+
           <!-- 皮肤切换：点击循环 浅色 → 深色 → 跟随系统 -->
           <button
             type="button"
             class="admin-header__bell-btn"
-            :title="`当前：${currentThemeLabel}（点击切换）`"
-            :aria-label="`切换主题，当前为${currentThemeLabel}`"
+            :title="$t('layout.theme.switchTitle', { current: currentThemeLabel })"
+            :aria-label="$t('layout.theme.switchAria', { current: currentThemeLabel })"
             @click="cycleTheme"
           >
             <IconSunFill v-if="themeStore.mode === 'light'" class="admin-header__bell-icon" />
@@ -981,7 +987,7 @@ onUnmounted(() => {
               class="admin-header__bell-btn"
               :class="{ 'admin-header__bell-btn--active': bellVisible }"
               @click.stop="toggleBell"
-              title="待办提醒"
+              :title="$t('layout.todo.title')"
             >
               <IconNotification class="admin-header__bell-icon" />
               <span
@@ -992,28 +998,28 @@ onUnmounted(() => {
             </button>
             <Transition name="fade">
               <div v-if="bellVisible" class="admin-header__bell-panel">
-                <div class="admin-header__bell-panel-head">待办提醒</div>
+                <div class="admin-header__bell-panel-head">{{ $t('layout.todo.title') }}</div>
                 <template v-if="bellData && bellData.total > 0">
                   <div class="admin-header__bell-item" @click="goFromBell('AdminTickets')">
                     <div class="admin-header__bell-item-main">
-                      <span>工单待处理</span>
+                      <span>{{ $t('layout.todo.ticketsPending') }}</span>
                       <span class="admin-header__bell-item-count">{{ bellData.tickets }}</span>
                     </div>
                     <div v-if="bellData.tickets_overdue > 0" class="admin-header__bell-item-sub admin-header__bell-item-sub--danger">
-                      {{ bellData.tickets_overdue }} 条已超 SLA 未响应
+                      {{ $t('layout.todo.overdueSla', { count: bellData.tickets_overdue }) }}
                     </div>
                   </div>
                   <div class="admin-header__bell-item" @click="goFromBell('AdminFeedback')">
                     <div class="admin-header__bell-item-main">
-                      <span>反馈待处理</span>
+                      <span>{{ $t('layout.todo.feedbackPending') }}</span>
                       <span class="admin-header__bell-item-count">{{ bellData.feedbacks }}</span>
                     </div>
                     <div v-if="bellData.feedbacks_wait" class="admin-header__bell-item-sub">
-                      最早 1 条已等待 {{ bellData.feedbacks_wait }}
+                      {{ $t('layout.todo.feedbackWait', { duration: bellData.feedbacks_wait }) }}
                     </div>
                   </div>
                 </template>
-                <div v-else class="admin-header__bell-empty">暂无待办，一切安静</div>
+                <div v-else class="admin-header__bell-empty">{{ $t('layout.todo.empty') }}</div>
               </div>
             </Transition>
           </div>
@@ -1024,7 +1030,7 @@ onUnmounted(() => {
             type="button"
             class="admin-header__bell-btn"
             :class="{ 'admin-header__bell-btn--active': aiAssistantVisible }"
-            title="AI 助手"
+            :title="$t('layout.nav.aiAssistant')"
             @click.stop="aiAssistantVisible = !aiAssistantVisible"
           >
             <IconRobot class="admin-header__bell-icon" />
@@ -1037,10 +1043,10 @@ onUnmounted(() => {
             href="https://docs.team-api.net"
             target="_blank"
             rel="noopener noreferrer"
-            title="帮助文档"
+            :title="$t('layout.nav.docs')"
           >
             <IconBook class="admin-header__docs-icon" />
-            <span class="admin-header__docs-text">帮助文档</span>
+            <span class="admin-header__docs-text">{{ $t('layout.nav.docs') }}</span>
           </a>
           <div class="admin-header__user-wrapper" style="position: relative;">
             <div class="admin-header__user" @click.stop="toggleUserMenu">
@@ -1054,15 +1060,15 @@ onUnmounted(() => {
               <div v-if="userMenuVisible" class="admin-header__user-menu">
                 <div class="admin-header__user-menu-item" @click="handleUserDropdown('profile')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                  <span>个人信息</span>
+                  <span>{{ $t('route.profile') }}</span>
                 </div>
                 <div class="admin-header__user-menu-item" @click="handleUserDropdown('guide')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-                  <span>使用引导</span>
+                  <span>{{ $t('layout.nav.guide') }}</span>
                 </div>
                 <div v-if="canSeeServerStatus" class="admin-header__user-menu-item" @click="toggleServerStatusBlock">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-                  <span>状态面板</span>
+                  <span>{{ $t('layout.nav.statusPanel') }}</span>
                   <svg v-if="showServerStatus" class="admin-header__user-menu-check" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                 </div>
                 <template v-if="isMobile">
@@ -1073,7 +1079,7 @@ onUnmounted(() => {
                     @click="handleUserDropdown('ai-assistant')"
                   >
                     <IconRobot class="h-4 w-4" />
-                    <span>AI 助手</span>
+                    <span>{{ $t('layout.nav.aiAssistant') }}</span>
                     <svg v-if="aiAssistantVisible" class="admin-header__user-menu-check" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                   </div>
                   <a
@@ -1084,13 +1090,13 @@ onUnmounted(() => {
                     @click="userMenuVisible = false"
                   >
                     <IconBook class="h-4 w-4" />
-                    <span>帮助文档</span>
+                    <span>{{ $t('layout.nav.docs') }}</span>
                   </a>
                 </template>
                 <div class="admin-header__user-menu-divider" />
                 <div class="admin-header__user-menu-item admin-header__user-menu-item--danger" @click="handleUserDropdown('logout')">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
-                  <span>退出登录</span>
+                  <span>{{ $t('layout.nav.logout') }}</span>
                 </div>
               </div>
             </Transition>
@@ -1130,20 +1136,20 @@ onUnmounted(() => {
     >
       <template #title>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span>系统更新</span>
+          <span>{{ $t('layout.update.title') }}</span>
           <a-tag v-if="isDocker" color="blue" size="small">Docker</a-tag>
-          <a-tag v-else color="green" size="small">二进制</a-tag>
+          <a-tag v-else color="green" size="small">{{ $t('layout.update.binary') }}</a-tag>
         </div>
       </template>
 
       <!-- Version info -->
       <div style="display: flex; gap: 16px; margin-bottom: 20px;">
         <a-card :bordered="false" class="update-modal-stat" size="small">
-          <div class="update-modal-stat__title">当前版本</div>
+          <div class="update-modal-stat__title">{{ $t('layout.update.currentVersion') }}</div>
           <div class="update-modal-stat__value">v{{ currentVersion || appVersion }}</div>
         </a-card>
         <a-card :bordered="false" class="update-modal-stat" size="small">
-          <div class="update-modal-stat__title">最新版本</div>
+          <div class="update-modal-stat__title">{{ $t('layout.update.latestVersion') }}</div>
           <div class="update-modal-stat__value" :style="canUpdate ? { color: '#00b42a' } : {}">
             {{ latestVersion ? 'v' + latestVersion : '--' }}
           </div>
@@ -1153,7 +1159,7 @@ onUnmounted(() => {
       <!-- Docker mode hint -->
       <template v-if="isDocker">
         <a-alert type="info" style="margin-bottom: 16px;">
-          Docker 部署模式不支持在线自动更新，请手动执行：
+          {{ $t('layout.update.dockerHint') }}
         </a-alert>
         <a-input
           model-value="docker compose pull && docker compose up -d"
@@ -1161,7 +1167,7 @@ onUnmounted(() => {
           style="font-family: monospace; margin-bottom: 16px;"
         >
           <template #append>
-            <a-button type="text" size="mini" @click="() => { navigator.clipboard.writeText('docker compose pull && docker compose up -d'); Message.success('已复制') }"><template #icon><IconCopy /></template>复制</a-button>
+            <a-button type="text" size="mini" @click="() => { navigator.clipboard.writeText('docker compose pull && docker compose up -d'); Message.success($t('layout.update.copied')) }"><template #icon><IconCopy /></template>{{ $t('layout.update.copy') }}</a-button>
           </template>
         </a-input>
       </template>
@@ -1173,15 +1179,15 @@ onUnmounted(() => {
       <template v-if="canUpdate && !isUpdating && !isDocker">
         <a-divider style="margin: 16px 0;" />
         <div style="margin-bottom: 12px;">
-          <a-typography-text bold>更新说明</a-typography-text>
+          <a-typography-text bold>{{ $t('layout.update.releaseNotes') }}</a-typography-text>
         </div>
         <div class="update-modal-notes" v-html="releaseNotesHtml"></div>
         <a-divider style="margin: 16px 0;" />
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <a-typography-text type="secondary" style="font-size: 12px;">⚠️ 更新过程中服务将短暂中断</a-typography-text>
+          <a-typography-text type="secondary" style="font-size: 12px;">{{ $t('layout.update.updateWarning') }}</a-typography-text>
           <a-button type="primary" :loading="executing" @click="executeUpdate">
             <template #icon><IconSync /></template>
-            {{ executing ? '启动中...' : '立即更新' }}
+            {{ executing ? $t('layout.update.starting') : $t('layout.update.updateNow') }}
           </a-button>
         </div>
       </template>
@@ -1190,9 +1196,9 @@ onUnmounted(() => {
       <template v-if="!canUpdate && !isUpdating">
         <a-result>
           <template #icon><icon-check-circle-fill style="color: #00b42a; font-size: 32px;" /></template>
-          <template #title><span style="color: #00b42a; font-size: 14px;">当前已是最新版本</span></template>
+          <template #title><span style="color: #00b42a; font-size: 14px;">{{ $t('layout.update.upToDate') }}</span></template>
           <template #extra>
-            <a-button size="small" :loading="checking" @click="manualCheck">立即检测</a-button>
+            <a-button size="small" :loading="checking" @click="manualCheck">{{ $t('layout.update.checkNow') }}</a-button>
           </template>
         </a-result>
       </template>
@@ -1201,11 +1207,11 @@ onUnmounted(() => {
       <template v-if="isUpdating">
         <a-divider style="margin: 16px 0;" />
         <a-steps :current="1" size="small" style="margin-bottom: 16px;">
-          <a-step title="下载" :status="getStepStatus('downloading')" />
-          <a-step title="校验" :status="getStepStatus('verifying')" />
-          <a-step title="备份" :status="getStepStatus('backing_up')" />
-          <a-step title="替换" :status="getStepStatus('replacing')" />
-          <a-step title="重启" :status="getStepStatus('restarting')" />
+          <a-step :title="$t('layout.update.stepDownload')" :status="getStepStatus('downloading')" />
+          <a-step :title="$t('layout.update.stepVerify')" :status="getStepStatus('verifying')" />
+          <a-step :title="$t('layout.update.stepBackup')" :status="getStepStatus('backing_up')" />
+          <a-step :title="$t('layout.update.stepReplace')" :status="getStepStatus('replacing')" />
+          <a-step :title="$t('layout.update.stepRestart')" :status="getStepStatus('restarting')" />
         </a-steps>
         <a-progress
           :percent="(progress?.percentage || 0) / 100"
@@ -1219,9 +1225,9 @@ onUnmounted(() => {
       <!-- Failed with rollback -->
       <template v-if="isFailed">
         <a-divider style="margin: 16px 0;" />
-        <a-alert type="error" style="margin-bottom: 12px;">更新失败：{{ progress?.error || '未知错误' }}</a-alert>
+        <a-alert type="error" style="margin-bottom: 12px;">{{ $t('layout.update.failedWith', { error: progress?.error || $t('layout.update.unknownError') }) }}</a-alert>
         <div v-if="rollbackAvailable" style="text-align: right;">
-          <a-button status="danger" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>回滚到 v{{ backupVersion }}</a-button>
+          <a-button status="danger" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>{{ $t('layout.update.rollbackTo', { version: backupVersion }) }}</a-button>
         </div>
       </template>
 
@@ -1231,15 +1237,15 @@ onUnmounted(() => {
       <template v-if="isComplete && rollbackAvailable && !canUpdate">
         <a-divider style="margin: 16px 0;" />
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <a-typography-text type="secondary" style="font-size: 12px;">如遇问题可回滚到 v{{ backupVersion }}</a-typography-text>
-          <a-button status="warning" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>回滚</a-button>
+          <a-typography-text type="secondary" style="font-size: 12px;">{{ $t('layout.update.rollbackHint', { version: backupVersion }) }}</a-typography-text>
+          <a-button status="warning" :loading="rollingBack" @click="doRollback"><template #icon><IconUndo /></template>{{ $t('layout.update.rollback') }}</a-button>
         </div>
       </template>
 
       <template v-if="releaseUrl && canUpdate">
         <a-divider style="margin: 8px 0 0;" />
         <div style="text-align: center; padding-top: 8px;">
-          <a-link :href="releaseUrl" target="_blank" style="font-size: 12px;">在 GitHub 上查看完整发布说明</a-link>
+          <a-link :href="releaseUrl" target="_blank" style="font-size: 12px;">{{ $t('layout.update.releaseOnGithub') }}</a-link>
         </div>
       </template>
     </a-modal>

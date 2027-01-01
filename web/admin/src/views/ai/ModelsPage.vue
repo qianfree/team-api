@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onActivated, h } from 'vue'
 import { useRouter } from 'vue-router'
+import { I18nT } from 'vue-i18n'
 import {
   Tag, Button, Space, Popconfirm, Message, Tooltip,
 } from '@arco-design/web-vue'
@@ -24,6 +25,7 @@ import { formatBilling } from '@/composables/useCurrency'
 import { vendorOptions, filterVendorOption } from '@/constants/vendor'
 import VendorLabel from '@/components/VendorLabel.vue'
 import { modelCategoryOptions, modelCategoryLabelMap as categoryTagLabel } from '@/constants/modelCategory'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -45,22 +47,22 @@ const filterRecommended = ref<string | null>(null)
 const filterIsNew = ref<string | null>(null)
 
 const pricingStatusOptions = [
-  { label: '全部', value: '' },
-  { label: '已定价', value: 'priced' },
-  { label: '未定价', value: 'unpriced' },
+  { label: tr('ai.common.all'), value: '' },
+  { label: tr('ai.models.priced'), value: 'priced' },
+  { label: tr('ai.models.unpriced'), value: 'unpriced' },
 ]
 
 // 广场展示位筛选（值为 'true'/'false' 字符串，与后端布尔筛选约定一致）
 const recommendedOptions = [
-  { label: '全部', value: '' },
-  { label: '在推荐位', value: 'true' },
-  { label: '不在推荐位', value: 'false' },
+  { label: tr('ai.common.all'), value: '' },
+  { label: tr('ai.models.inRecommended'), value: 'true' },
+  { label: tr('ai.models.notInRecommended'), value: 'false' },
 ]
 
 const isNewOptions = [
-  { label: '全部', value: '' },
-  { label: '在上新位', value: 'true' },
-  { label: '不在上新位', value: 'false' },
+  { label: tr('ai.common.all'), value: '' },
+  { label: tr('ai.models.inNew'), value: 'true' },
+  { label: tr('ai.models.notInNew'), value: 'false' },
 ]
 
 // 定价抽屉
@@ -69,19 +71,19 @@ const pricingDrawerModelId = ref<number | null>(null)
 const pricingDrawerModelIdStr = ref('')
 
 // 筛选下拉带「全部」项；表单分类单选用 categoryOptions.filter(o => o.value) 排除
-const categoryOptions = [{ label: '全部', value: '' }, ...modelCategoryOptions]
+const categoryOptions = [{ label: tr('ai.common.all'), value: '' }, ...modelCategoryOptions]
 
-const vendorFilterOptions = [{ label: '全部', value: '' }, ...vendorOptions]
+const vendorFilterOptions = [{ label: tr('ai.common.all'), value: '' }, ...vendorOptions]
 
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '启用', value: 'active' },
-  { label: '弃用', value: 'deprecated' },
-  { label: '下线', value: 'offline' },
+  { label: tr('ai.common.all'), value: '' },
+  { label: tr('ai.models.statusActive'), value: 'active' },
+  { label: tr('ai.models.statusDeprecated'), value: 'deprecated' },
+  { label: tr('ai.models.statusOffline'), value: 'offline' },
 ]
 
 const showModal = ref(false)
-const modalTitle = ref('创建模型')
+const modalTitle = ref(tr('ai.models.createTitle'))
 const formRef = ref<FormInstance | null>(null)
 const formLoading = ref(false)
 const editingId = ref<number | null>(null)
@@ -109,25 +111,25 @@ const form = reactive({
 const fetchingInfo = ref(false)
 
 const capabilityOptions = [
-  { label: '图片识别', value: 'vision' },
-  { label: '工具调用', value: 'function_calling' },
-  { label: '并行工具调用', value: 'parallel_function_calling' },
-  { label: '工具选择', value: 'tool_choice' },
-  { label: '结构化输出', value: 'response_schema' },
-  { label: '系统消息', value: 'system_messages' },
-  { label: '提示词缓存', value: 'prompt_caching' },
-  { label: '音频输入', value: 'audio_input' },
-  { label: '音频输出', value: 'audio_output' },
-  { label: 'PDF 输入', value: 'pdf_input' },
-  { label: '图像嵌入', value: 'embedding_image' },
-  { label: '深度思考', value: 'reasoning' },
-  { label: '联网搜索', value: 'web_search' },
+  { label: tr('ai.models.capVision'), value: 'vision' },
+  { label: tr('ai.models.capFunctionCalling'), value: 'function_calling' },
+  { label: tr('ai.models.capParallelFunctionCalling'), value: 'parallel_function_calling' },
+  { label: tr('ai.models.capToolChoice'), value: 'tool_choice' },
+  { label: tr('ai.models.capResponseSchema'), value: 'response_schema' },
+  { label: tr('ai.models.capSystemMessages'), value: 'system_messages' },
+  { label: tr('ai.models.capPromptCaching'), value: 'prompt_caching' },
+  { label: tr('ai.models.capAudioInput'), value: 'audio_input' },
+  { label: tr('ai.models.capAudioOutput'), value: 'audio_output' },
+  { label: tr('ai.models.capPdfInput'), value: 'pdf_input' },
+  { label: tr('ai.models.capEmbeddingImage'), value: 'embedding_image' },
+  { label: tr('ai.models.capReasoning'), value: 'reasoning' },
+  { label: tr('ai.models.capWebSearch'), value: 'web_search' },
 ]
 
 async function fetchOfficialInfo() {
   const modelName = form.model_id?.trim()
   if (!modelName) {
-    Message.warning('请先输入模型标识')
+    Message.warning(tr('ai.models.modelIdRequired'))
     return
   }
   fetchingInfo.value = true
@@ -136,18 +138,18 @@ async function fetchOfficialInfo() {
     const info = res.data?.data || res.data
     if (!info?.found) {
       if (info?.error) {
-        Message.warning(`获取远程数据失败: ${info.error}`)
+        Message.warning(tr('ai.models.officialRemoteFailed', { error: info.error }))
       } else {
-        Message.warning('未找到该模型的官方数据')
+        Message.warning(tr('ai.models.officialNotFound'))
       }
       return
     }
     if (info.max_context_tokens) form.max_context_tokens = info.max_context_tokens
     if (info.max_output_tokens) form.max_output_tokens = info.max_output_tokens
     if (info.capabilities) form.capabilities = { ...info.capabilities }
-    Message.success('已填入官方数据')
+    Message.success(tr('ai.models.officialApplied'))
   } catch {
-    Message.error('拉取失败')
+    Message.error(tr('ai.models.officialFetchFailed'))
   } finally {
     fetchingInfo.value = false
   }
@@ -160,9 +162,9 @@ const statusTagColor: Record<string, string | undefined> = {
 }
 
 const statusTagLabel: Record<string, string> = {
-  active: '启用',
-  deprecated: '弃用',
-  offline: '下线',
+  active: tr('ai.models.statusActive'),
+  deprecated: tr('ai.models.statusDeprecated'),
+  offline: tr('ai.models.statusOffline'),
 }
 
 const pricingModeTagColor: Record<string, string> = {
@@ -198,22 +200,22 @@ function perSecondBasePrice(row: any): number {
 // 定价主文本：本位币 输入/输出、单价/次、单价/秒、未定价（bil 层定价直显）；
 // special（特殊计费）按输出生成组件的每秒基准价展示；formula（表达式）无单一基准价，显示公式标记
 function pricingMain(row: any): string {
-  if (!row.pricing_mode) return '未定价'
+  if (!row.pricing_mode) return tr('ai.models.unpriced')
   if (row.pricing_mode === 'per_request') {
-    return `${formatBilling(row.per_request_price ?? 0, 4)}/次`
+    return `${formatBilling(row.per_request_price ?? 0, 4)}${tr('ai.models.perCall')}`
   }
   if (row.pricing_mode === 'per_second' || row.pricing_mode === 'special') {
-    return `${formatBilling(perSecondBasePrice(row), 4)}/秒`
+    return `${formatBilling(perSecondBasePrice(row), 4)}${tr('ai.models.perSecondUnit')}`
   }
   if (row.pricing_mode === 'formula') {
-    return '按公式计费'
+    return tr('ai.models.byFormula')
   }
   return `${formatBilling(row.input_price ?? 0, 2)}/${formatBilling(row.output_price ?? 0, 2)}`
 }
 
 // 定价模式副文本：按量 / 按次 / 阶梯 / 按秒 / 特殊 / 表达式（未定价返回空串）
 function pricingMode(row: any): string {
-  const m: Record<string, string> = { token: '按量', per_request: '按次', tiered: '阶梯', per_second: '按秒', special: '特殊计费', formula: '表达式' }
+  const m: Record<string, string> = { token: tr('ai.models.modeToken'), per_request: tr('ai.models.modePerRequest'), tiered: tr('ai.models.modeTiered'), per_second: tr('ai.models.modePerSecond'), special: tr('ai.models.modeSpecial'), formula: tr('ai.models.modeFormula') }
   return row.pricing_mode ? (m[row.pricing_mode] || row.pricing_mode) : ''
 }
 
@@ -236,16 +238,16 @@ async function copyModelId(text?: string) {
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
-    Message.success('已复制模型标识')
+    Message.success(tr('ai.models.modelIdCopied'))
   } catch {
-    Message.error('复制失败，请手动选择复制')
+    Message.error(tr('ai.common.copyFailed'))
   }
 }
 
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   {
-    title: '分类',
+    title: tr('ai.models.colCategory'),
     dataIndex: 'category',
     width: 100,
     render({ record }) {
@@ -254,14 +256,14 @@ const baseColumns: TableColumnData[] = [
   },
   {
     // 合并列：上行模型标识（点击复制），下行显示名（无则不展示）
-    title: '模型名称',
+    title: tr('ai.models.colName'),
     dataIndex: 'model_id',
     width: 240,
     render({ record }) {
       return h('div', { class: 'models-name-cell' }, [
         h('span', {
           class: 'models-name-id',
-          title: '点击复制模型标识',
+          title: tr('ai.models.copyTooltip'),
           onClick: () => copyModelId(record.model_id),
         }, [
           h('span', { class: 'models-name-id-text' }, record.model_id),
@@ -274,7 +276,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '厂商',
+    title: tr('ai.models.colVendor'),
     dataIndex: 'vendor',
     width: 110,
     render({ record }) {
@@ -282,25 +284,25 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '定价',
+    title: tr('ai.models.colPricing'),
     dataIndex: 'pricing',
     width: 180,
     render({ record }) {
       if (!record.pricing_mode) {
-        return h(Tag, { color: 'orangered', size: 'small' }, () => '未定价')
+        return h(Tag, { color: 'orangered', size: 'small' }, () => tr('ai.models.unpriced'))
       }
-      const modeLabel: Record<string, string> = { token: '按量', per_request: '按次', tiered: '阶梯', per_second: '按秒', special: '特殊计费', formula: '表达式' }
+      const modeLabel: Record<string, string> = { token: tr('ai.models.modeToken'), per_request: tr('ai.models.modePerRequest'), tiered: tr('ai.models.modeTiered'), per_second: tr('ai.models.modePerSecond'), special: tr('ai.models.modeSpecial'), formula: tr('ai.models.modeFormula') }
       const tags = [
         h(Tag, { color: pricingModeTagColor[record.pricing_mode] || 'gray', size: 'small' }, () => modeLabel[record.pricing_mode] || record.pricing_mode),
       ]
       if (record.pricing_mode === 'per_request') {
         tags.push(h('span', { style: 'font-size: 12px; color: var(--color-text-3); margin-left: 4px;' },
-          `${formatBilling(record.per_request_price ?? 0, 4)}/次`))
+          `${formatBilling(record.per_request_price ?? 0, 4)}${tr('ai.models.perCall')}`))
       } else if (record.pricing_mode === 'per_second' || record.pricing_mode === 'special') {
         tags.push(h('span', { style: 'font-size: 12px; color: var(--color-text-3); margin-left: 4px;' },
-          `${formatBilling(perSecondBasePrice(record), 4)}/秒`))
+          `${formatBilling(perSecondBasePrice(record), 4)}${tr('ai.models.perSecondUnit')}`))
       } else if (record.pricing_mode === 'formula') {
-        tags.push(h('span', { style: 'font-size: 12px; color: var(--color-text-3); margin-left: 4px;' }, '按公式计费'))
+        tags.push(h('span', { style: 'font-size: 12px; color: var(--color-text-3); margin-left: 4px;' }, tr('ai.models.byFormula')))
       } else {
         tags.push(h('span', { style: 'font-size: 12px; color: var(--color-text-3); margin-left: 4px;' },
           `${formatBilling(record.input_price ?? 0, 2)}/${formatBilling(record.output_price ?? 0, 2)}`))
@@ -311,7 +313,7 @@ const baseColumns: TableColumnData[] = [
   {
     // 渠道名逐个用普通 Tag 展示，默认 2 个，超出部分 +N，悬停显示全部。
     // 单渠道覆盖时标橙提示（渠道故障即模型不可用）；携带渠道能力声明并集摘要（悬停看全文）
-    title: '可用渠道',
+    title: tr('ai.models.colChannels'),
     dataIndex: 'channels',
     width: 220,
     render({ record }) {
@@ -325,15 +327,15 @@ const baseColumns: TableColumnData[] = [
         tags.push(h(Tag, { size: 'small' }, () => `+${channels.length - 2}`))
       }
       if (channels.length === 1) {
-        tags.push(h(Tag, { size: 'small', color: 'orange', title: '仅 1 个渠道承载：该渠道故障/熔断即模型不可用，建议增加备用渠道' }, () => '单点'))
+        tags.push(h(Tag, { size: 'small', color: 'orange', title: tr('ai.models.singleChannelTitle') }, () => tr('ai.models.singleChannelTag')))
       }
       const unionSummary = capabilitySummary(record.capability_union)
       if (unionSummary) {
         tags.push(h(Tag, {
           size: 'small',
           color: 'arcoblue',
-          title: `模型规格能力并集（各渠道声明逐维度聚合，维度组合可能进一步受限）：${unionSummary}`,
-        }, () => '规格'))
+          title: tr('ai.models.capabilityUnionTitle', { summary: unionSummary }),
+        }, () => tr('ai.models.specTag')))
       }
       const trigger = h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:4px' }, tags)
       if (channels.length <= 2) return trigger
@@ -343,7 +345,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 100,
     render({ record }) {
@@ -351,25 +353,25 @@ const baseColumns: TableColumnData[] = [
         h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusTagLabel[record.status] || record.status),
       ]
       if (record.status === 'deprecated' && record.sunset_date) {
-        tags.push(h(Tag, { color: 'red', size: 'small' }, () => `下线: ${record.sunset_date}`))
+        tags.push(h(Tag, { color: 'red', size: 'small' }, () => tr('ai.models.offlineAt', { date: record.sunset_date })))
       }
       return h('span', { style: 'display: inline-flex; gap: 4px; align-items: center;' }, tags)
     },
   },
-  { title: '更新时间', dataIndex: 'updated_at', width: 180 },
+  { title: tr('ai.models.colUpdatedAt'), dataIndex: 'updated_at', width: 180 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 200,
     fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => '编辑'),
-        h(Button, { size: 'small', type: 'outline', onClick: () => openPricingDrawer(record) }, () => '定价'),
+        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
+        h(Button, { size: 'small', type: 'outline', onClick: () => openPricingDrawer(record) }, () => tr('ai.models.colPricing')),
         h(Popconfirm, {
-          content: '确定删除该模型？',
+          content: tr('ai.models.confirmDelete'),
           onOk: () => deleteModel(record),
-        }, () => h(Button, { size: 'small', status: 'danger' }, () => '删除')),
+        }, () => h(Button, { size: 'small', status: 'danger' }, () => tr('monitor.action.del'))),
       ])
     },
   },
@@ -444,7 +446,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = categoryOptions.find(o => o.value === filterCategory.value)
     chips.push({
       key: 'category',
-      label: '分类',
+      label: tr('ai.models.colCategory'),
       value: opt?.label || filterCategory.value,
       onRemove: () => { filterCategory.value = null; handleFilter() },
     })
@@ -453,7 +455,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = vendorFilterOptions.find(o => o.value === filterVendor.value)
     chips.push({
       key: 'vendor',
-      label: '厂商',
+      label: tr('ai.models.colVendor'),
       value: opt?.label || filterVendor.value,
       onRemove: () => { filterVendor.value = null; handleFilter() },
     })
@@ -462,7 +464,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = statusOptions.find(o => o.value === filterStatus.value)
     chips.push({
       key: 'status',
-      label: '状态',
+      label: tr('monitor.col.status'),
       value: opt?.label || filterStatus.value,
       onRemove: () => { filterStatus.value = null; handleFilter() },
     })
@@ -471,7 +473,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = pricingStatusOptions.find(o => o.value === filterPricingStatus.value)
     chips.push({
       key: 'pricing',
-      label: '定价状态',
+      label: tr('ai.models.chipPricingStatus'),
       value: opt?.label || filterPricingStatus.value,
       onRemove: () => { filterPricingStatus.value = null; handleFilter() },
     })
@@ -480,7 +482,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = recommendedOptions.find(o => o.value === filterRecommended.value)
     chips.push({
       key: 'recommended',
-      label: '广场推荐位',
+      label: tr('ai.models.chipRecommended'),
       value: opt?.label || filterRecommended.value,
       onRemove: () => { filterRecommended.value = null; handleFilter() },
     })
@@ -489,7 +491,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = isNewOptions.find(o => o.value === filterIsNew.value)
     chips.push({
       key: 'is_new',
-      label: '广场上新位',
+      label: tr('ai.models.chipNew'),
       value: opt?.label || filterIsNew.value,
       onRemove: () => { filterIsNew.value = null; handleFilter() },
     })
@@ -518,7 +520,7 @@ function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
 }
 
 function openCreate() {
-  modalTitle.value = '创建模型'
+  modalTitle.value = tr('ai.models.createTitle')
   editingId.value = null
   editingVersion.value = 0
   form.model_id = ''
@@ -540,7 +542,7 @@ function openCreate() {
 }
 
 function openEdit(row: any) {
-  modalTitle.value = '编辑模型'
+  modalTitle.value = tr('ai.models.editTitle')
   editingId.value = row.id
   editingVersion.value = row.version || 0
   form.model_id = row.model_id
@@ -577,10 +579,10 @@ async function handleSubmit(done: () => void) {
     if (editingId.value) {
       payload.version = editingVersion.value
       await request.put(`/admin/models/${editingId.value}`, payload)
-      Message.success('更新成功')
+      Message.success(tr('ai.common.updated'))
     } else {
       await request.post('/admin/models', payload)
-      Message.success('创建成功')
+      Message.success(tr('ai.common.created'))
     }
     done()
     fetchData()
@@ -594,7 +596,7 @@ async function handleSubmit(done: () => void) {
 async function deleteModel(row: any) {
   try {
     await request.delete(`/admin/models/${row.id}`)
-    Message.success('删除成功')
+    Message.success(tr('ai.common.deleted'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -651,7 +653,7 @@ function handleSelectionChange(keys: number[]) {
 
 async function exportJson() {
   if (selectedRowKeys.value.length === 0) {
-    Message.warning('请先选择要导出的模型')
+    Message.warning(tr('ai.models.exportSelectRequired'))
     return
   }
   // 获取选中行的 model_id
@@ -660,7 +662,7 @@ async function exportJson() {
     .map((row: any) => row.model_id)
 
   if (modelIds.length === 0) {
-    Message.warning('请先选择要导出的模型')
+    Message.warning(tr('ai.models.exportSelectRequired'))
     return
   }
 
@@ -681,7 +683,7 @@ async function exportJson() {
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    Message.success(`已导出 ${modelIds.length} 个模型`)
+    Message.success(tr('ai.models.exportedCount', { count: modelIds.length }))
   } catch {
     // error handled by interceptor
   } finally {
@@ -699,19 +701,19 @@ const importConflictActions = ref<Record<string, string>>({})
 
 const importColumns: TableColumnData[] = [
   {
-    title: '模型标识',
+    title: tr('ai.models.colModelId'),
     dataIndex: 'model_id',
     width: 180,
     ellipsis: true,
   },
   {
-    title: '显示名',
+    title: tr('ai.models.colDisplayName'),
     dataIndex: 'model_name',
     width: 160,
     ellipsis: true,
   },
   {
-    title: '分类',
+    title: tr('ai.models.colCategory'),
     dataIndex: 'category',
     width: 80,
     render({ record }) {
@@ -719,7 +721,7 @@ const importColumns: TableColumnData[] = [
     },
   },
   {
-    title: '厂商',
+    title: tr('ai.models.colVendor'),
     dataIndex: 'vendor',
     width: 100,
     render({ record }) {
@@ -727,23 +729,23 @@ const importColumns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 80,
   },
   {
-    title: '冲突',
+    title: tr('ai.models.colConflict'),
     dataIndex: 'conflict',
     width: 100,
     render({ record }) {
       if (record.conflict === 'exists') {
-        return h(Tag, { color: 'orangered', size: 'small' }, () => '已存在')
+        return h(Tag, { color: 'orangered', size: 'small' }, () => tr('ai.models.conflictExists'))
       }
-      return h(Tag, { color: 'green', size: 'small' }, () => '新增')
+      return h(Tag, { color: 'green', size: 'small' }, () => tr('ai.models.conflictNew'))
     },
   },
   {
-    title: '冲突处理',
+    title: tr('ai.models.colConflictAction'),
     dataIndex: 'conflict_action',
     width: 120,
     render({ record }: any) {
@@ -755,8 +757,8 @@ const importColumns: TableColumnData[] = [
         },
         style: 'width: 100%; padding: 2px 8px; border: 1px solid var(--color-border); border-radius: 4px; font-size: 13px; background: var(--color-bg-2); color: var(--color-text-1);',
       }, [
-        h('option', { value: 'skip' }, '跳过'),
-        h('option', { value: 'overwrite' }, '覆盖'),
+        h('option', { value: 'skip' }, tr('ai.models.conflictSkip')),
+        h('option', { value: 'overwrite' }, tr('ai.models.conflictOverwrite')),
       ])
     },
   },
@@ -780,11 +782,11 @@ async function handleImportUpload(fileItemList: any[], fileItem: any) {
 
   const file = fileItem?.file
   if (!file) {
-    console.warn('[ModelImport] 未获取到原生 File 对象，fileItem =', fileItem)
+    console.warn('[ModelImport] no native File object, fileItem =', fileItem)
     return
   }
 
-  console.log('[ModelImport] 开始上传预览，文件:', file.name, file.size, 'bytes')
+  console.log('[ModelImport] uploading preview, file:', file.name, file.size, 'bytes')
   importPreviewing.value = true
   try {
     const formData = new FormData()
@@ -793,9 +795,9 @@ async function handleImportUpload(fileItemList: any[], fileItem: any) {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 30000,
     })
-    console.log('[ModelImport] 预览响应:', res)
+    console.log('[ModelImport] preview response:', res)
     const models = res.data?.data?.models || res.data?.models || []
-    console.log('[ModelImport] 解析到模型数:', models.length)
+    console.log('[ModelImport] parsed models:', models.length)
     importPreviewData.value = models
     // 默认全选
     importSelectedKeys.value = models.map((m: any) => m.model_id)
@@ -806,7 +808,7 @@ async function handleImportUpload(fileItemList: any[], fileItem: any) {
       }
     }
   } catch (err) {
-    console.error('[ModelImport] 预览失败:', err)
+    console.error('[ModelImport] preview failed:', err)
     // error handled by interceptor
   } finally {
     importPreviewing.value = false
@@ -823,26 +825,26 @@ async function confirmImport() {
         : 'skip',
     }))
 
-  console.log('[ModelImport] 确认导入, 已选模型数:', selectedModels.length, selectedModels.map((m: any) => m.model_id))
+  console.log('[ModelImport] confirm import, selected models:', selectedModels.length, selectedModels.map((m: any) => m.model_id))
 
   if (selectedModels.length === 0) {
-    Message.warning('请至少选择一个模型')
+    Message.warning(tr('ai.models.importSelectRequired'))
     return
   }
 
   importing.value = true
   try {
     const res: any = await request.post('/admin/models/import', { models: selectedModels })
-    console.log('[ModelImport] 导入响应:', res)
+    console.log('[ModelImport] import response:', res)
     const result = res.data?.data || res.data
-    Message.success(`导入完成：成功 ${result.imported} 个，跳过 ${result.skipped} 个`)
+    Message.success(tr('ai.models.importDone', { imported: result.imported, skipped: result.skipped }))
     if (result.errors?.length) {
       Message.warning(result.errors.join('; '))
     }
     showImportModal.value = false
     fetchData()
   } catch (err) {
-    console.error('[ModelImport] 导入失败:', err)
+    console.error('[ModelImport] import failed:', err)
     // error handled by interceptor
   } finally {
     importing.value = false
@@ -858,15 +860,15 @@ function resetImport() {
 
 <template>
   <div class="page-table">
-    <PageHeader title="模型管理" description="管理 AI 模型配置">
+    <PageHeader :title="$t('route.models')" :description="$t('ai.models.description')">
       <template #actions>
         <AButton type="primary" data-tour="models-create" @click="openCreate">
           <template #icon><IconPlus /></template>
-          新建模型
+          {{ $t('ai.models.create') }}
         </AButton>
         <AButton type="outline" @click="openImportModal">
           <template #icon><IconUpload /></template>
-          导入配置
+          {{ $t('ai.models.importConfig') }}
         </AButton>
         <ADivider direction="vertical" class="!mx-1" />
         <AButton
@@ -874,7 +876,7 @@ function resetImport() {
           class="!text-[var(--color-text-2)] hover:!text-[var(--color-text-1)]"
           @click="router.push({ name: 'AdminModelToolPricing' })"
         >
-          工具价格
+          {{ $t('ai.models.toolPricingButton') }}
         </AButton>
       </template>
     </PageHeader>
@@ -897,7 +899,7 @@ function resetImport() {
           <FilterItem primary name="search">
             <AInput
               v-model="filterSearch"
-              placeholder="搜索模型标识 / 显示名"
+              :placeholder="$t('ai.models.searchPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
@@ -912,12 +914,12 @@ function resetImport() {
             <ASelect
               v-model="filterCategory"
               :options="categoryOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterCategory }">分类</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterCategory }">{{ $t('ai.models.colCategory') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -926,14 +928,14 @@ function resetImport() {
             <ASelect
               v-model="filterVendor"
               :options="vendorFilterOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               allow-search
               :filter-option="filterVendorOption"
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterVendor }">厂商</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterVendor }">{{ $t('ai.models.colVendor') }}</span>
               </template>
               <!-- 选项/选中值均带厂商 Logo（VendorLabel 渲染品牌图标+名称）；「全部」为空值走纯文本 -->
               <template #label="{ data }">
@@ -951,12 +953,12 @@ function resetImport() {
             <ASelect
               v-model="filterStatus"
               :options="statusOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">{{ $t('monitor.col.status') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -965,12 +967,12 @@ function resetImport() {
             <ASelect
               v-model="filterPricingStatus"
               :options="pricingStatusOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPricingStatus }">定价</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPricingStatus }">{{ $t('ai.models.colPricing') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -979,12 +981,12 @@ function resetImport() {
             <ASelect
               v-model="filterRecommended"
               :options="recommendedOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRecommended }">推荐位</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterRecommended }">{{ $t('ai.models.prefixRecommended') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -993,12 +995,12 @@ function resetImport() {
             <ASelect
               v-model="filterIsNew"
               :options="isNewOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterIsNew }">上新位</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterIsNew }">{{ $t('ai.models.prefixNew') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -1010,7 +1012,9 @@ function resetImport() {
     <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
         <span class="text-xs text-[var(--color-text-3)]">
-          已选 <strong class="font-semibold text-[var(--color-text-1)]">{{ selectedRowKeys.length }}</strong> 项
+          <I18nT keypath="ai.models.selectedCount" tag="span" scope="global">
+            <template #count><strong class="font-semibold text-[var(--color-text-1)]">{{ selectedRowKeys.length }}</strong></template>
+          </I18nT>
         </span>
         <div class="flex items-center gap-0.5">
           <AButton
@@ -1022,7 +1026,7 @@ function resetImport() {
             @click="exportJson"
           >
             <template #icon><IconDownload /></template>
-            导出配置{{ selectedRowKeys.length > 0 ? ` (${selectedRowKeys.length})` : '' }}
+            {{ $t('ai.models.exportConfig') }}{{ selectedRowKeys.length > 0 ? ` (${selectedRowKeys.length})` : '' }}
           </AButton>
           <ADropdown trigger="hover">
             <AButton
@@ -1032,11 +1036,11 @@ function resetImport() {
               :loading="exporting"
             >
               <template #icon><IconDownload /></template>
-              导出报表
+              {{ $t('ai.models.exportReport') }}
             </AButton>
             <template #content>
-              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+              <ADoption @click="exportFile('csv')">{{ $t('ai.models.exportCsv') }}</ADoption>
+              <ADoption @click="exportFile('xlsx')">{{ $t('ai.models.exportExcel') }}</ADoption>
             </template>
           </ADropdown>
           <TableColumnSetting
@@ -1077,7 +1081,7 @@ function resetImport() {
             <div class="min-w-0 flex-1">
               <div
                 class="cursor-pointer truncate font-mono text-base font-semibold text-[var(--color-text-1)] hover:text-[rgb(var(--primary-6))]"
-                title="点击复制模型标识"
+                :title="$t('ai.models.copyTooltip')"
                 @click="copyModelId(row.model_id)"
               >
                 {{ row.model_id }}
@@ -1098,7 +1102,7 @@ function resetImport() {
         <template #card-extra="{ row }">
           <div class="mt-3 grid grid-cols-2 gap-2">
             <div class="rounded-lg bg-[var(--color-fill-2)] px-3 py-2">
-              <div class="text-xs text-[var(--color-text-3)]">定价</div>
+              <div class="text-xs text-[var(--color-text-3)]">{{ $t('ai.models.colPricing') }}</div>
               <div
                 class="mt-0.5 text-sm font-semibold"
                 :class="row.pricing_mode ? 'text-[var(--color-text-1)]' : 'text-[var(--color-danger-6)]'"
@@ -1110,17 +1114,17 @@ function resetImport() {
               </div>
             </div>
             <div class="rounded-lg bg-[var(--color-fill-2)] px-3 py-2">
-              <div class="text-xs text-[var(--color-text-3)]">上下文</div>
+              <div class="text-xs text-[var(--color-text-3)]">{{ $t('ai.models.cardContext') }}</div>
               <div class="mt-0.5 text-sm font-semibold text-[var(--color-text-1)]">
                 {{ formatTokens(row.max_context_tokens) }}
               </div>
               <div v-if="row.max_output_tokens" class="text-xs text-[var(--color-text-3)]">
-                输出 {{ formatTokens(row.max_output_tokens) }}
+                {{ $t('ai.models.cardOutput', { tokens: formatTokens(row.max_output_tokens) }) }}
               </div>
             </div>
           </div>
           <div class="mt-2 flex items-center justify-between gap-2 text-xs">
-            <span class="text-[var(--color-text-3)]">可用渠道</span>
+            <span class="text-[var(--color-text-3)]">{{ $t('ai.models.colChannels') }}</span>
             <span
               class="truncate"
               :class="channelCount(row) ? 'text-[var(--color-text-2)]' : 'text-[var(--color-text-4)]'"
@@ -1156,7 +1160,7 @@ function resetImport() {
     >
       <AForm ref="formRef" :model="form" :auto-label-width="true" layout="vertical">
         <!-- 首行：分类单选（分段按钮式），等宽铺满整行 -->
-        <AFormItem field="category" label="分类" :rules="[{ required: true, message: '请选择分类' }]">
+        <AFormItem field="category" :label="$t('ai.models.colCategory')" :rules="[{ required: true, message: $t('ai.models.categoryRequired') }]">
           <ARadioGroup v-model="form.category" type="button" class="cat-seg">
             <ARadio v-for="opt in categoryOptions.filter(o => o.value)" :key="opt.value" :value="opt.value">
               {{ opt.label }}
@@ -1165,20 +1169,20 @@ function resetImport() {
         </AFormItem>
         <!-- 第二行：模型标识 / 显示名称 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-          <AFormItem field="model_id" label="模型标识" :rules="[{ required: true, message: '请输入模型标识' }]">
+          <AFormItem field="model_id" :label="$t('ai.models.colModelId')" :rules="[{ required: true, message: $t('ai.models.modelIdFieldRequired') }]">
             <AInput v-model="form.model_id" placeholder="gpt-4o" :disabled="!!editingId" />
           </AFormItem>
-          <AFormItem label="显示名称">
+          <AFormItem :label="$t('ai.models.formDisplayName')">
             <AInput v-model="form.model_name" placeholder="GPT-4o" />
           </AFormItem>
         </div>
         <!-- 第三行：厂商 / 状态 / 官方数据 -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-x-4">
-          <AFormItem label="厂商">
+          <AFormItem :label="$t('ai.models.colVendor')">
             <ASelect
               v-model="form.vendor"
-              :options="[{ label: '未分类', value: '' }, ...vendorOptions]"
-              placeholder="选择研发厂商"
+              :options="[{ label: $t('ai.models.vendorUncategorized'), value: '' }, ...vendorOptions]"
+              :placeholder="$t('ai.models.vendorPlaceholder')"
               allow-search
               :filter-option="filterVendorOption"
             >
@@ -1193,55 +1197,55 @@ function resetImport() {
               </template>
             </ASelect>
           </AFormItem>
-          <AFormItem label="状态">
+          <AFormItem :label="$t('monitor.col.status')">
             <ASelect v-model="form.status" :options="statusOptions.filter(o => o.value)" />
           </AFormItem>
-          <AFormItem label="官方数据">
+          <AFormItem :label="$t('ai.models.officialInfo')">
             <AButton type="outline" :loading="fetchingInfo" long @click="fetchOfficialInfo">
-              拉取官方数据
+              {{ $t('ai.models.fetchOfficial') }}
             </AButton>
           </AFormItem>
         </div>
         <!-- 第四行：最大上下文 / 最大输出 / 标签 -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-x-4">
-          <AFormItem label="最大上下文">
-            <AInputNumber v-model="form.max_context_tokens" :min="0" placeholder="如 128000" class="w-full" />
+          <AFormItem :label="$t('ai.models.maxContext')">
+            <AInputNumber v-model="form.max_context_tokens" :min="0" :placeholder="$t('ai.models.maxContextPlaceholder')" class="w-full" />
           </AFormItem>
-          <AFormItem label="最大输出">
-            <AInputNumber v-model="form.max_output_tokens" :min="0" placeholder="如 16384" class="w-full" />
+          <AFormItem :label="$t('ai.models.maxOutput')">
+            <AInputNumber v-model="form.max_output_tokens" :min="0" :placeholder="$t('ai.models.maxOutputPlaceholder')" class="w-full" />
           </AFormItem>
-          <AFormItem label="标签">
-            <AInputTag v-model="form.tags" placeholder="输入后回车添加标签" allow-clear />
+          <AFormItem :label="$t('ai.models.tagsLabel')">
+            <AInputTag v-model="form.tags" :placeholder="$t('ai.models.tagsPlaceholder')" allow-clear />
           </AFormItem>
         </div>
         <!-- 第五行：模型广场展示位（运营配置） -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-x-4">
-          <AFormItem label="广场推荐位">
+          <AFormItem :label="$t('ai.models.formRecommended')">
             <div class="flex items-center gap-2">
               <ASwitch v-model="form.is_recommended" />
-              <span class="text-xs" style="color: var(--color-text-3);">进入广场「推荐模型」条</span>
+              <span class="text-xs" style="color: var(--color-text-3);">{{ $t('ai.models.recommendedHint') }}</span>
             </div>
           </AFormItem>
-          <AFormItem label="广场上新位">
+          <AFormItem :label="$t('ai.models.formNew')">
             <div class="flex items-center gap-2">
               <ASwitch v-model="form.is_new" />
-              <span class="text-xs" style="color: var(--color-text-3);">进入广场「新上线」条</span>
+              <span class="text-xs" style="color: var(--color-text-3);">{{ $t('ai.models.newHint') }}</span>
             </div>
           </AFormItem>
-          <AFormItem label="推荐排序">
-            <AInputNumber v-model="form.display_order" :min="0" :step="1" placeholder="越小越靠前" class="w-full" />
+          <AFormItem :label="$t('ai.models.displayOrder')">
+            <AInputNumber v-model="form.display_order" :min="0" :step="1" :placeholder="$t('ai.models.displayOrderPlaceholder')" class="w-full" />
           </AFormItem>
         </div>
         <!-- 弃用时展示：下线日期 / 替代模型 -->
         <div v-if="editingId && form.status === 'deprecated'" class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-          <AFormItem label="下线日期">
-            <ResponsiveDatePicker v-model="form.sunset_date" style="width: 100%" placeholder="模型将在此日期自动下线" />
+          <AFormItem :label="$t('ai.models.sunsetDate')">
+            <ResponsiveDatePicker v-model="form.sunset_date" style="width: 100%" :placeholder="$t('ai.models.sunsetDatePlaceholder')" />
           </AFormItem>
-          <AFormItem label="替代模型">
-            <AInput v-model="form.replacement_model" placeholder="推荐用户迁移到的模型名" />
+          <AFormItem :label="$t('ai.models.replacementModel')">
+            <AInput v-model="form.replacement_model" :placeholder="$t('ai.models.replacementPlaceholder')" />
           </AFormItem>
         </div>
-        <AFormItem label="模型能力">
+        <AFormItem :label="$t('ai.models.capabilities')">
           <div class="cap-grid">
             <ACheckbox
               v-for="cap in capabilityOptions"
@@ -1253,8 +1257,8 @@ function resetImport() {
             </ACheckbox>
           </div>
         </AFormItem>
-        <AFormItem label="描述">
-          <AInput v-model="form.description" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="模型描述（选填）" />
+        <AFormItem :label="$t('ai.common.description')">
+          <AInput v-model="form.description" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="$t('ai.models.descPlaceholder')" />
         </AFormItem>
       </AForm>
     </AModal>
@@ -1262,7 +1266,7 @@ function resetImport() {
     <!-- Import Modal -->
     <AModal
       v-model:visible="showImportModal"
-      title="导入模型配置"
+      :title="$t('ai.models.importTitle')"
       :width="850"
       :footer="false"
       :mask-closable="false"
@@ -1280,16 +1284,16 @@ function resetImport() {
           <template #upload-button>
             <div class="import-upload-area">
               <div style="color: var(--color-text-3); font-size: 14px;">
-                拖拽 JSON 文件到此处，或点击选择文件
+                {{ $t('ai.models.importDropTitle') }}
               </div>
               <div style="color: var(--color-text-4); font-size: 12px; margin-top: 4px;">
-                支持由"导出配置"生成的 JSON 文件
+                {{ $t('ai.models.importDropHint') }}
               </div>
             </div>
           </template>
         </AUpload>
         <div v-if="importPreviewing" style="text-align: center; padding: 20px;">
-          <ASpin /> 解析中...
+          <ASpin /> {{ $t('ai.models.importParsing') }}
         </div>
       </div>
 
@@ -1297,10 +1301,10 @@ function resetImport() {
       <div v-else>
         <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
           <span style="color: var(--color-text-2); font-size: 13px;">
-            共 {{ importPreviewData.length }} 个模型，已选择 {{ importSelectedKeys.length }} 个
+            {{ $t('ai.models.importSummary', { total: importPreviewData.length, selected: importSelectedKeys.length }) }}
           </span>
           <ASpace>
-            <AButton size="small" @click="resetImport">重新选择文件</AButton>
+            <AButton size="small" @click="resetImport">{{ $t('ai.models.importReselect') }}</AButton>
           </ASpace>
         </div>
         <ATable
@@ -1315,14 +1319,14 @@ function resetImport() {
           :scroll="{ y: 400 }"
         />
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
-          <AButton @click="showImportModal = false">取消</AButton>
+          <AButton @click="showImportModal = false">{{ $t('common.action.cancel') }}</AButton>
           <AButton
             type="primary"
             :loading="importing"
             :disabled="importSelectedKeys.length === 0"
             @click="confirmImport"
           >
-            确认导入 ({{ importSelectedKeys.length }})
+            {{ $t('ai.models.importConfirm', { count: importSelectedKeys.length }) }}
           </AButton>
         </div>
       </div>

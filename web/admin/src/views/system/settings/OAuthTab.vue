@@ -7,12 +7,12 @@ const values = useFormValues()
 <template>
 	<div class="tab-content">
 		<!-- 通用设置 -->
-		<SettingsSection title="通用设置">
+		<SettingsSection :title="$t('system.settingsOauth.sectionGeneral')">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">OAuth 自动注册</div>
-						<div class="switch-item__desc">首次 OAuth 登录自动创建租户账号</div>
+						<div class="switch-item__label">{{ $t('system.settingsOauth.labelAutoRegister') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsOauth.descAutoRegister') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['oauth_auto_register']"
@@ -21,8 +21,8 @@ const values = useFormValues()
 				</div>
 			</div>
 			<div class="section-grid">
-				<AFormItem label="OAuth 默认租户代码" help="OAuth 自动注册时使用的租户代码（需预先创建）" class="field-full">
-					<AInput v-model="values['oauth_tenant_code']" placeholder="填写已有的租户代码" />
+				<AFormItem :label="$t('system.settingsOauth.labelDefaultTenant')" :help="$t('system.settingsOauth.helpDefaultTenant')" class="field-full">
+					<AInput v-model="values['oauth_tenant_code']" :placeholder="$t('system.settingsOauth.placeholderTenantCode')" />
 				</AFormItem>
 			</div>
 		</SettingsSection>
@@ -32,7 +32,7 @@ const values = useFormValues()
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用 GitHub 登录</div>
+						<div class="switch-item__label">{{ $t('system.settingsOauth.labelGithubEnabled') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['oauth_github_enabled']"
@@ -42,10 +42,10 @@ const values = useFormValues()
 			</div>
 			<div class="section-grid">
 				<AFormItem label="Client ID">
-					<AInputPassword v-model="values['oauth_github_client_id']" placeholder="留空则不修改" />
+					<AInputPassword v-model="values['oauth_github_client_id']" :placeholder="$t('system.common.unchangedHint')" />
 				</AFormItem>
 				<AFormItem label="Client Secret">
-					<AInputPassword v-model="values['oauth_github_client_secret']" placeholder="留空则不修改" />
+					<AInputPassword v-model="values['oauth_github_client_secret']" :placeholder="$t('system.common.unchangedHint')" />
 				</AFormItem>
 			</div>
 		</SettingsSection>
@@ -55,7 +55,7 @@ const values = useFormValues()
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用 Google 登录</div>
+						<div class="switch-item__label">{{ $t('system.settingsOauth.labelGoogleEnabled') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['oauth_google_enabled']"
@@ -65,10 +65,10 @@ const values = useFormValues()
 			</div>
 			<div class="section-grid">
 				<AFormItem label="Client ID">
-					<AInputPassword v-model="values['oauth_google_client_id']" placeholder="留空则不修改" />
+					<AInputPassword v-model="values['oauth_google_client_id']" :placeholder="$t('system.common.unchangedHint')" />
 				</AFormItem>
 				<AFormItem label="Client Secret">
-					<AInputPassword v-model="values['oauth_google_client_secret']" placeholder="留空则不修改" />
+					<AInputPassword v-model="values['oauth_google_client_secret']" :placeholder="$t('system.common.unchangedHint')" />
 				</AFormItem>
 			</div>
 		</SettingsSection>

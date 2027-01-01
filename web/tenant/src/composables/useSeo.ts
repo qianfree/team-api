@@ -1,4 +1,5 @@
 import { useSeoMeta, useHead } from '@unhead/vue'
+import { currentLocale } from '@/i18n'
 
 interface SeoOptions {
 	title: string
@@ -36,7 +37,8 @@ export function useSeo(options: SeoOptions) {
 		keywords,
 		ogType,
 		ogSiteName: siteName,
-		ogLocale: 'zh_CN',
+		// OG 语言标签跟随当前界面语言（zh-CN / en-US）
+		ogLocale: currentLocale() === 'zh-CN' ? 'zh_CN' : 'en_US',
 		ogImage,
 		twitterCard: 'summary_large_image',
 		twitterTitle: title,

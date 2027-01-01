@@ -2,27 +2,28 @@
 // value 与后端 chn_channels.type 数值一一对应；新增供应商时在此统一维护。
 // 注意：后端 internal/logic/admin/channel.go 的 providerTypeNames 仅覆盖部分类型，
 // 选到后端缺失的类型时详情页 type_name 会显示 Unknown(xx)，属既有展示问题。
+import { tr } from '@/i18n'
 
 export const providerTypeOptions: { label: string; value: number }[] = [
   { label: 'OpenAI', value: 1 }, { label: 'Claude (Anthropic)', value: 2 },
-  { label: 'Gemini (Google)', value: 3 }, { label: 'Ali (百炼)', value: 4 },
-  { label: 'Tencent (混元)', value: 6 },
-  { label: 'Zhipu (智谱)', value: 7 }, { label: 'DeepSeek', value: 8 },
-  { label: 'Moonshot', value: 9 }, { label: 'Volcengine (火山)', value: 10 },
+  { label: 'Gemini (Google)', value: 3 }, { label: tr('layout.provider.labelAli'), value: 4 },
+  { label: tr('layout.provider.labelTencent'), value: 6 },
+  { label: tr('layout.provider.labelZhipu'), value: 7 }, { label: 'DeepSeek', value: 8 },
+  { label: 'Moonshot', value: 9 }, { label: tr('layout.provider.labelVolcengine'), value: 10 },
   { label: 'AWS Bedrock', value: 11 }, { label: 'Azure OpenAI', value: 12 },
   { label: 'Vertex AI', value: 13 },
   { label: 'Mistral', value: 15 }, { label: 'xAI (Grok)', value: 16 },
-  { label: 'Lingyi (零一万物)', value: 18 },
+  { label: tr('layout.provider.labelLingyi'), value: 18 },
   { label: 'Baidu V2', value: 19 }, { label: 'Cloudflare Workers AI', value: 20 },
   { label: 'Ollama', value: 22 },
-  { label: 'SiliconFlow (硅基流动)', value: 25 }, { label: 'Xunfei (讯飞)', value: 26 },
+  { label: tr('layout.provider.labelSiliconFlow'), value: 25 }, { label: tr('layout.provider.labelXunfei'), value: 26 },
   { label: 'OpenRouter', value: 27 }, { label: 'XInference', value: 28 },
   { label: 'MiniMax', value: 29 }, { label: 'Submodel', value: 30 },
   // 32 = Coze、33 = Dify：渠道已移除，编号永久保留不复用
-  { label: 'Jimeng (即梦)', value: 34 },
+  { label: tr('layout.provider.labelJimeng'), value: 34 },
   { label: 'Codex', value: 35 },
   { label: 'New API', value: 41 }, { label: 'Sub2API', value: 42 },
-  { label: 'JS 任务插件', value: 43 },
+  { label: tr('layout.provider.labelJsPlugin'), value: 43 },
   { label: 'Team API', value: 44 },
 ]
 
@@ -41,13 +42,13 @@ const basicProviderTypes = [1, 2, 3]
 export const aggregateProviderTypes = [44, 41, 42]
 const pluginProviderTypes = [43]
 export const providerCategoryMap: Record<string, { label: string; types: number[] }> = {
-  basic: { label: '三大协议', types: basicProviderTypes },
+  basic: { label: tr('layout.provider.catBasic'), types: basicProviderTypes },
   builtin: {
-    label: '模型厂商',
+    label: tr('layout.provider.catBuiltin'),
     types: providerTypeOptions.map(o => o.value).filter(v => !basicProviderTypes.includes(v) && !aggregateProviderTypes.includes(v) && !pluginProviderTypes.includes(v)),
   },
-  aggregate: { label: '聚合平台', types: aggregateProviderTypes },
-  plugin: { label: '插件', types: pluginProviderTypes },
+  aggregate: { label: tr('layout.provider.catAggregate'), types: aggregateProviderTypes },
+  plugin: { label: tr('layout.provider.catPlugin'), types: pluginProviderTypes },
 }
 
 // 按分类过滤供应商类型选项（未知分类返回全量）。
@@ -69,9 +70,9 @@ export function categoryOfType(type: number) {
 // ''(自动)=按供应商已知版本段自动剥离（推荐，覆盖粘贴官方文档地址的场景）；
 // root=填的是域名/站点根；versioned=填的地址已含版本前缀（如 /v1、/v1beta、/api/paas/v4）
 export const baseURLTypeOptions: { label: string; value: string }[] = [
-  { label: '自动', value: '' },
-  { label: '域名', value: 'root' },
-  { label: '带版本前缀', value: 'versioned' },
+  { label: tr('layout.provider.baseUrlAuto'), value: '' },
+  { label: tr('layout.provider.baseUrlDomain'), value: 'root' },
+  { label: tr('layout.provider.baseUrlVersioned'), value: 'versioned' },
 ]
 
 // 渠道级上游协议（chn_channels.settings.upstream_protocol，仅 OpenAI(1)/Codex(35) 类型可配置）：
@@ -81,9 +82,9 @@ export const baseURLTypeOptions: { label: string; value: string }[] = [
 // Codex 类型结构性锁定 responses，表单中禁用选择。
 // 标签保持短词（内联在供应商类型后面的紧凑下拉），语义说明由 upstreamProtocolHelp 提供。
 export const upstreamProtocolOptions: { label: string; value: string }[] = [
-  { label: '双协议', value: 'dual' },
-  { label: '仅 Chat', value: 'chat' },
-  { label: '仅 Responses', value: 'responses' },
+  { label: tr('layout.provider.protoDual'), value: 'dual' },
+  { label: tr('layout.provider.protoChatOnly'), value: 'chat' },
+  { label: tr('layout.provider.protoResponsesOnly'), value: 'responses' },
 ]
 
 // 可配置上游协议的渠道类型（OpenAI 自定义渠道 + Codex；Codex 锁定 responses 由调用方处理）
@@ -96,8 +97,8 @@ export function defaultUpstreamProtocol(type: number): string {
 
 // 协议下拉的悬浮说明（表单内联展示不放长文案，Tooltip 承载语义）
 export function upstreamProtocolHelp(type: number): string {
-  if (type === 35) return 'Codex 渠道仅有 Responses 协议，已锁定'
-  return '上游协议：双协议=chat 与 /v1/responses 均直连透传；仅 Chat=上游无 /v1/responses（responses 入站自动转 chat）；仅 Responses=responses-only 中转（chat 入站自动桥接）。修改后对渠道全部模型生效'
+  if (type === 35) return tr('layout.provider.codexProtoLocked')
+  return tr('layout.provider.protoHelp')
 }
 
 // Arco Select 的 allow-search 自定义过滤：小写包含匹配
@@ -125,5 +126,4 @@ export const endpointOverrideFields: EndpointOverrideField[] = [
   { key: 'responses', label: 'Responses', placeholder: '/v1/responses' },
 ]
 
-export const endpointOverrideHelp: string =
-  '端点路径覆盖：默认由系统拼接标准路径（占位符所示），上游路径非标时在此填写绝对路径（以 / 开头，拼接在 Base URL 之后）。留空使用默认'
+export const endpointOverrideHelp: string = tr('layout.provider.endpointOverrideHelp')

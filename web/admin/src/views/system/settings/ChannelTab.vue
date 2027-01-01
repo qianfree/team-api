@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { I18nT } from 'vue-i18n'
 import { IconExclamationCircle } from '@arco-design/web-vue/es/icon'
 import SettingsSection from './SettingsSection.vue'
 import { useFormValues } from './useSettings'
@@ -10,12 +11,12 @@ const showPolicyGuide = ref(false)
 <template>
 	<div class="tab-content">
 		<!-- 自动探测 -->
-		<SettingsSection title="自动探测">
+		<SettingsSection :title="$t('system.settingsChannel.sectionAutoTest')">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">渠道自动探测</div>
-						<div class="switch-item__desc">定期向活跃渠道发送测试请求，检测连通性并更新健康度（会消耗少量 Token）。禁用渠道不自动探测，由管理员手动测试确认后再启用</div>
+						<div class="switch-item__label">{{ $t('system.settingsChannel.labelAutoTest') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsChannel.descAutoTest') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['channel_auto_test_enabled']"
@@ -24,7 +25,7 @@ const showPolicyGuide = ref(false)
 				</div>
 			</div>
 			<div class="section-grid">
-				<AFormItem label="探测间隔（分钟）">
+				<AFormItem :label="$t('system.settingsChannel.labelInterval')">
 					<AInputNumber
 						:model-value="values['channel_auto_test_interval_minutes'] as number"
 						@change="(v: number | undefined) => values['channel_auto_test_interval_minutes'] = v ?? 5"
@@ -33,18 +34,17 @@ const showPolicyGuide = ref(false)
 				</AFormItem>
 			</div>
 			<div class="section-note">
-				保存后即时生效，无需重启。探测是串行的（每渠道最多 30 秒），渠道多或上游超时多时单轮耗时会变长；
-				上一轮未结束时下一轮自动跳过，因此间隔不宜小于「渠道数 × 30 秒」。
+				{{ $t('system.settingsChannel.noteAutoTest') }}
 			</div>
 		</SettingsSection>
 
 		<!-- 自动禁用 -->
-		<SettingsSection title="自动禁用" size="half">
+		<SettingsSection :title="$t('system.settingsChannel.sectionAutoDisable')" size="half">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">渠道自动禁用</div>
-						<div class="switch-item__desc">渠道熔断持续超过路由策略 breaker.autoDisableAfterSeconds（默认 10 分钟）未恢复时自动禁用</div>
+						<div class="switch-item__label">{{ $t('system.settingsChannel.labelAutoDisable') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsChannel.descAutoDisable') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['channel_auto_disable_enabled']"
@@ -53,7 +53,7 @@ const showPolicyGuide = ref(false)
 				</div>
 			</div>
 			<div class="section-grid">
-				<AFormItem label="健康快照保留天数">
+				<AFormItem :label="$t('system.settingsChannel.labelSnapshotDays')">
 					<AInputNumber
 						:model-value="values['health_snapshot_retention_days'] as number"
 						@change="(v: number | undefined) => values['health_snapshot_retention_days'] = v ?? 7"
@@ -64,8 +64,8 @@ const showPolicyGuide = ref(false)
 		</SettingsSection>
 
 		<!-- 代理设置 -->
-		<SettingsSection title="代理设置" size="half">
-			<AFormItem label="代理地址" class="field-full">
+		<SettingsSection :title="$t('system.settingsChannel.sectionProxy')" size="half">
+			<AFormItem :label="$t('system.settingsChannel.labelProxyUrl')" class="field-full">
 				<AInput
 					:model-value="values['channel_proxy_url'] as string"
 					@input="(v: string) => values['channel_proxy_url'] = v"
@@ -74,16 +74,16 @@ const showPolicyGuide = ref(false)
 				/>
 			</AFormItem>
 			<div class="section-note">
-				全局代理 URL，支持 http:// 和 socks5:// 协议。在渠道编辑中开启"使用代理"即可生效，保存后即时生效，无需重启。
+				{{ $t('system.settingsChannel.noteProxy') }}
 			</div>
 		</SettingsSection>
 
 		<!-- 路由策略 -->
-		<SettingsSection title="路由策略">
+		<SettingsSection :title="$t('system.settingsChannel.sectionPolicy')">
 			<template #extra>
 				<IconExclamationCircle class="help-icon" :size="16" @click="showPolicyGuide = true" />
 			</template>
-			<AFormItem label="路由策略覆盖（JSON）" class="field-full">
+			<AFormItem :label="$t('system.settingsChannel.labelPolicyOverride')" class="field-full">
 				<ATextarea
 					:model-value="values['channel_routing_policy'] as string"
 					@input="(v: string) => values['channel_routing_policy'] = v"
@@ -93,19 +93,17 @@ const showPolicyGuide = ref(false)
 				/>
 			</AFormItem>
 			<div class="section-note">
-				渠道调度引擎策略，部分字段覆盖内置默认值，保存后 30 秒内热生效；留空使用全部默认。
-				保存时会校验 JSON 合法性与取值范围。<b>此为高级功能，非必要不要修改</b>；
-				点击标题旁的感叹号图标可查看字段说明与配置示例。
+				{{ $t('system.settingsChannel.policyNoteA') }}<b>{{ $t('system.settingsChannel.policyNoteBold') }}</b>{{ $t('system.settingsChannel.policyNoteB') }}
 			</div>
 		</SettingsSection>
 
 		<!-- 同步图片异步化 -->
-		<SettingsSection title="同步图片异步化">
+		<SettingsSection :title="$t('system.settingsChannel.sectionSyncImage')">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">同步图片厂商异步化</div>
-						<div class="switch-item__desc">同步阻塞返回的图片厂商（OpenAI/DALL·E 等）走 /v1/images/generations/async 时改由后台 worker 池异步处理，客户端提交即拿 task_id 后轮询取图；关闭则该端点对同步厂商返回不支持</div>
+						<div class="switch-item__label">{{ $t('system.settingsChannel.labelSyncImageAsync') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsChannel.descSyncImageAsync') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['sync_image_async_enabled']"
@@ -114,8 +112,8 @@ const showPolicyGuide = ref(false)
 				</div>
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">图片 URL 转存对象存储</div>
-						<div class="switch-item__desc">上游返回图片 URL 时下载并转存对象存储（返回 24h 稳定链接，需已配置存储）；关闭则直接透传上游 URL（部分厂商约 1h 过期）。b64_json 始终转存</div>
+						<div class="switch-item__label">{{ $t('system.settingsChannel.labelRehostUrl') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsChannel.descRehostUrl') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['sync_image_rehost_url']"
@@ -126,94 +124,92 @@ const showPolicyGuide = ref(false)
 		</SettingsSection>
 
 		<!-- 路由策略功能说明弹窗 -->
-		<AModal v-model:visible="showPolicyGuide" title="路由策略覆盖说明" :width="720" :footer="false">
+		<AModal v-model:visible="showPolicyGuide" :title="$t('system.settingsChannel.guideTitle')" :width="720" :footer="false">
 			<div class="policy-guide">
 				<div class="guide-warning">
 					<IconExclamationCircle :size="16" class="warning-icon" />
 					<div>
-						<b>高级功能，非必要不要修改。</b>
-						此处参数直接影响线上渠道调度行为，内置默认值已适用于绝大多数场景，调整前请先理解各参数含义。
+						<b>{{ $t('system.settingsChannel.guideWarningBold') }}</b>
+						{{ $t('system.settingsChannel.guideWarningText') }}
 					</div>
 				</div>
 
 				<p class="guide-intro">
-					这是渠道调度引擎的总参数配置：调度器如何挑选渠道、失败如何重试、何时熔断，均由这份 JSON 控制。
-					留空 = 全部使用内置默认值；填写的字段会浅覆盖到默认值之上（只写要改的字段）。
-					保存时按 Schema 校验，非法配置直接拒绝；保存后最长 30 秒内热生效，无需重启。
+					{{ $t('system.settingsChannel.guideIntro') }}
 				</p>
 
 				<div class="guide-section">
-					<div class="guide-title"><span class="guide-index">1</span>调度打分公式</div>
-					<p>调度器为每个请求给候选渠道打分，按权重加权随机选择：</p>
+					<div class="guide-title"><span class="guide-index">1</span>{{ $t('system.settingsChannel.guideSection1') }}</div>
+					<p>{{ $t('system.settingsChannel.guideScoreIntro') }}</p>
 					<p><code>W(c) = baseWeight × tierFactor × healthFactor × headroom^γ × costFactor × rampFactor × protoFactor</code></p>
 				</div>
 
 				<div class="guide-section">
-					<div class="guide-title"><span class="guide-index">2</span>可覆盖字段与默认值</div>
+					<div class="guide-title"><span class="guide-index">2</span>{{ $t('system.settingsChannel.guideSection2') }}</div>
 					<div class="policy-table-wrap">
 						<table class="policy-table">
 							<thead>
 								<tr>
-									<th>字段组</th>
-									<th>关键字段（默认值）</th>
-									<th>作用</th>
+									<th>{{ $t('system.settingsChannel.thGroup') }}</th>
+									<th>{{ $t('system.settingsChannel.thFields') }}</th>
+									<th>{{ $t('system.settingsChannel.thEffect') }}</th>
 								</tr>
 							</thead>
 							<tbody>
 								<tr>
 									<td>tierFactors</td>
 									<td>primary 1.0 / secondary 0.15 / reserve 0.02</td>
-									<td>渠道层级流量偏置：备用层级平时几乎不接流量，主级全挂时才扩组兜底</td>
+									<td>{{ $t('system.settingsChannel.tdTierEffect') }}</td>
 								</tr>
 								<tr>
 									<td>health</td>
 									<td>alpha 2 / latRefMs 3000</td>
-									<td>成功率指数（越大越惩罚低成功率渠道）；延迟基准（超过开始降权）</td>
+									<td>{{ $t('system.settingsChannel.tdHealthEffect') }}</td>
 								</tr>
 								<tr>
 									<td>load</td>
 									<td>gamma 2 / leaseSeconds 90</td>
-									<td>余量指数（越满的渠道越少接新请求）；并发租约时长</td>
+									<td>{{ $t('system.settingsChannel.tdLoadEffect') }}</td>
 								</tr>
 								<tr>
 									<td>cost</td>
 									<td>beta 0.5 / min 0.5 / max 2.0</td>
-									<td>成本偏好（越大越偏向便宜渠道）及影响幅度上下限</td>
+									<td>{{ $t('system.settingsChannel.tdCostEffect') }}</td>
 								</tr>
 								<tr>
 									<td>ramp</td>
 									<td>windowSeconds 120 / floor 0.05</td>
-									<td>新渠道、熔断恢复渠道的小流量爬坡</td>
+									<td>{{ $t('system.settingsChannel.tdRampEffect') }}</td>
 								</tr>
 								<tr>
 									<td>binding</td>
-									<td>ttlSeconds 1800 等</td>
-									<td>会话→渠道亲和绑定的有效期与守卫阈值</td>
+									<td>{{ $t('system.settingsChannel.tdBindingKey') }}</td>
+									<td>{{ $t('system.settingsChannel.tdBindingEffect') }}</td>
 								</tr>
 								<tr>
 									<td>retry</td>
-									<td>原地 2 / 换渠道 2 / 凭证轮换 1 次；总时限 30s</td>
-									<td>失败重试预算、退避曲线（100~1000ms）、429 等待上限（2000ms）</td>
+									<td>{{ $t('system.settingsChannel.tdRetryKey') }}</td>
+									<td>{{ $t('system.settingsChannel.tdRetryEffect') }}</td>
 								</tr>
 								<tr>
 									<td>breaker</td>
-									<td>渠道级 8 / 模型级 4 次；冷却 30~300s；autoDisableAfterSeconds 600</td>
-									<td>熔断阈值与冷却；autoDisableAfterSeconds 即本页「渠道自动禁用」的持续时长阈值</td>
+									<td>{{ $t('system.settingsChannel.tdBreakerKey') }}</td>
+									<td>{{ $t('system.settingsChannel.tdBreakerEffect') }}</td>
 								</tr>
 								<tr>
 									<td>session</td>
-									<td>headerName X-Session-Id 等</td>
-									<td>会话亲和的解析来源（Claude metadata.user_id、Responses previous_response_id）</td>
+									<td>{{ $t('system.settingsChannel.tdSessionKey') }}</td>
+									<td>{{ $t('system.settingsChannel.tdSessionEffect') }}</td>
 								</tr>
 								<tr>
 									<td>replay</td>
 									<td>unsafeModes / safeModes</td>
-									<td>禁止盲目重放的端点（默认图片/视频生成，防止重复扣费）</td>
+									<td>{{ $t('system.settingsChannel.tdReplayEffect') }}</td>
 								</tr>
 								<tr>
 									<td>proto</td>
 									<td>responsesMismatch 0.25 / chatBridgeMismatch 0.75</td>
-									<td>入站协议与渠道能力不匹配时的降权因子</td>
+									<td>{{ $t('system.settingsChannel.tdProtoEffect') }}</td>
 								</tr>
 							</tbody>
 						</table>
@@ -221,27 +217,56 @@ const showPolicyGuide = ref(false)
 				</div>
 
 				<div class="guide-section">
-					<div class="guide-title"><span class="guide-index">3</span>书写规则</div>
+					<div class="guide-title"><span class="guide-index">3</span>{{ $t('system.settingsChannel.guideSection3') }}</div>
 					<ol class="guide-rules">
-						<li><b>浅覆盖</b>：嵌套对象只覆盖写出的字段，如 <code>{ "breaker": { "failThreshold": 5 } }</code> 只改这一项，同组其余保持默认</li>
-						<li><code>tierFactors</code> 按键合并：只写 <code>secondary</code> 不影响 <code>primary</code> / <code>reserve</code></li>
-						<li>⚠️ 数组字段（<code>replay.unsafeModes</code> / <code>safeModes</code>）是<b>整体替换</b>：要改必须写全完整列表，漏一项等于把它移出保护</li>
-						<li>字段名使用 camelCase（如 <code>latRefMs</code>，不是 <code>lat_ref_ms</code>）</li>
-						<li>清空文本框 = 恢复全部内置默认（空串合法）</li>
+						<li>
+							<I18nT keypath="system.settingsChannel.ruleShallow" tag="span" scope="global">
+								<template #bold><b>{{ $t('system.settingsChannel.ruleShallowBold') }}</b></template>
+								<template #code><code>{ "breaker": { "failThreshold": 5 } }</code></template>
+							</I18nT>
+						</li>
+						<li>
+							<code>tierFactors</code>
+							<I18nT keypath="system.settingsChannel.ruleMerge" tag="span" scope="global">
+								<template #a><code>secondary</code></template>
+								<template #b><code>primary</code></template>
+								<template #c><code>reserve</code></template>
+							</I18nT>
+						</li>
+						<li>
+							<I18nT keypath="system.settingsChannel.ruleArray" tag="span" scope="global">
+								<template #code><code>replay.unsafeModes / safeModes</code></template>
+								<template #bold><b>{{ $t('system.settingsChannel.ruleArrayBold') }}</b></template>
+							</I18nT>
+						</li>
+						<li>
+							<I18nT keypath="system.settingsChannel.ruleCamel" tag="span" scope="global">
+								<template #good><code>latRefMs</code></template>
+								<template #bad><code>lat_ref_ms</code></template>
+							</I18nT>
+						</li>
+						<li>{{ $t('system.settingsChannel.ruleClear') }}</li>
 					</ol>
 				</div>
 
 				<div class="guide-section">
-					<div class="guide-title"><span class="guide-index">4</span>校验规则（保存时拦截）</div>
+					<div class="guide-title"><span class="guide-index">4</span>{{ $t('system.settingsChannel.guideSection4') }}</div>
 					<p>
-						常见拒绝原因：<code>tierFactors.primary</code> ≤ 0 或层级名不合法（仅 primary / secondary / reserve）；
-						<code>health.alpha</code> ≤ 0；<code>cost.min</code> &gt; <code>cost.max</code>；重试预算为负；
-						<code>backoffMaxMs</code> &lt; <code>backoffBaseMs</code>；<code>cooldownMaxSeconds</code> &lt; <code>cooldownSeconds</code>；proto 因子不在 (0,1]。
+						<I18nT keypath="system.settingsChannel.guideValidation" tag="span" scope="global">
+							<template #a><code>tierFactors.primary</code></template>
+							<template #b><code>health.alpha</code></template>
+							<template #c><code>cost.min</code></template>
+							<template #d><code>cost.max</code></template>
+							<template #e><code>backoffMaxMs</code></template>
+							<template #f><code>backoffBaseMs</code></template>
+							<template #g><code>cooldownMaxSeconds</code></template>
+							<template #h><code>cooldownSeconds</code></template>
+						</I18nT>
 					</p>
 				</div>
 
 				<div class="guide-example">
-					<div class="guide-example-title">配置示例</div>
+					<div class="guide-example-title">{{ $t('system.settingsChannel.guideExampleTitle') }}</div>
 					<pre><code>{
   "version": 1,
   "tierFactors": { "secondary": 0.3 },
@@ -250,10 +275,13 @@ const showPolicyGuide = ref(false)
   "binding": { "ttlSeconds": 900 }
 }</code></pre>
 					<p>
-						含义：备用渠道流量偏置翻倍；60 秒窗口 5 次失败即熔断；熔断 5 分钟不恢复自动禁用；
-						重试总时限放宽到 45 秒、最多换 3 个渠道；会话亲和绑定缩短到 15 分钟。
+						{{ $t('system.settingsChannel.exampleMeaning') }}
 					</p>
-					<p>再如 <code>{ "health": { "latRefMs": 1500 }, "cost": { "beta": 1.0 } }</code>：延迟超过 1.5 秒即开始降权、更偏向便宜渠道。</p>
+					<p>
+						<I18nT keypath="system.settingsChannel.exampleSecond" tag="span" scope="global">
+							<template #code><code>{ "health": { "latRefMs": 1500 }, "cost": { "beta": 1.0 } }</code></template>
+						</I18nT>
+					</p>
 				</div>
 			</div>
 		</AModal>

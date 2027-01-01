@@ -6,6 +6,7 @@ import { Message, Modal, Spin, Tag } from '@arco-design/web-vue'
 import { IconCopy, IconDownload } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { downloadTextFile } from '@/utils/download'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   visible: boolean
@@ -67,7 +68,7 @@ async function load(key: string, version: string) {
     // 载荷在 res.data.data——原 `|| res.data` 兜底会把整个 envelope 绑成源码对象
     data.value = res.data?.data || null
   } catch (err: any) {
-    loadError.value = err?.message || '加载源码失败'
+    loadError.value = err?.message || tr('jsplugin.source.loadFailed')
   } finally {
     loading.value = false
   }
@@ -81,9 +82,9 @@ async function copyAll() {
   if (!data.value) return
   try {
     await navigator.clipboard.writeText(data.value.source)
-    Message.success('已复制全部源码')
+    Message.success(tr('jsplugin.source.copiedAll'))
   } catch {
-    Message.warning('复制失败，请手动选中')
+    Message.warning(tr('jsplugin.source.copyFailed'))
   }
 }
 
@@ -105,37 +106,37 @@ function download() {
   >
     <template #title>
       <div class="jsrc-title">
-        <span>插件源码</span>
+        <span>{{ $t('jsplugin.source.title') }}</span>
         <code class="jsrc-title__ident">{{ pluginKey }}@{{ version }}</code>
         <Tag v-if="data" size="small" :color="data.origin === 'builtin' ? 'purple' : 'gray'">
-          {{ data.origin === 'builtin' ? '内置' : '上传' }}
+          {{ data.origin === 'builtin' ? $t('jsplugin.meta.originBuiltin') : $t('jsplugin.meta.originUpload') }}
         </Tag>
       </div>
     </template>
 
     <div class="jsrc-body">
       <div class="jsrc-meta">
-        <span>{{ lines.length }} 行 · {{ prettySize }}</span>
+        <span>{{ $t('jsplugin.source.meta', { lines: lines.length, size: prettySize }) }}</span>
         <span v-if="hashShort" class="jsrc-meta__hash" :title="data?.source_hash">
           sha256: {{ hashShort }}…
         </span>
-        <span v-if="data?.created_at">入库 {{ data.created_at }}</span>
+        <span v-if="data?.created_at">{{ $t('jsplugin.source.storedAt', { time: data.created_at }) }}</span>
         <span v-if="data?.remark" class="jsrc-meta__remark" :title="data.remark">
-          备注：{{ data.remark }}
+          {{ $t('jsplugin.source.remark', { remark: data.remark }) }}
         </span>
         <span class="jsrc-meta__spacer" />
         <button type="button" class="jsrc-meta__btn" :disabled="!data" @click="copyAll">
-          <IconCopy />复制
+          <IconCopy />{{ $t('jsplugin.source.copy') }}
         </button>
         <button type="button" class="jsrc-meta__btn" :disabled="!data" @click="download">
-          <IconDownload />下载
+          <IconDownload />{{ $t('jsplugin.source.download') }}
         </button>
       </div>
 
       <div class="jsrc-view">
         <Spin v-if="loading" class="jsrc-state" />
         <div v-else-if="loadError" class="jsrc-state is-error">{{ loadError }}</div>
-        <div v-else-if="!data" class="jsrc-state">暂无源码</div>
+        <div v-else-if="!data" class="jsrc-state">{{ $t('jsplugin.source.empty') }}</div>
         <template v-else>
           <!-- 行号列与代码列同容器滚动，天然对齐 -->
           <pre class="jsrc-view__gutter" aria-hidden="true">{{ lines.map((_, i) => i + 1).join('\n') }}</pre>

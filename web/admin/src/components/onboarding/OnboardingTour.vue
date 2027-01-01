@@ -17,6 +17,7 @@ import { driver, type Driver, type DriveStep } from 'driver.js'
 import 'driver.js/dist/driver.css'
 import { useOnboarding } from '@/composables/useOnboarding'
 import { usePermission } from '@/composables/usePermission'
+import { tr } from '@/i18n'
 
 const DOCS_URL = 'https://docs.team-api.net'
 
@@ -40,15 +41,8 @@ function buildSteps(): DriveStep[] {
 
 	const welcome: DriveStep = {
 		popover: {
-			title: '欢迎使用管理后台',
-			description:
-				'接下来带你用 5 步打通「模型接入」主流程：\n\n' +
-				'1. 添加模型并设置价格\n' +
-				'2. 将模型加入默认分组\n' +
-				'3. 添加渠道并配置可用模型\n' +
-				'4. 测试模型可用性\n' +
-				'5. 租户端调用验证\n\n' +
-				'点击「下一步」开始。随时可点右上角 ✕ 或按 ESC 退出，之后可在右上角头像菜单 →「使用引导」重新打开。',
+			title: tr('layout.onboarding.welcomeTitle'),
+			description: tr('layout.onboarding.welcomeDesc'),
 		},
 	}
 
@@ -56,11 +50,8 @@ function buildSteps(): DriveStep[] {
 		element: '[data-tour="models-create"]',
 		data: { routeName: 'AdminModels' },
 		popover: {
-			title: '添加模型并设置价格',
-			description:
-				'点击「新建模型」创建模型；创建后在列表行点「定价」设置价格' +
-				'（支持按量 / 按次 / 按秒 / 公式，可一键拉取官方价格参考）。\n' +
-				'模型基础价是价格查询链的兜底（租户独立价 > 套餐价 > 基础价），务必配置。',
+			title: tr('layout.onboarding.modelTitle'),
+			description: tr('layout.onboarding.modelDesc'),
 		},
 	}
 
@@ -68,11 +59,8 @@ function buildSteps(): DriveStep[] {
 		element: '[data-tour="groups-create"]',
 		data: { routeName: 'AdminModelGroups' },
 		popover: {
-			title: '将模型加入默认分组',
-			description:
-				'若还没有默认分组：点「创建分组」并打开「设为新租户默认分组」开关；\n' +
-				'然后在分组卡片上点「配置模型」，勾选上一步创建的模型并保存。\n' +
-				'⚠ 默认分组内没有模型时，新注册租户将无法使用任何模型。',
+			title: tr('layout.onboarding.groupTitle'),
+			description: tr('layout.onboarding.groupDesc'),
 		},
 	}
 
@@ -80,11 +68,8 @@ function buildSteps(): DriveStep[] {
 		element: '[data-tour="channels-create"]',
 		data: { routeName: 'AdminChannels' },
 		popover: {
-			title: '添加渠道并配置可用模型',
-			description:
-				'点「创建渠道」填写渠道类型、Base URL、API Key；\n' +
-				'创建后进入渠道详情，点「添加模型能力」建立「平台模型名 ↔ 上游模型名」映射' +
-				'（可「从上游获取」直接点选）。',
+			title: tr('layout.onboarding.channelTitle'),
+			description: tr('layout.onboarding.channelDesc'),
 		},
 	}
 
@@ -92,20 +77,15 @@ function buildSteps(): DriveStep[] {
 		// 测试按钮在渠道列表行内、随数据动态渲染，不稳定锚定，用居中气泡说明
 		data: { routeName: 'AdminChannels' },
 		popover: {
-			title: '测试模型可用性',
-			description:
-				'在渠道列表行点「检测」，或在渠道详情中点每条模型能力旁的「测试」，验证渠道 Key 与模型映射是否正确。\n' +
-				'测试失败时可「重置健康状态」后重新排查。',
+			title: tr('layout.onboarding.testTitle'),
+			description: tr('layout.onboarding.testDesc'),
 		},
 	}
 
 	const finalStep: DriveStep = {
 		popover: {
-			title: '租户端调用验证',
-			description:
-				'配置完成后，租户在租户控制台「API 密钥」页创建 Key，即可通过 /v1/*（OpenAI 兼容）、' +
-				'/v1beta/*（Gemini 兼容）端点调用模型。\n' +
-				'租户端的「API 文档」与「Playground」页面可直接自测连通性。',
+			title: tr('layout.onboarding.finalTitle'),
+			description: tr('layout.onboarding.finalDesc'),
 			// 收尾气泡里注入「帮助文档」外链
 			onPopoverRender: (popover) => {
 				if (popover.description.querySelector('.ta-tour-docs')) return
@@ -114,7 +94,7 @@ function buildSteps(): DriveStep[] {
 				link.href = DOCS_URL
 				link.target = '_blank'
 				link.rel = 'noopener noreferrer'
-				link.textContent = '查看帮助文档 →'
+				link.textContent = tr('layout.onboarding.docsLink')
 				const wrap = document.createElement('div')
 				wrap.className = 'ta-tour-docs-wrap'
 				wrap.appendChild(link)
@@ -169,9 +149,9 @@ function startTour(): void {
 		waitForElement: 5000,
 		showProgress: true,
 		progressText: '{{current}} / {{total}}',
-		nextBtnText: '下一步',
-		prevBtnText: '上一步',
-		doneBtnText: '完成',
+		nextBtnText: tr('layout.onboarding.next'),
+		prevBtnText: tr('layout.onboarding.prev'),
+		doneBtnText: tr('layout.onboarding.done'),
 		allowClose: true,
 		overlayClickBehavior: 'close',
 		// 引导期间阻断页面交互，用户通过「下一步」推进；真实操作等引导结束后进行

@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -62,8 +61,8 @@ func (s *sAdmin) Login(ctx context.Context, req *v1.AdminLoginReq) (*v1.AdminLog
 			// 仍在锁定期内
 			remaining := time.Until(user.LockedUntil.Time).Minutes()
 			_ = common.RecordLoginHistory(ctx, "admin", user.Id, 0, "password", ipAddress, ua, deviceFP, false, "账号已锁定")
-			return nil, common.NewBusinessError(consts.CodeAccountLocked,
-				fmt.Sprintf("账号已被锁定，%d 分钟后重试", int(remaining)))
+			return nil, common.NewBusinessErrorf(consts.CodeAccountLocked,
+				"账号已被锁定，%d 分钟后重试", int(remaining))
 		}
 		// 锁定已过期：重置失败计数，给用户重新 5 次机会（方案A）
 		_, err := dao.SysAdminUsers.Ctx(ctx).
@@ -98,8 +97,8 @@ func (s *sAdmin) Login(ctx context.Context, req *v1.AdminLoginReq) (*v1.AdminLog
 			if err != nil {
 				g.Log().Errorf(ctx, "更新管理员账号锁定状态失败: %v", err)
 			}
-			return nil, common.NewBusinessError(consts.CodeAccountLocked,
-				fmt.Sprintf("连续 %d 次密码错误，账号已锁定 %d 分钟", maxAttempts, lockoutMinutes))
+			return nil, common.NewBusinessErrorf(consts.CodeAccountLocked,
+				"连续 %d 次密码错误，账号已锁定 %d 分钟", maxAttempts, lockoutMinutes)
 		}
 
 		_, err := dao.SysAdminUsers.Ctx(ctx).

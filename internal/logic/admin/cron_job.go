@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
@@ -40,8 +41,10 @@ func (s *sAdmin) CronJobList(ctx context.Context, _ *v1.CronJobListReq) (*v1.Cro
 	items := make([]v1.CronJobItem, 0, len(jobs))
 	for _, j := range jobs {
 		item := v1.CronJobItem{
-			Name:        j.Name,
-			DisplayName: j.DisplayName,
+			Name: j.Name,
+			// 显示名注册时为中文固定值：出口按请求语言翻译（ListJobs 返回的是副本，
+			// 调度器内的注册值不动）；插件任务名未收录时原样回落
+			DisplayName: i18n.T(ctx, j.DisplayName),
 			Schedule:    j.Schedule,
 			IsRunning:   j.IsRunning,
 		}
@@ -67,5 +70,5 @@ func (s *sAdmin) CronJobTrigger(ctx context.Context, req *v1.CronJobTriggerReq) 
 	if err != nil {
 		return nil, gerror.Wrapf(err, "触发定时任务失败")
 	}
-	return &v1.CronJobTriggerRes{Message: "任务已触发"}, nil
+	return &v1.CronJobTriggerRes{Message: i18n.T(ctx, "任务已触发")}, nil
 }

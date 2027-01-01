@@ -1,5 +1,6 @@
 import { ref, onMounted, computed } from 'vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 export interface ApiKeyItem {
 	id: number
@@ -35,10 +36,10 @@ export function usePlaygroundApiKey() {
 				selectedKeyId.value = apiKeys.value[0].id
 				await revealSelectedKey()
 			} else {
-				error.value = '没有可用的 API Key，请先创建'
+				error.value = tr('playground.apiKeys.noKeys')
 			}
 		} catch {
-			error.value = '获取 API Key 列表失败'
+			error.value = tr('playground.apiKeys.listFailed')
 		} finally {
 			loading.value = false
 		}
@@ -54,7 +55,7 @@ export function usePlaygroundApiKey() {
 			revealedKey.value = res.data?.data?.key ?? null
 		} catch {
 			revealedKey.value = null
-			error.value = '获取 API Key 失败'
+			error.value = tr('playground.apiKeys.revealFailed')
 		}
 	}
 

@@ -12,6 +12,8 @@ import ChannelModelTestModal from '@/components/ChannelModelTestModal.vue'
 import CapabilityCell from '@/components/CapabilityCell.vue'
 import { providerTypeOptions, providerCategoryMap, filterTypeOptionsByCategory, categoryOfType, filterProviderOption, baseURLTypeOptions, upstreamProtocolOptions, upstreamProtocolHelp, protocolConfigurableTypes, defaultUpstreamProtocol, endpointOverrideTypes, endpointOverrideFields, endpointOverrideHelp } from '@/constants/channel'
 import { usePluginOptions } from '@/composables/usePluginOptions'
+import { I18nT } from 'vue-i18n'
+import { tr } from '@/i18n'
 import * as echarts from 'echarts'
 import { useChartTheme } from '@/utils/chartTheme'
 import { useThemeStore } from '@/stores/theme'
@@ -38,22 +40,22 @@ const detail = ref<any>(null)
 const activeTab = ref('info')
 
 const statusTagColor: Record<string, string> = { active: 'green', disabled: 'orangered', testing: 'arcoblue' }
-const statusLabel: Record<string, string> = { active: '启用', disabled: '禁用', testing: '测试中' }
+const statusLabel: Record<string, string> = { active: tr('monitor.state.enabled'), disabled: tr('monitor.state.disabled'), testing: tr('channel.status.testing') }
 const breakerTagColor: Record<number, string> = { 0: 'green', 1: 'red', 2: 'orange' }
-const breakerLabel: Record<number, string> = { 0: '正常', 1: '熔断', 2: '半开' }
-const tierLabel: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
+const breakerLabel: Record<number, string> = { 0: tr('channel.list.breakerNormal'), 1: tr('channel.list.breakerOpen'), 2: tr('channel.list.breakerHalfOpen') }
+const tierLabel: Record<string, string> = { primary: tr('channel.tier.primary'), secondary: tr('channel.tier.secondary'), reserve: tr('channel.tier.reserve') }
 const tierTagColor: Record<string, string> = { primary: 'arcoblue', secondary: 'orange', reserve: 'gray' }
 
 // 凭证冷却剩余秒数 → 人类可读（后端返回 Redis TTL，最长为策略里的 credCooldownSeconds）
 function formatCooldown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0))
-  if (s < 60) return `${s} 秒`
-  return `${Math.floor(s / 60)} 分 ${String(s % 60).padStart(2, '0')} 秒`
+  if (s < 60) return tr('channel.detail.cooldownSec', { n: String(s) })
+  return tr('channel.detail.cooldownMinSec', { min: String(Math.floor(s / 60)), sec: String(s % 60).padStart(2, '0') })
 }
 const tierOptions = [
-  { label: '首选（承接主要流量）', value: 'primary' },
-  { label: '备用（零星保温流量，主力饱和时溢出承接）', value: 'secondary' },
-  { label: '保底（仅前两层不可用时使用）', value: 'reserve' },
+  { label: tr('channel.create.tierPrimary'), value: 'primary' },
+  { label: tr('channel.create.tierSecondary'), value: 'secondary' },
+  { label: tr('channel.create.tierReserve'), value: 'reserve' },
 ]
 const healthColor = (score: number | null | undefined) => {
   if (score === null || score === undefined) return '#94a3b8'
@@ -114,8 +116,8 @@ const pluginSupportedSet = computed(() =>
 // pluginSupportedSummary 清单摘要文案（前 8 个，超出折叠）
 const pluginSupportedSummary = computed(() => {
   const list = pluginSupportedModels.value
-  if (!list.length) return '（空）'
-  return list.length <= 8 ? list.join('、') : `${list.slice(0, 8).join('、')} 等 ${list.length} 个`
+  if (!list.length) return tr('channel.ability.emptyList')
+  return list.length <= 8 ? list.join('、') : tr('channel.ability.listMore', { list: list.slice(0, 8).join('、'), count: String(list.length) })
 })
 
 // pluginRejectsModel 上游模型是否不在插件支持清单内（清单未就绪时不判）
@@ -162,7 +164,7 @@ const editOverriddenEndpointCount = computed(() =>
 // JS 任务插件渠道（type=43）绑定插件选项：打开编辑弹窗时懒加载
 const { pluginOptions, loadPluginOptions } = usePluginOptions()
 const editFormRules = computed(() => ({
-  ...(editForm.type === 43 ? { plugin_key: [{ required: true, message: '请选择绑定的插件' }] } : {}),
+  ...(editForm.type === 43 ? { plugin_key: [{ required: true, message: tr('channel.create.pluginRequired') }] } : {}),
 }))
 
 // 类型切走 43 时清掉残留的插件绑定，避免提交时带上无效 plugin_key；
@@ -268,7 +270,7 @@ async function handleEditSubmit(done: () => void) {
       delete payload.endpoint_overrides
     }
     await request.put(`/admin/channels/${channelId}`, payload)
-    Message.success('更新成功')
+    Message.success(tr('channel.detail.updated'))
     done()
     fetchDetail()
   } catch { return false } finally { editLoading.value = false }
@@ -277,7 +279,7 @@ async function handleEditSubmit(done: () => void) {
 async function updateStatus(status: string) {
   try {
     await request.put(`/admin/channels/${channelId}`, { status, version: detail.value.version })
-    Message.success('状态更新成功')
+    Message.success(tr('channel.detail.statusUpdated'))
     fetchDetail()
   } catch {
     // error handled by interceptor
@@ -287,7 +289,7 @@ async function updateStatus(status: string) {
 async function deleteChannel() {
   try {
     await request.delete(`/admin/channels/${channelId}`)
-    Message.success('渠道已删除')
+    Message.success(tr('channel.detail.deleted'))
     goBack()
   } catch {
     // error handled by interceptor
@@ -314,11 +316,11 @@ const hasUnsavedAbilities = computed(() => {
 
 const abilityColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '平台模型名', dataIndex: 'model_name', width: 160 },
+  { title: tr('channel.ability.colPlatformModel'), dataIndex: 'model_name', width: 160 },
 
   // 配置操作列
   {
-    title: '上游模型名', dataIndex: 'upstream_model', width: 200,
+    title: tr('channel.ability.colUpstreamModel'), dataIndex: 'upstream_model', width: 200,
     render({ record }) {
       const upstream = record.upstream_model || record.model_name
       const shared = (upstreamUsage.value.get(upstream) || []).filter((n: string) => n !== record.model_name)
@@ -326,9 +328,9 @@ const abilityColumns: TableColumnData[] = [
         h(Input, {
           modelValue: record.upstream_model || '',
           size: 'mini',
-          placeholder: '留空则同名',
+          placeholder: tr('channel.ability.sameNamePlaceholder'),
           'onUpdate:modelValue': (v: string) => handleUpstreamModelChange(record, v),
-          onChange: () => scheduleAbilitySave('上游模型名已更新'),
+          onChange: () => scheduleAbilitySave(tr('channel.ability.upstreamUpdated')),
         }),
         // 上游模型不在绑定插件支持清单内：启用行的能力调度能选中渠道、提交链会 400
         //（后端保存同口径校验会拦截启用行）。禁用行同样标出，提醒重新启用前先修映射。
@@ -337,9 +339,9 @@ const abilityColumns: TableColumnData[] = [
             size: 'small',
             color: 'orange',
             title: record.enabled
-              ? `上游模型 ${upstream} 不在插件 ${detail.value?.plugin_key} 的支持清单内，调用会报错；请修正映射或先停用该行`
-              : `上游模型 ${upstream} 不在插件支持清单内：该行已停用不受影响，重新启用前请先修正映射`,
-          }, () => '插件不支持')
+              ? tr('channel.ability.pluginRejectEnabled', { upstream, plugin: detail.value?.plugin_key })
+              : tr('channel.ability.pluginRejectDisabled', { upstream }),
+          }, () => tr('channel.ability.pluginUnsupported'))
           : null,
         // 同一上游模型被多个平台模型共用时给出提示：这是合法配置（上游一个聚合名、平台按档位拆名），
         // 标出来是为了让运营一眼认出「这行不是配错了」
@@ -347,14 +349,14 @@ const abilityColumns: TableColumnData[] = [
           ? h(Tag, {
             size: 'small',
             color: 'arcoblue',
-            title: `与本渠道的 ${shared.join('、')} 共用同一上游模型`,
-          }, () => `共用 ×${shared.length + 1}`)
+            title: tr('channel.ability.sharedUpstreamTitle', { models: shared.join('、') }),
+          }, () => tr('channel.ability.sharedTag', { count: String(shared.length + 1) }))
           : null,
       ])
     },
   },
   {
-    title: '成本比例', dataIndex: 'cost_ratio', width: 120,
+    title: tr('channel.ability.colCostRatio'), dataIndex: 'cost_ratio', width: 120,
     render({ record }) {
       return h(InputNumber, {
         modelValue: record.cost_ratio ?? 1,
@@ -371,7 +373,7 @@ const abilityColumns: TableColumnData[] = [
   // 单元格用 CapabilityCell：分类标签 + 悬停逐维度详情，长声明不再被列宽硬截断；
   // 类别门控：仅 video/image 展示声明，其余显示「—」（与后端 PUT 拦截同口径）
   {
-    title: '规格限制', dataIndex: 'capabilities', width: 260,
+    title: tr('channel.cap.popTitle'), dataIndex: 'capabilities', width: 260,
     render({ record }) {
       return h(CapabilityCell, {
         capabilities: record.capabilities,
@@ -381,7 +383,7 @@ const abilityColumns: TableColumnData[] = [
     },
   },
   {
-    title: '启用', dataIndex: 'enabled', width: 80,
+    title: tr('monitor.state.enabled'), dataIndex: 'enabled', width: 80,
     render({ record }) {
       // 用开关而非文字标签：一眼能看出这是可切换项，而不是只读状态
       const key = `${record.id}:enabled`
@@ -397,13 +399,13 @@ const abilityColumns: TableColumnData[] = [
 
   // 健康监控列（放在右侧，操作按钮前面）
   {
-    title: '健康状态', dataIndex: 'health_score', width: 120,
+    title: tr('channel.ability.colHealthState'), dataIndex: 'health_score', width: 120,
     render({ record }) {
       return renderHealthBadge(record)
     },
   },
   {
-    title: '熔断', dataIndex: 'breaker_state', width: 80,
+    title: tr('channel.ability.colBreaker'), dataIndex: 'breaker_state', width: 80,
     render({ record }) {
       if (record.breaker_state === null || record.breaker_state === undefined) {
         return h('span', { style: 'color: var(--color-text-4); font-size: 12px' }, '—')
@@ -416,7 +418,7 @@ const abilityColumns: TableColumnData[] = [
 
   // 操作列（固定在最右侧）
   {
-    title: '操作', dataIndex: 'actions', width: 260, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 260, fixed: 'right',
     render({ record }) {
       const isOpeningTest = openingTestModel.value === record.model_name
       const isResetting = resettingHealthModel.value === record.model_name
@@ -431,25 +433,25 @@ const abilityColumns: TableColumnData[] = [
           title: capabilityConfigurable(record.model_name)
             ? ''
             : isUncataloged(record.model_name)
-              ? '平台模型库未收录，无法判定模型类别；请先在「模型管理」收录并归类'
-              : `仅视频/图片类模型支持规格配置（当前为 ${modelCategory(record.model_name)} 类）`,
+              ? tr('channel.ability.uncatalogedTip')
+              : tr('channel.cap.categoryMismatch', { category: modelCategory(record.model_name) }),
           onClick: () => openCapabilityModal(record),
-        }, () => '规格配置'),
+        }, () => tr('channel.ability.capabilityConfig')),
         h(Button, {
           size: 'mini',
           type: 'outline',
           loading: isOpeningTest,
           disabled: openingTestModel.value !== null || isDeleting,
           onClick: () => openModelTest(record.model_name),
-        }, () => '测试'),
+        }, () => tr('monitor.action.test')),
         h(Button, {
           size: 'mini',
           loading: isResetting,
           disabled: isResetting || resettingHealthModel.value !== null || isDeleting || (!record.health_score && record.breaker_state === null),
           onClick: () => handleResetModelHealth(record),
-        }, () => '重置健康'),
+        }, () => tr('channel.ability.resetHealthShort')),
         h(Popconfirm, {
-          content: '确定移除该能力？',
+          content: tr('channel.ability.confirmRemove'),
           disabled: abilitySaving.value || deletingAbilityId.value !== null,
           onOk: () => handleDeleteAbility(record.id),
         }, () =>
@@ -458,7 +460,7 @@ const abilityColumns: TableColumnData[] = [
             status: 'danger',
             loading: isDeleting,
             disabled: abilitySaving.value || deletingAbilityId.value !== null,
-          }, () => '移除')
+          }, () => tr('channel.ability.remove'))
         ),
       ])
     },
@@ -538,7 +540,7 @@ async function handleToggleAbility(ab: any, value: boolean) {
   // 提交失败时不回写 newList，开关按受控 modelValue 保持原状态
   if (await submitAbilities(newList)) {
     abilitiesData.value = newList
-    Message.success(value ? '模型已启用' : '模型已禁用')
+    Message.success(value ? tr('channel.ability.modelEnabled') : tr('channel.ability.modelDisabled'))
   }
   togglingAbilityKey.value = null
 }
@@ -566,7 +568,7 @@ async function flushAbilitySave(): Promise<boolean> {
   abilitySaveTimer = null
   abilitySaving.value = true
   const ok = await submitAbilities(abilitiesData.value)
-  if (ok) Message.success('能力配置已保存')
+  if (ok) Message.success(tr('channel.ability.saved'))
   abilitySavePending.value = false
   abilitySaving.value = false
   return ok
@@ -582,7 +584,7 @@ async function handleManualSaveAbilities() {
   if (hasUnsavedAbilities.value) {
     abilitySaving.value = true
     const ok = await submitAbilities(abilitiesData.value)
-    if (ok) Message.success('能力配置已保存')
+    if (ok) Message.success(tr('channel.ability.saved'))
     abilitySaving.value = false
   }
 }
@@ -590,7 +592,7 @@ async function handleManualSaveAbilities() {
 function handleCostRatioChange(record: any, value: number) {
   if (!value || value <= 0) return
   record.cost_ratio = value
-  scheduleAbilitySave('成本比例已更新')
+  scheduleAbilitySave(tr('channel.ability.costRatioUpdated'))
 }
 
 function handleUpstreamModelChange(record: any, value: string) {
@@ -649,9 +651,9 @@ const videoCapForm = reactive(blankVideoCapForm())
 
 // 三态字段（不限制 / 支持 / 不支持）的分段选项：'' = 不声明该字段
 const triOptions: Array<{ label: string; value: '' | 'true' | 'false' }> = [
-  { label: '不限制', value: '' },
-  { label: '支持', value: 'true' },
-  { label: '不支持', value: 'false' },
+  { label: tr('channel.cap.unlimited'), value: '' },
+  { label: tr('channel.cap.supported'), value: 'true' },
+  { label: tr('channel.cap.unsupported'), value: 'false' },
 ]
 
 // === 图片规格选项（图片模型专属词汇；自定义值仍走输入框追加，后端不限制枚举） ===
@@ -661,8 +663,8 @@ const imageResolutionOptions = ['1K', '2K', '4K', '8K'].map(v => ({ label: v, va
 const imageRatioOptions = ['1:1', '4:3', '3:4', '16:9', '9:16', '21:9'].map(v => ({ label: v, value: v }))
 // 画质（小写归一）
 const imageQualityOptions = [
-  { label: '标准', value: 'standard' },
-  { label: '高清', value: 'hd' },
+  { label: tr('channel.capCfg.qualityStandard'), value: 'standard' },
+  { label: tr('channel.capCfg.qualityHd'), value: 'hd' },
 ]
 // 输出格式（图片专属维度；jpg 统一归一为 jpeg，与后端声明/请求两侧同口径）
 const formatOptions = [
@@ -680,9 +682,9 @@ const videoResolutionOptions = ['360P', '480P', '720P', '768P', '1080P', '2K', '
 const videoRatioOptions = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'].map(v => ({ label: v, value: v }))
 // 画质（小写归一；pro 对应 kling 等供应商的 mode=professional 词汇）
 const videoQualityOptions = [
-  { label: '标准', value: 'standard' },
-  { label: '高清', value: 'hd' },
-  { label: '专业', value: 'pro' },
+  { label: tr('channel.capCfg.qualityStandard'), value: 'standard' },
+  { label: tr('channel.capCfg.qualityHd'), value: 'hd' },
+  { label: tr('channel.capCfg.qualityPro'), value: 'pro' },
 ]
 // pill 只显示中文短名，原始角色 key 放 title 提示（字段与后端 reference_roles 同源）
 const refRoleOptions = Object.entries(refRoleLabels).map(([value, label]) => ({ label, value }))
@@ -743,10 +745,10 @@ const capabilityJsonState = computed<{ valid: boolean; value?: any; error?: stri
   try {
     parsed = JSON.parse(text)
   } catch (e: any) {
-    return { valid: false, error: `JSON 语法错误：${e?.message || e}` }
+    return { valid: false, error: tr('channel.capCfg.syntaxError', { err: e?.message || e }) }
   }
   if (parsed === null || Array.isArray(parsed) || typeof parsed !== 'object') {
-    return { valid: false, error: '能力声明必须是 JSON 对象，留空表示不限制' }
+    return { valid: false, error: tr('channel.capCfg.mustBeObject') }
   }
   return { valid: true, value: parsed }
 })
@@ -754,11 +756,14 @@ const capabilityJsonState = computed<{ valid: boolean; value?: any; error?: stri
 // JSON 高级模式按类别给字段说明与示例：图片 / 视频规格各自的可编辑字段集不同，
 // 提示只列本类别字段，避免「图片模型看到视频示例」的口径混用
 const capabilityJsonTip = computed(() => capabilityIsImage.value
-  ? '图片规格字段：resolutions（1K~8K 档位）/ qualities / formats / max_count / support_transparent / aspect_ratios / support_references / max_ref_images / profiles（组合约束）；保存时后端做字段级校验与归一。'
-  : '视频规格字段：resolutions（360P~4K 档位）/ qualities / min_duration / max_duration / smart_duration / aspect_ratios / support_audio / support_references / reference_roles / max_ref_* / profiles（组合约束）；保存时后端做字段级校验与归一。')
+  ? tr('channel.capCfg.tipImage')
+  : tr('channel.capCfg.tipVideo'))
+// JSON 示例为语言无关的字面量，词典只存说明前缀（避免 vue-i18n 把 JSON 花括号当插值解析）
+const IMAGE_JSON_EXAMPLE = '{"resolutions":["2K","4K"],"formats":["png","jpeg"],"max_count":4}'
+const VIDEO_JSON_EXAMPLE = '{"resolutions":["1080P"],"min_duration":5,"max_duration":15,"aspect_ratios":["16:9"],"profiles":[{"resolutions":["1080P"],"max_duration":15}]}'
 const capabilityJsonPlaceholder = computed(() => capabilityIsImage.value
-  ? '留空 = 不限制；图片规格示例：{"resolutions":["2K","4K"],"formats":["png","jpeg"],"max_count":4}'
-  : '留空 = 不限制；视频规格示例：{"resolutions":["1080P"],"min_duration":5,"max_duration":15,"aspect_ratios":["16:9"],"profiles":[{"resolutions":["1080P"],"max_duration":15}]}')
+  ? tr('channel.capCfg.placeholderImagePrefix') + IMAGE_JSON_EXAMPLE
+  : tr('channel.capCfg.placeholderVideoPrefix') + VIDEO_JSON_EXAMPLE)
 
 // 底部实时摘要：直接复用保存提交体口径（表单模式 = buildCapabilitiesFromForm，JSON 模式 = 已解析对象）
 const capabilityLiveSummary = computed(() => {
@@ -788,7 +793,7 @@ function switchCapabilityMode(mode: 'form' | 'json') {
   if (mode === capabilityMode.value) return
   if (mode === 'json') {
     if (capabilityDurationInvalid.value) {
-      Message.warning('时长区间下界不能大于上界')
+      Message.warning(tr('channel.capCfg.durationInvalid'))
       return
     }
     const caps = buildCapabilitiesFromForm()
@@ -798,7 +803,7 @@ function switchCapabilityMode(mode: 'form' | 'json') {
   }
   const st = capabilityJsonState.value
   if (!st.valid) {
-    Message.warning(st.error || 'JSON 格式错误')
+    Message.warning(st.error || tr('channel.capCfg.invalid'))
     return
   }
   fillCapabilityFormFromCaps(st.value || {})
@@ -809,7 +814,7 @@ function switchCapabilityMode(mode: 'form' | 'json') {
 function formatCapabilityJson() {
   const st = capabilityJsonState.value
   if (!st.valid) {
-    Message.warning(st.error || 'JSON 格式错误')
+    Message.warning(st.error || tr('channel.capCfg.invalid'))
     return
   }
   capabilityJsonText.value = st.value ? JSON.stringify(st.value, null, 2) : ''
@@ -891,13 +896,13 @@ async function handleCapabilitySubmit(done: (closed: boolean) => void) {
   if (capabilityMode.value === 'json') {
     const st = capabilityJsonState.value
     if (!st.valid) {
-      Message.warning(st.error || 'JSON 格式错误')
+      Message.warning(st.error || tr('channel.capCfg.invalid'))
       return false // 校验失败保持弹窗打开
     }
     caps = st.value && Object.keys(st.value).length ? st.value : null
   } else {
     if (capabilityDurationInvalid.value) {
-      Message.warning('时长区间下界不能大于上界')
+      Message.warning(tr('channel.capCfg.durationInvalid'))
       return false
     }
     caps = buildCapabilitiesFromForm()
@@ -905,7 +910,7 @@ async function handleCapabilitySubmit(done: (closed: boolean) => void) {
   const newList = abilitiesData.value.map(a => a.id === target.id ? { ...a, capabilities: caps } : a)
   if (await submitAbilities(newList)) {
     abilitiesData.value = newList
-    Message.success(caps ? '规格限制已保存' : '已清除规格限制（不限制）')
+    Message.success(caps ? tr('channel.capCfg.saved') : tr('channel.capCfg.cleared'))
     done(true)
   }
   return false
@@ -918,7 +923,7 @@ async function handleDeleteAbility(id: number) {
   deletingAbilityId.value = id
   const newList = abilitiesData.value.filter(a => a.id !== id)
   if (await submitAbilities(newList)) {
-    Message.success('能力已移除')
+    Message.success(tr('channel.ability.removedMsg'))
     fetchAbilities()
   }
   deletingAbilityId.value = null
@@ -931,13 +936,13 @@ function renderHealthBadge(record: any) {
       h('div', {
         style: 'width: 8px; height: 8px; border-radius: 50%; background: #94a3b8'
       }),
-      h('span', { style: 'color: var(--color-text-3); font-size: 13px' }, '无数据'),
+      h('span', { style: 'color: var(--color-text-3); font-size: 13px' }, tr('channel.ability.noHealthData')),
     ])
   }
 
   const score = Math.round(record.health_score)
   const color = healthColor(score)
-  const statusText = score >= 80 ? '健康' : score >= 50 ? '降级' : '故障'
+  const statusText = score >= 80 ? tr('channel.ability.healthOk') : score >= 50 ? tr('channel.ability.healthDegraded') : tr('channel.ability.healthFault')
 
   return h('div', { style: 'display: flex; align-items: center; gap: 6px' }, [
     h('div', {
@@ -958,7 +963,7 @@ async function handleResetModelHealth(record: any) {
     await request.post(`/admin/channels/${channelId}/reset-health`, {
       model_name: record.model_name,
     })
-    Message.success(`模型 ${record.model_name} 健康已重置`)
+    Message.success(tr('channel.ability.modelHealthReset', { model: record.model_name }))
     fetchAbilities()
   } catch {
     // error handled by interceptor
@@ -1187,7 +1192,7 @@ function commitTagInput() {
   const text = tagInputText.value
   if (!text.trim()) return
   tagInputText.value = ''
-  if (!addPendingNames(text)) Message.warning('该模型已在待添加清单中')
+  if (!addPendingNames(text)) Message.warning(tr('channel.addAbility.alreadyPending'))
 }
 
 function handleTagInputKeydown(e: KeyboardEvent) {
@@ -1236,11 +1241,11 @@ async function loadUpstreamModels(silent = false) {
     const data = res.data?.data || res.data
     upstreamModels.value = data?.list || []
     upstreamFetched.value = true
-    if (!upstreamModels.value.length) upstreamError.value = '上游未返回模型列表，可直接在上方输入框手动填写'
+    if (!upstreamModels.value.length) upstreamError.value = tr('channel.addAbility.upstreamEmpty')
   } catch (e: any) {
     upstreamModels.value = []
     upstreamFetched.value = true
-    upstreamError.value = e?.response?.data?.message || e?.message || '获取失败，可在上方输入框手动填写'
+    upstreamError.value = e?.response?.data?.message || e?.message || tr('channel.addAbility.upstreamFailed')
   } finally {
     upstreamLoading.value = false
   }
@@ -1294,16 +1299,16 @@ async function handleAddAbility(done: (closed: boolean) => void) {
   // 输入框里还没回车的文本也算进来，用户输完直接点「确定」不会丢
   commitTagInput()
   const rows = pendingRows.value
-  if (!rows.length) { Message.warning('请先输入模型名，或点「从渠道获取」选择'); return false }
-  if (blankRowCount.value) { Message.warning('有行的平台模型名为空，请填写或移除该行'); return false }
-  if (rows.some(r => r.status === 'dup')) { Message.warning('同一个平台模型名在清单里出现了多次，请调整后再提交'); return false }
+  if (!rows.length) { Message.warning(tr('channel.addAbility.noRows')); return false }
+  if (blankRowCount.value) { Message.warning(tr('channel.addAbility.blankPlatform')); return false }
+  if (rows.some(r => r.status === 'dup')) { Message.warning(tr('channel.addAbility.dupPlatform')); return false }
 
   // upstream_model 显式写入（留空同样会被后端当作「同名」，但写全便于之后回表核对）。
   // 多条能力共用同一个上游模型是合法的：唯一键是「渠道 × 平台模型名」。
   const additions = rows
     .filter(r => r.status !== 'exists')
     .map(r => ({ model_name: r.platform, upstream_model: r.upstream || r.platform, enabled: true, cost_ratio: 1 }))
-  if (!additions.length) { Message.warning('这些模型都已在本渠道配置中'); return false }
+  if (!additions.length) { Message.warning(tr('channel.addAbility.allExists')); return false }
 
   // 合并前提是本地基线是最新值：先落库防抖中的内联修改
   if (abilitySaveTimer && !(await flushAbilitySave())) return false
@@ -1314,8 +1319,8 @@ async function handleAddAbility(done: (closed: boolean) => void) {
     if (await submitAbilities([...abilitiesData.value, ...additions])) {
       Message.success(
         skipped > 0
-          ? `已添加 ${additions.length} 个模型能力，跳过 ${skipped} 个重复项`
-          : `已添加 ${additions.length} 个模型能力`,
+          ? tr('channel.addAbility.addedWithSkipped', { added: String(additions.length), skipped: String(skipped) })
+          : tr('channel.addAbility.added', { count: String(additions.length) }),
       )
       done(true)
       resetAddAbility()
@@ -1366,16 +1371,16 @@ function renderTrendChart() {
   trendChart.setOption({
     // 健康度、延迟统一取整展示
     tooltip: { trigger: 'axis', valueFormatter: (value: any) => String(Math.round(Number(value) || 0)) },
-    legend: { data: ['健康度', '延迟(ms)'], bottom: 0 },
+    legend: { data: [tr('channel.trend.health'), tr('channel.trend.latency')], bottom: 0 },
     grid: { left: 50, right: 50, top: 30, bottom: 45 },
     xAxis: { type: 'category', data: times, axisLabel: { fontSize: 11 } },
     yAxis: [
-      { type: 'value', name: '健康度', min: 0, max: 100, splitLine: { show: false } },
-      { type: 'value', name: '延迟(ms)', min: 0, splitLine: { show: false } },
+      { type: 'value', name: tr('channel.trend.health'), min: 0, max: 100, splitLine: { show: false } },
+      { type: 'value', name: tr('channel.trend.latency'), min: 0, splitLine: { show: false } },
     ],
     series: [
       {
-        name: '健康度', type: 'line', data: scores, smooth: true, showSymbol: false, lineStyle: { width: 2 },
+        name: tr('channel.trend.health'), type: 'line', data: scores, smooth: true, showSymbol: false, lineStyle: { width: 2 },
         itemStyle: { color: '#10b981' },
         areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: 'rgba(16,185,129,0.3)' },
@@ -1384,7 +1389,7 @@ function renderTrendChart() {
         markLine: { silent: true, data: [{ yAxis: 50, lineStyle: { color: '#f59e0b', type: 'dashed' } }] },
       },
       {
-        name: '延迟(ms)', type: 'bar', yAxisIndex: 1, data: latencies, barWidth: 4,
+        name: tr('channel.trend.latency'), type: 'bar', yAxisIndex: 1, data: latencies, barWidth: 4,
         itemStyle: { color: 'rgba(99,102,241,0.25)', borderRadius: [2, 2, 0, 0] },
       },
     ],
@@ -1483,7 +1488,7 @@ async function toggleDebugLog(value: string | number | boolean) {
   try {
     await request.put(`/admin/channels/${channelId}`, { debug_log_enabled: enabled })
     detail.value.debug_log_enabled = enabled
-    Message.success(enabled ? '调试日志已开启，新的请求将记录四段完整报文' : '调试日志已关闭')
+    Message.success(enabled ? tr('channel.debug.enabledMsg') : tr('channel.debug.disabledMsg'))
     fetchDetail()
   } catch {
     // 失败保持原状态，interceptor 已提示
@@ -1509,7 +1514,7 @@ async function openDebugDetail(row: any) {
 async function deleteDebugLog(row: any) {
   try {
     await request.delete(`/admin/channels/${channelId}/debug-logs/${row.id}`)
-    Message.success('已删除')
+    Message.success(tr('channel.debug.deleted'))
     fetchDebugLogs()
   } catch {
     // error handled by interceptor
@@ -1519,7 +1524,7 @@ async function deleteDebugLog(row: any) {
 async function clearDebugLogs() {
   try {
     await request.delete(`/admin/channels/${channelId}/debug-logs`)
-    Message.success('调试日志已清空')
+    Message.success(tr('channel.debug.cleared'))
     fetchDebugLogs()
   } catch {
     // error handled by interceptor
@@ -1548,10 +1553,10 @@ const debugSegments = computed(() => {
     }
   }
   return [
-    seg('client_req', '① 客户端 → 系统（请求）'),
-    seg('upstream_req', '② 系统 → 上游（请求，协议转换后 · 凭证已脱敏）'),
-    seg('upstream_resp', '③ 上游 → 系统（响应原文）'),
-    seg('client_resp', '④ 系统 → 客户端（响应，协议转换后）'),
+    seg('client_req', tr('channel.debug.segClientReq')),
+    seg('upstream_req', tr('channel.debug.segUpstreamReq')),
+    seg('upstream_resp', tr('channel.debug.segUpstreamResp')),
+    seg('client_resp', tr('channel.debug.segClientResp')),
   ]
 })
 
@@ -1584,7 +1589,7 @@ async function searchDebugTenants(keyword: string) {
   try {
     const res: any = await request.get('/admin/tenants/select', { params: { keyword: keyword || '', page_size: 50 } })
     const list = res.data?.data?.list || []
-    mergeOptions(debugTenantOptions, list.map((t: any) => ({ label: `${t.name}（${t.code}）`, value: t.id })))
+    mergeOptions(debugTenantOptions, list.map((t: any) => ({ label: tr('channel.debug.tenantOption', { name: t.name, code: t.code }), value: t.id })))
   } catch {
     // error handled by interceptor
   }
@@ -1595,7 +1600,7 @@ async function loadDebugUsers(tenantId: number) {
     const res: any = await request.get('/admin/members', { params: { tenant_id: tenantId, page_size: 200 } })
     const list = res.data?.data?.list || []
     debugUserOptions.value = list.map((m: any) => ({
-      label: m.display_name && m.display_name !== m.username ? `${m.display_name}（${m.username}）` : m.username,
+      label: m.display_name && m.display_name !== m.username ? tr('channel.debug.userOption', { name: m.display_name, username: m.username }) : m.username,
       value: m.id,
     }))
   } catch {
@@ -1610,7 +1615,11 @@ async function loadDebugKeys(tenantId: number, userId: number | null) {
     const res: any = await request.get(`/admin/tenants/${tenantId}/api-keys/select`, { params })
     const list = res.data?.data?.list || []
     debugKeyOptions.value = list.map((k: any) => ({
-      label: `${k.name || '未命名'}（${k.key_prefix}…${k.status && k.status !== 'active' ? ' · 已停用' : ''}）`,
+      label: tr('channel.debug.keyOption', {
+        name: k.name || tr('channel.debug.unnamed'),
+        prefix: k.key_prefix,
+        status: k.status && k.status !== 'active' ? tr('channel.debug.keyDisabled') : '',
+      }),
       value: k.id,
     }))
   } catch {
@@ -1645,7 +1654,7 @@ async function saveDebugTarget() {
       debug_log_user_id: debugTarget.userId || 0,
       debug_log_api_key_id: debugTarget.apiKeyId || 0,
     })
-    Message.success('调试过滤条件已保存，新请求按过滤条件捕捉')
+    Message.success(tr('channel.debug.filterSaved'))
     fetchDetail()
   } catch {
     // error handled by interceptor
@@ -1671,28 +1680,28 @@ async function initDebugTarget() {
   try {
     const res: any = await request.get(`/admin/tenants/${t}`)
     const item = res.data?.data || res.data
-    if (item?.name) debugTenantOptions.value = [{ label: `${item.name}（${item.code || ''}）`, value: t }]
+    if (item?.name) debugTenantOptions.value = [{ label: tr('channel.debug.tenantOption', { name: item.name, code: item.code || '' }), value: t }]
   } catch {
-    debugTenantOptions.value = [{ label: `租户 #${t}`, value: t }]
+    debugTenantOptions.value = [{ label: tr('channel.debug.tenantFallback', { id: String(t) }), value: t }]
   }
   await Promise.all([loadDebugUsers(t), loadDebugKeys(t, u || null)])
   // 成员/密钥可能翻页外或已删除，兜底显示 #ID
   if (u && !debugUserOptions.value.some(o => o.value === u)) {
-    debugUserOptions.value.unshift({ label: `成员 #${u}`, value: u })
+    debugUserOptions.value.unshift({ label: tr('channel.debug.memberFallback', { id: String(u) }), value: u })
   }
   if (k && !debugKeyOptions.value.some(o => o.value === k)) {
-    debugKeyOptions.value.unshift({ label: `密钥 #${k}`, value: k })
+    debugKeyOptions.value.unshift({ label: tr('channel.debug.keyFallback', { id: String(k) }), value: k })
   }
 }
 
 // 复制到剪切板（含非安全上下文降级）
-function copyText(text: string, label = '内容') {
-  if (!text) { Message.warning('内容为空'); return }
+function copyText(text: string, label = tr('channel.test.content')) {
+  if (!text) { Message.warning(tr('channel.test.copyEmpty')); return }
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(text).then(() => {
-      Message.success(`${label}已复制`)
+      Message.success(tr('channel.test.copied', { label }))
     }).catch(() => {
-      Message.error('复制失败，请手动选择复制')
+      Message.error(tr('channel.test.copyFailed'))
     })
     return
   }
@@ -1705,13 +1714,13 @@ function copyText(text: string, label = '内容') {
   ta.select()
   const ok = document.execCommand('copy')
   document.body.removeChild(ta)
-  if (ok) Message.success(`${label}已复制`)
-  else Message.error('复制失败，请手动选择复制')
+  if (ok) Message.success(tr('channel.test.copied', { label }))
+  else Message.error(tr('channel.test.copyFailed'))
 }
 
 // 段体复制：base64 段展示的只是提示文案，复制完整原始内容（base64 串）
 function copySegBody(seg: { body: string; bodyText: string; encoding: string }) {
-  copyText(seg.encoding === 'base64' ? seg.body : seg.bodyText, '内容')
+  copyText(seg.encoding === 'base64' ? seg.body : seg.bodyText, tr('channel.test.content'))
 }
 
 // 协议转换信息解析（JSONB 列可能以字符串返回）
@@ -1724,9 +1733,9 @@ function parseConversion(v: any): any {
 }
 
 const debugBridgeLabels: Record<string, string> = {
-  responses_api: 'Responses 桥接',
-  responses_direct: 'Responses 直连',
-  pass_through: '直传无转换',
+  responses_api: tr('channel.debug.bridgeResponsesApi'),
+  responses_direct: tr('channel.debug.bridgeResponsesDirect'),
+  pass_through: tr('channel.debug.bridgePassThrough'),
 }
 
 // 列表紧凑展示：openai→claude（同构时单值）
@@ -1743,82 +1752,82 @@ const debugMetaItems = computed(() => {
   if (!d) return []
   const items: { label: string; value: string; span?: number; color?: string; mono?: boolean }[] = [
     { label: 'Request ID', value: d.request_id || '' },
-    { label: '时间', value: String(d.created_at || '') },
-    { label: '模型', value: d.model_name || '' },
-    { label: '上游模型', value: d.upstream_model || '' },
-    { label: '转发模式', value: d.relay_mode || '' },
-    { label: '入站路径', value: d.inbound_path || '' },
-    { label: '尝试轮次', value: `#${d.retry_index}${d.is_final ? '（最终）' : '（中间失败）'}` },
-    { label: '流式', value: d.is_stream ? '流式' : '非流式' },
-    { label: '上游状态码', value: d.upstream_status_code ? String(d.upstream_status_code) : '', color: statusCodeColor(d.upstream_status_code) },
-    { label: '客户端状态码', value: d.client_status_code ? String(d.client_status_code) : '', color: statusCodeColor(d.client_status_code) },
-    { label: '上游耗时', value: d.upstream_latency_ms != null ? `${d.upstream_latency_ms}ms` : '' },
+    { label: tr('monitor.col.time'), value: String(d.created_at || '') },
+    { label: tr('monitor.col.model'), value: d.model_name || '' },
+    { label: tr('channel.trace.upstreamModel'), value: d.upstream_model || '' },
+    { label: tr('channel.debug.relayMode'), value: d.relay_mode || '' },
+    { label: tr('channel.debug.inboundPath'), value: d.inbound_path || '' },
+    { label: tr('channel.debug.attemptRound'), value: `#${d.retry_index}${d.is_final ? tr('channel.debug.final') : tr('channel.debug.intermediate')}` },
+    { label: tr('channel.debug.streamLabel'), value: d.is_stream ? tr('channel.debug.stream') : tr('channel.debug.unstream') },
+    { label: tr('channel.debug.upstreamStatus'), value: d.upstream_status_code ? String(d.upstream_status_code) : '', color: statusCodeColor(d.upstream_status_code) },
+    { label: tr('channel.debug.clientStatus'), value: d.client_status_code ? String(d.client_status_code) : '', color: statusCodeColor(d.client_status_code) },
+    { label: tr('channel.debug.upstreamLatency'), value: d.upstream_latency_ms != null ? `${d.upstream_latency_ms}ms` : '' },
     {
-      label: '总耗时 / 首字节',
+      label: tr('channel.debug.totalFirstToken'),
       value: `${d.total_latency_ms != null ? `${d.total_latency_ms}ms` : '-'} / ${d.first_token_ms != null ? `${d.first_token_ms}ms` : '-'}`,
     },
-    { label: '上游 URL', value: d.upstream_url || '', span: 2, mono: true },
+    { label: tr('channel.debug.upstreamUrl'), value: d.upstream_url || '', span: 2, mono: true },
   ]
   // 协议转换条目：openai → claude（桥接方式 + 完整链路）
   const conv = parseConversion(d.conversion)
   if (conv && (conv.client_format || conv.upstream_format)) {
     let convValue = `${conv.client_format || '-'} → ${conv.upstream_format || '-'}`
-    if (conv.bridge) convValue += `（${debugBridgeLabels[conv.bridge] || conv.bridge}）`
-    if (Array.isArray(conv.chain) && conv.chain.length > 2) convValue += `，链路 ${conv.chain.join(' → ')}`
-    items.push({ label: '协议转换', value: convValue, span: 2 })
+    if (conv.bridge) convValue += tr('channel.debug.bridgeWrap', { bridge: debugBridgeLabels[conv.bridge] || conv.bridge })
+    if (Array.isArray(conv.chain) && conv.chain.length > 2) convValue += tr('channel.debug.chainSuffix', { chain: conv.chain.join(' → ') })
+    items.push({ label: tr('channel.debug.conversion'), value: convValue, span: 2 })
   }
   if (d.error) {
-    items.push({ label: '错误', value: d.error, span: 2, color: '#f53f3f' })
+    items.push({ label: tr('channel.trace.colError'), value: d.error, span: 2, color: '#f53f3f' })
   }
   return items
 })
 
 const debugColumns: TableColumnData[] = [
-  { title: '时间', dataIndex: 'created_at', width: 165, render: ({ record }) => h('span', { style: 'font-size:12px' }, String(record.created_at || '').replace('T', ' ').slice(0, 19)) },
-  { title: '模型', dataIndex: 'model_name', width: 160, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 165, render: ({ record }) => h('span', { style: 'font-size:12px' }, String(record.created_at || '').replace('T', ' ').slice(0, 19)) },
+  { title: tr('monitor.col.model'), dataIndex: 'model_name', width: 160, ellipsis: true, tooltip: true },
   {
-    title: '尝试', dataIndex: 'retry_index', width: 75,
+    title: tr('channel.debug.colAttempt'), dataIndex: 'retry_index', width: 75,
     render: ({ record }) => h(Tag, {
       color: record.is_final ? 'green' : 'orange', size: 'small',
-    }, { default: () => `#${record.retry_index}${record.is_final ? ' 终' : ''}` }),
+    }, { default: () => `#${record.retry_index}${record.is_final ? tr('channel.debug.finalShort') : ''}` }),
   },
   {
-    title: '流式', dataIndex: 'is_stream', width: 60,
-    render: ({ record }) => h(Tag, { size: 'small' }, { default: () => record.is_stream ? '流' : '非流' }),
+    title: tr('channel.debug.colStream'), dataIndex: 'is_stream', width: 60,
+    render: ({ record }) => h(Tag, { size: 'small' }, { default: () => record.is_stream ? tr('channel.debug.streamShort') : tr('channel.debug.unstreamShort') }),
   },
   {
-    title: '上游', dataIndex: 'upstream_status_code', width: 65,
+    title: tr('channel.debug.colUpstream'), dataIndex: 'upstream_status_code', width: 65,
     render: ({ record }) => h('span', { style: statusCodeColor(record.upstream_status_code) }, record.upstream_status_code || '—'),
   },
   {
-    title: '客户端', dataIndex: 'client_status_code', width: 65,
+    title: tr('channel.debug.colClient'), dataIndex: 'client_status_code', width: 65,
     render: ({ record }) => h('span', { style: statusCodeColor(record.client_status_code) }, record.client_status_code || '—'),
   },
-  { title: '上游耗时', dataIndex: 'upstream_latency_ms', width: 85, render: ({ record }) => record.upstream_latency_ms != null ? `${record.upstream_latency_ms}ms` : '-' },
+  { title: tr('channel.debug.upstreamLatency'), dataIndex: 'upstream_latency_ms', width: 85, render: ({ record }) => record.upstream_latency_ms != null ? `${record.upstream_latency_ms}ms` : '-' },
   {
-    title: '协议转换', width: 125,
+    title: tr('channel.debug.conversion'), width: 125,
     render: ({ record }) => {
       const txt = conversionShort(record.conversion)
       if (!txt) return '-'
       return h(Tag, { size: 'small', color: 'arcoblue' }, { default: () => txt })
     },
   },
-  { title: '总耗时', dataIndex: 'total_latency_ms', width: 85, render: ({ record }) => record.total_latency_ms != null ? `${record.total_latency_ms}ms` : '-' },
+  { title: tr('channel.debug.colTotalLatency'), dataIndex: 'total_latency_ms', width: 85, render: ({ record }) => record.total_latency_ms != null ? `${record.total_latency_ms}ms` : '-' },
   {
-    title: '报文体积', width: 150,
+    title: tr('channel.debug.colPayload'), width: 150,
     render: ({ record }) => h('span', { style: 'font-size:12px;color:var(--color-text-3)' },
       `①${formatBytes(record.client_req_body_size)} ②${formatBytes(record.upstream_req_body_size)} ③${formatBytes(record.upstream_resp_body_size)} ④${formatBytes(record.client_resp_body_size)}`),
   },
   {
-    title: '错误', dataIndex: 'error', ellipsis: true, tooltip: true, width: 140,
+    title: tr('channel.trace.colError'), dataIndex: 'error', ellipsis: true, tooltip: true, width: 140,
     render: ({ record }) => record.error ? h('span', { style: 'color:#f53f3f;font-size:12px' }, record.error) : '-',
   },
   {
-    title: '操作', width: 120, fixed: 'right',
+    title: tr('monitor.col.actions'), width: 120, fixed: 'right',
     render: ({ record }) =>
       h('div', { style: 'display:flex;gap:6px' }, [
-        h(Button, { size: 'mini', type: 'outline', onClick: () => openDebugDetail(record) }, { default: () => '详情' }),
-        h(Button, { size: 'mini', status: 'danger', type: 'text', onClick: () => deleteDebugLog(record) }, { default: () => '删除' }),
+        h(Button, { size: 'mini', type: 'outline', onClick: () => openDebugDetail(record) }, { default: () => tr('channel.action.detail') }),
+        h(Button, { size: 'mini', status: 'danger', type: 'text', onClick: () => deleteDebugLog(record) }, { default: () => tr('monitor.action.del') }),
       ]),
   },
 ]
@@ -1858,7 +1867,7 @@ onBeforeRouteLeave(async () => {
     const ok = await flushAbilitySave()
     if (ok) return true
   }
-  return window.confirm('能力配置正在保存或保存失败，离开将丢失未保存的修改，确定离开？')
+  return window.confirm(tr('channel.ability.leaveConfirm'))
 })
 
 function onTabChange(key: string) {
@@ -1881,11 +1890,11 @@ const newApiKey = ref('')
 const updateKeyLoading = ref(false)
 
 async function handleUpdateKey(done: () => void) {
-  if (!newApiKey.value) { Message.warning('请输入新的 API Key'); return }
+  if (!newApiKey.value) { Message.warning(tr('channel.keyUpdate.required')); return }
   updateKeyLoading.value = true
   try {
     await request.put(`/admin/channels/${channelId}`, { api_key: newApiKey.value })
-    Message.success('Key 更新成功')
+    Message.success(tr('channel.keyUpdate.success'))
     done()
     newApiKey.value = ''
     fetchDetail()
@@ -1904,12 +1913,12 @@ function openCloneModal() {
 }
 
 async function handleClone(done: () => void) {
-  if (!cloneForm.api_key) { Message.warning('请输入 API Key'); return }
+  if (!cloneForm.api_key) { Message.warning(tr('channel.create.keyRequired')); return }
   cloneLoading.value = true
   try {
     const res: any = await request.post(`/admin/channels/${channelId}/clone`, cloneForm)
     const newId = res.data?.data?.id || res.data?.id
-    Message.success('克隆成功')
+    Message.success(tr('channel.clone.success'))
     done()
     router.push({ name: 'AdminChannelDetail', params: { id: newId } })
   } catch { return false } finally { cloneLoading.value = false }
@@ -1928,20 +1937,20 @@ function formatHeaders(headers: Record<string, string>): string {
 
 <template>
   <div class="channel-detail-page">
-    <PageHeader :title="detail ? detail.name : '渠道详情'" :description="detail ? `${detail.type_name} · ID: ${detail.id}` : ''">
+    <PageHeader :title="detail ? detail.name : $t('route.channelDetail')" :description="detail ? `${detail.type_name} · ID: ${detail.id}` : ''">
       <template #actions>
         <ASpace>
-          <AButton @click="goBack">返回列表</AButton>
-          <AButton type="outline" @click="openCloneModal">克隆渠道</AButton>
+          <AButton @click="goBack">{{ $t('channel.detail.backToList') }}</AButton>
+          <AButton type="outline" @click="openCloneModal">{{ $t('channel.detail.clone') }}</AButton>
           <template v-if="detail">
-            <Popconfirm v-if="detail.status === 'active'" content="确定禁用该渠道？禁用后该渠道将不再处理请求" @ok="updateStatus('disabled')">
-              <AButton status="warning">禁用</AButton>
+            <Popconfirm v-if="detail.status === 'active'" :content="$t('channel.detail.confirmDisable')" @ok="updateStatus('disabled')">
+              <AButton status="warning">{{ $t('monitor.state.disabled') }}</AButton>
             </Popconfirm>
-            <Popconfirm v-if="detail.status === 'disabled'" content="确定启用该渠道？" @ok="updateStatus('active')">
-              <AButton status="success">启用</AButton>
+            <Popconfirm v-if="detail.status === 'disabled'" :content="$t('channel.list.confirmEnable')" @ok="updateStatus('active')">
+              <AButton status="success">{{ $t('monitor.state.enabled') }}</AButton>
             </Popconfirm>
-            <Popconfirm content="确定删除该渠道？此操作不可逆，关联的 Key 和模型能力也会被删除" @ok="deleteChannel">
-              <AButton status="danger">删除渠道</AButton>
+            <Popconfirm :content="$t('channel.detail.confirmDelete')" @ok="deleteChannel">
+              <AButton status="danger">{{ $t('channel.detail.deleteChannel') }}</AButton>
             </Popconfirm>
           </template>
         </ASpace>
@@ -1952,48 +1961,48 @@ function formatHeaders(headers: Record<string, string>): string {
       <template v-if="detail">
         <ATabs v-model:active-key="activeTab" @change="onTabChange">
           <!-- Tab 1: Basic Info -->
-          <ATabPane key="info" title="基本信息">
-            <ACard :bordered="false" class="mb-4" title="渠道信息">
+          <ATabPane key="info" :title="$t('channel.create.stepBasic')">
+            <ACard :bordered="false" class="mb-4" :title="$t('channel.detail.infoTitle')">
               <template #extra>
-                <AButton type="outline" size="small" @click="openEditModal">编辑</AButton>
+                <AButton type="outline" size="small" @click="openEditModal">{{ $t('monitor.action.edit') }}</AButton>
               </template>
               <ADescriptions :column="2" bordered size="medium">
                 <ADescriptionsItem label="ID">{{ detail.id }}</ADescriptionsItem>
-                <ADescriptionsItem label="渠道名称">{{ detail.name }}</ADescriptionsItem>
-                <ADescriptionsItem label="供应商类型">
+                <ADescriptionsItem :label="$t('channel.create.name')">{{ detail.name }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.create.providerType')">
                   <ATag size="small">{{ detail.type_name }}</ATag>
                   <ATag v-if="detail.type === 43 && detail.plugin_key" size="small" color="cyan" style="margin-left: 6px">
                     {{ detail.plugin_key }}
                   </ATag>
-                  <ATag v-else-if="detail.type === 43" size="small" color="orangered" style="margin-left: 6px">未绑定插件</ATag>
+                  <ATag v-else-if="detail.type === 43" size="small" color="orangered" style="margin-left: 6px">{{ $t('channel.list.noPluginBound') }}</ATag>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="状态">
+                <ADescriptionsItem :label="$t('channel.status.label')">
                   <ATag :color="statusTagColor[detail.status]" size="small">{{ statusLabel[detail.status] || detail.status }}</ATag>
                 </ADescriptionsItem>
                 <ADescriptionsItem label="Base URL" :span="2">
                   <code style="font-size: 13px; word-break: break-all;">{{ detail.base_url || '-' }}</code>
                 </ADescriptionsItem>
-                <ADescriptionsItem v-if="hasEndpointOverrides" label="端点覆盖" :span="2">
+                <ADescriptionsItem v-if="hasEndpointOverrides" :label="$t('channel.create.endpointOverride')" :span="2">
                   <div style="display:flex;flex-direction:column;gap:2px">
                     <code v-for="f in overriddenEndpoints" :key="f.key" style="font-size: 13px; word-break: break-all;">
                       {{ f.label }} → {{ f.path }}
                     </code>
                   </div>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="优先级">{{ detail.priority }}</ADescriptionsItem>
-                <ADescriptionsItem label="权重">{{ detail.weight }}</ADescriptionsItem>
-                <ADescriptionsItem label="最大并发">
+                <ADescriptionsItem :label="$t('channel.detail.priority')">{{ detail.priority }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.create.weight')">{{ detail.weight }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.create.maxConcurrency')">
                   <span v-if="detail.max_concurrency > 0">{{ detail.max_concurrency }}</span>
-                  <span v-else style="color: var(--ta-text-tertiary)">自动</span>
+                  <span v-else style="color: var(--ta-text-tertiary)">{{ $t('channel.detail.auto') }}</span>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="调度层级">
+                <ADescriptionsItem :label="$t('channel.create.tier')">
                   <ATag :color="tierTagColor[detail.tier] || 'gray'" size="small">{{ tierLabel[detail.tier] || detail.tier || '-' }}</ATag>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="严格容量">
+                <ADescriptionsItem :label="$t('channel.create.strictCapacity')">
                   <ATag v-if="detail.strict_capacity" color="purple" size="small">fail-closed</ATag>
                   <span v-else>-</span>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="健康度">
+                <ADescriptionsItem :label="$t('channel.list.colHealth')">
                   <span v-if="detail.health_score != null" :style="{ color: healthColor(detail.health_score), fontWeight: 600 }">
                     {{ detail.health_score.toFixed(0) }}
                   </span>
@@ -2003,55 +2012,55 @@ function formatHeaders(headers: Record<string, string>): string {
                     v-if="detail.status === 'active' && detail.worst_model && detail.worst_model_score != null && detail.worst_model_score < 80"
                     :style="{ marginLeft: '8px', color: healthColor(detail.worst_model_score), fontSize: '12px' }"
                   >
-                    ⚠ 最差模型 {{ detail.worst_model }} {{ detail.worst_model_score.toFixed(0) }} 分
+                    ⚠ {{ $t('channel.detail.worstModelInline', { model: detail.worst_model, score: detail.worst_model_score.toFixed(0) }) }}
                   </span>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="调度状态">
+                <ADescriptionsItem :label="$t('channel.list.colBreaker')">
                   <!-- disabled / testing 渠道不在目录快照中，熔断状态无意义，置灰展示 -->
                   <template v-if="detail.status === 'active'">
                     <ATag :color="breakerTagColor[detail.breaker_state ?? 0]" size="small">
                       {{ breakerLabel[detail.breaker_state ?? 0] }}
                     </ATag>
                     <span v-if="(detail.breaker_models ?? 0) > 0" style="margin-left: 6px; color: #f59e0b; font-size: 12px; font-weight: 600">
-                      {{ detail.breaker_models }} 个模型受影响
+                      {{ $t('channel.detail.modelsAffected', { count: detail.breaker_models }) }}
                     </span>
                   </template>
                   <span v-else style="color: var(--ta-text-tertiary)">—</span>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="代理">
-                  <ATag v-if="detail.use_proxy" color="arcoblue" size="small">已启用</ATag>
+                <ADescriptionsItem :label="$t('channel.create.useProxy')">
+                  <ATag v-if="detail.use_proxy" color="arcoblue" size="small">{{ $t('channel.detail.proxyOn') }}</ATag>
                   <span v-else>-</span>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="搜索映射">
-                  <ATooltip content="将客户端的 web_search 工具映射为 Gemini 原生 googleSearch（仅 Gemini 上游生效，搜索按次另行计价）">
+                <ADescriptionsItem :label="$t('channel.detail.searchMapping')">
+                  <ATooltip :content="$t('channel.detail.searchMappingTip')">
                     <ATag v-if="detail.web_search_to_google_search" color="arcoblue" size="small">googleSearch</ATag>
                     <span v-else>-</span>
                   </ATooltip>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="创建时间">{{ detail.created_at }}</ADescriptionsItem>
-                <ADescriptionsItem label="更新时间">{{ detail.updated_at }}</ADescriptionsItem>
-                <ADescriptionsItem v-if="detail.remark" label="备注" :span="2">{{ detail.remark }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.detail.createdAt')">{{ detail.created_at }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.detail.updatedAt')">{{ detail.updated_at }}</ADescriptionsItem>
+                <ADescriptionsItem v-if="detail.remark" :label="$t('channel.create.remark')" :span="2">{{ detail.remark }}</ADescriptionsItem>
               </ADescriptions>
             </ACard>
 
             <ACard :bordered="false" class="mb-4" title="API Key">
               <ADescriptions :column="2" bordered size="medium">
-                <ADescriptionsItem label="Key 名称">{{ detail.key_name || 'default' }}</ADescriptionsItem>
-                <ADescriptionsItem label="Key 类型">
+                <ADescriptionsItem :label="$t('channel.detail.keyName')">{{ detail.key_name || 'default' }}</ADescriptionsItem>
+                <ADescriptionsItem :label="$t('channel.detail.keyType')">
                   <ATag size="small">{{ detail.key_type === 'oauth' ? 'OAuth' : 'API Key' }}</ATag>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="Key 状态">
+                <ADescriptionsItem :label="$t('channel.detail.keyStatus')">
                   <ATag :color="detail.key_status === 'active' ? 'green' : 'orangered'" size="small">
-                    {{ detail.key_status === 'active' ? '正常' : detail.key_status || 'N/A' }}
+                    {{ detail.key_status === 'active' ? $t('channel.list.breakerNormal') : detail.key_status || 'N/A' }}
                   </ATag>
                 </ADescriptionsItem>
-                <ADescriptionsItem label="凭证冷却">
+                <ADescriptionsItem :label="$t('channel.detail.keyCooldown')">
                   <ATag v-if="(detail.key_cooldown_remaining ?? 0) > 0" color="orangered" size="small">
-                    冷却中 · 剩余 {{ formatCooldown(detail.key_cooldown_remaining) }}
+                    {{ $t('channel.detail.cooldownRemaining', { time: formatCooldown(detail.key_cooldown_remaining) }) }}
                   </ATag>
-                  <ATag v-else color="green" size="small">正常</ATag>
+                  <ATag v-else color="green" size="small">{{ $t('channel.list.breakerNormal') }}</ATag>
                 </ADescriptionsItem>
-                <ADescriptionsItem v-if="detail.token_expires_at" label="Token 过期时间">
+                <ADescriptionsItem v-if="detail.token_expires_at" :label="$t('channel.detail.tokenExpiresAt')">
                   {{ detail.token_expires_at }}
                 </ADescriptionsItem>
               </ADescriptions>
@@ -2060,26 +2069,24 @@ function formatHeaders(headers: Record<string, string>): string {
                 type="warning"
                 style="margin-top: 12px;"
               >
-                该 Key 因认证失败（401/403）被调度器冷却，冷却期内本渠道会被整体跳过且不会发起上游请求
-                —— 此时渠道测试仍会成功（测试不走调度器），但实际调用会返回「无可用渠道」。
-                更新 Key 或点击「重置健康度」都会立即解除冷却。
+                {{ $t('channel.detail.cooldownAlert') }}
               </AAlert>
               <div style="margin-top: 12px;">
-                <AButton type="outline" size="small" @click="showUpdateKeyModal = true">更新 Key</AButton>
+                <AButton type="outline" size="small" @click="showUpdateKeyModal = true">{{ $t('channel.keyUpdate.button') }}</AButton>
               </div>
             </ACard>
 
           </ATabPane>
 
           <!-- Tab 2: Model Abilities -->
-          <ATabPane key="abilities" title="模型能力">
+          <ATabPane key="abilities" :title="$t('channel.ability.tabTitle')">
             <ACard :bordered="false">
               <template #title>
                 <div class="flex items-center justify-between">
-                  <span>模型能力配置</span>
+                  <span>{{ $t('channel.ability.configTitle') }}</span>
                   <div class="flex items-center gap-3">
                     <span v-if="abilitySavePending || hasUnsavedAbilities" style="color: #ff7d00; font-size: 13px">
-                      有未保存的修改{{ abilitySaving ? '，正在保存…' : '' }}
+                      {{ abilitySaving ? $t('channel.ability.unsavedSaving') : $t('channel.ability.unsaved') }}
                     </span>
                     <AButton
                       v-if="abilitySavePending || hasUnsavedAbilities"
@@ -2088,15 +2095,14 @@ function formatHeaders(headers: Record<string, string>): string {
                       size="small"
                       :loading="abilitySaving"
                       @click="handleManualSaveAbilities"
-                    >保存修改</AButton>
-                    <AButton type="primary" :disabled="abilitySaving" @click="openAddAbilityModal">添加能力</AButton>
+                    >{{ $t('channel.ability.saveChanges') }}</AButton>
+                    <AButton type="primary" :disabled="abilitySaving" @click="openAddAbilityModal">{{ $t('channel.ability.add') }}</AButton>
                   </div>
                 </div>
               </template>
               <div class="flex items-center justify-between mb-4">
                 <span style="color: var(--color-text-3)">
-                  已配置 {{ abilitiesData.length }} 个模型能力
-                  <template v-if="upstreamReuseCount">，其中 {{ upstreamReuseCount }} 个上游模型被多个平台模型共用</template>
+                  {{ $t('channel.ability.configuredCount', { count: abilitiesData.length }) }}<template v-if="upstreamReuseCount">{{ $t('channel.ability.reusedSuffix', { count: upstreamReuseCount }) }}</template>
                 </span>
               </div>
               <ATable
@@ -2110,19 +2116,19 @@ function formatHeaders(headers: Record<string, string>): string {
               />
               <!-- 字段功能说明（面向运营者） -->
               <div class="mt-3 text-xs" style="color: var(--color-text-3); line-height: 1.7;">
-                <div class="mb-1"><strong>字段说明</strong></div>
+                <div class="mb-1"><strong>{{ $t('channel.ability.fieldNotes') }}</strong></div>
                 <div class="flex flex-wrap gap-x-6 gap-y-1">
                   <div>
-                    <span style="font-weight: 500;">规格限制：</span>声明本渠道支持的分辨率档位 / 时长 / 宽高比 / 音频 / 参考素材；留空维度不限制，全部留空 = 不限制。请求规格超出声明时不会调度到本渠道（同模型其它渠道可继续承接），在操作列点击「规格配置」编辑，悬停标签可看完整声明。
+                    <span style="font-weight: 500;">{{ $t('channel.ability.noteCapLabel') }}</span>{{ $t('channel.ability.noteCap') }}
                   </div>
                   <div>
-                    <span style="font-weight: 500;">上游模型名：</span>该渠道转发请求时实际调用的上游模型名称。仅当上游名称与平台标准模型名不同时填写（如平台名 gpt-4、上游名 gpt-4-0314）；留空表示与平台模型名相同。
+                    <span style="font-weight: 500;">{{ $t('channel.ability.noteUpstreamLabel') }}</span>{{ $t('channel.ability.noteUpstream') }}
                   </div>
                   <div>
-                    <span style="font-weight: 500;">成本比例：</span>该渠道相对基准价的成本系数，1.0 为标准。小于 1（如 0.8）表示更便宜，多渠道择优时更优先调度；大于 1（如 1.5）表示更贵，优先级降低。仅用于渠道调度，不影响对用户的计费。
+                    <span style="font-weight: 500;">{{ $t('channel.ability.noteCostLabel') }}</span>{{ $t('channel.ability.noteCost') }}
                   </div>
                   <div>
-                    <span style="font-weight: 500;">启用：</span>关闭后该模型在本渠道不参与调度（请求会走其它已启用渠道），配置本身保留，可随时重新打开。
+                    <span style="font-weight: 500;">{{ $t('channel.ability.noteEnabledLabel') }}</span>{{ $t('channel.ability.noteEnabled') }}
                   </div>
                 </div>
               </div>
@@ -2130,7 +2136,7 @@ function formatHeaders(headers: Record<string, string>): string {
           </ATabPane>
 
           <!-- Tab 3: Health Trend -->
-          <ATabPane key="health_trend" title="健康趋势">
+          <ATabPane key="health_trend" :title="$t('channel.trend.tabTitle')">
             <ACard :bordered="false" style="padding-bottom: 16px;">
               <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
                 <RadioGroup type="button" :model-value="trendHours" @change="handleTrendHoursChange">
@@ -2147,18 +2153,18 @@ function formatHeaders(headers: Record<string, string>): string {
           </ATabPane>
 
           <!-- Tab 4: Debug Logs -->
-          <ATabPane key="debug_logs" title="调试日志">
+          <ATabPane key="debug_logs" :title="$t('channel.debug.tabTitle')">
             <!-- 配置区块 -->
             <ACard :bordered="false" class="mb-4">
               <template #title>
                 <div class="flex items-center" style="gap: 8px;">
-                  <span>调试配置</span>
-                  <span style="font-size: 12px; color: var(--color-text-3); font-weight: normal;">开启后记录每次请求尝试的四段完整报文（含脱敏凭证），排障完成请及时关闭并清理</span>
+                  <span>{{ $t('channel.debug.configTitle') }}</span>
+                  <span style="font-size: 12px; color: var(--color-text-3); font-weight: normal;">{{ $t('channel.debug.configHint') }}</span>
                 </div>
               </template>
               <template #extra>
                 <div class="flex items-center" style="gap: 8px;">
-                  <span style="font-size: 13px; color: var(--color-text-2);">调试开关</span>
+                  <span style="font-size: 13px; color: var(--color-text-2);">{{ $t('channel.debug.switchLabel') }}</span>
                   <Switch
                     :model-value="!!detail.debug_log_enabled"
                     :loading="debugSwitchLoading"
@@ -2168,15 +2174,15 @@ function formatHeaders(headers: Record<string, string>): string {
               </template>
 
               <!-- 捕捉范围配置 -->
-              <div class="form-group-title">捕捉范围配置</div>
+              <div class="form-group-title">{{ $t('channel.debug.captureTitle') }}</div>
               <div style="padding: 12px; background: var(--color-fill-1); border-radius: 6px;">
                 <div class="flex items-center flex-wrap" style="gap: 10px 12px;">
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">租户：</span>
+                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">{{ $t('channel.debug.tenantLabel') }}</span>
                     <ASelect
                       :model-value="debugTarget.tenantId"
                       :options="debugTenantOptions"
-                      placeholder="不限（捕捉所有租户）"
+                      :placeholder="$t('channel.debug.tenantPlaceholder')"
                       allow-search
                       allow-clear
                       size="small"
@@ -2186,11 +2192,11 @@ function formatHeaders(headers: Record<string, string>): string {
                     />
                   </div>
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">成员：</span>
+                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">{{ $t('channel.debug.memberLabel') }}</span>
                     <ASelect
                       :model-value="debugTarget.userId"
                       :options="debugUserOptions"
-                      placeholder="不限"
+                      :placeholder="$t('channel.debug.anyPlaceholder')"
                       allow-search
                       allow-clear
                       size="small"
@@ -2200,11 +2206,11 @@ function formatHeaders(headers: Record<string, string>): string {
                     />
                   </div>
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">密钥：</span>
+                    <span style="font-size: 13px; color: var(--color-text-2); min-width: 60px;">{{ $t('channel.debug.keyLabel') }}</span>
                     <ASelect
                       :model-value="debugTarget.apiKeyId"
                       :options="debugKeyOptions"
-                      placeholder="不限"
+                      :placeholder="$t('channel.debug.anyPlaceholder')"
                       allow-search
                       allow-clear
                       size="small"
@@ -2220,11 +2226,11 @@ function formatHeaders(headers: Record<string, string>): string {
                     @click="saveDebugTarget"
                   >
                     <template #icon><icon-save /></template>
-                    保存配置
+                    {{ $t('channel.debug.saveConfig') }}
                   </AButton>
                 </div>
                 <div style="margin-top: 8px; font-size: 12px; color: var(--color-text-3); padding-left: 2px;">
-                  提示：未选择任何过滤条件时，捕捉该渠道的所有请求；选择后只捕捉匹配的请求。配置保存后立即生效。
+                  {{ $t('channel.debug.captureHint') }}
                 </div>
               </div>
             </ACard>
@@ -2234,15 +2240,15 @@ function formatHeaders(headers: Record<string, string>): string {
               <template #title>
                 <div class="flex items-center justify-between" style="width: 100%;">
                   <div class="flex items-center" style="gap: 8px;">
-                    <span>日志记录</span>
+                    <span>{{ $t('channel.debug.logTitle') }}</span>
                     <span v-if="debugStats && debugStats.total > 0" style="font-size: 12px; color: var(--color-text-3); font-weight: normal;">
-                      累计 {{ debugStats.total }} 条 / {{ formatBytes(debugStats.total_bytes || 0) }}<span v-if="debugStats.oldest_at">，最早 {{ debugStats.oldest_at }}</span>，无自动过期请及时清理
+                      {{ debugStats.oldest_at ? $t('channel.debug.statsSummaryOldest', { total: debugStats.total, size: formatBytes(debugStats.total_bytes || 0), oldest: debugStats.oldest_at }) : $t('channel.debug.statsSummary', { total: debugStats.total, size: formatBytes(debugStats.total_bytes || 0) }) }}
                     </span>
                   </div>
-                  <Popconfirm content="确定清空该渠道全部调试日志？此操作不可逆" @ok="clearDebugLogs">
+                  <Popconfirm :content="$t('channel.debug.confirmClear')" @ok="clearDebugLogs">
                     <AButton status="danger" type="outline" size="small" :disabled="!debugStats || debugStats.total === 0">
                       <template #icon><icon-delete /></template>
-                      清空日志
+                      {{ $t('channel.debug.clearLogs') }}
                     </AButton>
                   </Popconfirm>
                 </div>
@@ -2251,17 +2257,17 @@ function formatHeaders(headers: Record<string, string>): string {
               <!-- 查询过滤 -->
               <div class="filter-bar mb-3">
                 <Input v-model="debugFilter.request_id" placeholder="Request ID" size="small" style="width: 200px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
-                <Input v-model="debugFilter.model_name" placeholder="模型名" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
+                <Input v-model="debugFilter.model_name" :placeholder="$t('monitor.col.model')" size="small" style="width: 160px" allow-clear @clear="handleDebugFilter" @press-enter="handleDebugFilter" />
                 <ResponsiveRangePicker
                   v-model="debugFilter.dateRange"
                   size="small"
                   style="width: 240px"
                   format="YYYY-MM-DD"
                 />
-                <ASelect v-model="debugFilter.only_error" :options="[{ label: '全部记录', value: false }, { label: '仅错误', value: true }]" size="small" style="width: 110px" @change="handleDebugFilter" />
+                <ASelect v-model="debugFilter.only_error" :options="[{ label: $t('channel.debug.allRecords'), value: false }, { label: $t('channel.debug.onlyErrors'), value: true }]" size="small" style="width: 110px" @change="handleDebugFilter" />
                 <div class="filter-actions">
-                  <AButton type="primary" size="small" @click="handleDebugFilter"><template #icon><IconSearch /></template>搜索</AButton>
-                  <AButton size="small" @click="resetDebugFilter">重置</AButton>
+                  <AButton type="primary" size="small" @click="handleDebugFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+                  <AButton size="small" @click="resetDebugFilter">{{ $t('layout.filter.reset') }}</AButton>
                 </div>
               </div>
 
@@ -2289,26 +2295,26 @@ function formatHeaders(headers: Record<string, string>): string {
     </ASpin>
 
     <!-- Edit Channel Modal -->
-    <AModal v-model:visible="showEditModal" title="编辑渠道" :width="920" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
+    <AModal v-model:visible="showEditModal" :title="$t('channel.edit.title')" :width="920" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
       <AForm :model="editForm" :rules="editFormRules" :auto-label-width="true" layout="vertical">
         <!-- 供应商分类胶囊：过滤下方类型下拉（与创建渠道表单一致） -->
         <div class="provider-capsules">
-          <span class="provider-capsules__label">分类</span>
+          <span class="provider-capsules__label">{{ $t('channel.create.category') }}</span>
           <ARadioGroup v-model="editProviderCategory" type="button" size="small">
             <Radio v-for="(cat, key) in providerCategoryMap" :key="key" :value="key">{{ cat.label }}</Radio>
           </ARadioGroup>
         </div>
         <!-- 基础信息 -->
-        <div class="form-group-title">基础信息</div>
+        <div class="form-group-title">{{ $t('channel.edit.groupBasic') }}</div>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="供应商类型" required>
+            <AFormItem :label="$t('channel.create.providerType')" required>
               <!-- 上游协议内联在类型后面（OpenAI/Codex 才出现），语义说明收进 Tooltip 免占行 -->
               <div style="display:flex;gap:8px;width:100%">
                 <ASelect
                   v-model="editForm.type"
                   :options="editTypeOptions"
-                  placeholder="搜索或选择供应商"
+                  :placeholder="$t('channel.edit.searchProvider')"
                   allow-search
                   :filter-option="filterProviderOption"
                   style="flex:1"
@@ -2325,18 +2331,18 @@ function formatHeaders(headers: Record<string, string>): string {
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="渠道名称"><AInput v-model="editForm.name" /></AFormItem>
+            <AFormItem :label="$t('channel.create.name')"><AInput v-model="editForm.name" /></AFormItem>
           </ACol>
         </ARow>
-        <AFormItem v-if="editForm.type === 43" field="plugin_key" label="绑定插件" required>
+        <AFormItem v-if="editForm.type === 43" field="plugin_key" :label="$t('channel.create.bindPlugin')" required>
           <ASelect
             v-model="editForm.plugin_key"
             :options="pluginOptions"
-            placeholder="选择该渠道服务的 JS 插件"
+            :placeholder="$t('channel.create.pluginPlaceholder')"
             allow-search
           />
           <template #extra>
-            <span class="field-help">ⓘ /pjs/{{ editForm.plugin_key || '{plugin_key}' }}/ 路由的请求只会调度到绑定了该插件的渠道</span>
+            <span class="field-help">ⓘ {{ $t('channel.create.pluginRouteHint', { key: editForm.plugin_key || '{plugin_key}' }) }}</span>
           </template>
         </AFormItem>
         <AFormItem label="Base URL">
@@ -2347,12 +2353,12 @@ function formatHeaders(headers: Record<string, string>): string {
               :options="baseURLTypeOptions"
               style="width: 130px; flex-shrink: 0"
             />
-            <AInput v-model="editForm.base_url" placeholder="留空使用供应商默认地址" style="flex:1" />
+            <AInput v-model="editForm.base_url" :placeholder="$t('channel.edit.baseUrlPlaceholder')" style="flex:1" />
           </div>
           <template #extra>
-            <span class="field-help">ⓘ 建议只填写域名（如 https://api.openai.com），系统自动拼接标准 /v1/... 路径；已带版本段（…/v1、…/v1beta）时自动剥离。修改供应商类型后，请同步检查 Base URL 与「模型能力」配置</span>
+            <span class="field-help">{{ $t('channel.edit.baseUrlHint') }}</span>
             <span v-if="endpointOverrideTypes.includes(editForm.type)" class="field-help" style="display:block">
-              ⓘ 上游路径非标时，请在「端点覆盖」中自定义路径，Base URL 只需填写域名即可
+              {{ $t('channel.create.endpointHint') }}
             </span>
           </template>
         </AFormItem>
@@ -2364,12 +2370,12 @@ function formatHeaders(headers: Record<string, string>): string {
             :aria-expanded="editEndpointExpanded"
             @click="editEndpointExpanded = !editEndpointExpanded"
           >
-            <span class="endpoint-override__title">端点覆盖<span class="endpoint-override__tag">可选</span></span>
+            <span class="endpoint-override__title">{{ $t('channel.create.endpointOverride') }}<span class="endpoint-override__tag">{{ $t('channel.create.optional') }}</span></span>
             <span class="endpoint-override__summary">
-              {{ editOverriddenEndpointCount ? `已覆盖 ${editOverriddenEndpointCount} 项` : '使用默认路径' }}
+              {{ editOverriddenEndpointCount ? $t('channel.create.overriddenCount', { count: editOverriddenEndpointCount }) : $t('channel.create.useDefaultPath') }}
             </span>
             <span class="endpoint-override__toggle">
-              {{ editEndpointExpanded ? '收起' : '配置' }}
+              {{ editEndpointExpanded ? $t('layout.filter.collapse') : $t('channel.create.configure') }}
               <IconDown class="endpoint-override__arrow" :class="{ 'is-open': editEndpointExpanded }" />
             </span>
           </button>
@@ -2383,79 +2389,79 @@ function formatHeaders(headers: Record<string, string>): string {
         </div>
 
         <!-- 调度与容量 -->
-        <div class="form-group-title">调度与容量</div>
+        <div class="form-group-title">{{ $t('channel.create.groupDispatch') }}</div>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="调度层级">
+            <AFormItem :label="$t('channel.create.tier')">
               <ASelect v-model="editForm.tier" :options="tierOptions" />
-              <template #extra><span class="field-help">三档固定层级，替代旧版数值优先级</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.edit.tierHelp') }}</span></template>
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="权重">
+            <AFormItem :label="$t('channel.create.weight')">
               <AInputNumber v-model="editForm.weight" :min="0" :max="100" class="w-full" />
-              <template #extra><span class="field-help">同层级内按权重比例分配</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.create.weightHelp') }}</span></template>
             </AFormItem>
           </ACol>
         </ARow>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="最大并发">
+            <AFormItem :label="$t('channel.create.maxConcurrency')">
               <AInputNumber v-model="editForm.max_concurrency" :min="0" class="w-full" />
-              <template #extra><span class="field-help">0 = 自动估算（按上游 429 水位动态调整）</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.edit.maxConcurrencyHelp') }}</span></template>
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="严格容量">
+            <AFormItem :label="$t('channel.create.strictCapacity')">
               <ASwitch v-model="editForm.strict_capacity" />
-              <template #extra><span class="field-help">Redis 故障时按保守限额拒绝新请求（高成本渠道）</span></template>
+              <template #extra><span class="field-help">{{ $t('channel.edit.strictCapacityHelp') }}</span></template>
             </AFormItem>
           </ACol>
         </ARow>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="状态">
-              <ASelect v-model="editForm.status" :options="[{ label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' }]" />
+            <AFormItem :label="$t('channel.status.label')">
+              <ASelect v-model="editForm.status" :options="[{ label: $t('monitor.state.enabled'), value: 'active' }, { label: $t('monitor.state.disabled'), value: 'disabled' }, { label: $t('channel.status.testing'), value: 'testing' }]" />
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="测试模型"><AInput v-model="editForm.test_model" /></AFormItem>
+            <AFormItem :label="$t('channel.create.testModel')"><AInput v-model="editForm.test_model" /></AFormItem>
           </ACol>
         </ARow>
         <ARow :gutter="16">
           <ACol :span="12">
-            <AFormItem label="使用代理">
+            <AFormItem :label="$t('channel.create.useProxy')">
               <ASwitch v-model="editForm.use_proxy" />
             </AFormItem>
           </ACol>
           <ACol :span="12">
-            <AFormItem label="web_search → googleSearch" tooltip="将客户端的 web_search 工具映射为 Gemini 原生 googleSearch。仅 Gemini 上游生效；搜索在 token 之外按次计价，确认上游账单口径后再开启">
+            <AFormItem label="web_search → googleSearch" :tooltip="$t('channel.edit.searchMappingTip')">
               <ASwitch v-model="editForm.web_search_to_google_search" />
             </AFormItem>
           </ACol>
         </ARow>
 
-        <AFormItem label="备注"><AInput v-model="editForm.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" /></AFormItem>
+        <AFormItem :label="$t('channel.create.remark')"><AInput v-model="editForm.remark" type="textarea" :auto-size="{ minRows: 2, maxRows: 4 }" /></AFormItem>
       </AForm>
     </AModal>
 
     <!-- Update Key Modal -->
-    <AModal v-model:visible="showUpdateKeyModal" title="更新 API Key" :width="450" :on-before-ok="handleUpdateKey" :ok-loading="updateKeyLoading">
+    <AModal v-model:visible="showUpdateKeyModal" :title="$t('channel.keyUpdate.title')" :width="450" :on-before-ok="handleUpdateKey" :ok-loading="updateKeyLoading">
       <AForm :model="{ key: newApiKey }" layout="vertical">
-        <AFormItem label="新 API Key" required>
-          <AInput v-model="newApiKey" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" placeholder="输入新的 API Key" />
+        <AFormItem :label="$t('channel.keyUpdate.newKeyLabel')" required>
+          <AInput v-model="newApiKey" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" :placeholder="$t('channel.keyUpdate.newKeyPlaceholder')" />
         </AFormItem>
       </AForm>
     </AModal>
 
     <!-- Clone Channel Modal -->
-    <AModal v-model:visible="showCloneModal" title="克隆渠道" :width="500" :on-before-ok="handleClone" :ok-loading="cloneLoading">
+    <AModal v-model:visible="showCloneModal" :title="$t('channel.detail.clone')" :width="500" :on-before-ok="handleClone" :ok-loading="cloneLoading">
       <AForm :model="cloneForm" layout="vertical">
-        <AFormItem label="新渠道名称">
-          <AInput v-model="cloneForm.name" :placeholder="(detail?.name || '') + ' (副本)'" />
+        <AFormItem :label="$t('channel.clone.nameLabel')">
+          <AInput v-model="cloneForm.name" :placeholder="$t('channel.clone.namePlaceholder', { name: detail?.name || '' })" />
         </AFormItem>
         <AFormItem label="API Key" required>
-          <AInput v-model="cloneForm.api_key" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" placeholder="输入新渠道的 API Key" />
+          <AInput v-model="cloneForm.api_key" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" :placeholder="$t('channel.clone.keyPlaceholder')" />
         </AFormItem>
       </AForm>
     </AModal>
@@ -2463,11 +2469,11 @@ function formatHeaders(headers: Record<string, string>): string {
     <!-- Add Ability Modal：清单以「平台模型名」为主语，上游模型名可选且可多处共用 -->
     <AModal
       v-model:visible="showAddAbilityModal"
-      title="添加模型能力"
+      :title="$t('channel.addAbility.title')"
       :width="900"
       :mask-closable="false"
       :on-before-ok="handleAddAbility"
-      :ok-text="addableCount ? `添加 ${addableCount} 条能力` : '确定'"
+      :ok-text="addableCount ? $t('channel.addAbility.okAdd', { count: addableCount }) : $t('common.action.confirm')"
       unmount-on-close
     >
       <div class="add-ability-body">
@@ -2478,8 +2484,8 @@ function formatHeaders(headers: Record<string, string>): string {
               ref="tagInputRef"
               v-model="tagInputText"
               class="tag-field-input"
-              aria-label="平台模型名"
-              placeholder="输入平台模型名后回车，可一次粘贴多个（逗号 / 空格 / 换行分隔）"
+              :aria-label="$t('channel.ability.colPlatformModel')"
+              :placeholder="$t('channel.addAbility.inputPlaceholder')"
               @keydown="handleTagInputKeydown"
               @paste="handleTagPaste"
               @focus="tagFieldFocused = true"
@@ -2487,21 +2493,22 @@ function formatHeaders(headers: Record<string, string>): string {
             />
           </div>
           <AButton class="fetch-upstream-btn" :loading="upstreamLoading" @click="toggleUpstreamPanel">
-            {{ upstreamPanelOpen ? '收起上游列表' : '从上游获取' }}
+            {{ upstreamPanelOpen ? $t('channel.addAbility.collapseUpstream') : $t('channel.addAbility.fetchUpstream') }}
           </AButton>
         </div>
 
         <!-- JS 插件渠道：绑定插件的支持清单提示——上游模型名必须落在清单内，否则启用后调用 400 -->
-        <div v-if="isJSPluginChannel && pluginModelsLoaded" class="plugin-models-hint">
-          本渠道绑定插件 <b>{{ detail?.plugin_key }}</b>，支持模型：{{ pluginSupportedSummary }}；上游模型名不在清单内的能力行会标记「插件不支持」，启用后调用将报错
-        </div>
+        <I18nT v-if="isJSPluginChannel && pluginModelsLoaded" keypath="channel.addAbility.pluginHint" tag="div" class="plugin-models-hint" scope="global">
+          <template #plugin><b>{{ detail?.plugin_key }}</b></template>
+          <template #models>{{ pluginSupportedSummary }}</template>
+        </I18nT>
 
         <div v-if="upstreamPanelOpen" class="upstream-panel">
           <div class="upstream-toolbar">
-            <AInput v-model="upstreamKeyword" size="small" placeholder="搜索上游模型名" allow-clear style="width: 220px" />
-            <AButton size="small" :loading="upstreamLoading" @click="loadUpstreamModels()">刷新</AButton>
+            <AInput v-model="upstreamKeyword" size="small" :placeholder="$t('channel.addAbility.searchUpstream')" allow-clear style="width: 220px" />
+            <AButton size="small" :loading="upstreamLoading" @click="loadUpstreamModels()">{{ $t('channel.addAbility.refresh') }}</AButton>
             <span v-if="upstreamFetched && !upstreamError" class="upstream-meta">
-              上游 {{ upstreamModels.length }} 个模型；点一次新增一条能力，同一上游模型可点多次
+              {{ $t('channel.addAbility.upstreamMeta', { count: upstreamModels.length }) }}
             </span>
           </div>
 
@@ -2514,41 +2521,43 @@ function formatHeaders(headers: Record<string, string>): string {
                 :key="m.id"
                 class="upstream-item"
                 :class="{ 'is-existing': upstreamMatchedBy(m.id), 'is-pending': isUpstreamPending(m.id) }"
-                :title="upstreamMatchedBy(m.id) ? '本渠道已有能力使用该上游模型，点一下仍可再新增一条（平台模型名另填）' : '点击新增一条模型能力'"
+                :title="upstreamMatchedBy(m.id) ? $t('channel.addAbility.upstreamExistingTip') : $t('channel.addAbility.upstreamClickTip')"
                 @click="toggleUpstreamModel(m.id)"
               >
                 <span class="upstream-item-check" :class="{ 'is-on': isUpstreamPending(m.id) }">{{ upstreamPendingCount(m.id) || '+' }}</span>
                 <span class="upstream-item-name">{{ m.id }}</span>
-                <span v-if="isUpstreamPending(m.id)" class="upstream-item-tag is-on">待添加 ×{{ upstreamPendingCount(m.id) }}</span>
-                <span v-else-if="upstreamMatchedBy(m.id)" class="upstream-item-tag">已配置，可复用</span>
-                <span v-else-if="isUncataloged(m.id)" class="upstream-item-tag is-warn">平台未收录</span>
-                <span v-else-if="isDeprecatedModel(m.id)" class="upstream-item-tag is-warn">已弃用</span>
+                <span v-if="isUpstreamPending(m.id)" class="upstream-item-tag is-on">{{ $t('channel.addAbility.pendingTag', { count: upstreamPendingCount(m.id) }) }}</span>
+                <span v-else-if="upstreamMatchedBy(m.id)" class="upstream-item-tag">{{ $t('channel.addAbility.configuredTag') }}</span>
+                <span v-else-if="isUncataloged(m.id)" class="upstream-item-tag is-warn">{{ $t('channel.addAbility.uncatalogedTag') }}</span>
+                <span v-else-if="isDeprecatedModel(m.id)" class="upstream-item-tag is-warn">{{ $t('channel.addAbility.deprecatedTag') }}</span>
               </div>
             </div>
-            <AEmpty v-else-if="upstreamFetched && !upstreamError" description="没有匹配的上游模型" />
-            <div v-else-if="!upstreamError" class="upstream-empty">正在获取上游模型…</div>
+            <AEmpty v-else-if="upstreamFetched && !upstreamError" :description="$t('channel.addAbility.noUpstreamMatch')" />
+            <div v-else-if="!upstreamError" class="upstream-empty">{{ $t('channel.addAbility.fetchingUpstream') }}</div>
           </ASpin>
         </div>
 
         <!-- ② 待添加清单：一行 = 一条能力。平台模型名是唯一键；上游模型名留空 = 同名，可多处重复 -->
         <div class="pending-section">
           <div class="pending-header">
-            <span class="pending-title">待添加 <b>{{ pendingRows.length }}</b> 条能力</span>
-            <span class="pending-sub">一个上游模型可以供多条能力共用；上游模型名留空表示与平台模型名相同</span>
+            <I18nT keypath="channel.addAbility.pendingTitle" tag="span" class="pending-title" scope="global">
+              <template #count><b>{{ pendingRows.length }}</b></template>
+            </I18nT>
+            <span class="pending-sub">{{ $t('channel.addAbility.pendingSub') }}</span>
             <span class="upstream-toolbar-gap"></span>
             <AButton v-if="suggestableRows.length" type="text" size="mini" @click="applyAllSuggestions">
-              应用全部建议映射（{{ suggestableRows.length }}）
+              {{ $t('channel.addAbility.applySuggestions', { count: suggestableRows.length }) }}
             </AButton>
-            <AButton v-if="pendingRows.length" type="text" size="mini" status="danger" @click="clearPendingModels">清空</AButton>
+            <AButton v-if="pendingRows.length" type="text" size="mini" status="danger" @click="clearPendingModels">{{ $t('layout.filter.clear') }}</AButton>
           </div>
 
           <div v-if="pendingRows.length" class="pending-list">
             <div class="pending-row pending-row-head">
-              <span>平台模型名</span>
+              <span>{{ $t('channel.ability.colPlatformModel') }}</span>
               <span></span>
-              <span>上游模型名</span>
-              <span>状态</span>
-              <span class="pending-actions-head">操作</span>
+              <span>{{ $t('channel.ability.colUpstreamModel') }}</span>
+              <span>{{ $t('monitor.col.status') }}</span>
+              <span class="pending-actions-head">{{ $t('monitor.col.actions') }}</span>
             </div>
             <div v-for="r in pendingRows" :key="r.key" class="pending-row" :class="{ 'is-skip': r.status === 'exists' }">
               <AAutoComplete
@@ -2558,8 +2567,8 @@ function formatHeaders(headers: Record<string, string>): string {
                 size="small"
                 allow-clear
                 :status="!r.platform ? 'error' : undefined"
-                :placeholder="r.upstream || '平台模型名（必填）'"
-                :aria-label="`平台模型名（上游 ${r.upstream || '同名'}）`"
+                :placeholder="r.upstream || $t('channel.addAbility.platformRequiredPlaceholder')"
+                :aria-label="$t('channel.addAbility.platformAria', { upstream: r.upstream || $t('channel.addAbility.sameName') })"
                 @update:model-value="(v: string) => setRowPlatform(r.key, v)"
               />
               <span class="pending-arrow" :class="{ 'is-mapped': r.mapped }" aria-hidden="true">→</span>
@@ -2567,8 +2576,8 @@ function formatHeaders(headers: Record<string, string>): string {
                 :model-value="r.upstream"
                 size="small"
                 allow-clear
-                :placeholder="r.platform || '留空则同名'"
-                :aria-label="`${r.platform || '该行'} 的上游模型名`"
+                :placeholder="r.platform || $t('channel.ability.sameNamePlaceholder')"
+                :aria-label="$t('channel.addAbility.upstreamAria', { row: r.platform || $t('channel.addAbility.thisRow') })"
                 @update:model-value="(v: string) => setRowUpstream(r.key, v)"
               />
               <span class="pending-status">
@@ -2576,43 +2585,43 @@ function formatHeaders(headers: Record<string, string>): string {
                   v-if="r.pluginUnsupported"
                   size="small"
                   color="orange"
-                  :title="`上游模型 ${r.upstream || r.platform} 不在插件支持清单内，启用后调用会报错；请修正上游模型名，或点「从上游获取」从插件清单中选模型`"
-                >插件不支持</ATag>
-                <ATag v-if="!r.platform" size="small" color="red">平台名不能为空</ATag>
-                <ATag v-else-if="r.status === 'exists'" size="small" color="gray">已配置，将跳过</ATag>
-                <ATag v-else-if="r.status === 'dup'" size="small" color="red">平台名重复</ATag>
+                  :title="$t('channel.addAbility.pluginRejectTip', { upstream: r.upstream || r.platform })"
+                >{{ $t('channel.ability.pluginUnsupported') }}</ATag>
+                <ATag v-if="!r.platform" size="small" color="red">{{ $t('channel.addAbility.platformBlank') }}</ATag>
+                <ATag v-else-if="r.status === 'exists'" size="small" color="gray">{{ $t('channel.addAbility.existsTag') }}</ATag>
+                <ATag v-else-if="r.status === 'dup'" size="small" color="red">{{ $t('channel.addAbility.dupTag') }}</ATag>
                 <template v-else-if="r.status === 'uncataloged'">
                   <AButton
                     v-if="r.suggestion"
                     type="text"
                     size="mini"
                     class="pending-suggest"
-                    :title="`平台模型库未收录 ${r.platform}，点击改用 ${r.suggestion}`"
+                    :title="$t('channel.addAbility.suggestionTip', { platform: r.platform, suggestion: r.suggestion })"
                     @click="setRowPlatform(r.key, r.suggestion)"
-                  >建议 → {{ r.suggestion }}</AButton>
-                  <ATag v-else size="small" color="orange" title="平台模型库未收录：能力可配置，但无法定价与上架">平台未收录</ATag>
+                  >{{ $t('channel.addAbility.suggestBtn') }} → {{ r.suggestion }}</AButton>
+                  <ATag v-else size="small" color="orange" :title="$t('channel.addAbility.uncatalogedTip')">{{ $t('channel.addAbility.uncatalogedTag') }}</ATag>
                 </template>
                 <ATag
                   v-else-if="r.status === 'deprecated'"
                   size="small"
                   color="orange"
-                  :title="`平台模型 ${r.platform} 已弃用：仍可调用与计费，但计划下线，新渠道建议映射到替代模型`"
-                >已弃用</ATag>
-                <ATag v-else-if="r.mapped" size="small" color="arcoblue">已映射</ATag>
+                  :title="$t('channel.addAbility.deprecatedTip', { platform: r.platform })"
+                >{{ $t('channel.addAbility.deprecatedTag') }}</ATag>
+                <ATag v-else-if="r.mapped" size="small" color="arcoblue">{{ $t('channel.addAbility.mappedTag') }}</ATag>
               </span>
               <span class="pending-actions">
                 <AButton
                   type="text"
                   size="mini"
-                  :aria-label="`以同一上游模型 ${r.upstream || r.platform} 再添加一条能力`"
-                  title="同一上游模型再加一条能力（平台模型名留空待填）"
+                  :aria-label="$t('channel.addAbility.duplicateAria', { upstream: r.upstream || r.platform })"
+                  :title="$t('channel.addAbility.duplicateTip')"
                   @click="duplicatePendingRow(r)"
-                >+ 再添一条</AButton>
-                <AButton type="text" size="mini" :aria-label="`移除第 ${r.key} 行`" @click="removePendingRow(r.key)">移除</AButton>
+                >{{ $t('channel.addAbility.duplicateBtn') }}</AButton>
+                <AButton type="text" size="mini" :aria-label="$t('channel.addAbility.removeRowAria', { key: r.key })" @click="removePendingRow(r.key)">{{ $t('channel.ability.remove') }}</AButton>
               </span>
             </div>
           </div>
-          <div v-else class="pending-empty">还没有待添加的能力。在上方输入平台模型名，或点「从上游获取」从上游模型列表中点选。</div>
+          <div v-else class="pending-empty">{{ $t('channel.addAbility.pendingEmpty') }}</div>
         </div>
       </div>
     </AModal>
@@ -2628,15 +2637,15 @@ function formatHeaders(headers: Record<string, string>): string {
     >
       <template #title>
         <div class="cap-title">
-          <span class="cap-title-main">规格限制</span>
-          <span class="cap-title-cat">{{ capabilityIsImage ? '图片' : '视频' }}</span>
+          <span class="cap-title-main">{{ $t('channel.cap.popTitle') }}</span>
+          <span class="cap-title-cat">{{ capabilityIsImage ? $t('channel.capCfg.catImage') : $t('channel.capCfg.catVideo') }}</span>
           <span v-if="capabilityTarget?.model_name" class="cap-title-model" :title="capabilityTarget.model_name">{{ capabilityTarget.model_name }}</span>
         </div>
       </template>
       <div class="cap-body">
         <!-- 配置方式切换：自制分段控件（Arco RadioGroup 走蓝色 token，与品牌青绿不一致） -->
         <div class="cap-topbar">
-          <div class="cap-seg" role="tablist" aria-label="配置方式">
+          <div class="cap-seg" role="tablist" :aria-label="$t('channel.capCfg.modeAria')">
             <button
               type="button"
               role="tab"
@@ -2644,7 +2653,7 @@ function formatHeaders(headers: Record<string, string>): string {
               :class="{ 'is-active': capabilityMode === 'form' }"
               :aria-selected="capabilityMode === 'form'"
               @click="switchCapabilityMode('form')"
-            >表单配置</button>
+            >{{ $t('channel.capCfg.modeForm') }}</button>
             <button
               type="button"
               role="tab"
@@ -2652,16 +2661,16 @@ function formatHeaders(headers: Record<string, string>): string {
               :class="{ 'is-active': capabilityMode === 'json' }"
               :aria-selected="capabilityMode === 'json'"
               @click="switchCapabilityMode('json')"
-            >JSON 高级</button>
+            >{{ $t('channel.capCfg.modeJson') }}</button>
           </div>
-          <span class="cap-topbar-tip">留空 / 不勾选 = 该维度不限制；全部留空时本渠道不受规格过滤（存量兼容）。</span>
+          <span class="cap-topbar-tip">{{ $t('channel.capCfg.topbarTip') }}</span>
         </div>
 
         <!-- JSON 高级模式：完整声明（含组合约束 profiles） -->
         <template v-if="capabilityMode === 'json'">
           <div class="cap-json-toolbar">
             <span class="cap-json-tip">{{ capabilityJsonTip }}</span>
-            <AButton size="mini" :disabled="!capabilityJsonState.valid" @click="formatCapabilityJson">格式化</AButton>
+            <AButton size="mini" :disabled="!capabilityJsonState.valid" @click="formatCapabilityJson">{{ $t('channel.capCfg.format') }}</AButton>
           </div>
           <ATextarea
             v-model="capabilityJsonText"
@@ -2672,26 +2681,26 @@ function formatHeaders(headers: Record<string, string>): string {
             :placeholder="capabilityJsonPlaceholder"
           />
           <div v-if="!capabilityJsonState.valid" class="cap-error">{{ capabilityJsonState.error }}</div>
-          <div v-else class="cap-json-ok">{{ capabilityJsonText.trim() ? 'JSON 格式正确' : '留空 = 不限制' }}</div>
+          <div v-else class="cap-json-ok">{{ capabilityJsonText.trim() ? $t('channel.capCfg.jsonOk') : $t('channel.capCfg.emptyUnlimited') }}</div>
         </template>
 
         <!-- 表单模式：按维度分卡，控件统一为 pill / 分段 / 紧凑输入 -->
         <template v-else>
           <div v-if="capabilityHasProfiles" class="cap-notice is-warn">
-            当前声明含 {{ capabilityProfiles.length }} 条组合约束（profiles，如「1080P 仅支持 15s 内」）：表单模式原样保留但不可编辑，需调整请切到 JSON 高级。
+            {{ $t('channel.capCfg.profilesNotice', { count: capabilityProfiles.length }) }}
           </div>
 
           <!-- 图片模型专属布局：画面规格整宽双列字段 + 下排「输出约束 / 图生图」双卡对齐，消除右半大片留白 -->
           <div v-if="capabilityIsImage" class="cap-image-layout">
             <section class="cap-card">
               <div class="cap-card-head">
-                <span class="cap-card-title">画面规格</span>
-                <span class="cap-card-desc">不选 = 不限该维度</span>
+                <span class="cap-card-title">{{ $t('channel.capCfg.cardVisual') }}</span>
+                <span class="cap-card-desc">{{ $t('channel.capCfg.visualDesc') }}</span>
               </div>
               <div class="cap-image-fields">
                 <div class="cap-field">
-                  <div class="cap-field-label">分辨率档位</div>
-                  <div class="cap-chips" role="group" aria-label="分辨率档位">
+                  <div class="cap-field-label">{{ $t('channel.cap.labelResolutions') }}</div>
+                  <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelResolutions')">
                     <button
                       v-for="o in imageResolutionOptions"
                       :key="o.value"
@@ -2702,13 +2711,13 @@ function formatHeaders(headers: Record<string, string>): string {
                       @click="toggleCapValue(imageCapForm.resolutions, o.value)"
                     >{{ o.label }}</button>
                   </div>
-                  <AInput v-model="imageCapForm.extraResolutions" size="small" allow-clear placeholder="补充自定义档位，逗号分隔，如 1K">
-                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  <AInput v-model="imageCapForm.extraResolutions" size="small" allow-clear :placeholder="$t('channel.capCfg.extraResolutionsPlaceholder')">
+                    <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
                   </AInput>
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">宽高比</div>
-                  <div class="cap-chips" role="group" aria-label="宽高比">
+                  <div class="cap-field-label">{{ $t('channel.cap.labelRatios') }}</div>
+                  <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelRatios')">
                     <button
                       v-for="o in imageRatioOptions"
                       :key="o.value"
@@ -2719,13 +2728,13 @@ function formatHeaders(headers: Record<string, string>): string {
                       @click="toggleCapValue(imageCapForm.aspectRatios, o.value)"
                     >{{ o.label }}</button>
                   </div>
-                  <AInput v-model="imageCapForm.extraAspectRatios" size="small" allow-clear placeholder="补充自定义比例，逗号分隔，如 2.35:1">
-                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  <AInput v-model="imageCapForm.extraAspectRatios" size="small" allow-clear :placeholder="$t('channel.capCfg.extraRatiosPlaceholder')">
+                    <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
                   </AInput>
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">画质</div>
-                  <div class="cap-chips" role="group" aria-label="画质">
+                  <div class="cap-field-label">{{ $t('channel.cap.labelQualities') }}</div>
+                  <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelQualities')">
                     <button
                       v-for="o in imageQualityOptions"
                       :key="o.value"
@@ -2736,13 +2745,13 @@ function formatHeaders(headers: Record<string, string>): string {
                       @click="toggleCapValue(imageCapForm.qualities, o.value)"
                     >{{ o.label }}</button>
                   </div>
-                  <AInput v-model="imageCapForm.extraQualities" size="small" allow-clear placeholder="补充自定义画质，逗号分隔，如 pro / std">
-                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  <AInput v-model="imageCapForm.extraQualities" size="small" allow-clear :placeholder="$t('channel.capCfg.extraQualitiesPlaceholder')">
+                    <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
                   </AInput>
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">输出格式 <span class="cap-field-hint">jpg 统一按 jpeg 处理</span></div>
-                  <div class="cap-chips" role="group" aria-label="输出格式">
+                  <div class="cap-field-label">{{ $t('channel.cap.labelFormats') }} <span class="cap-field-hint">{{ $t('channel.capCfg.jpgHint') }}</span></div>
+                  <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelFormats')">
                     <button
                       v-for="o in formatOptions"
                       :key="o.value"
@@ -2753,10 +2762,10 @@ function formatHeaders(headers: Record<string, string>): string {
                       @click="toggleCapValue(imageCapForm.formats, o.value)"
                     >{{ o.label }}</button>
                   </div>
-                  <AInput v-model="imageCapForm.extraFormats" size="small" allow-clear placeholder="补充自定义格式，逗号分隔，如 avif">
-                    <template #prefix><span class="cap-prefix">自定义</span></template>
+                  <AInput v-model="imageCapForm.extraFormats" size="small" allow-clear :placeholder="$t('channel.capCfg.extraFormatsPlaceholder')">
+                    <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
                   </AInput>
-                  <div class="cap-field-note">声明后请求 output_format 须命中其一（response_format 传输编码不算格式）</div>
+                  <div class="cap-field-note">{{ $t('channel.capCfg.formatsNote') }}</div>
                 </div>
               </div>
             </section>
@@ -2765,12 +2774,12 @@ function formatHeaders(headers: Record<string, string>): string {
               <!-- 输出约束 -->
               <section class="cap-card">
                 <div class="cap-card-head">
-                  <span class="cap-card-title">输出约束</span>
-                  <span class="cap-card-desc">留空 = 不限</span>
+                  <span class="cap-card-title">{{ $t('channel.capCfg.cardOutput') }}</span>
+                  <span class="cap-card-desc">{{ $t('channel.capCfg.emptyUnlimitedShort') }}</span>
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">透明背景</div>
-                  <div class="cap-seg cap-seg-block" role="group" aria-label="透明背景">
+                  <div class="cap-field-label">{{ $t('channel.cap.labelTransparent') }}</div>
+                  <div class="cap-seg cap-seg-block" role="group" :aria-label="$t('channel.cap.labelTransparent')">
                     <button
                       v-for="o in triOptions"
                       :key="o.value"
@@ -2781,36 +2790,34 @@ function formatHeaders(headers: Record<string, string>): string {
                       @click="imageCapForm.transparent = o.value"
                     >{{ o.label }}</button>
                   </div>
-                  <div class="cap-field-note">声明「不支持」后，background=transparent 的请求不会调度到本渠道</div>
+                  <div class="cap-field-note">{{ $t('channel.capCfg.transparentNote') }}</div>
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">单次生成数量上限 <span class="cap-field-hint">张</span></div>
-                  <AInputNumber v-model="imageCapForm.maxCount" :min="1" :max="10" :precision="0" placeholder="不限" aria-label="单次生成数量上限" />
-                  <div class="cap-field-note">请求 n 超过上限时不会调度到本渠道</div>
+                  <div class="cap-field-label">{{ $t('channel.capCfg.maxCountLabel') }} <span class="cap-field-hint">{{ $t('channel.capCfg.unitImage') }}</span></div>
+                  <AInputNumber v-model="imageCapForm.maxCount" :min="1" :max="10" :precision="0" :placeholder="$t('channel.capCfg.unlimitedPlaceholder')" :aria-label="$t('channel.capCfg.maxCountLabel')" />
+                  <div class="cap-field-note">{{ $t('channel.capCfg.maxCountNote') }}</div>
                 </div>
               </section>
 
               <!-- 图生图（图片专属：精简自视频「参考素材」，仅保留对图片有意义的开关与参考图上限） -->
               <section class="cap-card">
                 <div class="cap-card-head">
-                  <span class="cap-card-title">图生图</span>
-                  <span class="cap-card-desc">留空 = 不限</span>
+                  <span class="cap-card-title">{{ $t('channel.capCfg.cardImg2img') }}</span>
+                  <span class="cap-card-desc">{{ $t('channel.capCfg.emptyUnlimitedShort') }}</span>
                 </div>
                 <div class="cap-ref-switch">
-                  <ASwitch v-model="imageCapForm.textOnly" aria-label="仅文生图（不支持图生图与编辑）" />
+                  <ASwitch v-model="imageCapForm.textOnly" :aria-label="$t('channel.capCfg.textOnlyImageAria')" />
                   <div class="cap-ref-switch-text">
-                    <div class="cap-ref-switch-title">{{ imageCapForm.textOnly ? '仅文生图（不支持图生图 / 编辑）' : '支持图生图' }}</div>
+                    <div class="cap-ref-switch-title">{{ imageCapForm.textOnly ? $t('channel.capCfg.textOnlyImage') : $t('channel.capCfg.img2imgOn') }}</div>
                     <div class="cap-ref-switch-desc">
-                      {{ imageCapForm.textOnly
-                        ? '携带参考图 / 蒙版的编辑请求不会调度到本渠道'
-                        : '可限定单次请求的参考图数量上限；留空 = 不限制' }}
+                      {{ imageCapForm.textOnly ? $t('channel.capCfg.textOnlyImageDesc') : $t('channel.capCfg.img2imgDesc') }}
                     </div>
                   </div>
                 </div>
                 <div v-if="!imageCapForm.textOnly" class="cap-field">
-                  <div class="cap-field-label">参考图上限 <span class="cap-field-hint">张</span></div>
-                  <AInputNumber v-model="imageCapForm.maxRefImages" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考图数量上限" />
-                  <div class="cap-field-note">请求携带参考图超过上限时不会调度到本渠道</div>
+                  <div class="cap-field-label">{{ $t('channel.capCfg.refImagesLabel') }} <span class="cap-field-hint">{{ $t('channel.capCfg.unitImage') }}</span></div>
+                  <AInputNumber v-model="imageCapForm.maxRefImages" :min="1" :max="99" :precision="0" :placeholder="$t('channel.capCfg.unlimitedPlaceholder')" :aria-label="$t('channel.capCfg.refImagesAria')" />
+                  <div class="cap-field-note">{{ $t('channel.capCfg.refImagesNote') }}</div>
                 </div>
               </section>
             </div>
@@ -2822,12 +2829,12 @@ function formatHeaders(headers: Record<string, string>): string {
           <!-- 画面规格 -->
           <section class="cap-card">
             <div class="cap-card-head">
-              <span class="cap-card-title">画面规格</span>
-              <span class="cap-card-desc">不选 = 不限该维度</span>
+              <span class="cap-card-title">{{ $t('channel.capCfg.cardVisual') }}</span>
+              <span class="cap-card-desc">{{ $t('channel.capCfg.visualDesc') }}</span>
             </div>
             <div class="cap-field">
-              <div class="cap-field-label">分辨率档位</div>
-              <div class="cap-chips" role="group" aria-label="分辨率档位">
+              <div class="cap-field-label">{{ $t('channel.cap.labelResolutions') }}</div>
+              <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelResolutions')">
                 <button
                   v-for="o in videoResolutionOptions"
                   :key="o.value"
@@ -2838,13 +2845,13 @@ function formatHeaders(headers: Record<string, string>): string {
                   @click="toggleCapValue(videoCapForm.resolutions, o.value)"
                 >{{ o.label }}</button>
               </div>
-              <AInput v-model="videoCapForm.extraResolutions" size="small" allow-clear placeholder="补充自定义档位，逗号分隔，如 1080P">
-                <template #prefix><span class="cap-prefix">自定义</span></template>
+              <AInput v-model="videoCapForm.extraResolutions" size="small" allow-clear :placeholder="$t('channel.capCfg.extraResolutionsVideoPlaceholder')">
+                <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
               </AInput>
             </div>
             <div class="cap-field">
-              <div class="cap-field-label">宽高比</div>
-              <div class="cap-chips" role="group" aria-label="宽高比">
+              <div class="cap-field-label">{{ $t('channel.cap.labelRatios') }}</div>
+              <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelRatios')">
                 <button
                   v-for="o in videoRatioOptions"
                   :key="o.value"
@@ -2855,13 +2862,13 @@ function formatHeaders(headers: Record<string, string>): string {
                   @click="toggleCapValue(videoCapForm.aspectRatios, o.value)"
                 >{{ o.label }}</button>
               </div>
-              <AInput v-model="videoCapForm.extraAspectRatios" size="small" allow-clear placeholder="补充自定义比例，逗号分隔，如 2.35:1">
-                <template #prefix><span class="cap-prefix">自定义</span></template>
+              <AInput v-model="videoCapForm.extraAspectRatios" size="small" allow-clear :placeholder="$t('channel.capCfg.extraRatiosPlaceholder')">
+                <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
               </AInput>
             </div>
             <div class="cap-field">
-              <div class="cap-field-label">画质</div>
-              <div class="cap-chips" role="group" aria-label="画质">
+              <div class="cap-field-label">{{ $t('channel.cap.labelQualities') }}</div>
+              <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelQualities')">
                 <button
                   v-for="o in videoQualityOptions"
                   :key="o.value"
@@ -2872,8 +2879,8 @@ function formatHeaders(headers: Record<string, string>): string {
                   @click="toggleCapValue(videoCapForm.qualities, o.value)"
                 >{{ o.label }}</button>
               </div>
-              <AInput v-model="videoCapForm.extraQualities" size="small" allow-clear placeholder="补充自定义画质，逗号分隔，如 pro / std">
-                <template #prefix><span class="cap-prefix">自定义</span></template>
+              <AInput v-model="videoCapForm.extraQualities" size="small" allow-clear :placeholder="$t('channel.capCfg.extraQualitiesPlaceholder')">
+                <template #prefix><span class="cap-prefix">{{ $t('channel.capCfg.custom') }}</span></template>
               </AInput>
             </div>
           </section>
@@ -2881,39 +2888,39 @@ function formatHeaders(headers: Record<string, string>): string {
           <!-- 时长与音频（视频表单专属字段，图片布局不渲染） -->
           <section class="cap-card">
             <div class="cap-card-head">
-              <span class="cap-card-title">时长与音频</span>
-              <span class="cap-card-desc">留空 = 不限</span>
+              <span class="cap-card-title">{{ $t('channel.capCfg.cardDurationAudio') }}</span>
+              <span class="cap-card-desc">{{ $t('channel.capCfg.emptyUnlimitedShort') }}</span>
             </div>
             <div class="cap-field">
-              <div class="cap-field-label">视频时长区间</div>
+              <div class="cap-field-label">{{ $t('channel.capCfg.durationLabel') }}</div>
               <div class="cap-duration-row">
                 <AInputNumber
                   v-model="videoCapForm.minDuration"
                   :min="1"
                   :max="600"
                   :precision="0"
-                  placeholder="最短"
+                  :placeholder="$t('channel.capCfg.durationMinPlaceholder')"
                   :status="capabilityDurationInvalid ? 'error' : undefined"
-                  aria-label="最短时长（秒）"
+                  :aria-label="$t('channel.capCfg.durationMinAria')"
                 />
-                <span class="cap-duration-sep">至</span>
+                <span class="cap-duration-sep">{{ $t('channel.capCfg.durationTo') }}</span>
                 <AInputNumber
                   v-model="videoCapForm.maxDuration"
                   :min="1"
                   :max="600"
                   :precision="0"
-                  placeholder="最长"
+                  :placeholder="$t('channel.capCfg.durationMaxPlaceholder')"
                   :status="capabilityDurationInvalid ? 'error' : undefined"
-                  aria-label="最长时长（秒）"
+                  :aria-label="$t('channel.capCfg.durationMaxAria')"
                 />
-                <span class="cap-duration-unit">秒</span>
+                <span class="cap-duration-unit">{{ $t('channel.cap.secSuffix') }}</span>
               </div>
-              <div v-if="capabilityDurationInvalid" class="cap-error">最短时长不能大于最长时长</div>
+              <div v-if="capabilityDurationInvalid" class="cap-error">{{ $t('channel.capCfg.durationInvalidInline') }}</div>
             </div>
             <div class="cap-grid-2">
               <div class="cap-field">
-                <div class="cap-field-label">智能时长 <span class="cap-field-hint">duration = -1</span></div>
-                <div class="cap-seg cap-seg-block" role="group" aria-label="智能时长">
+                <div class="cap-field-label">{{ $t('layout.caps.smartDuration') }} <span class="cap-field-hint">duration = -1</span></div>
+                <div class="cap-seg cap-seg-block" role="group" :aria-label="$t('layout.caps.smartDuration')">
                   <button
                     v-for="o in triOptions"
                     :key="o.value"
@@ -2926,8 +2933,8 @@ function formatHeaders(headers: Record<string, string>): string {
                 </div>
               </div>
               <div class="cap-field">
-                <div class="cap-field-label">音频生成</div>
-                <div class="cap-seg cap-seg-block" role="group" aria-label="音频生成">
+                <div class="cap-field-label">{{ $t('channel.cap.labelAudio') }}</div>
+                <div class="cap-seg cap-seg-block" role="group" :aria-label="$t('channel.cap.labelAudio')">
                   <button
                     v-for="o in triOptions"
                     :key="o.value"
@@ -2947,24 +2954,22 @@ function formatHeaders(headers: Record<string, string>): string {
           <!-- 参考素材（视频专属） -->
           <section class="cap-card">
             <div class="cap-card-head">
-              <span class="cap-card-title">参考素材</span>
-              <span class="cap-card-desc">不声明角色 / 上限 = 不限</span>
+              <span class="cap-card-title">{{ $t('channel.cap.labelReferences') }}</span>
+              <span class="cap-card-desc">{{ $t('channel.capCfg.referencesDesc') }}</span>
             </div>
             <div class="cap-ref-switch">
-              <ASwitch v-model="videoCapForm.textOnly" aria-label="仅文生视频（禁止一切参考素材）" />
+              <ASwitch v-model="videoCapForm.textOnly" :aria-label="$t('channel.capCfg.textOnlyVideoAria')" />
               <div class="cap-ref-switch-text">
-                <div class="cap-ref-switch-title">{{ videoCapForm.textOnly ? '仅文生视频（禁止一切参考素材）' : '允许参考素材' }}</div>
+                <div class="cap-ref-switch-title">{{ videoCapForm.textOnly ? $t('channel.cap.textToVideoOnly') : $t('channel.capCfg.referencesAllowed') }}</div>
                 <div class="cap-ref-switch-desc">
-                  {{ videoCapForm.textOnly
-                    ? '携带参考图 / 视频 / 音频 / 文档 / 链接的请求不会调度到本渠道'
-                    : '可进一步限定支持的角色与各自数量上限；留空 = 不限制' }}
+                  {{ videoCapForm.textOnly ? $t('channel.capCfg.textOnlyVideoDesc') : $t('channel.capCfg.referencesDesc2') }}
                 </div>
               </div>
             </div>
             <template v-if="!videoCapForm.textOnly">
               <div class="cap-field">
-                <div class="cap-field-label">支持的角色</div>
-                <div class="cap-chips" role="group" aria-label="参考素材角色">
+                <div class="cap-field-label">{{ $t('channel.capCfg.supportedRoles') }}</div>
+                <div class="cap-chips" role="group" :aria-label="$t('channel.cap.labelRefRoles')">
                   <button
                     v-for="o in refRoleOptions"
                     :key="o.value"
@@ -2976,20 +2981,20 @@ function formatHeaders(headers: Record<string, string>): string {
                     @click="toggleCapValue(videoCapForm.refRoles, o.value)"
                   >{{ o.label }}</button>
                 </div>
-                <div class="cap-field-note">勾选角色后，携带未勾选角色的请求不会调度到本渠道</div>
+                <div class="cap-field-note">{{ $t('channel.capCfg.rolesNote') }}</div>
               </div>
               <div class="cap-grid-3">
                 <div class="cap-field">
-                  <div class="cap-field-label">参考图上限 <span class="cap-field-hint">张</span></div>
-                  <AInputNumber v-model="videoCapForm.maxRefImages" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考图数量上限" />
+                  <div class="cap-field-label">{{ $t('channel.capCfg.refImagesLabel') }} <span class="cap-field-hint">{{ $t('channel.capCfg.unitImage') }}</span></div>
+                  <AInputNumber v-model="videoCapForm.maxRefImages" :min="1" :max="99" :precision="0" :placeholder="$t('channel.capCfg.unlimitedPlaceholder')" :aria-label="$t('channel.capCfg.refImagesAria')" />
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">参考视频上限 <span class="cap-field-hint">段</span></div>
-                  <AInputNumber v-model="videoCapForm.maxRefVideos" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考视频数量上限" />
+                  <div class="cap-field-label">{{ $t('channel.capCfg.refVideosLabel') }} <span class="cap-field-hint">{{ $t('channel.capCfg.unitClip') }}</span></div>
+                  <AInputNumber v-model="videoCapForm.maxRefVideos" :min="1" :max="99" :precision="0" :placeholder="$t('channel.capCfg.unlimitedPlaceholder')" :aria-label="$t('channel.capCfg.refVideosAria')" />
                 </div>
                 <div class="cap-field">
-                  <div class="cap-field-label">参考音频上限 <span class="cap-field-hint">段</span></div>
-                  <AInputNumber v-model="videoCapForm.maxRefAudios" :min="1" :max="99" :precision="0" placeholder="不限" aria-label="参考音频数量上限" />
+                  <div class="cap-field-label">{{ $t('channel.capCfg.refAudiosLabel') }} <span class="cap-field-hint">{{ $t('channel.capCfg.unitClip') }}</span></div>
+                  <AInputNumber v-model="videoCapForm.maxRefAudios" :min="1" :max="99" :precision="0" :placeholder="$t('channel.capCfg.unlimitedPlaceholder')" :aria-label="$t('channel.capCfg.refAudiosAria')" />
                 </div>
               </div>
             </template>
@@ -3000,9 +3005,9 @@ function formatHeaders(headers: Record<string, string>): string {
 
         <!-- 实时摘要：按保存提交口径预览最终生效的声明，便于保存前复核 -->
         <div class="cap-summary" :class="{ 'is-empty': !capabilityLiveSummary }">
-          <span class="cap-summary-label">当前声明</span>
-          <span class="cap-summary-value">{{ capabilityLiveSummary || '不限制（全部留空）' }}</span>
-          <AButton v-if="capabilityHasInput" type="text" size="mini" class="cap-summary-clear" @click="resetCapabilityForm">清空</AButton>
+          <span class="cap-summary-label">{{ $t('channel.capCfg.currentDeclaration') }}</span>
+          <span class="cap-summary-value">{{ capabilityLiveSummary || $t('channel.capCfg.emptyDeclaration') }}</span>
+          <AButton v-if="capabilityHasInput" type="text" size="mini" class="cap-summary-clear" @click="resetCapabilityForm">{{ $t('layout.filter.clear') }}</AButton>
         </div>
       </div>
     </AModal>
@@ -3016,7 +3021,7 @@ function formatHeaders(headers: Record<string, string>): string {
     />
 
     <!-- Debug Log Detail Drawer -->
-    <ADrawer v-model:visible="showDebugDetail" title="调试日志详情" :width="880" unmount-on-close>
+    <ADrawer v-model:visible="showDebugDetail" :title="$t('channel.debug.drawerTitle')" :width="880" unmount-on-close>
       <ASpin :loading="debugDetailLoading" style="width: 100%; display: block;">
         <template v-if="debugDetail">
           <ADescriptions :column="2" bordered size="small" class="mb-4">
@@ -3025,7 +3030,7 @@ function formatHeaders(headers: Record<string, string>): string {
                 <span class="debug-meta-text" :class="{ mono: item.mono }" :style="item.color ? { color: item.color, fontWeight: 600 } : undefined">
                   {{ item.value || '-' }}
                 </span>
-                <Button v-if="item.value" size="mini" type="text" class="debug-copy-btn" @click="copyText(item.value, item.label)">复制</Button>
+                <Button v-if="item.value" size="mini" type="text" class="debug-copy-btn" @click="copyText(item.value, item.label)">{{ $t('channel.test.copy') }}</Button>
               </div>
             </ADescriptionsItem>
           </ADescriptions>
@@ -3033,24 +3038,24 @@ function formatHeaders(headers: Record<string, string>): string {
           <ACollapse :bordered="false" :default-active-key="['client_req']">
             <ACollapseItem v-for="seg in debugSegments" :key="seg.key" :header="`${seg.title}（${formatBytes(seg.bytes)}）`" :header-style="{ fontSize: '13px', fontWeight: 600 }">
               <div class="debug-seg-label">
-                <span>请求/响应头</span>
-                <Button v-if="seg.headers" size="mini" type="text" class="debug-copy-btn" @click="copyText(formatHeaders(seg.headers), '请求/响应头')">复制</Button>
+                <span>{{ $t('channel.debug.headersLabel') }}</span>
+                <Button v-if="seg.headers" size="mini" type="text" class="debug-copy-btn" @click="copyText(formatHeaders(seg.headers), $t('channel.debug.headersLabel'))">{{ $t('channel.test.copy') }}</Button>
               </div>
-              <pre class="debug-pre">{{ seg.headers ? formatHeaders(seg.headers) : '（无）' }}</pre>
+              <pre class="debug-pre">{{ seg.headers ? formatHeaders(seg.headers) : $t('channel.debug.noneText') }}</pre>
 
               <div class="debug-seg-label" style="margin-top: 10px;">
                 <span>
-                  内容（{{ seg.contentType || '未知类型' }}<template v-if="seg.encoding === 'base64'"> · base64 编码</template>）
+                  {{ $t('channel.debug.contentLabel', { type: seg.contentType || $t('channel.debug.unknownType'), b64: seg.encoding === 'base64' ? $t('channel.debug.base64Label') : '' }) }}
                 </span>
-                <Button v-if="seg.body" size="mini" type="text" class="debug-copy-btn" @click="copySegBody(seg)">复制</Button>
+                <Button v-if="seg.body" size="mini" type="text" class="debug-copy-btn" @click="copySegBody(seg)">{{ $t('channel.test.copy') }}</Button>
               </div>
               <template v-if="seg.encoding === 'base64'">
                 <div class="debug-binary-note">
-                  二进制内容（{{ formatBytes(seg.bytes) }}，base64 存储{{ seg.imageUri ? '，下方预览' : '，点上方复制获取完整 base64' }}）
+                  {{ seg.imageUri ? $t('channel.debug.binaryPreview', { size: formatBytes(seg.bytes) }) : $t('channel.debug.binaryCopy', { size: formatBytes(seg.bytes) }) }}
                 </div>
                 <img v-if="seg.imageUri" :src="seg.imageUri" style="max-width: 100%; max-height: 320px; border-radius: 6px; margin-top: 8px; border: 1px solid var(--color-border-2);" alt="binary preview" />
               </template>
-              <pre v-else class="debug-pre">{{ seg.bodyText || '（无内容）' }}</pre>
+              <pre v-else class="debug-pre">{{ seg.bodyText || $t('channel.debug.noContentText') }}</pre>
             </ACollapseItem>
           </ACollapse>
         </template>

@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/plugin"
 )
@@ -322,30 +323,40 @@ func (s *sAdmin) GetAllPermissions(ctx context.Context, _ *v1.AdminAllPermission
 		for _, tier := range tiers {
 			opts = append(opts, v1.TierOption{
 				Tier:        tier,
-				Label:       tierLabels[tier],
+				Label:       i18n.T(ctx, tierLabels[tier]),
 				Permissions: TierPermissions(grp.Name, tier),
 			})
 		}
 		modules = append(modules, v1.PermissionModuleMeta{
 			Module: grp.Name,
-			Label:  grp.Label,
+			Label:  i18n.T(ctx, grp.Label),
 			Tiers:  opts,
 		})
 	}
 
-	groups := predefinedPermissionGroups
-	enabledGroups := plugin.EnabledPermissionGroups()
-	if len(enabledGroups) > 0 {
-		groups = append(append([]v1.PermissionGroup{}, predefinedPermissionGroups...), enabledGroups...)
+	// 分组名属接口固定文案：复制后做出口翻译，不回写全局 predefinedPermissionGroups
+	//（此前 groups 在无插件分组时直接别名全局切片，这里统一改为副本，顺带消除别名风险）。
+	groups := make([]v1.PermissionGroup, 0, len(predefinedPermissionGroups))
+	for _, grp := range predefinedPermissionGroups {
+		grp.Label = i18n.T(ctx, grp.Label)
+		groups = append(groups, grp)
 	}
+	// 插件声明的分组名属插件文案，原样透传（词典未命中时 T 自然回落原文）
+	groups = append(groups, plugin.EnabledPermissionGroups()...)
 	if enabledModules := plugin.EnabledPermissionModules(); len(enabledModules) > 0 {
 		modules = append(modules, enabledModules...)
+	}
+
+	// 高危权限原因同样复制翻译，不改写全局 dangerousPermissions
+	dangerous := make(map[string]string, len(dangerousPermissions))
+	for perm, reason := range dangerousPermissions {
+		dangerous[perm] = i18n.T(ctx, reason)
 	}
 
 	return &v1.AdminAllPermissionsRes{
 		Groups:    groups,
 		Modules:   modules,
-		Dangerous: dangerousPermissions,
+		Dangerous: dangerous,
 	}, nil
 }
 

@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import MinimaxMaterialEditor from './pricingSchemes/MinimaxMaterialEditor.vue'
+import { tr } from '@/i18n'
 
 // 计费方案 → 定价编辑器组件映射（特殊计费方案的定价表单在此登记）。
 // 后端 pricing JSONB 顶层 scheme 键声明方案名，ModelPricingModal 据此分发内容区；
@@ -24,7 +25,7 @@ export interface SchemeEditorOption {
 }
 
 export const schemeEditorOptions: SchemeEditorOption[] = [
-	{ label: '素材计费（MiniMax）', value: 'custom:minimax-material', modelPrefixes: ['MiniMax-H3'] },
+	{ label: tr('ai.scheme.minimaxLabel'), value: 'custom:minimax-material', modelPrefixes: ['MiniMax-H3'] },
 ]
 
 // availableSchemeOptions 按模型编码过滤可用的特殊计费选项

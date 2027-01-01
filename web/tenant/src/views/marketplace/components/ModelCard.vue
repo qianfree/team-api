@@ -40,7 +40,7 @@ function onKeydown(event: KeyboardEvent): void {
 		class="mp-card group"
 		role="button"
 		tabindex="0"
-		:aria-label="`查看 ${displayName} 详情`"
+		:aria-label="$t('marketplace.card.viewAria', { name: displayName })"
 		@click="emit('open', model)"
 		@keydown="onKeydown"
 	>
@@ -55,8 +55,8 @@ function onKeydown(event: KeyboardEvent): void {
 				<button
 					type="button"
 					class="mp-id group/id"
-					:aria-label="`复制模型 ID ${model.model_id}`"
-					title="复制模型 ID"
+					:aria-label="$t('marketplace.card.copyIdAria', { id: model.model_id })"
+					:title="$t('marketplace.card.copyId')"
 					@click.stop="emit('copy', model.model_id)"
 				>
 					<code>{{ model.model_id }}</code>
@@ -71,12 +71,12 @@ function onKeydown(event: KeyboardEvent): void {
 				<div v-for="slot in view.price.slots" :key="slot.label" class="min-w-0">
 					<div class="flex items-baseline">
 						<span class="mp-price" :class="{ 'is-secondary': !slot.primary }">{{ slot.value }}</span>
-						<span v-if="view.price.fromNote && slot.primary" class="mp-from">起</span>
+						<span v-if="view.price.fromNote && slot.primary" class="mp-from">{{ $t('marketplace.card.from') }}</span>
 					</div>
 					<span class="mp-unit">{{ slot.label }} {{ slot.unit }}</span>
 				</div>
 			</div>
-			<span v-if="view.price.hasTimePrices" class="mp-time-flag" title="配置了分时段价格，详见详情">分时价</span>
+			<span v-if="view.price.hasTimePrices" class="mp-time-flag" :title="$t('marketplace.card.timeFlagTitle')">{{ $t('marketplace.card.timeFlag') }}</span>
 		</div>
 
 		<!-- 简介：clamp 2 行 + 固定 min-height 保证网格底对齐 -->

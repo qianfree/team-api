@@ -10,6 +10,7 @@ import TranscriptionTab from './playground/TranscriptionTab.vue'
 import EmbeddingTab from './playground/EmbeddingTab.vue'
 import RerankTab from './playground/RerankTab.vue'
 import { usePlaygroundApiKey } from './playground/usePlaygroundApiKey'
+import { tr } from '@/i18n'
 import Icon from '@/components/common/Icon.vue'
 
 interface ModelItem {
@@ -29,13 +30,13 @@ interface ModelItem {
 
 // 每个 Tab 的图标，用于分段控件左侧的视觉锚点
 const tabs = [
-	{ key: 'chat', label: '对话', icon: 'chat' },
-	{ key: 'image', label: '图像', icon: 'photo' },
-	{ key: 'video', label: '视频', icon: 'film' },
-	{ key: 'audio', label: '语音合成', icon: 'musicalNote' },
-	{ key: 'transcription', label: '语音转写', icon: 'document' },
-	{ key: 'embedding', label: '嵌入', icon: 'cube' },
-	{ key: 'rerank', label: '重排', icon: 'chart' },
+	{ key: 'chat', label: tr('playground.page.tabChat'), icon: 'chat' },
+	{ key: 'image', label: tr('playground.page.tabImage'), icon: 'photo' },
+	{ key: 'video', label: tr('playground.page.tabVideo'), icon: 'film' },
+	{ key: 'audio', label: tr('playground.page.tabAudio'), icon: 'musicalNote' },
+	{ key: 'transcription', label: tr('playground.page.tabTranscription'), icon: 'document' },
+	{ key: 'embedding', label: tr('playground.page.tabEmbedding'), icon: 'cube' },
+	{ key: 'rerank', label: tr('playground.page.tabRerank'), icon: 'chart' },
 ]
 
 const activeTab = ref('chat')
@@ -131,7 +132,7 @@ watch(selectedKeyId, loadModels, { immediate: true })
 				<transition name="fade">
 					<div v-if="modelsLoading" class="flex shrink-0 items-center gap-1.5 text-xs text-ink-3">
 						<div class="spinner h-3.5 w-3.5 text-primary-600"></div>
-						加载模型...
+						{{ $t('playground.page.loadingModels') }}
 					</div>
 				</transition>
 
@@ -140,22 +141,22 @@ watch(selectedKeyId, loadModels, { immediate: true })
 					<!-- 真实计费提示：悬停展示完整说明 -->
 					<span
 						class="hidden items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700 xl:inline-flex"
-						title="Playground 模式 — 使用真实 API Key 调用，产生实际费用"
+						:title="$t('playground.page.realBillingTitle')"
 					>
 						<Icon name="bolt" size="xs" />
-						真实计费
+						{{ $t('playground.page.realBilling') }}
 					</span>
 
 					<!-- 加载中 -->
 					<template v-if="keyLoading">
 						<div class="spinner h-4 w-4 text-primary-600"></div>
-						<span class="text-sm text-ink-3">加载 API Key...</span>
+						<span class="text-sm text-ink-3">{{ $t('playground.page.loadingKeys') }}</span>
 					</template>
 					<!-- 错误提示 -->
 					<div v-else-if="keyError" class="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700">
 						<Icon name="exclamationTriangle" size="xs" />
 						<span>{{ keyError }}</span>
-						<router-link to="/tenant/api-keys" class="font-medium text-primary-600 underline hover:no-underline">去创建</router-link>
+						<router-link to="/tenant/api-keys" class="font-medium text-primary-600 underline hover:no-underline">{{ $t('playground.page.goCreate') }}</router-link>
 					</div>
 					<!-- Key 选择器 -->
 					<template v-else>
@@ -164,7 +165,7 @@ watch(selectedKeyId, loadModels, { immediate: true })
 							<n-select
 								:value="selectedKeyId"
 								:options="apiKeys.map(k => ({ label: `${k.name} (${k.key_prefix}...)`, value: k.id }))"
-								placeholder="选择 API Key"
+								:placeholder="$t('playground.page.selectKey')"
 								size="small"
 								class="key-picker-select"
 								:title="selectedKeyLabel"

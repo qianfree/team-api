@@ -10,6 +10,7 @@ import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const transactions = ref<any[]>([])
@@ -37,8 +38,8 @@ const filters = ref({
 // 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
+	{ label: tr('layout.export.csv'), key: 'csv' },
+	{ label: tr('layout.export.excel'), key: 'xlsx' },
 ]
 
 function handleExport(format: string | number) {
@@ -65,17 +66,32 @@ const { exporting, exportFile } = useExport({
 	},
 })
 
-const txTypeLabel: Record<string, string> = {
-	recharge: '充值',
-	redemption: '兑换码',
-	consume: '消费',
-	pre_deduct: '预扣',
-	settle: '结算',
-	refund: '退款',
-	adjust: '调整',
-	freeze: '冻结',
-	unfreeze: '解冻',
-}
+// 交易类型枚举显示名：键保持原值，未知值回退原值
+const txTypeLabel = computed<Record<string, string>>(() => ({
+	recharge: tr('finance.tx.typeRecharge'),
+	redemption: tr('finance.tx.typeRedemption'),
+	consume: tr('finance.tx.typeConsume'),
+	pre_deduct: tr('finance.tx.typePreDeduct'),
+	settle: tr('finance.tx.typeSettle'),
+	refund: tr('finance.tx.typeRefund'),
+	adjust: tr('finance.tx.typeAdjust'),
+	freeze: tr('finance.tx.typeFreeze'),
+	unfreeze: tr('finance.tx.typeUnfreeze'),
+}))
+
+// 类型筛选项：全部 + 交易类型枚举
+const typeFilterOptions = computed(() => [
+	{ value: '', label: tr('finance.tx.all') },
+	{ value: 'recharge', label: tr('finance.tx.typeRecharge') },
+	{ value: 'redemption', label: tr('finance.tx.typeRedemption') },
+	{ value: 'consume', label: tr('finance.tx.typeConsume') },
+	{ value: 'pre_deduct', label: tr('finance.tx.typePreDeduct') },
+	{ value: 'settle', label: tr('finance.tx.typeSettle') },
+	{ value: 'refund', label: tr('finance.tx.typeRefund') },
+	{ value: 'adjust', label: tr('finance.tx.typeAdjust') },
+	{ value: 'freeze', label: tr('finance.tx.typeFreeze') },
+	{ value: 'unfreeze', label: tr('finance.tx.typeUnfreeze') },
+])
 
 const txTypeBadgeClass: Record<string, string> = {
 	recharge: 'badge-success',
@@ -140,38 +156,39 @@ function resetFilters() {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<any>>(() => [
-	{ title: '类型', key: 'type', width: 80, render: (row) => renderBadge(row.type, txTypeLabel, txTypeBadgeClass) },
+	{ title: tr('finance.tx.type'), key: 'type', width: 80, render: (row) => renderBadge(row.type, txTypeLabel.value, txTypeBadgeClass) },
 	{
-		title: '金额',
+		title: tr('finance.tx.amount'),
 		key: 'amount',
 		width: 120,
 		render: (row) =>
 			h('span', { class: row.amount >= 0 ? 'text-emerald-600 font-semibold' : 'text-red-600 font-semibold' }, formatAmount(row.amount)),
 	},
 	{
-		title: '余额',
+		title: tr('finance.tx.balance'),
 		key: 'balance_after',
 		width: 120,
 		render: (row) => h('span', { class: 'text-ink-2' }, row.balance_after != null ? formatBilling(row.balance_after, 6) : '--'),
 	},
-	{ title: '用户', key: 'username', width: 140, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.username || '--') },
+	{ title: tr('finance.tx.user'), key: 'username', width: 140, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.username || '--') },
 	{
-		title: '请求ID',
+		title: tr('finance.tx.requestId'),
 		key: 'request_id',
 		width: 200,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs font-mono' }, row.request_id || '--'),
 	},
-	{ title: '模型', key: 'model_name', width: 160, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.model_name || '--') },
+	{ title: tr('finance.tx.model'), key: 'model_name', width: 160, render: (row) => h('span', { class: 'text-ink-2 text-sm' }, row.model_name || '--') },
 	{
-		title: '时间',
+		title: tr('finance.tx.time'),
 		key: 'created_at',
 		width: 160,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
 	},
 	{
-		title: '描述',
+		title: tr('finance.tx.description'),
 		key: 'description',
 		width: 240,
+		// description 可能含系统文案也可能含人工备注，一律按后端原文渲染不做翻译
 		render: (row) => h('span', { class: 'text-ink-3 text-sm' }, row.description || '--'),
 	},
 ])
@@ -187,7 +204,7 @@ const unregisterBackButton = inject<() => void>('unregisterBackButton')
 
 onMounted(() => {
 	registerBackButton?.({
-		title: '返回钱包',
+		title: tr('finance.common.backToWallet'),
 		handler: () => router.push('/tenant/wallet'),
 	})
 	fetchTransactions()
@@ -210,56 +227,45 @@ onBeforeUnmount(() => {
 						@change="applyFilters"
 					/>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">类型</label>
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.type') }}</label>
 						<n-select
 							v-model:value="filters.type"
-							:options="[
-								{ value: '', label: '全部' },
-								{ value: 'recharge', label: '充值' },
-								{ value: 'redemption', label: '兑换码' },
-								{ value: 'consume', label: '消费' },
-								{ value: 'pre_deduct', label: '预扣' },
-								{ value: 'settle', label: '结算' },
-								{ value: 'refund', label: '退款' },
-								{ value: 'adjust', label: '调整' },
-								{ value: 'freeze', label: '冻结' },
-								{ value: 'unfreeze', label: '解冻' },
-							]"
+							:options="typeFilterOptions"
 							style="width:120px"
 						/>
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">最小金额</label>
-						<n-input-number v-model:value="filters.amountMin" placeholder="最小" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.amountMin') }}</label>
+						<n-input-number v-model:value="filters.amountMin" :placeholder="$t('finance.tx.minPlaceholder')" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">最大金额</label>
-						<n-input-number v-model:value="filters.amountMax" placeholder="最大" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.amountMax') }}</label>
+						<n-input-number v-model:value="filters.amountMax" :placeholder="$t('finance.tx.maxPlaceholder')" :min="0" :step="0.01" style="width:100px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">用户名</label>
-						<n-input v-model:value="filters.username" placeholder="搜索用户" style="width:120px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.username') }}</label>
+						<n-input v-model:value="filters.username" :placeholder="$t('finance.tx.searchUserPlaceholder')" style="width:120px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="flex items-center gap-2">
-						<label class="text-sm text-ink-3 whitespace-nowrap">模型</label>
-						<n-input v-model:value="filters.model" placeholder="例如：gpt-4o" style="width:150px" @keydown.enter="applyFilters" />
+						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('finance.tx.model') }}</label>
+						<n-input v-model:value="filters.model" :placeholder="$t('finance.tx.modelPlaceholder')" style="width:150px" @keydown.enter="applyFilters" />
 					</div>
 					<div class="ml-auto flex items-center gap-2">
 						<button type="submit" class="btn btn-primary btn-sm">
 							<Icon name="search" size="sm" />
-							搜索
+							{{ $t('layout.filter.search') }}
 						</button>
-						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">重置</button>
+						<button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ $t('layout.filter.reset') }}</button>
 						<button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="fetchTransactions">
 							<Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-							刷新
+							{{ $t('finance.common.refresh') }}
 						</button>
 						<span class="mx-1 h-6 w-px bg-surface-3" aria-hidden="true"></span>
 						<n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
 							<button type="button" class="btn btn-secondary btn-sm" :disabled="exporting || loading">
 								<Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
 								<Icon v-else name="download" size="sm" />
-								导出
+								{{ $t('layout.export.button') }}
 								<Icon name="chevronDown" size="xs" />
 							</button>
 						</n-dropdown>
@@ -293,8 +299,8 @@ onBeforeUnmount(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="creditCard" size="xl" class="empty-state-icon" />
-						<p class="empty-state-title">暂无交易记录</p>
-						<p class="empty-state-description">交易记录将在 API 调用和充值后展示</p>
+						<p class="empty-state-title">{{ $t('finance.tx.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('finance.tx.emptyDescription') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>

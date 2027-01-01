@@ -8,9 +8,11 @@
 // —— 抽屉定宽 720（内容 ~680），固定列宽表格必然横向溢出、操作列被裁。
 import { computed, ref, toRef, watch } from 'vue'
 import { Button, Drawer, Message, Modal, Popconfirm } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import { IconClose, IconCopy, IconLink, IconRobot } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
 import { downloadTextFile } from '@/utils/download'
+import { tr } from '@/i18n'
 import JSPluginSourceModal from './JSPluginSourceModal.vue'
 import {
   pluginStatus, resolvePluginIcon, fetchModeLabel,
@@ -62,7 +64,7 @@ async function startAiUpgrade() {
     const res: any = await request.get(`/admin/js-plugins/${p.key}/versions/${p.active_version}/source`)
     const d = res.data?.data
     if (!d?.source) {
-      Message.warning('未获取到源码内容')
+      Message.warning(tr('jsplugin.detail.noSource'))
       return
     }
     emit('aiUpgrade', { key: p.key, version: p.active_version, source: d.source })
@@ -93,9 +95,9 @@ const canPurge = computed(() =>
 // 版本删除确认文案：过期内置版本强调「不会随重启复活」，上传版本强调「源码不可恢复」
 function removeConfirmText(v: JSPluginVersion) {
   if (v.origin === 'builtin') {
-    return `删除过期内置版本 ${v.version}？该版本已不在当前程序内，删除后不会随重启恢复。`
+    return tr('jsplugin.detail.removeConfirmStale', { version: v.version })
   }
-  return `删除版本 ${v.version}？源码不可恢复。`
+  return tr('jsplugin.detail.removeConfirmUpload', { version: v.version })
 }
 
 // ── 整删插件 ──────────────────────────────────────────────
@@ -112,7 +114,7 @@ async function openPurge() {
     const res: any = await request.get(`/admin/js-plugins/${props.plugin.key}/delete-check`)
     const d = res.data?.data
     if (!d?.allowed) {
-      Message.warning(d?.reason || '当前状态不允许删除该插件')
+      Message.warning(d?.reason || tr('jsplugin.detail.purgeNotAllowed'))
       return
     }
     purgeCheck.value = d
@@ -129,7 +131,7 @@ async function confirmPurge() {
   purgeLoading.value = true
   try {
     await request.delete(`/admin/js-plugins/${props.plugin.key}`)
-    Message.success('已删除该插件（含全部版本与配置）')
+    Message.success(tr('jsplugin.detail.purged'))
     purgeVisible.value = false
     // 插件已不存在：列表刷新后详情数据源为空，直接关抽屉
     emit('update:visible', false)
@@ -158,12 +160,12 @@ const basicItems = computed(() => {
   const p = props.plugin
   if (!p) return []
   return [
-    { label: '插件标识', value: p.key, mono: true },
-    { label: '激活版本', value: p.active_version || '—', mono: true },
-    { label: '版本数量', value: `${versions.value.length} 个` },
-    { label: '轮询模式', value: fetchModeLabel(p.fetch_mode) },
-    { label: '作者', value: p.author || '—' },
-    { label: '最近上传', value: fmtTime(latestUpload.value) || '—', mono: true },
+    { label: tr('jsplugin.detail.fieldKey'), value: p.key, mono: true },
+    { label: tr('jsplugin.detail.fieldActiveVersion'), value: p.active_version || '—', mono: true },
+    { label: tr('jsplugin.detail.fieldVersionCount'), value: tr('jsplugin.detail.fieldVersionCountValue', { count: versions.value.length }) },
+    { label: tr('jsplugin.detail.fieldFetchMode'), value: fetchModeLabel(p.fetch_mode) },
+    { label: tr('jsplugin.detail.fieldAuthor'), value: p.author || '—' },
+    { label: tr('jsplugin.detail.fieldLastUpload'), value: fmtTime(latestUpload.value) || '—', mono: true },
   ]
 })
 
@@ -202,9 +204,9 @@ function close() {
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    Message.success('已复制')
+    Message.success(tr('jsplugin.detail.copied'))
   } catch {
-    Message.warning('复制失败，请手动选中')
+    Message.warning(tr('jsplugin.detail.copyFailed'))
   }
 }
 
@@ -213,7 +215,7 @@ async function activate(version: string) {
   busy.value = `${version}:activate`
   try {
     await request.post(`/admin/js-plugins/${props.plugin.key}/versions/${version}/activate`)
-    Message.success(`已激活 ${version}`)
+    Message.success(tr('jsplugin.detail.activated', { version }))
     emit('changed')
   } catch {
     // 拦截器已提示
@@ -227,7 +229,7 @@ async function removeVersion(version: string) {
   busy.value = `${version}:remove`
   try {
     await request.delete(`/admin/js-plugins/${props.plugin.key}/versions/${version}`)
-    Message.success('已删除该版本')
+    Message.success(tr('jsplugin.detail.versionDeleted'))
     emit('changed')
   } catch {
     // 拦截器已提示
@@ -244,7 +246,7 @@ async function downloadSource(version: string) {
     const res: any = await request.get(`/admin/js-plugins/${props.plugin.key}/versions/${version}/source`)
     const d = res.data?.data
     if (!d?.source) {
-      Message.warning('未获取到源码内容')
+      Message.warning(tr('jsplugin.detail.noSource'))
       return
     }
     downloadTextFile(
@@ -284,13 +286,13 @@ async function downloadSource(version: string) {
           <div class="jd-name-row">
             <span class="jd-name">{{ plugin.name || plugin.key }}</span>
             <span class="jd-pill" :class="plugin.origin === 'builtin' ? 'is-builtin' : 'is-muted'">
-              {{ plugin.origin === 'builtin' ? '内置' : '上传' }}
+              {{ plugin.origin === 'builtin' ? $t('jsplugin.meta.originBuiltin') : $t('jsplugin.meta.originUpload') }}
             </span>
           </div>
           <button
             type="button"
             class="jd-key"
-            :title="`复制插件标识 ${plugin.key}`"
+            :title="$t('jsplugin.detail.copyKeyTitle', { key: plugin.key })"
             @click="copy(plugin.key)"
           >
             <code>{{ plugin.key }}</code>
@@ -300,7 +302,7 @@ async function downloadSource(version: string) {
         <span v-if="status" class="jd-status" :class="`is-${status.key}`" :title="status.hint">
           <i />{{ status.label }}
         </span>
-        <button type="button" class="jd-close" title="关闭" aria-label="关闭" @click="close">
+        <button type="button" class="jd-close" :title="$t('jsplugin.detail.close')" :aria-label="$t('jsplugin.detail.close')" @click="close">
           <IconClose />
         </button>
       </header>
@@ -308,35 +310,35 @@ async function downloadSource(version: string) {
       <div class="jd-main">
         <!-- 名片卡：描述 / 可直接执行的动作 / 运行态说明 -->
         <div class="jd-hero">
-          <p class="jd-desc">{{ plugin.description || '该插件未填写描述。' }}</p>
+          <p class="jd-desc">{{ plugin.description || $t('jsplugin.detail.noDescription') }}</p>
 
           <div class="jd-actions">
             <div class="jd-actions__main">
               <template v-if="canManage">
                 <Popconfirm
                   v-if="plugin.enabled"
-                  content="禁用后路由会被立即摘除，确定？"
+                  :content="$t('jsplugin.detail.disableConfirm')"
                   @ok="emit('toggle', false)"
                 >
-                  <Button type="outline" status="warning">禁用插件</Button>
+                  <Button type="outline" status="warning">{{ $t('jsplugin.detail.disable') }}</Button>
                 </Popconfirm>
-                <Button v-else type="primary" @click="emit('toggle', true)">启用插件</Button>
+                <Button v-else type="primary" @click="emit('toggle', true)">{{ $t('jsplugin.detail.enable') }}</Button>
               </template>
               <Button
                 v-if="plugin.active_version"
                 type="secondary"
                 @click="viewSource(plugin.active_version)"
-              >查看源码</Button>
+              >{{ $t('jsplugin.detail.viewSource') }}</Button>
               <Button
                 v-if="plugin.active_version"
                 type="secondary"
                 :loading="aiUpgrading"
-                title="带入 AI 插件生成工作台：以当前源码为基线，通过聊天描述升级需求，AI 定点修改"
+                :title="$t('jsplugin.detail.aiUpgradeTitle')"
                 @click="startAiUpgrade"
               >
-                <template #icon><IconRobot /></template>AI 升级
+                <template #icon><IconRobot /></template>{{ $t('jsplugin.detail.aiUpgrade') }}
               </Button>
-              <Button type="secondary" @click="emit('config')">配置</Button>
+              <Button type="secondary" @click="emit('config')">{{ $t('jsplugin.detail.config') }}</Button>
             </div>
             <div class="jd-actions__aux">
               <Button
@@ -346,7 +348,7 @@ async function downloadSource(version: string) {
                 target="_blank"
                 rel="noopener"
               >
-                <template #icon><IconLink /></template>官网
+                <template #icon><IconLink /></template>{{ $t('jsplugin.detail.website') }}
               </Button>
               <span v-if="canPurge && canUpload" class="jd-actions__split" />
               <Button
@@ -355,7 +357,7 @@ async function downloadSource(version: string) {
                 status="danger"
                 :loading="purgeChecking"
                 @click="openPurge"
-              >删除插件</Button>
+              >{{ $t('jsplugin.detail.deletePlugin') }}</Button>
             </div>
           </div>
 
@@ -365,7 +367,7 @@ async function downloadSource(version: string) {
         </div>
 
         <section class="jd-section">
-          <h4 class="jd-title">基本信息</h4>
+          <h4 class="jd-title">{{ $t('jsplugin.detail.basicInfo') }}</h4>
           <div class="jd-spec">
             <div v-for="item in basicItems" :key="item.label" class="jd-cell">
               <span class="jd-cell__label">{{ item.label }}</span>
@@ -378,26 +380,26 @@ async function downloadSource(version: string) {
 
         <section class="jd-section">
           <h4 class="jd-title">
-            支持的上游模型
-            <span class="jd-title__hint">渠道模型映射须落在此清单内，同一上游模型可由多插件提供</span>
+            {{ $t('jsplugin.detail.modelsTitle') }}
+            <span class="jd-title__hint">{{ $t('jsplugin.detail.modelsHint') }}</span>
           </h4>
           <div v-if="(plugin.models || []).length" class="jd-chips">
             <span v-for="m in plugin.models" :key="m" class="jd-chip">{{ m }}</span>
           </div>
-          <p v-else class="jd-empty">未声明上游模型。</p>
+          <p v-else class="jd-empty">{{ $t('jsplugin.detail.noModels') }}</p>
         </section>
 
         <section v-if="(plugin.allowed_hosts || []).length" class="jd-section">
-          <h4 class="jd-title">额外出网白名单</h4>
+          <h4 class="jd-title">{{ $t('jsplugin.detail.hostsTitle') }}</h4>
           <div class="jd-chips">
             <span v-for="host in plugin.allowed_hosts" :key="host" class="jd-chip">{{ host }}</span>
           </div>
         </section>
 
         <section class="jd-section">
-          <h4 class="jd-title">调用路由</h4>
-          <div v-if="routesLoading" class="jd-empty">加载中…</div>
-          <div v-else-if="!routes.length" class="jd-empty">该插件未声明路由。</div>
+          <h4 class="jd-title">{{ $t('jsplugin.detail.routesTitle') }}</h4>
+          <div v-if="routesLoading" class="jd-empty">{{ $t('jsplugin.detail.loading') }}</div>
+          <div v-else-if="!routes.length" class="jd-empty">{{ $t('jsplugin.detail.noRoutes') }}</div>
           <ul v-else class="jd-routes">
             <li v-for="r in routes" :key="`${r.method}${r.path}`" class="jd-route">
               <span class="jd-route__type" :class="`is-${r.type}`">{{ r.type }}</span>
@@ -407,23 +409,23 @@ async function downloadSource(version: string) {
                 size="mini"
                 type="text"
                 class="jd-route__copy"
-                title="复制路由"
+                :title="$t('jsplugin.detail.copyRoute')"
                 @click="copy(r.path)"
               >
                 <template #icon><IconCopy /></template>
               </Button>
             </li>
           </ul>
-          <p class="jd-note">
-            <template v-if="plugin.in_service">客户端按上述地址调用，鉴权方式与 /v1 一致（Bearer API Key）。</template>
-            <template v-else>路由声明取自插件源码 manifest；插件当前未启用，<code>/pjs/{{ plugin.key }}/</code> 下暂未挂载，启用后即按上述地址生效。</template>
-          </p>
+          <p v-if="plugin.in_service" class="jd-note">{{ $t('jsplugin.detail.routeNoteLive') }}</p>
+          <I18nT v-else keypath="jsplugin.detail.routeNoteOff" tag="p" class="jd-note" scope="global">
+            <template #route><code>/pjs/{{ plugin.key }}/</code></template>
+          </I18nT>
         </section>
 
         <section class="jd-section">
           <h4 class="jd-title">
-            版本历史
-            <span class="jd-title__hint">同 key + version 源码一致才允许重复上传</span>
+            {{ $t('jsplugin.detail.versionsTitle') }}
+            <span class="jd-title__hint">{{ $t('jsplugin.detail.versionsHint') }}</span>
           </h4>
           <ul v-if="versions.length" class="jd-vers">
             <li
@@ -435,37 +437,37 @@ async function downloadSource(version: string) {
               <div class="jd-ver__info">
                 <div class="jd-ver__head">
                   <span class="jd-ver__no">{{ v.version }}</span>
-                  <span v-if="v.active" class="jd-pill is-live">激活中</span>
-                  <span v-else-if="v.enabled" class="jd-pill is-muted">已启用</span>
-                  <span v-else class="jd-pill is-idle">未使用</span>
+                  <span v-if="v.active" class="jd-pill is-live">{{ $t('jsplugin.detail.pillActive') }}</span>
+                  <span v-else-if="v.enabled" class="jd-pill is-muted">{{ $t('jsplugin.detail.pillEnabled') }}</span>
+                  <span v-else class="jd-pill is-idle">{{ $t('jsplugin.detail.pillUnused') }}</span>
                 </div>
                 <div class="jd-ver__meta" :title="v.remark || ''">
                   <span :class="v.origin === 'builtin' ? 'is-builtin' : ''">
-                    {{ v.origin === 'builtin' ? '内置' : '上传' }}
+                    {{ v.origin === 'builtin' ? $t('jsplugin.meta.originBuiltin') : $t('jsplugin.meta.originUpload') }}
                   </span>
-                  <span v-if="v.stale" class="is-stale">已过期</span>
+                  <span v-if="v.stale" class="is-stale">{{ $t('jsplugin.detail.stale') }}</span>
                   · {{ fmtTime(v.created_at) }}<template v-if="v.remark"> · {{ v.remark }}</template>
                 </div>
               </div>
               <div class="jd-ver__ops">
-                <Button size="mini" type="text" @click="viewSource(v.version)">源码</Button>
+                <Button size="mini" type="text" @click="viewSource(v.version)">{{ $t('jsplugin.detail.source') }}</Button>
                 <Button
                   size="mini"
                   type="text"
                   :loading="downloadingVersion === v.version"
                   @click="downloadSource(v.version)"
-                >下载</Button>
+                >{{ $t('jsplugin.detail.download') }}</Button>
                 <template v-if="!v.active">
                   <Popconfirm
                     v-if="canManage"
-                    :content="`激活 ${v.version}？当前激活版本将被替换。`"
+                    :content="$t('jsplugin.detail.activateConfirm', { version: v.version })"
                     @ok="activate(v.version)"
                   >
                     <Button
                       size="mini"
                       type="primary"
                       :loading="isBusy(v.version, 'activate')"
-                    >激活</Button>
+                    >{{ $t('jsplugin.detail.activate') }}</Button>
                   </Popconfirm>
                   <Popconfirm
                     v-if="v.origin !== 'builtin' || v.stale"
@@ -477,13 +479,13 @@ async function downloadSource(version: string) {
                       type="text"
                       status="danger"
                       :loading="isBusy(v.version, 'remove')"
-                    >删除</Button>
+                    >{{ $t('jsplugin.detail.delete') }}</Button>
                   </Popconfirm>
                 </template>
               </div>
             </li>
           </ul>
-          <p v-else class="jd-empty">暂无版本记录。</p>
+          <p v-else class="jd-empty">{{ $t('jsplugin.detail.noVersions') }}</p>
         </section>
       </div>
     </div>
@@ -498,23 +500,23 @@ async function downloadSource(version: string) {
     <!-- 整删确认：预检数据（版本数 / 在途任务数）在此展示，确认后才发 DELETE -->
     <Modal
       :visible="purgeVisible"
-      title="删除插件"
-      ok-text="确认删除"
+      :title="$t('jsplugin.detail.purgeTitle')"
+      :ok-text="$t('jsplugin.detail.purgeOk')"
       :ok-loading="purgeLoading"
       :ok-button-props="{ status: 'danger' }"
       :mask-closable="false"
       @ok="confirmPurge"
       @cancel="purgeVisible = false"
     >
-      <p class="jp-purge__lead" v-if="plugin">
-        将删除插件 <b>{{ plugin.name || plugin.key }}</b>（<code>{{ plugin.key }}</code>）的
-        <b>{{ purgeCheck?.version_count ?? 0 }}</b> 个版本，源码、图标与配置一并清除，不可恢复。
-      </p>
+      <I18nT v-if="plugin" keypath="jsplugin.detail.purgeLead" tag="p" class="jp-purge__lead" scope="global">
+        <template #name><b>{{ plugin.name || plugin.key }}</b></template>
+        <template #key><code>{{ plugin.key }}</code></template>
+        <template #count><b>{{ purgeCheck?.version_count ?? 0 }}</b></template>
+      </I18nT>
       <p v-if="(purgeCheck?.pending_tasks || 0) > 0" class="jp-purge__warn">
-        有 {{ purgeCheck?.pending_tasks }} 个在途任务：删除后轮询等不到插件回归，
-        将由 30 分钟超时网判为失败并退款。
+        {{ $t('jsplugin.detail.purgeWarn', { count: purgeCheck?.pending_tasks }) }}
       </p>
-      <p class="jp-purge__note">历史任务、计费与用量记录保留，不受影响。</p>
+      <p class="jp-purge__note">{{ $t('jsplugin.detail.purgeNote') }}</p>
     </Modal>
   </Drawer>
 </template>

@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/middleware"
 	"github.com/qianfree/team-api/internal/utility/export"
 	relaycommon "github.com/qianfree/team-api/relay/common"
@@ -490,10 +491,12 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 	role := middleware.GetUserRole(ctx)
 	currency := billing.Currency(ctx)
 	scope := billing.UsageExportScopeTenant
+	lang := i18n.FromCtx(ctx)
 
+	// 「至今」按请求语言翻译；标签由导出引擎的汇总页本地化统一翻译
 	endDisplay := req.EndDate
 	if endDisplay == "" {
-		endDisplay = "至今"
+		endDisplay = i18n.T(ctx, "至今")
 	}
 	meta := []export.SummaryKV{
 		{Label: "时间范围", Value: fmt.Sprintf("%s ~ %s", req.StartDate, endDisplay), Type: export.ColString},
@@ -505,13 +508,14 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 		meta = append(meta, export.SummaryKV{Label: "模型筛选", Value: req.Model, Type: export.ColString})
 	}
 	if req.Status != "" {
-		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(req.Status), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "状态筛选", Value: billing.FormatUsageStatusLabel(lang, req.Status), Type: export.ColString})
 	}
 	if req.RequestType > 0 {
-		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(req.RequestType), Type: export.ColString})
+		meta = append(meta, export.SummaryKV{Label: "请求类型筛选", Value: billing.FormatRequestTypeLabel(lang, req.RequestType), Type: export.ColString})
 	}
 
 	acc := billing.NewUsageExportSummaryAccumulator(scope, currency, meta)
+	acc.Lang = lang
 
 	config := export.Config{
 		Format:         req.Format,
@@ -560,6 +564,7 @@ func (s *sTenant) ExportUsageLogs(ctx context.Context, req *v1.TenantUsageLogsEx
 			}
 			for _, row := range result {
 				parsed := billing.ParseUsageExportRecord(row, currency, scope)
+				parsed.Lang = lang
 				if !yield(parsed.ToMap(scope)) {
 					return
 				}

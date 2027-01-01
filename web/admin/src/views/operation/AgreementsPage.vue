@@ -10,6 +10,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -19,50 +20,50 @@ const codeFilter = ref<string | undefined>(undefined)
 const statusFilter = ref<string | undefined>(undefined)
 
 const codeOptions = [
-  { label: '全部', value: '' },
-  { label: '用户协议', value: 'terms' },
-  { label: '隐私政策', value: 'privacy' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.agreements.terms'), value: 'terms' },
+  { label: tr('operation.agreements.privacy'), value: 'privacy' },
 ]
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
-  { label: '已归档', value: 'archived' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.common.status.draft'), value: 'draft' },
+  { label: tr('operation.common.status.published'), value: 'published' },
+  { label: tr('operation.common.status.archived'), value: 'archived' },
 ]
 
-const codeLabelMap: Record<string, string> = { terms: '用户协议', privacy: '隐私政策' }
+const codeLabelMap: Record<string, string> = { terms: tr('operation.agreements.terms'), privacy: tr('operation.agreements.privacy') }
 const statusColorMap: Record<string, string | undefined> = { draft: undefined, published: 'green', archived: 'gray' }
-const statusLabelMap: Record<string, string> = { draft: '草稿', published: '已发布', archived: '已归档' }
+const statusLabelMap: Record<string, string> = { draft: tr('operation.common.status.draft'), published: tr('operation.common.status.published'), archived: tr('operation.common.status.archived') }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '协议类型', dataIndex: 'code', width: 110, render({ record }) {
+  { title: tr('operation.agreements.colCode'), dataIndex: 'code', width: 110, render({ record }) {
     return codeLabelMap[record.code] || record.code
   }},
-  { title: '版本', dataIndex: 'version', width: 90 },
-  { title: '标题', dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
-  { title: '状态', dataIndex: 'status', width: 90, render({ record }) {
+  { title: tr('operation.agreements.colVersion'), dataIndex: 'version', width: 90 },
+  { title: tr('operation.common.colTitle'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 90, render({ record }) {
     const parts = [
       h(Tag, { color: statusColorMap[record.status], size: 'small' }, () => statusLabelMap[record.status] || record.status),
     ]
     if (record.is_current) {
-      parts.push(h(Tag, { color: 'arcoblue', size: 'small', style: 'margin-left:4px' }, () => '当前'))
+      parts.push(h(Tag, { color: 'arcoblue', size: 'small', style: 'margin-left:4px' }, () => tr('operation.agreements.currentTag')))
     }
     return h(Space, { size: 4 }, () => parts)
   }},
-  { title: '强制接受', dataIndex: 'force_accept', width: 90, render({ record }) {
-    return record.force_accept ? '是' : '否'
+  { title: tr('operation.agreements.colForceAccept'), dataIndex: 'force_accept', width: 90, render({ record }) {
+    return record.force_accept ? tr('operation.common.yes') : tr('operation.common.no')
   }},
-  { title: '发布时间', dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' } },
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('operation.common.colPublishedAt'), dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' } },
+  { title: tr('operation.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 260, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 260, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => record.status === 'draft' ? '编辑' : '查看'),
-        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishAgreement(record) }, () => '发布') : null,
-        h(Button, { size: 'small', type: 'text', onClick: () => openAcceptances(record) }, () => '接受记录'),
-        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteAgreement(record) }, () => '删除') : null,
+        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => record.status === 'draft' ? tr('monitor.action.edit') : tr('operation.common.view')),
+        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishAgreement(record) }, () => tr('operation.common.publish')) : null,
+        h(Button, { size: 'small', type: 'text', onClick: () => openAcceptances(record) }, () => tr('operation.agreements.acceptRecords')),
+        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteAgreement(record) }, () => tr('monitor.action.del')) : null,
       ])
     },
   },
@@ -141,9 +142,9 @@ async function openEditModal(row: any) {
 }
 
 async function handleSubmit() {
-  if (!form.version.trim()) { Message.warning('请输入版本号'); return }
-  if (!form.title.trim()) { Message.warning('请输入标题'); return }
-  if (!form.content.trim()) { Message.warning('请输入内容'); return }
+  if (!form.version.trim()) { Message.warning(tr('operation.common.versionRequired')); return }
+  if (!form.title.trim()) { Message.warning(tr('operation.common.titleRequired')); return }
+  if (!form.content.trim()) { Message.warning(tr('operation.common.contentRequired')); return }
   formLoading.value = true
   try {
     if (editingId.value) {
@@ -153,10 +154,10 @@ async function handleSubmit() {
         summary: form.summary,
         force_accept: form.force_accept,
       })
-      Message.success('更新成功')
+      Message.success(tr('operation.common.updated'))
     } else {
       await request.post('/admin/agreements', form)
-      Message.success('创建成功')
+      Message.success(tr('operation.common.created'))
     }
     showModal.value = false
     fetchList()
@@ -169,14 +170,14 @@ async function handleSubmit() {
 
 function publishAgreement(row: any) {
   Modal.confirm({
-    title: '确认发布',
-    content: `确定要发布「${codeLabelMap[row.code] || row.code}」版本 ${row.version} 吗？发布后将替换当前生效版本，所有用户需重新接受。`,
-    okText: '确认发布',
-    cancelText: '取消',
+    title: tr('operation.common.publishConfirmTitle'),
+    content: tr('operation.agreements.publishConfirm', { name: codeLabelMap[row.code] || row.code, version: row.version }),
+    okText: tr('operation.common.publishConfirmOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.post(`/admin/agreements/${row.id}/publish`)
-        Message.success('发布成功')
+        Message.success(tr('operation.common.publishedMsg'))
         fetchList()
       } catch { /* auto-displayed */ }
     },
@@ -185,14 +186,14 @@ function publishAgreement(row: any) {
 
 function deleteAgreement(row: any) {
   Modal.confirm({
-    title: '确认删除',
-    content: `确定要删除「${codeLabelMap[row.code] || row.code}」版本 ${row.version} 吗？此操作不可恢复。`,
-    okText: '确认删除',
-    cancelText: '取消',
+    title: tr('operation.common.confirmDeleteTitle'),
+    content: tr('operation.agreements.deleteConfirm', { name: codeLabelMap[row.code] || row.code, version: row.version }),
+    okText: tr('operation.common.deleteOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete(`/admin/agreements/${row.id}`)
-        Message.success('已删除')
+        Message.success(tr('operation.common.deletedMsg'))
         fetchList()
       } catch { /* auto-displayed */ }
     },
@@ -209,17 +210,17 @@ const currentAcceptanceId = ref<number | null>(null)
 
 const acceptanceColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '用户类型', dataIndex: 'user_type', width: 100, render({ record }) {
-    return record.user_type === 'admin' ? '管理员' : '租户用户'
+  { title: tr('operation.agreements.acceptance.colUserType'), dataIndex: 'user_type', width: 100, render({ record }) {
+    return record.user_type === 'admin' ? tr('operation.agreements.acceptance.userTypeAdmin') : tr('operation.agreements.acceptance.userTypeTenant')
   }},
-  { title: '用户ID', dataIndex: 'user_id', width: 90 },
-  { title: 'IP 地址', dataIndex: 'ip_address', width: 140 },
-  { title: '接受时间', dataIndex: 'created_at', width: 180 },
+  { title: tr('operation.agreements.acceptance.colUserId'), dataIndex: 'user_id', width: 90 },
+  { title: tr('operation.agreements.acceptance.colIp'), dataIndex: 'ip_address', width: 140 },
+  { title: tr('operation.agreements.acceptance.colAcceptedAt'), dataIndex: 'created_at', width: 180 },
 ]
 
 function openAcceptances(row: any) {
   currentAcceptanceId.value = row.id
-  acceptancesTitle.value = `${codeLabelMap[row.code] || row.code} ${row.version} - 接受记录`
+  acceptancesTitle.value = `${codeLabelMap[row.code] || row.code} ${row.version} - ${tr('operation.agreements.acceptRecords')}`
   acceptancesPagination.current = 1
   showAcceptances.value = true
   fetchAcceptances()
@@ -267,19 +268,19 @@ onMounted(fetchList)
 
 <template>
   <div class="page-table">
-    <PageHeader title="用户协议" description="管理用户协议与隐私政策，支持版本管理和发布">
+    <PageHeader :title="$t('route.agreements')" :description="$t('operation.agreements.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreateModal">创建协议版本</AButton>
+        <AButton type="primary" @click="openCreateModal">{{ $t('operation.agreements.createVersion') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>协议列表</span>
+          <span>{{ $t('operation.agreements.listTitle') }}</span>
           <div class="flex gap-2">
-            <ASelect v-model="codeFilter" :options="codeOptions" style="width: 130px" allow-clear placeholder="协议类型" @change="() => { pagination.current = 1; fetchList() }" />
-            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear placeholder="状态筛选" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="codeFilter" :options="codeOptions" style="width: 130px" allow-clear :placeholder="$t('operation.agreements.colCode')" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.statusFilter')" @change="() => { pagination.current = 1; fetchList() }" />
           </div>
         </div>
       </template>
@@ -301,43 +302,43 @@ onMounted(fetchList)
     </ACard>
 
     <!-- Create / Edit Drawer -->
-    <ADrawer v-model:visible="showModal" :title="editingId ? (isReadonly ? '查看协议' : '编辑协议') : '创建协议版本'" :width="720" :mask-closable="false" :footer="!isReadonly" unmount-on-close>
+    <ADrawer v-model:visible="showModal" :title="editingId ? (isReadonly ? $t('operation.agreements.viewTitle') : $t('operation.agreements.editTitle')) : $t('operation.agreements.createTitle')" :width="720" :mask-closable="false" :footer="!isReadonly" unmount-on-close>
       <AForm :model="form" :auto-label-width="true" layout="vertical">
         <div class="flex gap-4">
-          <AFormItem label="协议类型" required class="flex-1">
+          <AFormItem :label="$t('operation.agreements.colCode')" required class="flex-1">
             <ASelect v-model="form.code" :disabled="!!editingId">
-              <AOption value="terms">用户协议</AOption>
-              <AOption value="privacy">隐私政策</AOption>
+              <AOption value="terms">{{ $t('operation.agreements.terms') }}</AOption>
+              <AOption value="privacy">{{ $t('operation.agreements.privacy') }}</AOption>
             </ASelect>
           </AFormItem>
-          <AFormItem label="版本号" required class="flex-1">
-            <AInput v-model="form.version" placeholder="例如: 1.0" :disabled="!!editingId" />
+          <AFormItem :label="$t('operation.agreements.labelVersion')" required class="flex-1">
+            <AInput v-model="form.version" :placeholder="$t('operation.agreements.versionPlaceholder')" :disabled="!!editingId" />
           </AFormItem>
         </div>
-        <AFormItem label="标题" required>
-          <AInput v-model="form.title" placeholder="请输入协议标题" :disabled="isReadonly" />
+        <AFormItem :label="$t('operation.common.colTitle')" required>
+          <AInput v-model="form.title" :placeholder="$t('operation.agreements.titlePlaceholder')" :disabled="isReadonly" />
         </AFormItem>
-        <AFormItem label="变更摘要">
-          <AInput v-model="form.summary" placeholder="本版本的主要变更说明（可选）" :disabled="isReadonly" />
+        <AFormItem :label="$t('operation.agreements.summaryLabel')">
+          <AInput v-model="form.summary" :placeholder="$t('operation.agreements.summaryPlaceholder')" :disabled="isReadonly" />
         </AFormItem>
-        <AFormItem label="强制接受">
+        <AFormItem :label="$t('operation.agreements.colForceAccept')">
           <ASwitch v-model="form.force_accept" :disabled="isReadonly" />
-          <span class="ml-2 text-gray-500 text-sm">开启后用户必须接受此协议才能继续使用</span>
+          <span class="ml-2 text-gray-500 text-sm">{{ $t('operation.agreements.forceAcceptHint') }}</span>
         </AFormItem>
-        <AFormItem label="协议正文" required>
+        <AFormItem :label="$t('operation.agreements.contentLabel')" required>
           <div class="flex gap-2 mb-2">
             <AButton size="mini" type="text" @click="showPreview = !showPreview">
-              {{ showPreview ? '编辑' : '预览' }}
+              {{ showPreview ? $t('monitor.action.edit') : $t('operation.agreements.preview') }}
             </AButton>
           </div>
-          <ATextarea v-if="!showPreview" v-model="form.content" :auto-size="{ minRows: 12, maxRows: 30 }" placeholder="Markdown 格式的协议正文" :disabled="isReadonly" />
+          <ATextarea v-if="!showPreview" v-model="form.content" :auto-size="{ minRows: 12, maxRows: 30 }" :placeholder="$t('operation.agreements.contentPlaceholder')" :disabled="isReadonly" />
           <div v-else class="agreement-preview" v-html="previewHtml" />
         </AFormItem>
       </AForm>
       <template v-if="!isReadonly" #footer>
         <Space>
-          <AButton @click="showModal = false">取消</AButton>
-          <AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton>
+          <AButton @click="showModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton>
         </Space>
       </template>
     </ADrawer>

@@ -6,7 +6,9 @@
 import { computed, ref, watch } from 'vue'
 import { Button, Input, Message } from '@arco-design/web-vue'
 import { IconSearch } from '@arco-design/web-vue/es/icon'
+import { I18nT } from 'vue-i18n'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   visible: boolean
@@ -114,6 +116,9 @@ function isWideField(field: Field): boolean {
   return field.type === 'string' || field.type === 'json' || field.type === 'text'
 }
 
+// 弹窗标题：调用方未传 title 时按「配置 - 插件 key」生成
+const modalTitle = computed(() => props.title || tr('channel.jsPlugin.title', { name: props.pluginKey }))
+
 // 加密字段状态：已配置（掩码）/ 本次已改写 / 尚未配置
 function encryptedState(field: Field): 'set' | 'changed' | 'empty' {
   const current = String(form.value[field.key] ?? '')
@@ -126,13 +131,13 @@ function validate(): string | null {
   for (const field of schema.value) {
     const v = form.value[field.key]
     if (field.required && (v === '' || v === null || v === undefined)) {
-      return `「${field.label}」为必填项`
+      return tr('channel.jsPlugin.fieldRequired', { field: field.label })
     }
     if (field.type === 'json' && typeof v === 'string' && v.trim()) {
       try {
         JSON.parse(v)
       } catch (e: any) {
-        return `「${field.label}」不是合法 JSON：${e?.message || ''}`
+        return tr('channel.jsPlugin.invalidJson', { field: field.label, err: e?.message || '' })
       }
     }
   }
@@ -168,7 +173,7 @@ async function submit(): Promise<boolean> {
   submitting.value = true
   try {
     await request.put(`/admin/js-plugins/${props.pluginKey}/config`, { config: buildSubmitPayload() })
-    Message.success('配置已保存（服务中的插件即刻生效）')
+    Message.success(tr('channel.jsPlugin.saved'))
     emit('update:visible', false)
     emit('saved')
     return true
@@ -184,7 +189,7 @@ async function submit(): Promise<boolean> {
 <template>
   <AModal
     :visible="visible"
-    :title="title || `配置 - ${pluginKey}`"
+    :title="modalTitle"
     :mask-closable="false"
     :width="720"
     :ok-loading="submitting"
@@ -193,18 +198,26 @@ async function submit(): Promise<boolean> {
     @cancel="emit('update:visible', false)"
   >
     <div v-if="fieldCount" class="cfg-head">
-      <div class="cfg-head__text">
-        共 <strong>{{ fieldCount }}</strong> 项
-        <template v-if="encryptedCount">，其中 <strong>{{ encryptedCount }}</strong> 项加密存储</template>
-        。服务中的插件保存后即刻生效。
-      </div>
+      <I18nT
+        v-if="encryptedCount"
+        keypath="channel.jsPlugin.headSummary"
+        tag="div"
+        class="cfg-head__text"
+        scope="global"
+      >
+        <template #total><strong>{{ fieldCount }}</strong></template>
+        <template #encrypted><strong>{{ encryptedCount }}</strong></template>
+      </I18nT>
+      <I18nT v-else keypath="channel.jsPlugin.headSummaryNoEnc" tag="div" class="cfg-head__text" scope="global">
+        <template #total><strong>{{ fieldCount }}</strong></template>
+      </I18nT>
       <Input
         v-if="fieldCount > 8"
         v-model="keyword"
         class="cfg-search"
         size="small"
         allow-clear
-        placeholder="搜索配置项"
+        :placeholder="$t('channel.jsPlugin.searchPlaceholder')"
       >
         <template #prefix><IconSearch /></template>
       </Input>
@@ -235,7 +248,7 @@ async function submit(): Promise<boolean> {
                 v-else-if="field.type === 'string' && field.encrypted"
                 v-model="form[field.key]"
                 allow-clear
-                :placeholder="encryptedState(field) === 'set' ? '已配置，留空或保持掩码即不改动' : '尚未配置'"
+                :placeholder="encryptedState(field) === 'set' ? $t('channel.jsPlugin.encryptedSetPlaceholder') : $t('channel.jsPlugin.encryptedEmptyPlaceholder')"
               />
               <AInputNumber
                 v-else-if="field.type === 'int'"
@@ -268,20 +281,20 @@ async function submit(): Promise<boolean> {
 
               <div v-if="field.encrypted" class="config-encrypted-hint">
                 <span class="config-dot" :class="`is-${encryptedState(field)}`" />
-                <template v-if="encryptedState(field) === 'changed'">本次将覆盖已存值</template>
-                <template v-else-if="encryptedState(field) === 'set'">已配置（回显为掩码，提交掩码不改动）</template>
-                <template v-else>尚未配置</template>
+                <template v-if="encryptedState(field) === 'changed'">{{ $t('channel.jsPlugin.encryptedChanged') }}</template>
+                <template v-else-if="encryptedState(field) === 'set'">{{ $t('channel.jsPlugin.encryptedSet') }}</template>
+                <template v-else>{{ $t('channel.jsPlugin.encryptedEmpty') }}</template>
               </div>
             </AFormItem>
           </div>
         </template>
       </AForm>
-      <AEmpty v-else :description="fieldCount ? '没有匹配的配置项' : '该插件没有可配置项'" />
+      <AEmpty v-else :description="fieldCount ? $t('channel.jsPlugin.noMatch') : $t('channel.jsPlugin.empty')" />
     </ASpin>
 
     <div v-if="fieldCount" class="cfg-foot">
-      <Button v-if="keyword" size="mini" type="text" @click="keyword = ''">清空搜索</Button>
-      <span>未填写的可选配置将使用 manifest 中的默认值。</span>
+      <Button v-if="keyword" size="mini" type="text" @click="keyword = ''">{{ $t('channel.jsPlugin.clearSearch') }}</Button>
+      <span>{{ $t('channel.jsPlugin.defaultHint') }}</span>
     </div>
   </AModal>
 </template>

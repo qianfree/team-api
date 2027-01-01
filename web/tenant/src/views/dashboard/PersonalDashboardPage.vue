@@ -6,6 +6,7 @@ import Icon from '@/components/common/Icon.vue'
 import ModelDistChart from '@/components/charts/ModelDistChart.vue'
 import TokenTrendChart from '@/components/charts/TokenTrendChart.vue'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
+import { tr, currentLocale } from '@/i18n'
 import request from '@/utils/request'
 
 interface DayStats {
@@ -124,17 +125,18 @@ function formatMs(value: unknown): string {
 }
 
 function formatResetAt(value?: string): string {
-	if (!value) return '按额度周期重置'
+	if (!value) return tr('dashboard.quota.resetByPeriod')
 	const date = new Date(value.replace(' ', 'T'))
 	if (Number.isNaN(date.getTime())) return value
-	return `${date.getMonth() + 1} 月 ${date.getDate()} 日`
+	return tr('dashboard.quota.resetDate', { month: date.getMonth() + 1, day: date.getDate() })
 }
 
-const FAILURE_LABELS: Record<string, string> = {
-	error: '失败',
-	timeout: '超时',
-	cancelled: '已取消',
-}
+// 失败状态枚举显示名：未知值回退原值
+const failureLabels = computed<Record<string, string>>(() => ({
+	error: tr('dashboard.failure.error'),
+	timeout: tr('dashboard.failure.timeout'),
+	cancelled: tr('dashboard.failure.cancelled'),
+}))
 
 function ensureArray<T>(value: unknown): T[] {
 	return Array.isArray(value) ? value : []
@@ -142,14 +144,14 @@ function ensureArray<T>(value: unknown): T[] {
 
 const greeting = computed(() => {
 	const hour = new Date().getHours()
-	if (hour < 6) return '夜深了'
-	if (hour < 12) return '早上好'
-	if (hour < 18) return '下午好'
-	return '晚上好'
+	if (hour < 6) return tr('dashboard.greeting.lateNight')
+	if (hour < 12) return tr('dashboard.greeting.morning')
+	if (hour < 18) return tr('dashboard.greeting.afternoon')
+	return tr('dashboard.greeting.evening')
 })
 
 const formattedDate = computed(() =>
-	new Intl.DateTimeFormat('zh-CN', {
+	new Intl.DateTimeFormat(currentLocale(), {
 		month: 'long',
 		day: 'numeric',
 		weekday: 'long',
@@ -165,9 +167,9 @@ const quotaRemaining = computed(() => {
 
 const quotaState = computed(() => {
 	const percent = overviewData.value?.quota?.usage_percent || 0
-	if (percent >= 90) return { label: '即将用尽', tone: 'crit' }
-	if (percent >= 70) return { label: '需要留意', tone: 'warn' }
-	return { label: '额度充足', tone: 'ok' }
+	if (percent >= 90) return { label: tr('dashboard.quota.stateCrit'), tone: 'crit' }
+	if (percent >= 70) return { label: tr('dashboard.quota.stateWarn'), tone: 'warn' }
+	return { label: tr('dashboard.quota.stateOk'), tone: 'ok' }
 })
 
 const latencyItems = computed(() => {
@@ -240,13 +242,13 @@ onMounted(refreshAll)
 		<section class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div>
 				<h1 class="text-2xl font-bold text-ink md:text-[28px]">
-					{{ greeting }}，{{ authStore.user?.username || '用户' }}
+					{{ $t('dashboard.header.title', { greeting: greeting, name: authStore.user?.username || $t('dashboard.header.defaultName') }) }}
 				</h1>
-				<p class="mt-1 text-sm text-ink-3">{{ formattedDate }} · 这里只统计你自己发起的调用</p>
+				<p class="mt-1 text-sm text-ink-3">{{ $t('dashboard.header.personalSubtitle', { date: formattedDate }) }}</p>
 			</div>
 			<button class="personal-refresh" :disabled="loading || chartsLoading" @click="refreshAll">
 				<Icon name="refresh" size="sm" :class="{ 'animate-spin': loading || chartsLoading }" />
-				刷新数据
+				{{ $t('dashboard.header.refresh') }}
 			</button>
 		</section>
 
@@ -274,15 +276,15 @@ onMounted(refreshAll)
 							<div class="quota-icon"><Icon name="shield" size="md" /></div>
 							<div class="min-w-0">
 								<h2 class="truncate text-base font-semibold text-ink">
-									{{ overviewData.quota ? '本期可用上限' : '未设置个人上限' }}
+									{{ overviewData.quota ? $t('dashboard.quota.hasLimitTitle') : $t('dashboard.quota.noLimitTitle') }}
 								</h2>
 								<p class="mt-0.5 truncate text-xs text-ink-3">
-									{{ overviewData.quota ? '团队为你设定的消费控制线' : '你的调用直接由团队钱包结算' }}
+									{{ overviewData.quota ? $t('dashboard.quota.hasLimitSubtitle') : $t('dashboard.quota.noLimitSubtitle') }}
 								</p>
 							</div>
 						</div>
 						<span v-if="overviewData.quota" class="quota-status" :class="`quota-${quotaState.tone}`">{{ quotaState.label }}</span>
-						<span v-else class="quota-status quota-ok">不受限</span>
+						<span v-else class="quota-status quota-ok">{{ $t('dashboard.quota.unlimited') }}</span>
 					</div>
 
 					<!-- 卡内左右分栏：这张卡横跨两列，用宽度承载内容而不是一味往下长 -->
@@ -291,7 +293,7 @@ onMounted(refreshAll)
 							<template v-if="overviewData.quota">
 								<div class="flex items-end justify-between gap-3">
 									<div class="min-w-0">
-										<p class="text-xs font-medium text-ink-3">剩余可用</p>
+										<p class="text-xs font-medium text-ink-3">{{ $t('dashboard.quota.remaining') }}</p>
 										<p class="quota-figure">{{ formatCost(quotaRemaining) }}</p>
 									</div>
 									<p class="flex-shrink-0 text-sm font-semibold tabular-nums text-ink-2">
@@ -302,12 +304,12 @@ onMounted(refreshAll)
 									<div class="progress-bar" :class="`bar-${quotaState.tone}`" :style="{ width: `${quotaPercent}%` }"></div>
 								</div>
 								<div class="mt-2 flex items-center justify-between text-xs text-ink-3">
-									<span>已用 {{ formatCost(overviewData.quota.quota_used) }}</span>
-									<span>上限 {{ formatCost(overviewData.quota.quota_limit) }}</span>
+									<span>{{ $t('dashboard.quota.used', { amount: formatCost(overviewData.quota.quota_used) }) }}</span>
+									<span>{{ $t('dashboard.quota.limit', { amount: formatCost(overviewData.quota.quota_limit) }) }}</span>
 								</div>
 							</template>
 							<template v-else>
-								<p class="text-xs font-medium text-ink-3">本月我的消费</p>
+								<p class="text-xs font-medium text-ink-3">{{ $t('dashboard.quota.monthSpendLabel') }}</p>
 								<p class="quota-figure">{{ formatCost(overviewData.month.total_cost) }}</p>
 							</template>
 						</div>
@@ -315,15 +317,15 @@ onMounted(refreshAll)
 						<div class="quota-side">
 							<div class="quota-tiles">
 								<div class="quota-tile">
-									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? '额度周期' : '本月请求' }}</p>
+									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? $t('dashboard.quota.periodLabel') : $t('dashboard.quota.monthRequestsLabel') }}</p>
 									<p class="mt-0.5 truncate text-sm font-semibold text-ink-2">
 										{{ overviewData.quota
 											? (overviewData.quota.period || overviewData.quota.quota_type)
-											: `${formatNumber(overviewData.month.requests)} 次` }}
+											: $t('dashboard.common.requestsCount', { n: formatNumber(overviewData.month.requests) }) }}
 									</p>
 								</div>
 								<div class="quota-tile">
-									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? '下次重置' : '本月 Token' }}</p>
+									<p class="text-[11px] text-ink-3">{{ overviewData.quota ? $t('dashboard.quota.nextResetLabel') : $t('dashboard.quota.monthTokensLabel') }}</p>
 									<p class="mt-0.5 truncate text-sm font-semibold text-ink-2">
 										{{ overviewData.quota
 											? formatResetAt(overviewData.quota.next_reset_at)
@@ -337,10 +339,10 @@ onMounted(refreshAll)
 							<p
 								v-if="overviewData.quota"
 								class="quota-note"
-								title="这是团队给你划的消费控制线，不是你的钱包余额。用尽后调用会暂停，不会扣除你的个人资金——需要更多额度请联系团队管理员。"
+								:title="$t('dashboard.quota.noteTitle')"
 							>
 								<Icon name="infoCircle" size="xs" class="mt-px flex-shrink-0 text-ink-3" />
-								<span>控制线而非钱包余额，用尽后调用暂停、不扣个人资金</span>
+								<span>{{ $t('dashboard.quota.note') }}</span>
 							</p>
 						</div>
 					</div>
@@ -348,24 +350,24 @@ onMounted(refreshAll)
 
 				<article class="metric-card" style="--metric-color: #f59e0b; --metric-soft: rgba(245, 158, 11, 0.13)">
 					<div class="metric-head">
-						<p class="metric-label">今日消费</p>
+						<p class="metric-label">{{ $t('dashboard.stats.todayLabel') }}</p>
 						<span class="metric-icon"><Icon name="currencyDollar" size="sm" /></span>
 					</div>
 					<div class="metric-figure">
 						<span class="metric-value">{{ formatCost(overviewData.today.total_cost) }}</span>
 					</div>
-					<p class="metric-sub">{{ formatNumber(overviewData.today.requests) }} 次调用</p>
+					<p class="metric-sub">{{ $t('dashboard.stats.callsSub', { n: formatNumber(overviewData.today.requests) }) }}</p>
 				</article>
 
 				<article class="metric-card" style="--metric-color: #3b82f6; --metric-soft: rgba(59, 130, 246, 0.13)">
 					<div class="metric-head">
-						<p class="metric-label">本月消费</p>
+						<p class="metric-label">{{ $t('dashboard.stats.monthLabel') }}</p>
 						<span class="metric-icon"><Icon name="chart" size="sm" /></span>
 					</div>
 					<div class="metric-figure">
 						<span class="metric-value">{{ formatCost(overviewData.month.total_cost) }}</span>
 					</div>
-					<p class="metric-sub">{{ formatNumber(overviewData.month.requests) }} 次调用</p>
+					<p class="metric-sub">{{ $t('dashboard.stats.callsSub', { n: formatNumber(overviewData.month.requests) }) }}</p>
 				</article>
 			</section>
 
@@ -374,8 +376,8 @@ onMounted(refreshAll)
 					:data="trendData"
 					:loading="chartsLoading"
 					:days="selectedDays"
-					title="我的消费趋势"
-					:subtitle="`近 ${selectedDays} 天，按天聚合`"
+					:title="$t('dashboard.trend.title')"
+					:subtitle="$t('dashboard.trend.subtitle', { days: selectedDays })"
 					@change-days="selectedDays = $event"
 				/>
 
@@ -383,9 +385,9 @@ onMounted(refreshAll)
 				<div class="card card-prominent flex flex-col">
 					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-ink">最近失败的调用</h2>
+							<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.failures.title') }}</h2>
 							<p class="mt-0.5 text-xs text-ink-3">
-								本月 {{ formatNumber(failedCount) }} 次未成功，成功率 {{ (overviewData.error_rate.rate * 100).toFixed(1) }}%
+								{{ $t('dashboard.failures.subtitle', { n: formatNumber(failedCount), rate: (overviewData.error_rate.rate * 100).toFixed(1) }) }}
 							</p>
 						</div>
 						<Icon name="exclamationTriangle" size="md" class="flex-shrink-0 text-amber-400" />
@@ -395,15 +397,15 @@ onMounted(refreshAll)
 						<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
 							<Icon name="checkCircle" size="lg" />
 						</div>
-						<p class="mt-3 text-sm font-medium text-ink-2">本月没有失败的调用</p>
-						<p class="mt-1 text-xs text-ink-3">一切正常</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">{{ $t('dashboard.failures.empty') }}</p>
+						<p class="mt-1 text-xs text-ink-3">{{ $t('dashboard.failures.emptyHint') }}</p>
 					</div>
 					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="(item, index) in failures" :key="index" class="flex gap-3 py-3">
-							<span class="failure-badge">{{ FAILURE_LABELS[item.status] || item.status }}</span>
+							<span class="failure-badge">{{ failureLabels[item.status] || item.status }}</span>
 							<div class="min-w-0 flex-1">
 								<p class="truncate font-mono text-xs text-ink-2" :title="item.error_message">
-									{{ item.error_message || '上游未返回错误信息' }}
+									{{ item.error_message || $t('dashboard.failures.noMessage') }}
 								</p>
 								<p class="mt-0.5 text-[11px] text-ink-3">{{ item.created_at }} · {{ item.model_name }}</p>
 							</div>
@@ -412,7 +414,7 @@ onMounted(refreshAll)
 
 					<div v-if="failures.length" class="mt-auto border-t border-line-soft/80 px-5 py-3.5 sm:px-6">
 						<router-link to="/tenant/usage-logs" class="text-xs font-medium text-primary-600 transition-colors hover:text-primary-700">
-							在用量日志里查看全部 →
+							{{ $t('dashboard.failures.viewAll') }}
 						</router-link>
 					</div>
 				</div>
@@ -421,13 +423,13 @@ onMounted(refreshAll)
 			<section class="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.9fr)]">
 				<div class="card card-prominent p-5 sm:p-6">
 					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-3">
-							<div class="section-icon quality-icon"><Icon name="checkCircle" size="md" /></div>
-							<div>
-								<h2 class="text-base font-semibold text-ink">运行质量</h2>
-								<p class="mt-0.5 text-xs text-ink-3">本月请求可靠性与性能</p>
+							<div class="flex items-center gap-3">
+								<div class="section-icon quality-icon"><Icon name="checkCircle" size="md" /></div>
+								<div>
+									<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.quality.title') }}</h2>
+									<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.quality.subtitle') }}</p>
+								</div>
 							</div>
-						</div>
 						<strong
 							class="text-lg font-bold tabular-nums"
 							:class="overviewData.error_rate.rate >= 0.99 ? 'text-emerald-600' : overviewData.error_rate.rate >= 0.95 ? 'text-amber-600' : 'text-red-500'"
@@ -439,19 +441,19 @@ onMounted(refreshAll)
 					<div class="mt-5 grid gap-5 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
 						<div class="grid grid-cols-2 gap-3 self-start">
 							<div class="quality-metric">
-								<p class="text-[11px] text-ink-3">平均响应</p>
+								<p class="text-[11px] text-ink-3">{{ $t('dashboard.quality.avgLatency') }}</p>
 								<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(overviewData.latency.avg_ms) }}</p>
 							</div>
 							<div class="quality-metric">
-								<p class="text-[11px] text-ink-3">首 Token</p>
+								<p class="text-[11px] text-ink-3">{{ $t('dashboard.quality.firstToken') }}</p>
 								<p class="mt-1 text-base font-bold tabular-nums text-ink-2">{{ formatMs(overviewData.latency.avg_first_token_ms) }}</p>
 							</div>
 						</div>
 
 						<div class="border-t border-line-soft pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
 							<div class="mb-3 flex items-center justify-between">
-								<p class="text-xs font-semibold text-ink-2">请求方式</p>
-								<p class="text-[11px] text-ink-3">{{ formatNumber(overviewData.error_rate.total) }} 次</p>
+								<p class="text-xs font-semibold text-ink-2">{{ $t('dashboard.quality.requestTypes') }}</p>
+								<p class="text-[11px] text-ink-3">{{ $t('dashboard.common.requestsCount', { n: formatNumber(overviewData.error_rate.total) }) }}</p>
 							</div>
 							<div v-if="overviewData.request_types.length" class="space-y-3">
 								<div v-for="item in overviewData.request_types" :key="item.type">
@@ -462,7 +464,7 @@ onMounted(refreshAll)
 									<div class="mini-progress"><span :style="{ width: `${Math.min(item.percentage, 100)}%` }"></span></div>
 								</div>
 							</div>
-							<p v-else class="py-4 text-center text-xs text-ink-3">暂无请求数据</p>
+							<p v-else class="py-4 text-center text-xs text-ink-3">{{ $t('dashboard.quality.empty') }}</p>
 						</div>
 					</div>
 
@@ -481,10 +483,10 @@ onMounted(refreshAll)
 							<div class="min-w-0">
 								<div class="flex items-baseline gap-1.5">
 									<span class="text-base font-bold tabular-nums text-cyan-600">{{ (overviewData.cache.hit_ratio * 100).toFixed(1) }}%</span>
-									<span class="text-[11px] text-ink-3">缓存命中率</span>
+									<span class="text-[11px] text-ink-3">{{ $t('dashboard.health.cacheHitRate') }}</span>
 								</div>
 								<p class="mt-0.5 text-[11px] text-ink-3">
-									已命中 {{ formatNumber(overviewData.cache.cache_read_tokens) }} Token，约省下 {{ formatCost(overviewData.cache.saved_cost) }}
+									{{ $t('dashboard.quality.cacheDetail', { tokens: formatNumber(overviewData.cache.cache_read_tokens), amount: formatCost(overviewData.cache.saved_cost) }) }}
 								</p>
 							</div>
 						</div>
@@ -498,8 +500,8 @@ onMounted(refreshAll)
 				<div class="card card-prominent overflow-hidden">
 					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-ink">我的 API Key 用量</h2>
-							<p class="mt-0.5 text-xs text-ink-3">近 {{ selectedDays }} 天个人密钥调用排行</p>
+							<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.keys.title') }}</h2>
+							<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.keys.subtitle', { days: selectedDays }) }}</p>
 						</div>
 						<Icon name="key" size="md" class="text-blue-400" />
 					</div>
@@ -508,8 +510,8 @@ onMounted(refreshAll)
 					</div>
 					<div v-else-if="topApiKeys.length === 0" class="flex min-h-64 flex-col items-center justify-center px-6 text-center">
 						<div class="empty-icon"><Icon name="key" size="lg" /></div>
-						<p class="mt-3 text-sm font-medium text-ink-2">暂无密钥用量</p>
-						<p class="mt-1 text-xs text-ink-3">使用个人 API Key 调用后将在这里展示</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">{{ $t('dashboard.keys.empty') }}</p>
+						<p class="mt-1 text-xs text-ink-3">{{ $t('dashboard.keys.emptyHint') }}</p>
 					</div>
 					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="item in topApiKeys" :key="item.api_key_id" class="usage-row">
@@ -521,7 +523,7 @@ onMounted(refreshAll)
 								</div>
 								<div class="mt-1.5 flex items-center gap-3">
 									<div class="usage-progress"><span :style="{ width: `${(item.requests / maxApiKeyRequests) * 100}%` }"></span></div>
-									<span class="flex-shrink-0 text-[11px] text-ink-3">{{ formatNumber(item.requests) }} 次 · {{ item.key_prefix }}***</span>
+									<span class="flex-shrink-0 text-[11px] text-ink-3">{{ $t('dashboard.keys.requestStats', { n: formatNumber(item.requests), prefix: item.key_prefix }) }}</span>
 								</div>
 							</div>
 						</div>
@@ -531,8 +533,8 @@ onMounted(refreshAll)
 				<div class="card card-prominent overflow-hidden">
 					<div class="flex items-center justify-between border-b border-line-soft/80 px-5 py-4 sm:px-6">
 						<div>
-							<h2 class="text-base font-semibold text-ink">模型用量明细</h2>
-							<p class="mt-0.5 text-xs text-ink-3">近 {{ selectedDays }} 天请求与费用排行</p>
+							<h2 class="text-base font-semibold text-ink">{{ $t('dashboard.models.title') }}</h2>
+							<p class="mt-0.5 text-xs text-ink-3">{{ $t('dashboard.models.subtitle', { days: selectedDays }) }}</p>
 						</div>
 						<Icon name="cube" size="md" class="text-violet-400" />
 					</div>
@@ -541,8 +543,8 @@ onMounted(refreshAll)
 					</div>
 					<div v-else-if="topModels.length === 0" class="flex min-h-64 flex-col items-center justify-center px-6 text-center">
 						<div class="empty-icon model-empty-icon"><Icon name="cube" size="lg" /></div>
-						<p class="mt-3 text-sm font-medium text-ink-2">暂无模型用量</p>
-						<p class="mt-1 text-xs text-ink-3">产生模型调用后将在这里展示</p>
+						<p class="mt-3 text-sm font-medium text-ink-2">{{ $t('dashboard.models.empty') }}</p>
+						<p class="mt-1 text-xs text-ink-3">{{ $t('dashboard.models.emptyHint') }}</p>
 					</div>
 					<div v-else class="divide-y divide-line/80 px-5 sm:px-6">
 						<div v-for="item in topModels" :key="item.model_name" class="usage-row">
@@ -555,7 +557,7 @@ onMounted(refreshAll)
 								<div class="mt-1.5 flex items-center gap-3">
 									<div class="usage-progress model-progress"><span :style="{ width: `${(item.total_cost / maxModelCost) * 100}%` }"></span></div>
 									<span class="flex-shrink-0 text-[11px] text-ink-3">
-										{{ formatNumber(item.requests) }} 次 · {{ formatNumber(item.input_tokens + item.output_tokens) }} Token
+										{{ $t('dashboard.models.requestStats', { n: formatNumber(item.requests), tokens: formatNumber(item.input_tokens + item.output_tokens) }) }}
 									</span>
 								</div>
 							</div>
@@ -568,8 +570,8 @@ onMounted(refreshAll)
 		<div v-else class="card">
 			<div class="empty-state">
 				<Icon name="chart" size="xl" class="empty-state-icon" />
-				<p class="empty-state-title">暂无个人数据</p>
-				<p class="empty-state-description">完成首次 API 调用后，这里会展示你的使用概况</p>
+				<p class="empty-state-title">{{ $t('dashboard.empty.personalTitle') }}</p>
+				<p class="empty-state-description">{{ $t('dashboard.empty.personalDescription') }}</p>
 			</div>
 		</div>
 	</div>

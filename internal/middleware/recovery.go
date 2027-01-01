@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/response"
 )
 
@@ -30,7 +31,7 @@ func Recovery(r *ghttp.Request) {
 			r.Response.WriteHeader(500)
 			r.Response.WriteJson(g.Map{
 				"code":       500,
-				"message":    "服务器内部错误",
+				"message":    i18n.T(r.Context(), "服务器内部错误"),
 				"data":       nil,
 				"request_id": requestID,
 			})

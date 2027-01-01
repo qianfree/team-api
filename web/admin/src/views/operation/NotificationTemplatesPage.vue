@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const templates = ref<any[]>([])
@@ -15,31 +16,31 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: 
 
 const channelFilter = ref<string | undefined>(undefined)
 const channelOptions = [
-  { label: '全部', value: '' },
-  { label: '邮件', value: 'email' },
-  { label: '站内信', value: 'in_app' },
-  { label: '短信', value: 'sms' },
-  { label: 'Webhook', value: 'webhook' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.common.channel.email'), value: 'email' },
+  { label: tr('operation.common.channel.in_app'), value: 'in_app' },
+  { label: tr('operation.common.channel.sms'), value: 'sms' },
+  { label: tr('operation.common.channel.webhook'), value: 'webhook' },
 ]
 
 const columns: TableColumnData[] = [
-  { title: '模板编码', dataIndex: 'code', width: 180, render({ record }) { return h('span', { class: 'font-mono text-xs' }, record.code) } },
-  { title: '主题', dataIndex: 'subject', width: 200 },
-  { title: '渠道', dataIndex: 'channel', width: 100, render({ record }) {
+  { title: tr('operation.templates.colCode'), dataIndex: 'code', width: 180, render({ record }) { return h('span', { class: 'font-mono text-xs' }, record.code) } },
+  { title: tr('operation.common.colSubject'), dataIndex: 'subject', width: 200 },
+  { title: tr('operation.common.colChannel'), dataIndex: 'channel', width: 100, render({ record }) {
     const map: Record<string, string> = { email: 'arcoblue', in_app: 'green', sms: 'orangered', webhook: 'purple' }
-    const labelMap: Record<string, string> = { email: '邮件', in_app: '站内信', sms: '短信', webhook: 'Webhook' }
+    const labelMap: Record<string, string> = { email: tr('operation.common.channel.email'), in_app: tr('operation.common.channel.in_app'), sms: tr('operation.common.channel.sms'), webhook: tr('operation.common.channel.webhook') }
     return h(Tag, { color: map[record.channel] || undefined, size: 'small' }, () => labelMap[record.channel] || record.channel)
   }},
-  { title: '状态', dataIndex: 'status', width: 90, render({ record }) {
-    return h(Tag, { color: record.status === 'active' ? 'green' : undefined, size: 'small' }, () => record.status === 'active' ? '启用' : '禁用')
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 90, render({ record }) {
+    return h(Tag, { color: record.status === 'active' ? 'green' : undefined, size: 'small' }, () => record.status === 'active' ? tr('monitor.state.enabled') : tr('monitor.state.disabled'))
   }},
-  { title: '更新时间', dataIndex: 'updated_at', width: 180 },
+  { title: tr('operation.common.colUpdatedAt'), dataIndex: 'updated_at', width: 180 },
   {
-    title: '操作', dataIndex: 'actions', width: 160, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 160, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => '编辑'),
-        h(Button, { size: 'small', type: 'text', onClick: () => openTestModal(record) }, () => '测试'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => tr('monitor.action.edit')),
+        h(Button, { size: 'small', type: 'text', onClick: () => openTestModal(record) }, () => tr('monitor.action.test')),
       ])
     },
   },
@@ -81,7 +82,7 @@ function openEditModal(row: any) {
 
 async function handleEditSubmit(done: () => void) {
   if (!editForm.subject.trim()) {
-    Message.warning('请输入主题')
+    Message.warning(tr('operation.templates.subjectRequired'))
     return
   }
   editLoading.value = true
@@ -91,7 +92,7 @@ async function handleEditSubmit(done: () => void) {
       body_template: editForm.body_template,
       channel: editForm.channel,
     })
-    Message.success('更新成功')
+    Message.success(tr('operation.common.updated'))
     done()
     fetchTemplates()
   } catch {
@@ -108,6 +109,8 @@ const testingCode = ref('')
 const testVariables = ref('{\n  \n}')
 const testResult = ref('')
 const testSubject = ref('')
+// 变量示例（JSON 结构为语法示例，示例人名走词典）
+const varsPlaceholder = `{"name": "${tr('operation.templates.exampleName')}", "amount": "100.00"}`
 
 function openTestModal(row: any) {
   testingCode.value = row.code
@@ -122,7 +125,7 @@ async function handleTestSubmit() {
   try {
     vars = JSON.parse(testVariables.value)
   } catch {
-    Message.warning('变量格式错误，请输入有效的 JSON')
+    Message.warning(tr('operation.templates.varsInvalid'))
     return
   }
   testLoading.value = true
@@ -132,7 +135,7 @@ async function handleTestSubmit() {
     const res = await request.post(`/admin/notification/templates/${testingCode.value}/test`, { variables: vars })
     testSubject.value = res.data?.data?.subject || ''
     testResult.value = res.data?.data?.rendered_body || res.data?.data?.body || ''
-    Message.success('渲染成功')
+    Message.success(tr('operation.templates.renderSuccess'))
   } catch {
     // error auto-displayed by Axios interceptor
   } finally {
@@ -159,9 +162,9 @@ onMounted(fetchTemplates)
 
 <template>
   <div class="page-table">
-    <PageHeader title="通知模板" description="管理各渠道的通知模板内容和格式">
+    <PageHeader :title="$t('route.notificationTemplates')" :description="$t('operation.templates.desc')">
       <template #actions>
-        <ASelect v-model="channelFilter" :options="channelOptions" style="width: 120px" allow-clear placeholder="渠道筛选" @change="() => { pagination.current = 1; fetchTemplates() }" />
+        <ASelect v-model="channelFilter" :options="channelOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.channelFilter')" @change="() => { pagination.current = 1; fetchTemplates() }" />
       </template>
     </PageHeader>
 
@@ -184,44 +187,44 @@ onMounted(fetchTemplates)
     </ACard>
 
     <!-- Edit Modal -->
-    <AModal v-model:visible="showEditModal" title="编辑模板" :width="600" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
+    <AModal v-model:visible="showEditModal" :title="$t('operation.templates.editTitle')" :width="600" :mask-closable="false" :on-before-ok="handleEditSubmit" :ok-loading="editLoading">
       <AForm :model="editForm" :auto-label-width="true" layout="vertical">
-        <AFormItem label="模板编码">
+        <AFormItem :label="$t('operation.templates.colCode')">
           <AInput :model-value="editingCode" disabled />
         </AFormItem>
-        <AFormItem label="渠道">
+        <AFormItem :label="$t('operation.common.colChannel')">
           <ASelect v-model="editForm.channel" :options="channelOptions.filter(o => o.value)" />
         </AFormItem>
-        <AFormItem label="主题" required>
-          <AInput v-model="editForm.subject" placeholder="通知主题，支持变量如 {{.name}}" />
+        <AFormItem :label="$t('operation.common.colSubject')" required>
+          <AInput v-model="editForm.subject" :placeholder="$t('operation.templates.subjectPlaceholder', { var: '{{.name}}' })" />
         </AFormItem>
-        <AFormItem label="正文模板">
-          <ATextarea v-model="editForm.body_template" :auto-size="{ minRows: 6, maxRows: 16 }" placeholder="通知正文模板，支持 Go template 语法" />
+        <AFormItem :label="$t('operation.templates.bodyLabel')">
+          <ATextarea v-model="editForm.body_template" :auto-size="{ minRows: 6, maxRows: 16 }" :placeholder="$t('operation.templates.bodyPlaceholder')" />
         </AFormItem>
       </AForm>
     </AModal>
 
     <!-- Test Modal -->
-    <AModal v-model:visible="showTestModal" title="模板测试" :width="650" :footer="false">
+    <AModal v-model:visible="showTestModal" :title="$t('operation.templates.testTitle')" :width="650" :footer="false">
       <AForm :model="{ code: testingCode, variables: testVariables }" layout="vertical">
-        <AFormItem label="模板编码">
+        <AFormItem :label="$t('operation.templates.colCode')">
           <AInput :model-value="testingCode" disabled />
         </AFormItem>
-        <AFormItem label="变量（JSON 格式）">
-          <ATextarea v-model="testVariables" :auto-size="{ minRows: 4, maxRows: 10 }" placeholder='{"name": "张三", "amount": "100.00"}' />
+        <AFormItem :label="$t('operation.templates.varsLabel')">
+          <ATextarea v-model="testVariables" :auto-size="{ minRows: 4, maxRows: 10 }" :placeholder="varsPlaceholder" />
         </AFormItem>
         <AFormItem>
-          <AButton type="primary" :loading="testLoading" @click="handleTestSubmit">渲染测试</AButton>
+          <AButton type="primary" :loading="testLoading" @click="handleTestSubmit">{{ $t('operation.templates.renderTest') }}</AButton>
         </AFormItem>
       </AForm>
       <div v-if="testSubject || testResult" class="mt-2">
         <ADivider />
         <div v-if="testSubject" class="mb-3">
-          <div class="text-xs text-gray-500 mb-1">渲染主题</div>
+          <div class="text-xs text-gray-500 mb-1">{{ $t('operation.templates.renderedSubject') }}</div>
           <ACard :bordered="true" size="small">{{ testSubject }}</ACard>
         </div>
         <div v-if="testResult">
-          <div class="text-xs text-gray-500 mb-1">渲染结果</div>
+          <div class="text-xs text-gray-500 mb-1">{{ $t('operation.templates.renderedResult') }}</div>
           <ACard :bordered="true" size="small">
             <pre class="whitespace-pre-wrap text-sm m-0">{{ testResult }}</pre>
           </ACard>

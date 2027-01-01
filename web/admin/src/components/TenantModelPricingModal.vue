@@ -7,6 +7,7 @@ import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 // 本位币符号：定价输入控件后缀跟随本位币，输入值仍为 bil 层存储原值不折算
 import { currencySymbol, displayCurrency, cnyToUsd, formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 import PricingTimeSegmentsEditor, {
   type TimeSegmentRow,
   timeSegmentRowsFromAPI,
@@ -40,13 +41,14 @@ const saving = ref(false)
 // === 定价方式三态（互斥，与后端 hasTenantCustomPrice 一口价判定同口径）===
 // inherit=继承平台价；discount=平台价×折扣；custom=专属价（PricingBlob 覆盖，一口价不叠加折扣）
 const pricingMode = ref<'inherit' | 'discount' | 'custom'>('inherit')
-// 折扣快捷档（discount 模式）
-const discountPresets = [0.95, 0.9, 0.85, 0.8, 0.5]
-// 折扣档中文标签：0.9 → 9折、0.85 → 85折
-function discountLabel(d: number): string {
-  const pct = Math.round(d * 100)
-  return `${pct % 10 === 0 ? pct / 10 : pct}折`
-}
+// 折扣快捷档（discount 模式）：标签与租户列表快速折扣弹窗共用 preset 词条
+const discountPresets: Array<{ value: number; label: string }> = [
+  { value: 0.95, label: tr('tenant.models.preset95') },
+  { value: 0.9, label: tr('tenant.models.preset90') },
+  { value: 0.85, label: tr('tenant.models.preset85') },
+  { value: 0.8, label: tr('tenant.models.preset80') },
+  { value: 0.5, label: tr('tenant.models.preset50') },
+]
 
 const form = reactive({
   enabled: true,
@@ -95,10 +97,15 @@ const platformIsPerSecond = computed(() => {
 
 const platformModeLabel = computed(() => {
   const scheme = platformPricing.value?.scheme
-  if (scheme) return `特殊计费（${scheme}）`
+  if (scheme) return tr('tenant.models.pricing.specialBilling', { scheme })
   const mode = platformPricing.value?.list?.[0]?.billing_mode
-  const labels: Record<string, string> = { token: '按量', per_request: '按次', tiered: '阶梯', per_second: '按秒' }
-  return labels[mode] || '按量'
+  const labels: Record<string, string> = {
+    token: tr('tenant.enum.billingToken'),
+    per_request: tr('tenant.enum.billingPerRequest'),
+    tiered: tr('tenant.enum.billingTiered'),
+    per_second: tr('tenant.enum.billingPerSecond'),
+  }
+  return labels[mode] || tr('tenant.enum.billingToken')
 })
 
 // 计费模式单选框的 v-model 适配：Arco ARadio 的 value 不接受 null（回退为默认值 true），
@@ -145,17 +152,27 @@ function fmtPrice(v: number | null | undefined): string {
   return formatBilling(Number(v ?? 0), 6)
 }
 
-// 星期数组 → 中文短语（与时段编辑器的预设口径一致）
+// 星期数组 → 本地化短语（与时段编辑器的预设口径一致，词条共用）
+const dayNames = [
+  '', // 下标 0 不用（1=周一..7=周日）
+  tr('layout.rules.weekday.mon'),
+  tr('layout.rules.weekday.tue'),
+  tr('layout.rules.weekday.wed'),
+  tr('layout.rules.weekday.thu'),
+  tr('layout.rules.weekday.fri'),
+  tr('layout.rules.weekday.sat'),
+  tr('layout.rules.weekday.sun'),
+]
+
 function dayLabel(days: number[]): string {
-  if (!days || days.length === 0) return '每天'
-  const names = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
-  if (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) return '工作日'
-  if (days.length === 2 && [6, 7].every((d) => days.includes(d))) return '周末'
-  return days.map((d) => names[d] || d).join('/')
+  if (!days || days.length === 0) return tr('ai.timeSegments.presetEvery')
+  if (days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d))) return tr('ai.timeSegments.presetWeekday')
+  if (days.length === 2 && [6, 7].every((d) => days.includes(d))) return tr('ai.timeSegments.presetWeekend')
+  return days.map((d) => dayNames[d] || d).join('/')
 }
 
 function timeWindow(seg: any): string {
-  if (!seg.start_time && !seg.end_time) return '全天'
+  if (!seg.start_time && !seg.end_time) return tr('ai.timeSegments.allDay')
   return `${seg.start_time || '00:00'}~${seg.end_time || '24:00'}`
 }
 
@@ -222,7 +239,7 @@ function applyOfficialRef(source: any) {
     if ((Number(p.cache_creation_price) || 0) > 0) form.cache_creation_price = toBasePrice(p.cache_creation_price)
     if ((Number(p.cache_creation_1h_price) || 0) > 0) form.cache_creation_1h_price = toBasePrice(p.cache_creation_1h_price)
   }
-  Message.success(`已填入 ${source.source} 官方价（已折算为本位币）`)
+  Message.success(tr('tenant.models.pricing.appliedOfficial', { source: source.source }))
 }
 
 // === 一口价判定（与后端 hasTenantCustomPrice 同口径：五价/按次/阶梯/矩阵正价）===
@@ -248,12 +265,12 @@ const discountPreview = computed(() => {
     const base = Number(v ?? 0)
     if (base > 0) rows.push({ label, base, eff: Math.round(base * mul * 1e6) / 1e6 })
   }
-  push('输入', p.input_price)
-  push('输出', p.output_price)
-  push('缓存读', p.cache_read_price)
-  push('缓存写', p.cache_creation_price)
-  push('缓存写(长时)', p.cache_creation_1h_price)
-  push('按次', p.per_request_price)
+  push(tr('tenant.models.pricing.pvInput'), p.input_price)
+  push(tr('tenant.models.pricing.pvOutput'), p.output_price)
+  push(tr('tenant.models.pricing.pvCacheRead'), p.cache_read_price)
+  push(tr('tenant.models.pricing.pvCacheWrite'), p.cache_creation_price)
+  push(tr('tenant.models.pricing.pvCacheWrite1h'), p.cache_creation_1h_price)
+  push(tr('tenant.models.pricing.pvPerRequest'), p.per_request_price)
   return rows
 })
 
@@ -355,7 +372,7 @@ async function onSave() {
   if (timeSegMode.value === 'custom') {
     const result = timeSegmentPayloadFrom(customTimeSegRows.value, true)
     if (result.error || result.payload === undefined) {
-      Message.warning(result.error || '时段定价配置有误')
+      Message.warning(result.error || tr('tenant.models.pricing.errTimeSeg'))
       return
     }
     timeSegPayload = result.payload
@@ -364,7 +381,7 @@ async function onSave() {
   if (paramMode.value === 'custom') {
     const result = paramRulePayloadFrom(customParamRules.value)
     if (result.error || result.payload === undefined) {
-      Message.warning(result.error || '参数倍率配置有误')
+      Message.warning(result.error || tr('tenant.models.pricing.errParam'))
       return
     }
     paramPayload = result.payload
@@ -373,7 +390,7 @@ async function onSave() {
   if (perSecondMode.value === 'custom') {
     const result = perSecondPayloadFrom(customPerSecondRows.value, true)
     if (result.map === null) {
-      Message.warning(result.error || '按秒矩阵配置有误')
+      Message.warning(result.error || tr('tenant.models.pricing.errPerSecond'))
       return
     }
     perSecondPayload = result.map
@@ -381,7 +398,7 @@ async function onSave() {
   // 折扣模式必填校验：未填比例时提交 null 会被后端解释为「清除折扣」，
   // 与管理员意图（设置折扣）相悖，前端拦截
   if (pricingMode.value === 'discount' && !(form.discount_ratio ?? 0)) {
-    Message.warning('请填写折扣比例（0-1 之间）')
+    Message.warning(tr('tenant.models.pricing.errDiscountRequired'))
     return
   }
 
@@ -430,7 +447,7 @@ async function onSave() {
       price_change_note: editPriceChangeNote.value.trim() || null,
     }
     await request.put(`/admin/tenants/${props.tenantId}/models/${props.model.model_id}`, payload)
-    Message.success('保存成功')
+    Message.success(tr('tenant.models.pricing.saveSuccess'))
     emit('update:visible', false)
     emit('saved')
   } catch {
@@ -453,22 +470,22 @@ async function onSave() {
   >
     <template #title>
       <div class="modal-title-row">
-        <span>{{ model ? `模型定价 - ${model.model_code}` : '模型定价' }}</span>
+        <span>{{ model ? tr('tenant.models.pricing.titleWithModel', { model: model.model_code }) : tr('tenant.models.pricing.title') }}</span>
         <!-- 平台配置对照标识：悬浮展示平台全局定价（未覆盖各维度继承的就是这些值） -->
         <APopover trigger="hover" position="br">
-          <ATag size="small" class="platform-ref-tag">平台配置</ATag>
+          <ATag size="small" class="platform-ref-tag">{{ tr('tenant.models.pricing.platformTag') }}</ATag>
           <template #content>
             <div class="platform-ref-pop">
               <ASpin :loading="platformLoading" style="width: 100%">
                 <template v-if="platformPricing">
-                  <div class="platform-ref-pop-title">平台定价（未覆盖维度继承以下配置）</div>
+                  <div class="platform-ref-pop-title">{{ tr('tenant.models.pricing.refTitle') }}</div>
                   <div class="platform-ref-grid">
                     <div class="platform-ref-item">
-                      <span class="platform-ref-label">计费模式</span>
+                      <span class="platform-ref-label">{{ tr('tenant.models.pricing.refBillingMode') }}</span>
                       <span>{{ platformModeLabel }}</span>
                     </div>
                     <div class="platform-ref-item">
-                      <span class="platform-ref-label">折扣标签</span>
+                      <span class="platform-ref-label">{{ tr('tenant.models.pricing.refDiscountLabel') }}</span>
                       <span>{{ platformPricing.discount_label || '-' }}</span>
                     </div>
                   </div>
@@ -477,28 +494,28 @@ async function onSave() {
                   <template v-if="platformItem">
                     <!-- token：四价（cache_creation_price 兼容 Claude 创建与 OpenAI 写入口径） -->
                     <div v-if="!platformItem.billing_mode || platformItem.billing_mode === 'token'" class="platform-ref-grid platform-ref-section">
-                      <div class="platform-ref-item"><span class="platform-ref-label">输入价</span><span>{{ fmtPrice(platformItem.input_price) }} {{ currencySymbol }}/1M</span></div>
-                      <div class="platform-ref-item"><span class="platform-ref-label">输出价</span><span>{{ fmtPrice(platformItem.output_price) }} {{ currencySymbol }}/1M</span></div>
-                      <div class="platform-ref-item"><span class="platform-ref-label">缓存读</span><span>{{ fmtPrice(platformItem.cache_read_price) }} {{ currencySymbol }}/1M</span></div>
-                      <div class="platform-ref-item"><span class="platform-ref-label">缓存写</span><span>{{ fmtPrice(platformItem.cache_creation_price) }} {{ currencySymbol }}/1M</span></div>
-                      <div class="platform-ref-item"><span class="platform-ref-label">缓存写(长时)</span><span>{{ fmtPrice(platformItem.cache_creation_1h_price) }} {{ currencySymbol }}/1M</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refInput') }}</span><span>{{ fmtPrice(platformItem.input_price) }} {{ currencySymbol }}/1M</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refOutput') }}</span><span>{{ fmtPrice(platformItem.output_price) }} {{ currencySymbol }}/1M</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refCacheRead') }}</span><span>{{ fmtPrice(platformItem.cache_read_price) }} {{ currencySymbol }}/1M</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refCacheWrite') }}</span><span>{{ fmtPrice(platformItem.cache_creation_price) }} {{ currencySymbol }}/1M</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refCacheWrite1h') }}</span><span>{{ fmtPrice(platformItem.cache_creation_1h_price) }} {{ currencySymbol }}/1M</span></div>
                     </div>
                     <!-- 按次 -->
                     <div v-else-if="platformItem.billing_mode === 'per_request'" class="platform-ref-grid platform-ref-section">
-                      <div class="platform-ref-item"><span class="platform-ref-label">按次单价</span><span>{{ fmtPrice(platformItem.per_request_price) }} {{ currencySymbol }}/次</span></div>
+                      <div class="platform-ref-item"><span class="platform-ref-label">{{ tr('tenant.models.pricing.refPerRequest') }}</span><span>{{ fmtPrice(platformItem.per_request_price) }} {{ tr('tenant.models.pricing.refPerUnit', { symbol: currencySymbol }) }}</span></div>
                     </div>
                     <!-- 阶梯：逐档 -->
                     <div v-else-if="platformItem.billing_mode === 'tiered'" class="platform-ref-section">
                       <div v-for="(t, i) in platformPricing.list" :key="i" class="platform-ref-line">
-                        第{{ i + 1 }}梯 {{ t.min_tokens }}~{{ t.max_tokens ?? '∞' }}：入 {{ fmtPrice(t.input_price) }} / 出 {{ fmtPrice(t.output_price) }} {{ currencySymbol }}/1M
+                        {{ tr('tenant.models.pricing.refTierLine', { i: i + 1, min: t.min_tokens, max: t.max_tokens ?? '∞', in: fmtPrice(t.input_price), out: fmtPrice(t.output_price), symbol: currencySymbol }) }}
                       </div>
                     </div>
                     <!-- 按秒/特殊：矩阵 -->
                     <div v-if="platformItem.per_second_prices && Object.keys(platformItem.per_second_prices).length" class="platform-ref-section">
-                      <span class="platform-ref-label">按秒矩阵</span>
+                      <span class="platform-ref-label">{{ tr('tenant.models.pricing.refPerSecondMatrix') }}</span>
                       <span class="platform-ref-matrix">
                         <ATag v-for="(price, spec) in platformItem.per_second_prices" :key="spec" size="small">
-                          {{ spec }}: {{ fmtPrice(price as number) }}{{ currencySymbol }}/秒
+                          {{ tr('tenant.models.pricing.refMatrixTag', { spec, price: fmtPrice(price as number), symbol: currencySymbol }) }}
                         </ATag>
                       </span>
                     </div>
@@ -506,27 +523,27 @@ async function onSave() {
 
                   <!-- 时段 -->
                   <div class="platform-ref-section">
-                    <span class="platform-ref-label">时段定价（{{ platformTimeSegCount }} 条）</span>
+                    <span class="platform-ref-label">{{ tr('tenant.models.pricing.refTimeSegs', { count: platformTimeSegCount }) }}</span>
                     <template v-if="platformTimeSegCount">
                       <div v-for="(seg, i) in platformPricing.time_segments" :key="i" class="platform-ref-line">
-                        {{ seg.name || `时段${i + 1}` }} ×{{ seg.multiplier }}（{{ dayLabel(seg.days) }} {{ timeWindow(seg) }}）
+                        {{ tr('tenant.models.pricing.refSegLine', { name: seg.name || tr('tenant.models.pricing.refSegFallback', { index: i + 1 }), multiplier: seg.multiplier, days: dayLabel(seg.days), window: timeWindow(seg) }) }}
                       </div>
                     </template>
-                    <div v-else class="platform-ref-line platform-ref-empty">未配置</div>
+                    <div v-else class="platform-ref-line platform-ref-empty">{{ tr('tenant.models.pricing.refNotConfigured') }}</div>
                   </div>
 
                   <!-- 参数倍率 -->
                   <div class="platform-ref-section">
-                    <span class="platform-ref-label">参数倍率（{{ platformParamRuleCount }} 条）</span>
+                    <span class="platform-ref-label">{{ tr('tenant.models.pricing.refParamRules', { count: platformParamRuleCount }) }}</span>
                     <template v-if="platformParamRuleCount">
                       <div v-for="(rule, i) in platformPricing.param_multipliers" :key="i" class="platform-ref-line">
-                        ×{{ rule.multiplier }}：{{ (rule.conditions || []).map((c: any) => `${c.path} ${c.match} ${c.value ?? ''}`).join(' && ') }}{{ rule.note ? `（${rule.note}）` : '' }}
+                        {{ tr('tenant.models.pricing.refRuleLine', { multiplier: rule.multiplier, conditions: (rule.conditions || []).map((c: any) => `${c.path} ${c.match} ${c.value ?? ''}`).join(' && '), note: rule.note ? tr('tenant.models.pricing.noteWrap', { note: rule.note }) : '' }) }}
                       </div>
                     </template>
-                    <div v-else class="platform-ref-line platform-ref-empty">未配置</div>
+                    <div v-else class="platform-ref-line platform-ref-empty">{{ tr('tenant.models.pricing.refNotConfigured') }}</div>
                   </div>
                 </template>
-                <div v-else class="platform-ref-line platform-ref-empty">平台定价加载失败，重新打开弹窗可重试</div>
+                <div v-else class="platform-ref-line platform-ref-empty">{{ tr('tenant.models.pricing.refLoadFailed') }}</div>
               </ASpin>
             </div>
           </template>
@@ -535,10 +552,10 @@ async function onSave() {
     </template>
     <template #footer>
       <div class="pricing-footer">
-        <span class="pricing-footer-hint">折扣与平台时段/参数倍率叠加；自定义价格为一口价</span>
+        <span class="pricing-footer-hint">{{ tr('tenant.models.pricing.footerHint') }}</span>
         <div class="pricing-footer-actions">
-          <AButton @click="emit('update:visible', false)">取消</AButton>
-          <AButton type="primary" :loading="saving" @click="onSave">保存</AButton>
+          <AButton @click="emit('update:visible', false)">{{ tr('tenant.models.pricing.cancel') }}</AButton>
+          <AButton type="primary" :loading="saving" @click="onSave">{{ tr('tenant.models.pricing.save') }}</AButton>
         </div>
       </div>
     </template>
@@ -547,11 +564,11 @@ async function onSave() {
       <div class="pricing-editor">
         <!-- 基础配置：单行内联，不占独立分节 -->
         <div class="base-config-row">
-          <AFormItem label="启用">
+          <AFormItem :label="tr('tenant.models.pricing.fieldEnabled')">
             <ASwitch v-model="form.enabled" />
           </AFormItem>
-          <AFormItem label="单模型并发上限">
-            <AInputNumber v-model="form.max_concurrency" :min="0" placeholder="默认5" style="width: 200px" />
+          <AFormItem :label="tr('tenant.models.pricing.fieldConcurrency')">
+            <AInputNumber v-model="form.max_concurrency" :min="0" :placeholder="tr('tenant.models.pricing.concurrencyPlaceholder')" style="width: 200px" />
           </AFormItem>
         </div>
         <ADivider margin="4px" />
@@ -559,33 +576,33 @@ async function onSave() {
         <!-- 定价方式（三态互斥：继承 / 打折 / 专属价） -->
         <div class="editor-section">
           <div class="editor-section-header">
-            <h3>定价方式</h3>
-            <span class="section-hint">继承平台 / 平台价打折 / 专属定价，三选一（专属价与折扣互斥）</span>
+            <h3>{{ tr('tenant.models.pricing.sectionPricingMode') }}</h3>
+            <span class="section-hint">{{ tr('tenant.models.pricing.pricingModeHint') }}</span>
           </div>
           <div class="billing-mode-row">
             <ARadioGroup v-model="pricingMode" type="button">
-              <ARadio value="inherit">继承平台价</ARadio>
-              <ARadio value="discount">平台价打折</ARadio>
-              <ARadio value="custom">专属定价</ARadio>
+              <ARadio value="inherit">{{ tr('tenant.models.pricing.modeInherit') }}</ARadio>
+              <ARadio value="discount">{{ tr('tenant.models.pricing.modeDiscount') }}</ARadio>
+              <ARadio value="custom">{{ tr('tenant.models.pricing.modeCustom') }}</ARadio>
             </ARadioGroup>
           </div>
 
           <!-- 打折模式：快捷档 + 实时生效价预览 -->
           <template v-if="pricingMode === 'discount'">
             <div class="section-note">
-              最终价 = 平台定价 × 折扣比例；与平台时段/参数倍率叠加生效
+              {{ tr('tenant.models.pricing.discountNote') }}
             </div>
             <div class="discount-preset-row">
               <AButton
-                v-for="d in discountPresets"
-                :key="d"
+                v-for="p in discountPresets"
+                :key="p.value"
                 size="small"
-                :type="form.discount_ratio === d ? 'primary' : 'outline'"
-                @click="form.discount_ratio = d"
-              >{{ discountLabel(d) }}</AButton>
+                :type="form.discount_ratio === p.value ? 'primary' : 'outline'"
+                @click="form.discount_ratio = p.value"
+              >{{ p.label }}</AButton>
             </div>
-            <AFormItem label="折扣比例">
-              <AInputNumber v-model="form.discount_ratio" :min="0.01" :max="1" :step="0.05" :precision="2" placeholder="如 0.8 = 8折" class="w-full" />
+            <AFormItem :label="tr('tenant.models.pricing.fieldDiscountRatio')">
+              <AInputNumber v-model="form.discount_ratio" :min="0.01" :max="1" :step="0.05" :precision="2" :placeholder="tr('tenant.models.pricing.discountPlaceholder')" class="w-full" />
             </AFormItem>
             <div v-if="discountPreview.length" class="discount-preview">
               <div v-for="row in discountPreview" :key="row.label" class="discount-preview-row">
@@ -598,30 +615,30 @@ async function onSave() {
           <!-- 专属定价模式：一口价（不叠加折扣） -->
           <template v-if="pricingMode === 'custom'">
             <div class="fixed-price-banner">
-              专属价为一口价：不与折扣比例、租户等级折扣叠加——最终价即所填价格
+              {{ tr('tenant.models.pricing.customBanner') }}
             </div>
             <div class="billing-mode-row">
               <ARadioGroup v-model="billingModeRadio" type="button">
-                <ARadio :value="FOLLOW_PLATFORM">跟随平台模式</ARadio>
+                <ARadio :value="FOLLOW_PLATFORM">{{ tr('tenant.models.pricing.followPlatform') }}</ARadio>
                 <ARadio value="token">Token</ARadio>
-                <ARadio value="per_request">按次</ARadio>
-                <ARadio value="tiered">阶梯</ARadio>
+                <ARadio value="per_request">{{ tr('tenant.enum.billingPerRequest') }}</ARadio>
+                <ARadio value="tiered">{{ tr('tenant.enum.billingTiered') }}</ARadio>
               </ARadioGroup>
             </div>
             <div v-if="!form.billing_mode" class="section-note">
-              跟随平台模式（当前：{{ platformModeLabel }}），平台调整计费模式时租户随之切换；下方按当前生效模式填写专属价
+              {{ tr('tenant.models.pricing.followPlatformNote', { mode: platformModeLabel }) }}
             </div>
 
           <!-- Token 模式 -->
           <template v-if="displayMode === 'token'">
             <div class="billing-mode-tools-row">
-              <div class="section-note" style="margin-bottom: 0">留空则使用模型基础定价</div>
+              <div class="section-note" style="margin-bottom: 0">{{ tr('tenant.models.pricing.leaveBlankNote') }}</div>
               <!-- 官方价轻量参考（只读 + 直填，完整折扣换算在平台「模型管理 → 定价」） -->
               <APopover v-model:popup-visible="officialPopoverVisible" trigger="click" position="tr">
-                <AButton size="mini" type="text">官方价参考</AButton>
+                <AButton size="mini" type="text">{{ tr('tenant.models.pricing.officialRef') }}</AButton>
                 <template #content>
                   <div style="max-width: 380px">
-                    <div style="font-weight: 600; margin-bottom: 6px">官方定价（USD / 1M tokens）</div>
+                    <div style="font-weight: 600; margin-bottom: 6px">{{ tr('tenant.models.pricing.officialTitle') }}</div>
                     <ASpin :loading="officialRefLoading" style="width: 100%">
                       <div v-if="(officialRefData?.sources || []).some((s: any) => s.found)">
                         <div v-for="src in officialRefData.sources" :key="src.source" style="margin-bottom: 8px">
@@ -630,11 +647,11 @@ async function onSave() {
                             <span style="flex: 1; font-size: 12px; color: var(--ta-text-tertiary)">
                               in {{ src.pricing.input_price }} / out {{ src.pricing.output_price }}
                             </span>
-                            <AButton size="mini" type="outline" @click="applyOfficialRef(src)">填入</AButton>
+                            <AButton size="mini" type="outline" @click="applyOfficialRef(src)">{{ tr('tenant.models.pricing.fillIn') }}</AButton>
                           </div>
                         </div>
                       </div>
-                      <div v-else style="color: var(--ta-text-tertiary); font-size: 12px">各数据源均未收录该模型</div>
+                      <div v-else style="color: var(--ta-text-tertiary); font-size: 12px">{{ tr('tenant.models.pricing.officialNotFound') }}</div>
                     </ASpin>
                   </div>
                 </template>
@@ -642,100 +659,100 @@ async function onSave() {
             </div>
             <!-- 价格按 6 列栅格等分（每项占 2 列）：第一行输入/输出，第二行缓存三项，与平台定价弹窗排布一致 -->
             <div class="price-grid">
-              <AFormItem label="输入价格">
-                <AInputNumber v-model="form.input_price" :min="0" :precision="4" placeholder="默认" class="w-full">
+              <AFormItem :label="tr('tenant.models.pricing.fieldInput')">
+                <AInputNumber v-model="form.input_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.priceDefaultPh')" class="w-full">
                   <template #suffix>{{ currencySymbol }} / 1M</template>
                 </AInputNumber>
               </AFormItem>
-              <AFormItem label="输出价格">
-                <AInputNumber v-model="form.output_price" :min="0" :precision="4" placeholder="默认" class="w-full">
+              <AFormItem :label="tr('tenant.models.pricing.fieldOutput')">
+                <AInputNumber v-model="form.output_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.priceDefaultPh')" class="w-full">
                   <template #suffix>{{ currencySymbol }} / 1M</template>
                 </AInputNumber>
               </AFormItem>
             </div>
             <div class="price-grid">
-              <AFormItem label="缓存读取">
-                <AInputNumber v-model="form.cache_read_price" :min="0" :precision="4" placeholder="默认" class="w-full">
+              <AFormItem :label="tr('tenant.models.pricing.fieldCacheRead')">
+                <AInputNumber v-model="form.cache_read_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.priceDefaultPh')" class="w-full">
                   <template #suffix>{{ currencySymbol }} / 1M</template>
                 </AInputNumber>
               </AFormItem>
-              <AFormItem label="缓存创建">
-                <AInputNumber v-model="form.cache_creation_price" :min="0" :precision="4" placeholder="默认" class="w-full">
+              <AFormItem :label="tr('tenant.models.pricing.fieldCacheCreate')">
+                <AInputNumber v-model="form.cache_creation_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.priceDefaultPh')" class="w-full">
                   <template #suffix>{{ currencySymbol }} / 1M</template>
                 </AInputNumber>
               </AFormItem>
-              <AFormItem label="长时缓存创建">
-                <AInputNumber v-model="form.cache_creation_1h_price" :min="0" :precision="4" placeholder="默认" class="w-full">
+              <AFormItem :label="tr('tenant.models.pricing.fieldCache1h')">
+                <AInputNumber v-model="form.cache_creation_1h_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.priceDefaultPh')" class="w-full">
                   <template #suffix>{{ currencySymbol }} / 1M</template>
                 </AInputNumber>
               </AFormItem>
             </div>
             <p class="section-footnote">
-              「缓存创建」为短 TTL 桶（Claude 5m / GPT 30m），「长时缓存创建」为长 TTL 桶（Claude 1h / GPT 12h），留空继承平台价（平台未配置时按基准价 ×1.6 推导）。
+              {{ tr('tenant.models.pricing.cacheFootnote') }}
             </p>
           </template>
 
           <!-- 按次计费 -->
           <template v-if="displayMode === 'per_request'">
-            <div class="section-note">自定义按次单价为一口价，不再乘折扣比例与租户等级折扣系数</div>
-            <AFormItem label="按次单价">
-              <AInputNumber v-model="form.per_request_price" :min="0" :precision="4" placeholder="每次调用价格" class="w-full">
-                <template #suffix>{{ currencySymbol }} / 次</template>
+            <div class="section-note">{{ tr('tenant.models.pricing.perReqNote') }}</div>
+            <AFormItem :label="tr('tenant.models.pricing.fieldPerReq')">
+              <AInputNumber v-model="form.per_request_price" :min="0" :precision="4" :placeholder="tr('tenant.models.pricing.perReqPh')" class="w-full">
+                <template #suffix>{{ tr('tenant.models.pricing.perUnitSuffix', { symbol: currencySymbol }) }}</template>
               </AInputNumber>
             </AFormItem>
           </template>
 
           <!-- 阶梯计费 -->
           <template v-if="displayMode === 'tiered'">
-            <div class="section-note">按 Token 用量分段设置不同价格，留空则使用模型基础阶梯定价；自定义阶梯为一口价，不再乘折扣比例与租户等级折扣系数</div>
+            <div class="section-note">{{ tr('tenant.models.pricing.tierNote') }}</div>
             <div v-for="(tier, index) in form.tiers" :key="index" class="tier-card">
               <!-- Token 区间内联在档位标题行：标题行管区间划分，下方网格只管本档价格 -->
               <div class="tier-header">
                 <div class="tier-range">
-                  <span class="tier-label">第 {{ index + 1 }} 梯</span>
-                  <AInputNumber v-model="tier.min_tokens" :min="0" :step="1000" placeholder="起始" size="small" class="tier-range-input" />
+                  <span class="tier-label">{{ tr('tenant.models.pricing.tierLabel', { index: index + 1 }) }}</span>
+                  <AInputNumber v-model="tier.min_tokens" :min="0" :step="1000" :placeholder="tr('tenant.models.pricing.tierStartPh')" size="small" class="tier-range-input" />
                   <span class="tier-range-sep">~</span>
-                  <AInputNumber v-if="index < form.tiers.length - 1" v-model="tier.max_tokens" :min="0" :step="1000" placeholder="上限" size="small" class="tier-range-input" />
-                  <span v-else class="tier-range-unlimited" title="末档无上限">无上限</span>
+                  <AInputNumber v-if="index < form.tiers.length - 1" v-model="tier.max_tokens" :min="0" :step="1000" :placeholder="tr('tenant.models.pricing.tierEndPh')" size="small" class="tier-range-input" />
+                  <span v-else class="tier-range-unlimited" :title="tr('tenant.models.pricing.tierUnlimitedTip')">{{ tr('tenant.models.pricing.tierUnlimited') }}</span>
                   <span class="tier-range-unit">tokens</span>
                 </div>
-                <AButton v-if="form.tiers.length > 1" size="mini" status="danger" @click="form.tiers.splice(index, 1)">删除</AButton>
+                <AButton v-if="form.tiers.length > 1" size="mini" status="danger" @click="form.tiers.splice(index, 1)">{{ tr('tenant.models.pricing.deleteTier') }}</AButton>
               </div>
               <!-- 价格字段按 6 列栅格排布（每项占 2 列）：第一行输入/输出，第二行缓存三项，与平台定价弹窗排布一致；
                    留空/回退语义统一走区块脚注，不再逐字段挂 extra 长文案 -->
               <div class="price-grid">
-                <AFormItem label="输入价格">
+                <AFormItem :label="tr('tenant.models.pricing.fieldInput')">
                   <AInputNumber v-model="tier.input_price" :min="0" :precision="4" class="w-full">
                     <template #suffix>{{ currencySymbol }}/1M</template>
                   </AInputNumber>
                 </AFormItem>
-                <AFormItem label="输出价格">
+                <AFormItem :label="tr('tenant.models.pricing.fieldOutput')">
                   <AInputNumber v-model="tier.output_price" :min="0" :precision="4" class="w-full">
                     <template #suffix>{{ currencySymbol }}/1M</template>
                   </AInputNumber>
                 </AFormItem>
               </div>
               <div class="price-grid">
-                <AFormItem label="缓存读取">
+                <AFormItem :label="tr('tenant.models.pricing.fieldCacheRead')">
                   <AInputNumber v-model="tier.cache_read_price" :min="0" :precision="4" class="w-full">
                     <template #suffix>{{ currencySymbol }}/1M</template>
                   </AInputNumber>
                 </AFormItem>
-                <AFormItem label="缓存创建">
+                <AFormItem :label="tr('tenant.models.pricing.fieldCacheCreate')">
                   <AInputNumber v-model="tier.cache_creation_price" :min="0" :precision="4" class="w-full">
                     <template #suffix>{{ currencySymbol }}/1M</template>
                   </AInputNumber>
                 </AFormItem>
-                <AFormItem label="长时缓存创建">
+                <AFormItem :label="tr('tenant.models.pricing.fieldCache1h')">
                   <AInputNumber v-model="tier.cache_creation_1h_price" :min="0" :precision="4" class="w-full">
                     <template #suffix>{{ currencySymbol }}/1M</template>
                   </AInputNumber>
                 </AFormItem>
               </div>
             </div>
-            <AButton type="dashed" long @click="addTenantTier" class="mt-2">+ 添加梯度</AButton>
+            <AButton type="dashed" long @click="addTenantTier" class="mt-2">{{ tr('tenant.models.pricing.addTier') }}</AButton>
             <p class="section-footnote">
-              缓存三项填 0 时回退第 1 梯锚点价；「缓存创建」为短 TTL 桶（Claude 5m / GPT 30m），「长时缓存创建」为长 TTL 桶（Claude 1h / GPT 12h），后者为 0 按第 1 梯基准价 ×1.6 推导，建议显式填写。
+              {{ tr('tenant.models.pricing.tierFootnote') }}
             </p>
           </template>
           </template><!-- /专属定价模式 -->
@@ -744,18 +761,18 @@ async function onSave() {
         <!-- 按秒矩阵覆盖：仅平台 per_second/special 模型 + 专属定价模式（覆盖后为一口价，折扣不叠加） -->
         <div v-if="platformIsPerSecond && pricingMode === 'custom'" class="editor-section">
           <div class="editor-section-header">
-            <h3>按秒矩阵</h3>
+            <h3>{{ tr('tenant.models.pricing.sectionPerSecond') }}</h3>
             <ARadioGroup v-model="perSecondMode" type="button" size="small" class="header-radio">
-              <ARadio value="inherit">继承平台</ARadio>
-              <ARadio value="custom">自定义（一口价）</ARadio>
+              <ARadio value="inherit">{{ tr('tenant.models.pricing.perSecondInherit') }}</ARadio>
+              <ARadio value="custom">{{ tr('tenant.models.pricing.perSecondCustom') }}</ARadio>
             </ARadioGroup>
           </div>
           <div v-if="perSecondMode === 'inherit'" class="section-note">
-            租户按平台矩阵计费；折扣比例（若配置）叠加在矩阵价上
+            {{ tr('tenant.models.pricing.perSecondInheritNote') }}
           </div>
           <template v-else>
             <div class="section-note">
-              整体替换平台矩阵，最终价即自定义价——折扣比例与等级折扣不再叠加
+              {{ tr('tenant.models.pricing.perSecondCustomNote') }}
             </div>
             <PerSecondMatrixEditor :rows="customPerSecondRows" />
           </template>
@@ -764,19 +781,19 @@ async function onSave() {
         <!-- 时段定价覆盖（三态：继承/自定义/显式关闭） -->
         <div class="editor-section">
           <div class="editor-section-header">
-            <h3>时段定价</h3>
-            <span class="section-hint">平台已配 {{ platformTimeSegCount }} 条</span>
+            <h3>{{ tr('tenant.models.pricing.sectionTimeSeg') }}</h3>
+            <span class="section-hint">{{ tr('tenant.models.pricing.platformCount', { count: platformTimeSegCount }) }}</span>
             <ARadioGroup v-model="timeSegMode" type="button" size="small" class="header-radio">
-              <ARadio value="inherit">继承</ARadio>
-              <ARadio value="custom">自定义</ARadio>
-              <ARadio value="off">关闭</ARadio>
+              <ARadio value="inherit">{{ tr('tenant.models.pricing.triInherit') }}</ARadio>
+              <ARadio value="custom">{{ tr('tenant.models.pricing.triCustom') }}</ARadio>
+              <ARadio value="off">{{ tr('tenant.models.pricing.triOff') }}</ARadio>
             </ARadioGroup>
           </div>
           <div v-if="timeSegMode === 'inherit'" class="section-note">
-            平台时段定价对该租户照常生效；平台未配置时段时等效于无时段乘数
+            {{ tr('tenant.models.pricing.timeSegInheritNote') }}
           </div>
           <div v-else-if="timeSegMode === 'off'" class="section-note">
-            显式关闭：即使平台配置了时段定价，该租户也不应用时段乘数
+            {{ tr('tenant.models.pricing.timeSegOffNote') }}
           </div>
           <PricingTimeSegmentsEditor v-else v-model:enabled="timeSegEditorEnabled" :segments="customTimeSegRows" />
         </div>
@@ -784,19 +801,19 @@ async function onSave() {
         <!-- 参数倍率覆盖（三态） -->
         <div class="editor-section">
           <div class="editor-section-header">
-            <h3>参数倍率</h3>
-            <span class="section-hint">平台已配 {{ platformParamRuleCount }} 条</span>
+            <h3>{{ tr('tenant.models.pricing.sectionParam') }}</h3>
+            <span class="section-hint">{{ tr('tenant.models.pricing.platformCount', { count: platformParamRuleCount }) }}</span>
             <ARadioGroup v-model="paramMode" type="button" size="small" class="header-radio">
-              <ARadio value="inherit">继承</ARadio>
-              <ARadio value="custom">自定义</ARadio>
-              <ARadio value="off">关闭</ARadio>
+              <ARadio value="inherit">{{ tr('tenant.models.pricing.triInherit') }}</ARadio>
+              <ARadio value="custom">{{ tr('tenant.models.pricing.triCustom') }}</ARadio>
+              <ARadio value="off">{{ tr('tenant.models.pricing.triOff') }}</ARadio>
             </ARadioGroup>
           </div>
           <div v-if="paramMode === 'inherit'" class="section-note">
-            平台参数倍率规则（按任务参数命中连乘）对该租户照常生效
+            {{ tr('tenant.models.pricing.paramInheritNote') }}
           </div>
           <div v-else-if="paramMode === 'off'" class="section-note">
-            显式关闭：该租户的任务请求不应用任何参数倍率
+            {{ tr('tenant.models.pricing.paramOffNote') }}
           </div>
           <PricingParamRulesEditor v-else :rules="customParamRules" />
         </div>
@@ -804,23 +821,23 @@ async function onSave() {
         <!-- 展示信息（对外两列；内部说明 textarea，与平台定价弹窗同排版） -->
         <div class="editor-section">
           <div class="editor-section-header">
-            <h3>展示信息</h3>
-            <span class="section-hint">租户端模型列表展示；留空使用平台配置</span>
+            <h3>{{ tr('tenant.models.pricing.sectionDisplay') }}</h3>
+            <span class="section-hint">{{ tr('tenant.models.pricing.displayHint') }}</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
-            <AFormItem label="折扣标签（对外展示）">
-              <AInput v-model="editDiscountLabel" :max-length="50" allow-clear :placeholder="platformPricing?.discount_label ? `平台：${platformPricing.discount_label}` : '如 7折起'" />
+            <AFormItem :label="tr('tenant.models.pricing.fieldDiscountLabel')">
+              <AInput v-model="editDiscountLabel" :max-length="50" allow-clear :placeholder="platformPricing?.discount_label ? tr('tenant.models.pricing.platformValuePh', { value: platformPricing.discount_label }) : tr('tenant.models.pricing.discountLabelPh')" />
             </AFormItem>
-            <AFormItem label="价格调整说明（对外展示）">
-              <AInput v-model="editPriceChangeNote" :max-length="200" allow-clear :placeholder="platformPricing?.price_change_note ? `平台：${platformPricing.price_change_note}` : '提示价格有变动'" />
+            <AFormItem :label="tr('tenant.models.pricing.fieldPriceChange')">
+              <AInput v-model="editPriceChangeNote" :max-length="200" allow-clear :placeholder="platformPricing?.price_change_note ? tr('tenant.models.pricing.platformValuePh', { value: platformPricing.price_change_note }) : tr('tenant.models.pricing.priceChangePh')" />
             </AFormItem>
           </div>
-          <AFormItem label="价格说明（仅内部可见）">
+          <AFormItem :label="tr('tenant.models.pricing.fieldPriceNote')">
             <ATextarea
               v-model="editPriceNote"
               :max-length="500"
               :auto-size="{ minRows: 2, maxRows: 4 }"
-              :placeholder="platformPricing?.price_note ? `平台：${platformPricing.price_note}` : '调价背景等内部备注，不对外展示'"
+              :placeholder="platformPricing?.price_note ? tr('tenant.models.pricing.platformValuePh', { value: platformPricing.price_note }) : tr('tenant.models.pricing.priceNotePh')"
             />
           </AFormItem>
         </div>

@@ -18,6 +18,7 @@ import TableColumnSetting from '@/components/TableColumnSetting.vue'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
 import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 
@@ -80,9 +81,9 @@ function openRecordDetail(id: number) {
 async function copySessionKey(key: string) {
 	try {
 		await navigator.clipboard.writeText(key)
-		Message.success({ content: '会话键已复制', duration: 2000 })
+		Message.success({ content: tr('security.requestAudit.copiedMsg'), duration: 2000 })
 	} catch {
-		Message.warning({ content: '复制失败，请手动选择复制', duration: 2000 })
+		Message.warning({ content: tr('security.requestAudit.copyFailedMsg'), duration: 2000 })
 	}
 }
 
@@ -108,21 +109,21 @@ const auditLevelTagColor: Record<string, string> = {
 }
 
 const auditLevelLabel: Record<string, string> = {
-	full: '完整审计',
-	full_text: '全量文本',
-	masked: '脱敏审计',
-	question_only: '仅问答',
-	meta_only: '仅留痕',
-	none: '关闭',
+	full: tr('security.requestAudit.auditLevel.full'),
+	full_text: tr('security.requestAudit.auditLevel.full_text'),
+	masked: tr('security.requestAudit.auditLevel.masked'),
+	question_only: tr('security.requestAudit.auditLevel.question_only'),
+	meta_only: tr('security.requestAudit.auditLevel.meta_only'),
+	none: tr('security.requestAudit.auditLevel.none'),
 }
 
 const taskStatusLabel: Record<string, string> = {
-	SUBMITTED: '已提交',
-	QUEUED: '排队中',
-	IN_PROGRESS: '处理中',
-	SUCCESS: '成功',
-	FAILURE: '失败',
-	TIMEOUT: '超时',
+	SUBMITTED: tr('security.requestAudit.taskStatus.SUBMITTED'),
+	QUEUED: tr('security.requestAudit.taskStatus.QUEUED'),
+	IN_PROGRESS: tr('security.requestAudit.taskStatus.IN_PROGRESS'),
+	SUCCESS: tr('security.requestAudit.taskStatus.SUCCESS'),
+	FAILURE: tr('security.requestAudit.taskStatus.FAILURE'),
+	TIMEOUT: tr('security.requestAudit.taskStatus.TIMEOUT'),
 }
 
 const taskStatusColor: Record<string, string> = {
@@ -163,11 +164,11 @@ function goToTask(taskId: string) {
 }
 
 const baseColumns: TableColumnData[] = [
-	{ title: '时间', dataIndex: 'created_at', width: 180 },
-	{ title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, render({ record }) {
+	{ title: tr('monitor.col.time'), dataIndex: 'created_at', width: 180 },
+	{ title: tr('monitor.col.tenant'), dataIndex: 'tenant_name', width: 120, ellipsis: true, render({ record }) {
 			return record.tenant_name || record.tenant_id
 		}},
-	{ title: '用户/项目', dataIndex: 'username', width: 120, ellipsis: true, render({ record }) {
+	{ title: tr('security.requestAudit.colUserProject'), dataIndex: 'username', width: 120, ellipsis: true, render({ record }) {
 			if (record.project_name) return h('span', { style: 'color: #165dff' }, record.project_name)
 			return record.username || '-'
 		},
@@ -176,26 +177,26 @@ const baseColumns: TableColumnData[] = [
 			return record.api_key_name || record.api_key_id || '-'
 		}},
 	// Request ID、方法不在表格展示（体积长、噪声大），需要时可通过「详情」抽屉查看
-	{ title: '路径', dataIndex: 'path', width: 160, ellipsis: true },
-	{ title: '模型', dataIndex: 'model_name', width: 150, ellipsis: true, render({ record }) {
+	{ title: tr('security.common.colPath'), dataIndex: 'path', width: 160, ellipsis: true },
+	{ title: tr('monitor.col.model'), dataIndex: 'model_name', width: 150, ellipsis: true, render({ record }) {
 			return record.model_name || '-'
 		}},
 	{
-		title: '规格', dataIndex: 'request_meta', width: 170,
+		title: tr('security.requestAudit.colSpec'), dataIndex: 'request_meta', width: 170,
 		render({ record }) {
 			return renderRequestMetaCell(record.request_meta)
 		},
 	},
 	{
-		title: '状态码', dataIndex: 'status_code', width: 80,
+		title: tr('security.common.labelStatusCode'), dataIndex: 'status_code', width: 80,
 		render({ record }) {
 			const color = statusCodeColor[record.status_code] || 'gray'
 			return h(Tag, { color, size: 'small' }, () => String(record.status_code))
 		},
 	},
-	{ title: '客户端IP', dataIndex: 'client_ip', width: 130 },
+	{ title: tr('security.requestAudit.colClientIp'), dataIndex: 'client_ip', width: 130 },
 	{
-		title: '用时', dataIndex: 'latency_ms', width: 90,
+		title: tr('security.requestAudit.colElapsed'), dataIndex: 'latency_ms', width: 90,
 		render({ record }) {
 			const ms = record.latency_ms
 			const color = ms < 10000 ? 'green' : ms < 30000 ? 'orange' : 'red'
@@ -203,7 +204,7 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: "首Token", dataIndex: "first_token_ms", width: 90,
+		title: tr('security.requestAudit.colFirstToken'), dataIndex: "first_token_ms", width: 90,
 		render({ record }) {
 			const ms = record.first_token_ms
 			if (!ms) return h("span", { style: "color: #c9cdd4" }, "-")
@@ -212,18 +213,18 @@ const baseColumns: TableColumnData[] = [
 		},
 	},
 	{
-		title: '审计级别', dataIndex: 'audit_level', width: 90,
+		title: tr('security.requestAudit.colAuditLevel'), dataIndex: 'audit_level', width: 90,
 		render({ record }) {
 			return h(Tag, { color: auditLevelTagColor[record.audit_level] || 'gray', size: 'small' }, () => auditLevelLabel[record.audit_level] || record.audit_level)
 		},
 	},
 	{
-		title: '操作', dataIndex: 'actions', width: 80, fixed: 'right',
+		title: tr('monitor.col.actions'), dataIndex: 'actions', width: 80, fixed: 'right',
 		render({ record }) {
 			return h(Button, {
 				size: 'mini', type: 'text',
 				onClick: () => fetchDetail(record.id),
-			}, () => '详情')
+			}, () => tr('security.common.detail'))
 		},
 	},
 ]
@@ -324,7 +325,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filter.id) {
 		chips.push({
 			key: 'id',
-			label: '日志ID',
+			label: tr('security.requestAudit.chipLogId'),
 			value: String(filter.id),
 			onRemove: () => { filter.id = null; handleFilter() },
 		})
@@ -341,7 +342,7 @@ const filterChips = computed<FilterChip[]>(() => {
 		const opt = tenantOptions.value.find(o => o.value === filter.tenant_id)
 		chips.push({
 			key: 'tenant_id',
-			label: '租户',
+			label: tr('monitor.col.tenant'),
 			value: opt?.label || `#${filter.tenant_id}`,
 			onRemove: () => { filter.tenant_id = null; handleFilter() },
 		})
@@ -349,7 +350,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filter.user_id) {
 		chips.push({
 			key: 'user_id',
-			label: '用户ID',
+			label: tr('security.requestAudit.chipUserId'),
 			value: String(filter.user_id),
 			onRemove: () => { filter.user_id = null; handleFilter() },
 		})
@@ -357,7 +358,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filter.api_key_id) {
 		chips.push({
 			key: 'api_key_id',
-			label: 'Key ID',
+			label: tr('security.requestAudit.chipKeyId'),
 			value: filter.api_key_id,
 			onRemove: () => { filter.api_key_id = ''; handleFilter() },
 		})
@@ -365,7 +366,7 @@ const filterChips = computed<FilterChip[]>(() => {
 	if (filter.model) {
 		chips.push({
 			key: 'model',
-			label: '模型',
+			label: tr('monitor.col.model'),
 			value: filter.model,
 			onRemove: () => { filter.model = ''; handleFilter() },
 		})
@@ -446,7 +447,7 @@ onMounted(() => {
 							@change="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix">时间</span>
+								<span class="fb-prefix">{{ $t('monitor.col.time') }}</span>
 							</template>
 						</ResponsiveRangePicker>
 					</FilterItem>
@@ -455,7 +456,7 @@ onMounted(() => {
 						<a-select
 							v-model="filter.tenant_id"
 							:options="tenantOptions"
-							placeholder="全部"
+							:placeholder="$t('channel.status.all')"
 							allow-clear
 							allow-search
 							:filter-option="false"
@@ -464,7 +465,7 @@ onMounted(() => {
 							@clear="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix" :class="{ 'fb-prefix--active': filter.tenant_id !== null }">租户</span>
+								<span class="fb-prefix" :class="{ 'fb-prefix--active': filter.tenant_id !== null }">{{ $t('monitor.col.tenant') }}</span>
 							</template>
 						</a-select>
 					</FilterItem>
@@ -472,13 +473,13 @@ onMounted(() => {
 					<FilterItem primary name="model" :mobile-span="2">
 						<a-input
 							v-model="filter.model"
-							placeholder="输入名称"
+							:placeholder="$t('security.requestAudit.modelPlaceholder')"
 							allow-clear
 							@keydown.enter="apply"
 							@clear="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.model }">模型</span>
+								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.model }">{{ $t('monitor.col.model') }}</span>
 							</template>
 						</a-input>
 					</FilterItem>
@@ -486,7 +487,7 @@ onMounted(() => {
 					<FilterItem name="id">
 						<a-input-number
 							v-model="filter.id"
-							placeholder="输入 ID"
+							:placeholder="$t('channel.list.idPlaceholder')"
 							:min="1"
 							allow-clear
 							@keydown.enter="apply"
@@ -494,7 +495,7 @@ onMounted(() => {
 							@clear="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.id }">日志</span>
+								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.id }">{{ $t('security.requestAudit.prefixLog') }}</span>
 							</template>
 						</a-input-number>
 					</FilterItem>
@@ -502,13 +503,13 @@ onMounted(() => {
 					<FilterItem name="request_id" :mobile-span="2">
 						<a-input
 							v-model="filter.request_id"
-							placeholder="粘贴 ID"
+							:placeholder="$t('security.requestAudit.pasteIdPlaceholder')"
 							allow-clear
 							@keydown.enter="apply"
 							@clear="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.request_id }">请求</span>
+								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.request_id }">{{ $t('security.requestAudit.prefixRequest') }}</span>
 							</template>
 						</a-input>
 					</FilterItem>
@@ -516,7 +517,7 @@ onMounted(() => {
 					<FilterItem name="user_id">
 						<a-input-number
 							v-model="filter.user_id"
-							placeholder="输入 ID"
+							:placeholder="$t('channel.list.idPlaceholder')"
 							:min="1"
 							allow-clear
 							@keydown.enter="apply"
@@ -524,7 +525,7 @@ onMounted(() => {
 							@clear="apply"
 						>
 							<template #prefix>
-								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.user_id }">用户</span>
+								<span class="fb-prefix" :class="{ 'fb-prefix--active': !!filter.user_id }">{{ $t('security.requestAudit.prefixUser') }}</span>
 							</template>
 						</a-input-number>
 					</FilterItem>
@@ -532,7 +533,7 @@ onMounted(() => {
 					<FilterItem name="api_key_id">
 						<a-input
 							v-model="filter.api_key_id"
-							placeholder="输入 ID"
+							:placeholder="$t('channel.list.idPlaceholder')"
 							allow-clear
 							@keydown.enter="apply"
 							@clear="apply"
@@ -548,7 +549,7 @@ onMounted(() => {
 
 		<a-card :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
 			<div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
-				<span class="text-xs text-[var(--color-text-3)]">审计明细</span>
+				<span class="text-xs text-[var(--color-text-3)]">{{ $t('security.requestAudit.auditTitle') }}</span>
 				<div class="flex items-center gap-0.5">
 					<a-button
 						type="text"
@@ -558,7 +559,7 @@ onMounted(() => {
 						@click="handleRefresh"
 					>
 						<template #icon><IconSync /></template>
-						刷新
+						{{ $t('security.common.refresh') }}
 					</a-button>
 					<TableColumnSetting
 						button-type="text"
@@ -606,42 +607,42 @@ onMounted(() => {
 			</div>
 		</a-card>
 
-		<a-drawer v-model:visible="showDetail" :width="640" title="请求详情">
+		<a-drawer v-model:visible="showDetail" :width="640" :title="$t('security.requestAudit.detailTitle')">
 			<a-spin :loading="detailLoading" class="w-full">
 				<template v-if="detailRecord">
 					<!-- 会话入口：跳转到该记录所在会话的完整对话视图 -->
 					<div class="mb-4">
 						<a-button size="small" @click="openConversation(detailRecord.id)">
 							<template #icon><IconMessage /></template>
-							查看完整会话
+							{{ $t('security.requestAudit.viewConversation') }}
 						</a-button>
 					</div>
 					<!-- 基础信息 -->
 					<a-descriptions :column="1" bordered size="medium">
 						<a-descriptions-item label="Request ID">{{ detailRecord.request_id }}</a-descriptions-item>
-						<a-descriptions-item v-if="detailRecord.session_key" label="会话键">
+						<a-descriptions-item v-if="detailRecord.session_key" :label="$t('security.requestAudit.labelSessionKey')">
 							<div class="session-key-row">
 								<span class="session-key-text">{{ detailRecord.session_key }}</span>
-								<a-button size="mini" type="text" @click="copySessionKey(detailRecord.session_key)"><template #icon><IconCopy /></template>复制</a-button>
+								<a-button size="mini" type="text" @click="copySessionKey(detailRecord.session_key)"><template #icon><IconCopy /></template>{{ $t('security.common.copy') }}</a-button>
 							</div>
 						</a-descriptions-item>
-						<a-descriptions-item label="租户/用户/Key">{{ detailRecord.tenant_id }} / {{ detailRecord.user_id }} / {{ detailRecord.api_key_id }}</a-descriptions-item>
-						<a-descriptions-item label="方法">{{ detailRecord.method }}</a-descriptions-item>
-						<a-descriptions-item label="路径">{{ detailRecord.path }}</a-descriptions-item>
-						<a-descriptions-item label="模型">{{ detailRecord.model_name || '-' }}</a-descriptions-item>
-						<a-descriptions-item v-if="detailRecord.query_params" label="查询参数">{{ detailRecord.query_params }}</a-descriptions-item>
-						<a-descriptions-item label="状态码">{{ detailRecord.status_code }}</a-descriptions-item>
-						<a-descriptions-item label="客户端IP">{{ detailRecord.client_ip }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.requestAudit.labelTenantUserKey')">{{ detailRecord.tenant_id }} / {{ detailRecord.user_id }} / {{ detailRecord.api_key_id }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.common.labelMethod')">{{ detailRecord.method }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.common.colPath')">{{ detailRecord.path }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('monitor.col.model')">{{ detailRecord.model_name || '-' }}</a-descriptions-item>
+						<a-descriptions-item v-if="detailRecord.query_params" :label="$t('security.requestAudit.labelQueryParams')">{{ detailRecord.query_params }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.common.labelStatusCode')">{{ detailRecord.status_code }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.requestAudit.colClientIp')">{{ detailRecord.client_ip }}</a-descriptions-item>
 						<a-descriptions-item label="User-Agent">{{ detailRecord.user_agent }}</a-descriptions-item>
-						<a-descriptions-item label="延迟">{{ formatMs(detailRecord.latency_ms) }}</a-descriptions-item>
-						<a-descriptions-item label="首Token用时">{{ detailRecord.first_token_ms ? formatMs(detailRecord.first_token_ms) : '-' }}</a-descriptions-item>
-						<a-descriptions-item label="审计级别">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</a-descriptions-item>
-						<a-descriptions-item label="时间">{{ detailRecord.created_at }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.requestAudit.labelLatency')">{{ formatMs(detailRecord.latency_ms) }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.requestAudit.labelFirstTokenDetail')">{{ detailRecord.first_token_ms ? formatMs(detailRecord.first_token_ms) : '-' }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('security.requestAudit.colAuditLevel')">{{ auditLevelLabel[detailRecord.audit_level] || detailRecord.audit_level }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('monitor.col.time')">{{ detailRecord.created_at }}</a-descriptions-item>
 					</a-descriptions>
 
 					<!-- 请求规格 -->
 					<div v-if="requestMetaEntries(detailRecord.request_meta).length" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求规格</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.requestSpec') }}</h4>
 						<a-descriptions :column="2" bordered size="medium">
 							<a-descriptions-item
 								v-for="entry in requestMetaEntries(detailRecord.request_meta)"
@@ -655,25 +656,25 @@ onMounted(() => {
 
 					<!-- 异步任务信息（紧跟基础信息） -->
 					<div v-if="detailRecord.task_id" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">异步任务</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.taskSection') }}</h4>
 						<a-descriptions :column="1" bordered size="medium">
-							<a-descriptions-item label="任务ID">
+							<a-descriptions-item :label="$t('security.requestAudit.labelTaskId')">
 								<div style="display:flex;align-items:center;gap:8px">
 									<span>{{ detailRecord.task_id }}</span>
-									<a-button size="mini" type="text" @click="goToTask(detailRecord.task_id)"><template #icon><IconLaunch /></template>查看任务</a-button>
+									<a-button size="mini" type="text" @click="goToTask(detailRecord.task_id)"><template #icon><IconLaunch /></template>{{ $t('security.requestAudit.viewTask') }}</a-button>
 								</div>
 							</a-descriptions-item>
-							<a-descriptions-item label="任务状态">
+							<a-descriptions-item :label="$t('security.requestAudit.labelTaskStatus')">
 								<Tag :color="taskStatusColor[detailRecord.task_status] || 'gray'" size="small">{{ taskStatusLabel[detailRecord.task_status] || detailRecord.task_status }}</Tag>
 							</a-descriptions-item>
-							<a-descriptions-item v-if="detailRecord.task_completed_at" label="完成时间">{{ detailRecord.task_completed_at }}</a-descriptions-item>
+							<a-descriptions-item v-if="detailRecord.task_completed_at" :label="$t('security.requestAudit.labelCompletedAt')">{{ detailRecord.task_completed_at }}</a-descriptions-item>
 						</a-descriptions>
 						<div v-if="detailRecord.task_result" style="margin-top:12px">
-							<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">上游响应体</h4>
+							<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.upstreamBody') }}</h4>
 							<pre class="audit-body">{{ formatJson(detailRecord.task_result) }}</pre>
 						</div>
 						<div v-if="detailRecord.task_upstream_headers" style="margin-top:12px">
-							<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">上游响应头</h4>
+							<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.upstreamHeaders') }}</h4>
 							<pre class="audit-body">{{ formatJson(detailRecord.task_upstream_headers) }}</pre>
 						</div>
 					</div>
@@ -683,19 +684,19 @@ onMounted(() => {
 
 					<!-- 请求/响应内容 -->
 					<div v-if="detailRecord.request_body" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求体</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.common.labelRequestBody') }}</h4>
 						<pre class="audit-body">{{ formatJson(detailRecord.request_body) }}</pre>
 					</div>
 					<div v-if="detailRecord.response_body" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">响应体</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.labelResponseBody') }}</h4>
 						<pre class="audit-body">{{ formatJson(detailRecord.response_body) }}</pre>
 					</div>
 					<div v-if="detailRecord.request_headers" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求头</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.labelRequestHeaders') }}</h4>
 						<pre class="audit-body">{{ formatJson(detailRecord.request_headers) }}</pre>
 					</div>
 					<div v-if="detailRecord.response_headers" class="mt-4">
-						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">响应头</h4>
+						<h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.requestAudit.labelResponseHeaders') }}</h4>
 						<pre class="audit-body">{{ formatJson(detailRecord.response_headers) }}</pre>
 					</div>
 				</template>

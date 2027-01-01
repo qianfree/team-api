@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { marked } from 'marked'
+import { tr } from '@/i18n'
 import { sanitizeHtml } from '@/utils/sanitize'
 import type { PendingAgreement } from '@/stores/tenant-auth'
 import request from '@/utils/request'
@@ -42,7 +43,7 @@ async function loadContent(item: PendingAgreement) {
 		const res = await request.get(`/tenant/agreements/current/${item.code}`)
 		agreementContent.value = res.data?.data?.content || ''
 	} catch {
-		agreementContent.value = '加载失败，请重试'
+		agreementContent.value = tr('auth.agreement.loadFailed')
 	} finally {
 		contentLoading.value = false
 	}
@@ -75,7 +76,7 @@ async function handleAccept() {
 							<div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100">
 								<Icon name="document" size="md" class="text-amber-600" />
 							</div>
-							<h3 class="modal-title">请阅读并同意以下协议</h3>
+							<h3 class="modal-title">{{ $t('auth.agreement.acceptTitle') }}</h3>
 						</div>
 					</div>
 
@@ -117,7 +118,7 @@ async function handleAccept() {
 								class="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500/30 transition-colors cursor-pointer"
 							/>
 							<span class="text-sm text-ink-2">
-								我已阅读并同意以上{{ agreements.length > 1 ? '所有' : '' }}协议
+								{{ $t('auth.agreement.acceptAll', { all: agreements.length > 1 ? $t('auth.agreement.allWord') : '' }) }}
 							</span>
 						</label>
 						<button
@@ -127,7 +128,7 @@ async function handleAccept() {
 							@click="handleAccept"
 						>
 							<div v-if="acceptLoading" class="spinner h-4 w-4 border-white"></div>
-							{{ acceptLoading ? '提交中...' : '同意并继续' }}
+							{{ acceptLoading ? $t('auth.agreement.accepting') : $t('auth.agreement.accept') }}
 						</button>
 					</div>
 				</div>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// 后端校验文本是否未自带行号（对后端文本的字面比对，非界面文案）
+function needLineSuffix(c: { line?: number; detail?: string }): boolean {
+	return !!c.line && !c.detail?.includes(`第 ${c.line} 行`) // i18n-ignore: 后端文本字面比对
+}
 // JS 插件生成工作台：大幅面左右分栏弹窗。
 // 左栏多轮对话（js_plugin 技能固定激活，可上传文本类附件注入上下文），
 // 右栏实时展示 AI 生成的 plugin.js 源码（版本切换 + 复制/下载 + 校验报告
@@ -18,6 +22,7 @@ import javascript from 'highlight.js/lib/languages/javascript'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { hasPermission } from '@/utils/permission'
 import { downloadTextFile } from '@/utils/download'
+import { tr } from '@/i18n'
 import { usePublicSettings } from '@/composables/usePublicSettings'
 import {
   useAiAssistantChat,
@@ -74,9 +79,9 @@ const assistantDisabled = computed(() => publicSettings.value.ai_assistant_enabl
  *  JS 插件只接异步任务（提交 → 轮询 → 终态），不支持任务取消，也不做同步协议转换——
  *  引导问句不要许诺契约外的能力，否则模型会照着生成用不了的插件 */
 const QUICK_ASKS = [
-  '为某供应商生成任务插件：支持提交任务、查询进度',
-  '参考我上传的 API 文档，生成对应的 JS 任务插件',
-  '为视频模型生成插件：支持首尾帧与参考素材，可经标准端点 /v1/videos 提交',
+  tr('jsplugin.gen.quickAsk1'),
+  tr('jsplugin.gen.quickAsk2'),
+  tr('jsplugin.gen.quickAsk3'),
 ]
 
 /** 可见消息：隐藏的续写指令仍进上游上下文，但不渲染在会话里 */
@@ -121,7 +126,9 @@ const isLatestSelected = computed(() => {
 
 const versionOptions = computed(() =>
   codeVersions.value.map((v) => ({
-    label: `第 ${v.idx} 版${v.idx === codeVersions.value.length ? '（最新）' : ''}`,
+    label: v.idx === codeVersions.value.length
+      ? tr('jsplugin.gen.versionN', { n: v.idx }) + tr('jsplugin.gen.versionLatest')
+      : tr('jsplugin.gen.versionN', { n: v.idx }),
     value: v.idx,
   })),
 )
@@ -181,13 +188,13 @@ const liveToolDraft = computed<LiveToolDraft | null>(() => {
   const args = parsePartialArgs(tc.arguments)
   const key = `${last.id}:${ti}`
   if (tc.name === 'write_code') {
-    return { key, kind: 'write', label: '正在写入代码…', source: args.code, added: args.code.length }
+    return { key, kind: 'write', label: tr('jsplugin.gen.liveWrite'), source: args.code, added: args.code.length }
   }
   if (tc.name === 'append_code') {
     return {
       key,
       kind: 'append',
-      label: '正在追加代码…',
+      label: tr('jsplugin.gen.liveAppend'),
       source: (latestCommittedCode()?.content || '') + args.code,
       added: args.code.length,
     }
@@ -200,7 +207,7 @@ const liveToolDraft = computed<LiveToolDraft | null>(() => {
     if (args.old_text && args.closed.old_text && base.split(args.old_text).length === 2) {
       source = base.replace(args.old_text, args.new_text)
     }
-    return { key, kind: 'edit', label: '正在修改代码…', source, added: args.new_text.length }
+    return { key, kind: 'edit', label: tr('jsplugin.gen.liveEdit'), source, added: args.new_text.length }
   }
   return null
 })
@@ -369,17 +376,17 @@ function renderMarkdown(text: string): string {
 /** 工具调用的展示名（agent 循环里的读取 / 规划 / 写入 / 校验四类工具） */
 function toolLabel(name: string): string {
   switch (name) {
-    case 'write_code': return '写入代码'
-    case 'append_code': return '追加代码'
-    case 'edit_code': return '修改代码'
-    case 'replace_lines': return '按行替换'
-    case 'validate_code': return '校验'
-    case 'list_files': return '列出文件'
-    case 'read_file': return '读取文件'
-    case 'search_text': return '检索'
-    case 'outline_code': return '查看结构'
-    case 'update_plan': return '更新计划'
-    default: return name || '工具调用'
+    case 'write_code': return tr('aiassistant.tool.writeCode')
+    case 'append_code': return tr('aiassistant.tool.appendCode')
+    case 'edit_code': return tr('aiassistant.tool.editCode')
+    case 'replace_lines': return tr('aiassistant.tool.replaceLines')
+    case 'validate_code': return tr('aiassistant.tool.validate')
+    case 'list_files': return tr('aiassistant.tool.listFiles')
+    case 'read_file': return tr('aiassistant.tool.readFile')
+    case 'search_text': return tr('aiassistant.tool.search')
+    case 'outline_code': return tr('aiassistant.tool.outline')
+    case 'update_plan': return tr('aiassistant.tool.plan')
+    default: return name || tr('aiassistant.tool.default')
   }
 }
 
@@ -415,24 +422,24 @@ function toolCallChars(tc: ToolCallInfo): number {
 
 /** 活动态工具芯片的状态文案 */
 function toolLiveText(name: string): string {
-  if (!streaming.value && executingTools.value) return '执行中…'
+  if (!streaming.value && executingTools.value) return tr('jsplugin.gen.stateExecuting')
   switch (name) {
-    case 'write_code': return '写入中…'
-    case 'append_code': return '追加中…'
-    case 'edit_code': return '修改中…'
-    case 'replace_lines': return '替换中…'
-    case 'validate_code': return '校验中…'
-    case 'read_file': return '读取中…'
-    case 'search_text': return '检索中…'
-    case 'update_plan': return '规划中…'
-    default: return '生成中…'
+    case 'write_code': return tr('jsplugin.gen.stateWriting')
+    case 'append_code': return tr('jsplugin.gen.stateAppending')
+    case 'edit_code': return tr('jsplugin.gen.stateEditing')
+    case 'replace_lines': return tr('jsplugin.gen.stateReplacing')
+    case 'validate_code': return tr('jsplugin.gen.stateValidating')
+    case 'read_file': return tr('jsplugin.gen.stateReading')
+    case 'search_text': return tr('jsplugin.gen.stateSearching')
+    case 'update_plan': return tr('jsplugin.gen.statePlanning')
+    default: return tr('jsplugin.gen.stateGenerating')
   }
 }
 
 /** 工具芯片的补充信息：执行后优先显示一句话摘要（如「追加 96 行」），否则显示已到达的参数量 */
 function toolCallMeta(tc: ToolCallInfo): string {
   if (tc.summary) return tc.summary
-  return `${toolCallChars(tc).toLocaleString()} 字符`
+  return tr('jsplugin.gen.charUnit', { count: toolCallChars(tc).toLocaleString() })
 }
 
 // ── 计划进度卡（update_plan 工具登记的步骤清单）────────────────
@@ -483,24 +490,24 @@ const emptyState = computed<{ title: string; desc: string }>(() => {
   const live = liveToolDraft.value
   if (live) {
     return {
-      title: `AI ${live.label}`,
+      title: tr('jsplugin.gen.emptyLiveTitle', { label: live.label }),
       desc: live.kind === 'write'
-        ? '源码正在流式到达，写入完成后自动进入同口径校验。'
-        : '改动正在流式到达，将实时反映在完整源码上。',
+        ? tr('jsplugin.gen.emptyWriteDesc')
+        : tr('jsplugin.gen.emptyEditDesc'),
     }
   }
   const last = messages.value[messages.value.length - 1]
   const prelude = last?.role === 'assistant' && !last.thinking && !last.parts.length && !last.toolCalls?.length
   if (thinkingLiveId.value || prelude) {
     return {
-      title: 'AI 正在思考…',
-      desc: '思考过程显示在左侧对话里；开始写入代码后，源码会实时流到这里。',
+      title: tr('jsplugin.gen.emptyThinkingTitle'),
+      desc: tr('jsplugin.gen.emptyThinkingDesc'),
     }
   }
   if (last?.role === 'assistant' && last.toolCalls?.length) {
-    return { title: 'AI 正在调用工具…', desc: '工具参数正在流式到达，结果会实时同步到这里。' }
+    return { title: tr('jsplugin.gen.emptyToolTitle'), desc: tr('jsplugin.gen.emptyToolDesc') }
   }
-  return { title: '正在等待代码输出…', desc: 'AI 开始写入源码后，代码会实时显示在这里。' }
+  return { title: tr('jsplugin.gen.emptyWaitTitle'), desc: tr('jsplugin.gen.emptyWaitDesc') }
 })
 
 const thinkOpen = ref<Record<number, boolean>>({})
@@ -550,9 +557,9 @@ watch(
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    Message.success('已复制')
+    Message.success(tr('jsplugin.gen.copied'))
   } catch {
-    Message.error('复制失败')
+    Message.error(tr('jsplugin.gen.copyFailed'))
   }
 }
 
@@ -565,7 +572,7 @@ function downloadCode() {
 function applySource() {
   if (busy.value || !currentSource.value.trim()) return
   emit('apply', currentSource.value)
-  Message.success('已带入上传弹窗，可直接试运行或上传')
+  Message.success(tr('jsplugin.gen.applied'))
 }
 
 function reportNeedsRepair(report?: ValidateReport): boolean {
@@ -793,12 +800,12 @@ watch(
       <div class="pgen-head">
         <span class="pgen-head__mark"><IconRobot /></span>
         <span class="pgen-head__text">
-          <span class="pgen-head__title">插件生成</span>
-          <span class="pgen-head__sub">描述需求 → 生成 plugin.js → 同口径校验 → 一键上传</span>
+          <span class="pgen-head__title">{{ $t('jsplugin.gen.title') }}</span>
+          <span class="pgen-head__sub">{{ $t('jsplugin.gen.subtitle') }}</span>
         </span>
         <span class="pgen-head__chip" :class="{ 'is-off': assistantDisabled }">
           <i class="pgen-head__dot" />
-          {{ assistantDisabled ? 'AI 助手未启用' : 'js_plugin 技能已激活' }}
+          {{ assistantDisabled ? $t('jsplugin.gen.chipOff') : $t('jsplugin.gen.chipOn') }}
         </span>
       </div>
     </template>
@@ -808,18 +815,18 @@ watch(
       <section class="pgen-pane pgen-pane--chat">
         <header class="pgen-pane__head">
           <div class="pgen-pane__ident">
-            <span class="pgen-pane__label">对话</span>
-            <span v-if="visibleMessages.length" class="pgen-pane__count">{{ visibleMessages.length }} 条</span>
+            <span class="pgen-pane__label">{{ $t('jsplugin.gen.paneChat') }}</span>
+            <span v-if="visibleMessages.length" class="pgen-pane__count">{{ $t('jsplugin.gen.msgCount', { count: visibleMessages.length }) }}</span>
           </div>
           <button
             v-if="visibleMessages.length > 0"
             type="button"
             class="pgen-ghostbtn"
-            title="清空会话，重新开始"
+            :title="$t('jsplugin.gen.newChatTitle')"
             :disabled="busy"
             @click="newChat"
           >
-            <IconRefresh />新对话
+            <IconRefresh />{{ $t('jsplugin.gen.newChat') }}
           </button>
         </header>
 
@@ -829,16 +836,15 @@ watch(
             <div v-if="visibleMessages.length === 0" class="pgen-empty">
               <span class="pgen-empty__mark"><IconBulb /></span>
               <template v-if="assistantDisabled">
-                <p class="pgen-empty__title">AI 助手未启用</p>
+                <p class="pgen-empty__title">{{ $t('jsplugin.gen.chipOff') }}</p>
                 <p class="pgen-empty__desc">
-                  {{ canConfig ? '请点击顶栏「AI 助手」，在助手设置中开启后回来。' : '请联系拥有「AI 助手配置」权限的管理员开启。' }}
+                  {{ canConfig ? $t('jsplugin.gen.disabledWithPerm') : $t('jsplugin.gen.disabledNoPerm') }}
                 </p>
               </template>
               <template v-else>
-                <p class="pgen-empty__title">描述需求，生成你的插件</p>
+                <p class="pgen-empty__title">{{ $t('jsplugin.gen.emptyTitle') }}</p>
                 <p class="pgen-empty__desc">
-                  描述插件要对接的供应商、任务类型与接口行为；可上传 API 文档作为参考，
-                  AI 将按插件契约生成源码并自动走上传同款校验。
+                  {{ $t('jsplugin.gen.emptyDesc') }}
                 </p>
                 <div class="pgen-empty__asks">
                   <button v-for="q in QUICK_ASKS" :key="q" type="button" class="pgen-ask" @click="quickAsk(q)">
@@ -862,10 +868,10 @@ watch(
                   <button type="button" class="pgen-think__head" @click="toggleThink(msg)">
                     <i class="pgen-think__dot" />
                     <span class="pgen-think__label">
-                      {{ msg.id === thinkingLiveId ? '正在思考…' : '思考过程' }}
+                      {{ msg.id === thinkingLiveId ? $t('jsplugin.gen.thinking') : $t('jsplugin.gen.thinkLabel') }}
                     </span>
-                    <span class="pgen-think__meta">{{ msg.thinking.length.toLocaleString() }} 字</span>
-                    <span class="pgen-think__chev">{{ isThinkOpen(msg) ? '收起' : '展开' }}</span>
+                    <span class="pgen-think__meta">{{ $t('jsplugin.gen.charCount', { count: msg.thinking.length.toLocaleString() }) }}</span>
+                    <span class="pgen-think__chev">{{ isThinkOpen(msg) ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}</span>
                   </button>
                   <div
                     v-if="isThinkOpen(msg)"
@@ -880,9 +886,9 @@ watch(
                 <div v-if="msg.role === 'assistant' && msg.plan?.length" class="pgen-plan" :class="{ 'is-live': currentPlan?.live }">
                   <button type="button" class="pgen-plan__head" @click="planOpen = !planOpen">
                     <i class="pgen-plan__dot" />
-                    <span class="pgen-plan__label">{{ currentPlan?.live ? '执行计划' : '计划' }}</span>
-                    <span class="pgen-plan__meta">{{ planStats.done }}/{{ planStats.total }} 步<template v-if="planStats.failed"> · {{ planStats.failed }} 失败</template></span>
-                    <span class="pgen-plan__chev">{{ planOpen ? '收起' : '展开' }}</span>
+                    <span class="pgen-plan__label">{{ currentPlan?.live ? $t('jsplugin.gen.planLive') : $t('jsplugin.gen.planIdle') }}</span>
+                    <span class="pgen-plan__meta">{{ $t('jsplugin.gen.planMeta', { done: planStats.done, total: planStats.total }) }}<template v-if="planStats.failed"> · {{ $t('jsplugin.gen.planFailedSuffix', { count: planStats.failed }) }}</template></span>
+                    <span class="pgen-plan__chev">{{ planOpen ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}</span>
                   </button>
                   <ol v-if="planOpen" class="pgen-plan__steps">
                     <li v-for="(s, si) in msg.plan" :key="si" class="pgen-plan__step" :class="`is-${s.status}`">
@@ -902,25 +908,25 @@ watch(
                     <div v-else v-html="renderMarkdown(part.content)" />
                   </div>
                   <!-- 用户附件：紧凑卡片（工具模式下挂载为虚拟文件 attachments/<name>，AI 经 read_file / search_text 按需读取） -->
-                  <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="`${part.file?.name}（已挂载为虚拟文件，AI 按需读取）`">
+                  <div v-else-if="part.type === 'file'" class="pgen-attcard" :title="$t('jsplugin.gen.attTitle', { name: part.file?.name })">
                     <span class="pgen-attcard__icon"><IconAttachment /></span>
                     <span class="pgen-attcard__name">{{ part.file?.name }}</span>
-                    <span class="pgen-attcard__size">{{ prettySize(part.file?.size || 0) }}<em v-if="part.file?.truncated"> · 已截断</em></span>
+                    <span class="pgen-attcard__size">{{ prettySize(part.file?.size || 0) }}<em v-if="part.file?.truncated">{{ $t('jsplugin.gen.attTruncated') }}</em></span>
                   </div>
                   <!-- 助手代码：左栏不铺源码，指向右栏 -->
                   <button
                     v-else-if="part.type === 'code'"
                     type="button"
                     class="pgen-codechip"
-                    title="源码展示在右侧面板"
+                    :title="$t('jsplugin.gen.codechipTip')"
                     @click="selectedIdx = codeIndexMap.get(`${msg.id}:${idx}`) || 0"
                   >
                     <span class="pgen-codechip__icon"><IconCode /></span>
                     <span class="pgen-codechip__text">
-                      <b>已生成 plugin.js</b>
-                      <em>第 {{ codeIndexMap.get(`${msg.id}:${idx}`) }} 版<template v-if="part.truncated || part.pendingMore"> · 未写完</template></em>
+                      <b>{{ $t('jsplugin.gen.codechipHeading') }}</b>
+                      <em>{{ $t('jsplugin.gen.versionN', { n: codeIndexMap.get(`${msg.id}:${idx}`) }) }}<template v-if="part.truncated || part.pendingMore">{{ $t('jsplugin.gen.unfinishedSuffix') }}</template></em>
                     </span>
-                    <span class="pgen-codechip__arrow">右侧查看 →</span>
+                    <span class="pgen-codechip__arrow">{{ $t('jsplugin.gen.codechipArrow') }}</span>
                   </button>
                 </template>
 
@@ -960,12 +966,12 @@ watch(
               type="button"
               class="pgen-jump"
               :class="{ 'is-unread': chatUnread }"
-              title="回到底部查看最新内容"
+              :title="$t('jsplugin.gen.jumpChatTitle')"
               @click="jumpChat"
             >
               <i v-if="chatUnread" class="pgen-jump__dot" />
               <IconArrowDown />
-              <span>{{ chatUnread ? '有新内容，回到底部' : '回到底部' }}</span>
+              <span>{{ chatUnread ? $t('jsplugin.gen.jumpNew') : $t('jsplugin.gen.jumpBottom') }}</span>
             </button>
           </Transition>
         </div>
@@ -977,8 +983,8 @@ watch(
             <div v-for="(f, i) in pendingFiles" :key="f.name + i" class="pgen-pending">
               <IconAttachment />
               <span class="pgen-pending__name">{{ f.name }}</span>
-              <span class="pgen-pending__size">{{ prettySize(f.size) }}<em v-if="f.truncated"> · 截断</em></span>
-              <button type="button" title="移除" @click="removeFile(i)"><IconClose /></button>
+              <span class="pgen-pending__size">{{ prettySize(f.size) }}<em v-if="f.truncated">{{ $t('jsplugin.gen.fileTruncated') }}</em></span>
+              <button type="button" :title="$t('jsplugin.gen.removeFileTitle')" @click="removeFile(i)"><IconClose /></button>
             </div>
           </div>
 
@@ -988,7 +994,7 @@ watch(
               v-model="input"
               class="pgen-card__input"
               rows="1"
-              placeholder="描述插件需求，可拖拽文档到此处或点「附件」上传…"
+              :placeholder="$t('jsplugin.gen.inputPlaceholder')"
               :disabled="assistantDisabled"
               @input="autoGrow"
               @keydown.enter.exact.prevent="onSend"
@@ -997,11 +1003,11 @@ watch(
               <button
                 type="button"
                 class="pgen-tool"
-                title="上传文本类附件（md / txt / json / yaml / csv / js 等，≤ 200KB）"
+                :title="$t('jsplugin.gen.attachTitle')"
                 :disabled="busy"
                 @click="pickFiles"
               >
-                <IconAttachment />附件
+                <IconAttachment />{{ $t('jsplugin.gen.attach') }}
               </button>
               <input
                 ref="fileInput"
@@ -1011,11 +1017,11 @@ watch(
                 hidden
                 @change="onFileChange"
               />
-              <span class="pgen-card__hint">Enter 发送 · Shift + Enter 换行</span>
-              <button v-if="streaming" type="button" class="pgen-send is-stop" title="停止生成" @click="stop">
+              <span class="pgen-card__hint">{{ $t('jsplugin.gen.hintEnter') }}</span>
+              <button v-if="streaming" type="button" class="pgen-send is-stop" :title="$t('jsplugin.gen.stopTitle')" @click="stop">
                 <IconPause />
               </button>
-              <button v-else type="button" class="pgen-send" :disabled="!canSend || busy" title="发送 (Enter)" @click="onSend">
+              <button v-else type="button" class="pgen-send" :disabled="!canSend || busy" :title="$t('jsplugin.gen.sendTitle')" @click="onSend">
                 <IconSend />
               </button>
             </div>
@@ -1027,7 +1033,7 @@ watch(
       <section class="pgen-pane pgen-pane--code">
         <header class="pgen-pane__head">
           <div class="pgen-code__left">
-            <span class="pgen-pane__label">生成的源码</span>
+            <span class="pgen-pane__label">{{ $t('jsplugin.gen.paneCode') }}</span>
             <Select
               v-if="codeVersions.length > 1"
               v-model="selectedIdx"
@@ -1035,25 +1041,25 @@ watch(
               size="small"
               :options="versionOptions"
             />
-            <span v-else-if="codeVersions.length === 1" class="pgen-ver">第 1 版</span>
+            <span v-else-if="codeVersions.length === 1" class="pgen-ver">{{ $t('jsplugin.gen.versionN', { n: 1 }) }}</span>
           </div>
           <div v-if="currentSource && !showLive" class="pgen-code__actions">
-            <button type="button" class="pgen-ghostbtn" title="下载为 plugin.js" @click="downloadCode">
-              <IconDownload />下载
+            <button type="button" class="pgen-ghostbtn" :title="$t('jsplugin.gen.downloadTitle')" @click="downloadCode">
+              <IconDownload />{{ $t('jsplugin.gen.download') }}
             </button>
             <button type="button" class="pgen-ghostbtn" @click="copyText(currentSource)">
-              <IconCopy />复制
+              <IconCopy />{{ $t('jsplugin.gen.copy') }}
             </button>
             <button
               type="button"
               class="pgen-apply"
               :disabled="busy"
-              title="带入上传弹窗：试运行 / 上传入库"
+              :title="$t('jsplugin.gen.applyTitle')"
               @click="applySource"
             >
               <IconUpload />
-              <span class="pgen-apply__full">用此源码上传</span>
-              <span class="pgen-apply__short">上传</span>
+              <span class="pgen-apply__full">{{ $t('jsplugin.gen.applyUpload') }}</span>
+              <span class="pgen-apply__short">{{ $t('jsplugin.gen.uploadShort') }}</span>
             </button>
           </div>
         </header>
@@ -1064,11 +1070,11 @@ watch(
             <IconExclamationCircle />
             <span class="pgen-trunc__text">
               {{ currentVersion.part.truncated
-                ? `输出达到长度上限，源码不完整（${lineCount} 行）`
-                : '已达自动续写上限，还有后续段落未输出' }}
+                ? $t('jsplugin.gen.truncTruncated', { lines: lineCount })
+                : $t('jsplugin.gen.truncPending') }}
             </span>
             <button type="button" class="pgen-trunc__btn" :disabled="busy" @click="onContinue">
-              {{ busy ? '续写中…' : '续写剩余部分' }}
+              {{ busy ? $t('jsplugin.gen.continuing') : $t('jsplugin.gen.continueRest') }}
             </button>
           </div>
 
@@ -1080,9 +1086,9 @@ watch(
                   <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
                   <span
                     class="pgen-src__meta"
-                    :title="`${liveLines} 行 · ${liveToolDraft.source.length.toLocaleString()} 字符`"
+                    :title="$t('jsplugin.gen.linesChars', { lines: liveLines, chars: liveToolDraft.source.length.toLocaleString() })"
                   >
-                    {{ liveLines }} 行 · {{ liveToolDraft.source.length.toLocaleString() }} 字符
+                    {{ $t('jsplugin.gen.linesChars', { lines: liveLines, chars: liveToolDraft.source.length.toLocaleString() }) }}
                   </span>
                 </span>
                 <span class="pgen-src__stategroup">
@@ -1103,35 +1109,35 @@ watch(
               <div class="pgen-src__bar">
                 <span class="pgen-src__filegroup">
                   <span class="pgen-src__file"><IconCode /><b>plugin.js</b></span>
-                  <span v-if="currentSource" class="pgen-src__meta" :title="`${lineCount} 行 · ${currentSource.length.toLocaleString()} 字符`">
-                    {{ lineCount }} 行 · {{ currentSource.length.toLocaleString() }} 字符
+                  <span v-if="currentSource" class="pgen-src__meta" :title="$t('jsplugin.gen.linesChars', { lines: lineCount, chars: currentSource.length.toLocaleString() })">
+                    {{ $t('jsplugin.gen.linesChars', { lines: lineCount, chars: currentSource.length.toLocaleString() }) }}
                   </span>
                 </span>
                 <span class="pgen-src__stategroup">
                   <template v-if="editing">
-                    <span class="pgen-src__state is-editing">编辑中</span>
+                    <span class="pgen-src__state is-editing">{{ $t('jsplugin.gen.editing') }}</span>
                     <button type="button" class="pgen-src__done" :disabled="validating" @click="finishEdit">
-                      {{ validating ? '校验中…' : '完成并校验' }}
+                      {{ validating ? $t('jsplugin.gen.validating') : $t('jsplugin.gen.doneValidate') }}
                     </button>
                   </template>
                   <template v-else>
                     <span class="pgen-src__state">
                       <template v-if="streaming && isLatestSelected">
-                        <i class="pgen-src__pulse" />{{ liveToolDraft?.label || '生成中…' }}
+                        <i class="pgen-src__pulse" />{{ liveToolDraft?.label || $t('jsplugin.gen.stateGenerating') }}
                       </template>
                       <template v-else-if="executingTools && isLatestSelected">
-                        <i class="pgen-src__pulse" />{{ runningToolName === 'validate_code' ? '正在校验…' : '正在执行工具…' }}
+                        <i class="pgen-src__pulse" />{{ runningToolName === 'validate_code' ? $t('jsplugin.gen.validatingTool') : $t('jsplugin.gen.execTool') }}
                       </template>
-                      <template v-else>只读预览</template>
+                      <template v-else>{{ $t('jsplugin.gen.readonly') }}</template>
                     </span>
                     <button
                       v-if="currentSource && !busy"
                       type="button"
                       class="pgen-src__edit"
-                      title="手动修改当前版本（如版本号）"
+                      :title="$t('jsplugin.gen.editTitle')"
                       @click="startEdit"
                     >
-                      <IconEdit />编辑
+                      <IconEdit />{{ $t('jsplugin.gen.edit') }}
                     </button>
                   </template>
                 </span>
@@ -1156,10 +1162,9 @@ watch(
                 <p class="pgen-src__desc">{{ emptyState.desc }}</p>
               </template>
               <template v-else>
-                <p class="pgen-src__title">还没有生成代码</p>
+                <p class="pgen-src__title">{{ $t('jsplugin.gen.noCodeTitle') }}</p>
                 <p class="pgen-src__desc">
-                  在左侧描述需求或上传 API 文档；生成的 plugin.js 会实时出现在这里，
-                  并附上传同款校验报告。
+                  {{ $t('jsplugin.gen.noCodeDesc') }}
                 </p>
               </template>
             </div>
@@ -1169,12 +1174,12 @@ watch(
                 type="button"
                 class="pgen-jump pgen-jump--code"
                 :class="{ 'is-unread': codeUnread }"
-                title="回到底部查看最新代码"
+                :title="$t('jsplugin.gen.jumpCodeTitle')"
                 @click="jumpCode"
               >
                 <i v-if="codeUnread" class="pgen-jump__dot" />
                 <IconArrowDown />
-                <span>{{ codeUnread ? '有新内容，回到底部' : '回到底部' }}</span>
+                <span>{{ codeUnread ? $t('jsplugin.gen.jumpNew') : $t('jsplugin.gen.jumpBottom') }}</span>
               </button>
             </Transition>
           </div>
@@ -1186,12 +1191,12 @@ watch(
                 <IconCheckCircle v-if="currentVersion.part.report.ok" />
                 <IconCloseCircle v-else />
               </span>
-              <span class="pgen-report__title">{{ currentVersion.part.report.ok ? '校验通过' : '校验未通过' }}</span>
-              <span class="pgen-report__hint">与插件上传自检同口径</span>
+              <span class="pgen-report__title">{{ currentVersion.part.report.ok ? $t('jsplugin.gen.reportOk') : $t('jsplugin.gen.reportFail') }}</span>
+              <span class="pgen-report__hint">{{ $t('jsplugin.gen.reportHint') }}</span>
               <span class="pgen-report__stats">
-                <i v-if="reportStats.pass" class="is-pass">{{ reportStats.pass }} 通过</i>
-                <i v-if="reportStats.warn" class="is-warn">{{ reportStats.warn }} 警告</i>
-                <i v-if="reportStats.fail" class="is-fail">{{ reportStats.fail }} 未通过</i>
+                <i v-if="reportStats.pass" class="is-pass">{{ $t('jsplugin.gen.statPass', { count: reportStats.pass }) }}</i>
+                <i v-if="reportStats.warn" class="is-warn">{{ $t('jsplugin.gen.statWarn', { count: reportStats.warn }) }}</i>
+                <i v-if="reportStats.fail" class="is-fail">{{ $t('jsplugin.gen.statFail', { count: reportStats.fail }) }}</i>
               </span>
               <button
                 v-if="!busy && isLatestSelected && !currentVersion.part.truncated && reportNeedsRepair(currentVersion.part.report)"
@@ -1199,7 +1204,7 @@ watch(
                 class="pgen-report__repair"
                 @click="onRepair(currentVersion.part.report!)"
               >
-                让 AI 修复
+                {{ $t('jsplugin.gen.repair') }}
               </button>
             </div>
             <div v-if="currentVersion.part.report.error" class="pgen-report__error">
@@ -1216,7 +1221,8 @@ watch(
                 <IconExclamationCircle v-else-if="c.status === 'warn'" />
                 <IconCloseCircle v-else />
                 <b>{{ c.name }}</b>
-                <em v-if="c.line && !c.detail.includes(`第 ${c.line} 行`)" class="pgen-report__line">第 {{ c.line }} 行</em>
+                <!-- includes 匹配的是后端校验明细原文（数据，非界面文案），保持字面比对 -->
+                <em v-if="needLineSuffix(c)" class="pgen-report__line">{{ $t('jsplugin.gen.lineNo', { line: c.line }) }}</em>
                 <span :title="c.detail">{{ c.detail }}</span>
               </li>
             </ul>

@@ -7,6 +7,7 @@ import TableStats from '@/components/TableStats.vue'
 import TenantModelPricingModal from '@/components/TenantModelPricingModal.vue'
 import { modelCategoryLabelMap, modelCategoryTagColor } from '@/constants/modelCategory'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
   tenantId: string
@@ -28,65 +29,65 @@ function hasAnyOverride(r: any): boolean {
 }
 
 const modelColumns: TableColumnData[] = [
-  { title: '模型标识', dataIndex: 'model_code', width: 180, ellipsis: true },
-  { title: '显示名', dataIndex: 'model_name', width: 150, ellipsis: true },
+  { title: tr('tenant.models.colModelCode'), dataIndex: 'model_code', width: 180, ellipsis: true },
+  { title: tr('tenant.models.colDisplayName'), dataIndex: 'model_name', width: 150, ellipsis: true },
   {
-    title: '分类', dataIndex: 'category', width: 80,
+    title: tr('tenant.models.colCategory'), dataIndex: 'category', width: 80,
     render({ record }) {
       return h(Tag, { color: modelCategoryTagColor[record.category], size: 'small' }, () => modelCategoryLabelMap[record.category] || record.category)
     },
   },
   {
-    title: '启用', dataIndex: 'enabled', width: 70,
+    title: tr('tenant.models.colEnabled'), dataIndex: 'enabled', width: 70,
     render({ record }) {
-      return h(Tag, { color: record.enabled ? 'green' : undefined, size: 'small' }, () => record.enabled ? '是' : '否')
+      return h(Tag, { color: record.enabled ? 'green' : undefined, size: 'small' }, () => record.enabled ? tr('tenant.models.yes') : tr('tenant.models.no'))
     },
   },
   {
-    title: '计费', dataIndex: 'billing_mode', width: 80,
+    title: tr('tenant.models.colBilling'), dataIndex: 'billing_mode', width: 80,
     render({ record }) {
       // 覆盖模式取 pricing.billing_mode（租户覆盖键），无覆盖显示「默认」
       const mode = record.pricing?.billing_mode
-      if (mode === 'per_request') return h(Tag, { color: 'purple', size: 'small' }, () => '按次')
-      if (mode === 'tiered') return h(Tag, { color: 'orange', size: 'small' }, () => '阶梯')
-      if (mode === 'token') return h(Tag, { color: 'cyan', size: 'small' }, () => 'Token')
-      return h(Tag, { color: 'arcoblue', size: 'small' }, () => '默认')
+      if (mode === 'per_request') return h(Tag, { color: 'purple', size: 'small' }, () => tr('tenant.enum.billingPerRequest'))
+      if (mode === 'tiered') return h(Tag, { color: 'orange', size: 'small' }, () => tr('tenant.enum.billingTiered'))
+      if (mode === 'token') return h(Tag, { color: 'cyan', size: 'small' }, () => tr('tenant.models.billingToken'))
+      return h(Tag, { color: 'arcoblue', size: 'small' }, () => tr('tenant.models.billingDefault'))
     },
   },
   {
-    title: '折扣', dataIndex: 'discount_ratio', width: 80,
+    title: tr('tenant.models.colDiscount'), dataIndex: 'discount_ratio', width: 80,
     render({ record }) {
       if (!record.discount_ratio || record.discount_ratio === 1) return '-'
       return `${(record.discount_ratio * 100).toFixed(0)}%`
     },
   },
   {
-    title: '覆盖', dataIndex: '_override', width: 70,
+    title: tr('tenant.models.colOverride'), dataIndex: '_override', width: 70,
     render({ record }) {
       return record._override
-        ? h(Tag, { color: 'orangered', size: 'small' }, () => '有')
-        : h('span', { style: 'color: var(--color-text-4)' }, '继承')
+        ? h(Tag, { color: 'orangered', size: 'small' }, () => tr('tenant.models.overrideYes'))
+        : h('span', { style: 'color: var(--color-text-4)' }, tr('tenant.models.overrideInherit'))
     },
   },
   {
-    title: '并发', dataIndex: 'max_concurrency', width: 70,
+    title: tr('tenant.models.colConcurrency'), dataIndex: 'max_concurrency', width: 70,
     render({ record }) { return record.max_concurrency || '-' },
   },
-  { title: '版本', dataIndex: 'version', width: 60 },
+  { title: tr('tenant.models.colVersion'), dataIndex: 'version', width: 60 },
   {
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', onClick: () => openPricingModal(record) }, () => '定价'),
+        h(Button, { size: 'small', onClick: () => openPricingModal(record) }, () => tr('tenant.models.actionPricing')),
         // 快速折扣：一行已配专属价时禁用（互斥，后端同样拒绝并存）
         h(Button, {
           size: 'small',
           disabled: recordHasCustomPrice(record),
-          title: recordHasCustomPrice(record) ? '该模型已配置专属价（一口价），不可叠加折扣' : '在平台价基础上打折',
+          title: recordHasCustomPrice(record) ? tr('tenant.models.discountDisabledTip') : tr('tenant.models.discountTip'),
           onClick: () => openQuickDiscount(record),
-        }, () => '折扣'),
-        h(Popconfirm, { content: '确定移除该模型？', onOk: () => removeModel(record) }, () =>
-          h(Button, { size: 'small', status: 'danger' }, () => '移除')
+        }, () => tr('tenant.models.actionDiscount')),
+        h(Popconfirm, { content: tr('tenant.models.confirmRemove'), onOk: () => removeModel(record) }, () =>
+          h(Button, { size: 'small', status: 'danger' }, () => tr('tenant.models.actionRemove'))
         ),
       ])
     },
@@ -101,7 +102,7 @@ async function fetchTenantModels() {
     // 「覆盖」列标记注入（响应不含 _override，前端按覆盖字段推导）；卡片计费字段同理
     for (const row of list) {
       row._override = hasAnyOverride(row)
-      row._billingMode = row.pricing?.billing_mode ? String(row.pricing.billing_mode) : '默认'
+      row._billingMode = row.pricing?.billing_mode ? String(row.pricing.billing_mode) : tr('tenant.models.billingDefault')
     }
     modelsData.value = list
   } catch {
@@ -139,6 +140,14 @@ const showQuickDiscount = ref(false)
 const quickSaving = ref(false)
 const quickRatio = ref<number | null>(null)
 const quickPresets = [0.95, 0.9, 0.85, 0.8, 0.5]
+// 折扣档位显示名（键保持字面量，避免动态拼接 key）
+const presetLabels: Record<string, string> = {
+  0.95: tr('tenant.models.preset95'),
+  0.9: tr('tenant.models.preset90'),
+  0.85: tr('tenant.models.preset85'),
+  0.8: tr('tenant.models.preset80'),
+  0.5: tr('tenant.models.preset50'),
+}
 
 // 行是否已配专属价（pricing blob 含价格键：五价/按次/阶梯/矩阵）——折扣互斥判定
 function recordHasCustomPrice(r: any): boolean {
@@ -162,7 +171,7 @@ async function saveQuickDiscount() {
   const record = pricingModel.value
   if (!record) return
   if ((quickRatio.value ?? 0) <= 0 || (quickRatio.value ?? 0) > 1) {
-    Message.warning('请选择或输入折扣比例（0.01 ~ 1，如 0.8 = 8折）')
+    Message.warning(tr('tenant.models.discountInvalid'))
     return
   }
   quickSaving.value = true
@@ -172,7 +181,7 @@ async function saveQuickDiscount() {
       discount_ratio: quickRatio.value,
       version: record.version,
     })
-    Message.success(`已设置 ${(quickRatio.value! * 100).toFixed(0)}% 折扣`)
+    Message.success(tr('tenant.models.discountSet', { percent: (quickRatio.value! * 100).toFixed(0) }))
     showQuickDiscount.value = false
     fetchTenantModels()
   } catch {
@@ -207,7 +216,7 @@ function openAssignModal() {
 
 async function handleAssign(done: () => void) {
   if (selectedModelIds.value.length === 0) {
-    Message.warning('请选择要分配的模型')
+    Message.warning(tr('tenant.models.assignRequired'))
     return
   }
   assignLoading.value = true
@@ -215,7 +224,7 @@ async function handleAssign(done: () => void) {
     const assignments = selectedModelIds.value.map(id => ({ model_id: Number(id), enabled: true }))
     const res: any = await request.post(`/admin/tenants/${props.tenantId}/models`, { assignments })
     const assigned = res.data?.data?.assigned ?? res.data?.assigned ?? 0
-    Message.success(`成功分配 ${assigned} 个模型`)
+    Message.success(tr('tenant.models.assignedCount', { count: assigned }))
     done()
     fetchTenantModels()
   } catch {
@@ -228,7 +237,7 @@ async function handleAssign(done: () => void) {
 async function removeModel(record: any) {
   try {
     await request.delete(`/admin/tenants/${props.tenantId}/models/${record.model_id}`)
-    Message.success('已移除')
+    Message.success(tr('tenant.models.removed'))
     fetchTenantModels()
   } catch {
   }
@@ -243,16 +252,16 @@ const groupAssignLoading = ref(false)
 const selectedGroupIds = ref<number[]>([])
 
 const groupColumns: TableColumnData[] = [
-  { title: '分组名称', dataIndex: 'name', width: 160, ellipsis: true },
-  { title: '标识', dataIndex: 'code', width: 140, ellipsis: true },
-  { title: '状态', dataIndex: 'status', width: 80,
+  { title: tr('tenant.models.groupColName'), dataIndex: 'name', width: 160, ellipsis: true },
+  { title: tr('tenant.models.groupColCode'), dataIndex: 'code', width: 140, ellipsis: true },
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 80,
     render({ record }) {
       const color = record.status === 'active' ? 'green' : undefined
-      const label = record.status === 'active' ? '启用' : '禁用'
+      const label = record.status === 'active' ? tr('monitor.state.enabled') : tr('monitor.state.disabled')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
-  { title: '模型数', dataIndex: 'model_count', width: 80 },
+  { title: tr('tenant.models.groupColModels'), dataIndex: 'model_count', width: 80 },
 ]
 
 async function fetchTenantGroups() {
@@ -277,7 +286,7 @@ async function fetchAllGroups() {
 const groupTransferOptions = computed(() => {
   return allGroups.value.map((g: any) => ({
     value: g.id,
-    label: `${g.name}（${g.code}）${g.model_count ? ` - ${g.model_count}个模型` : ''}`,
+    label: `${g.name}（${g.code}）${g.model_count ? tr('tenant.models.groupOptionModels', { count: g.model_count }) : ''}`,
   }))
 })
 
@@ -293,7 +302,7 @@ async function handleSaveGroups(done: () => void) {
   groupAssignLoading.value = true
   try {
     await request.put(`/admin/tenants/${props.tenantId}/groups`, { group_ids: selectedGroupIds.value })
-    Message.success('分组更新成功')
+    Message.success(tr('tenant.models.groupSaved'))
     done()
     // 分组变化会影响独立模型表（分组模型并入可用集），两张表都刷新
     fetchTenantGroups()
@@ -311,24 +320,24 @@ const previewLoading = ref(false)
 const previewData = ref<any[]>([])
 
 const previewColumns: TableColumnData[] = [
-  { title: '模型标识', dataIndex: 'model_id', width: 180, ellipsis: true },
-  { title: '显示名', dataIndex: 'model_name', width: 150, ellipsis: true },
+  { title: tr('tenant.models.colModelCode'), dataIndex: 'model_id', width: 180, ellipsis: true },
+  { title: tr('tenant.models.colDisplayName'), dataIndex: 'model_name', width: 150, ellipsis: true },
   {
-    title: '分类', dataIndex: 'category', width: 80,
+    title: tr('tenant.models.colCategory'), dataIndex: 'category', width: 80,
     render({ record }) {
       return h(Tag, { color: modelCategoryTagColor[record.category], size: 'small' }, () => modelCategoryLabelMap[record.category] || record.category)
     },
   },
-  { title: '上下文', dataIndex: 'max_context_tokens', width: 100,
+  { title: tr('tenant.models.colContext'), dataIndex: 'max_context_tokens', width: 100,
     render({ record }) { return record.max_context_tokens ? record.max_context_tokens.toLocaleString() : '-' },
   },
-  { title: '最大输出', dataIndex: 'max_output_tokens', width: 100,
+  { title: tr('tenant.models.colMaxOutput'), dataIndex: 'max_output_tokens', width: 100,
     render({ record }) { return record.max_output_tokens ? record.max_output_tokens.toLocaleString() : '-' },
   },
-  { title: '来源', dataIndex: 'source', width: 80,
+  { title: tr('tenant.models.colSource'), dataIndex: 'source', width: 80,
     render({ record }) {
       const color = record.source === 'explicit' ? 'arcoblue' : 'green'
-      const label = record.source === 'explicit' ? '独立分配' : '分组'
+      const label = record.source === 'explicit' ? tr('tenant.models.sourceExplicit') : tr('tenant.models.sourceGroup')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
@@ -366,12 +375,12 @@ defineExpose({ openPreviewModal })
 </script>
 
 <template>
-  <ACard :bordered="false" class="mb-4" title="模型分组">
+  <ACard :bordered="false" class="mb-4" :title="$t('tenant.models.groupTitle')">
     <template #extra>
-      <AButton type="primary" size="small" @click="openGroupModal">分配分组</AButton>
+      <AButton type="primary" size="small" @click="openGroupModal">{{ $t('tenant.models.assignGroup') }}</AButton>
     </template>
     <div v-if="tenantGroups.length === 0" style="color: var(--ta-text-tertiary)">
-      暂未分配模型分组，租户可通过分组获取可用模型
+      {{ $t('tenant.models.noGroups') }}
     </div>
     <ResponsiveTable
       v-else
@@ -390,12 +399,12 @@ defineExpose({ openPreviewModal })
     </div>
   </ACard>
 
-  <ACard :bordered="false" title="独立模型">
+  <ACard :bordered="false" :title="$t('tenant.models.modelsTitle')">
     <template #extra>
-      <AButton type="primary" size="small" @click="openAssignModal">分配模型</AButton>
+      <AButton type="primary" size="small" @click="openAssignModal">{{ $t('tenant.models.assignModel') }}</AButton>
     </template>
     <div v-if="modelsData.length === 0" style="color: var(--ta-text-tertiary)">
-      暂无独立分配的模型
+      {{ $t('tenant.models.noModels') }}
     </div>
     <ResponsiveTable
       v-else
@@ -418,18 +427,18 @@ defineExpose({ openPreviewModal })
   <!-- 分配分组弹窗 -->
   <AModal
     v-model:visible="showGroupModal"
-    title="分配模型分组"
+    :title="$t('tenant.models.groupModalTitle')"
     :width="700"
     :on-before-ok="handleSaveGroups"
     :ok-loading="groupAssignLoading"
   >
     <div class="mb-3 text-sm" style="color: var(--ta-text-tertiary)">
-      选择分组后，分组内的所有模型自动对该租户可用
+      {{ $t('tenant.models.groupModalHint') }}
     </div>
     <ATransfer
       v-model="selectedGroupIds"
       :data="groupTransferOptions"
-      :title="['可选分组', '已选分组']"
+      :title="[$t('tenant.models.transferGroupLeft'), $t('tenant.models.transferGroupRight')]"
       searchable
       class="tall-transfer"
     />
@@ -438,7 +447,7 @@ defineExpose({ openPreviewModal })
   <!-- 分配模型弹窗 -->
   <AModal
     v-model:visible="showAssignModal"
-    title="分配模型"
+    :title="$t('tenant.models.assignModel')"
     :width="750"
     :on-before-ok="handleAssign"
     :ok-loading="assignLoading"
@@ -446,16 +455,16 @@ defineExpose({ openPreviewModal })
     <ATransfer
       v-model="selectedModelIds"
       :data="transferOptions"
-      :title="['可分配模型', '已选模型']"
+      :title="[$t('tenant.models.transferModelLeft'), $t('tenant.models.transferModelRight')]"
       searchable
       class="tall-transfer"
     />
   </AModal>
 
   <!-- 可用模型预览弹窗 -->
-  <AModal v-model:visible="showPreviewModal" title="租户可用模型" :width="800" :footer="false">
+  <AModal v-model:visible="showPreviewModal" :title="$t('tenant.models.previewTitle')" :width="800" :footer="false">
     <div class="mb-3 text-sm" style="color: var(--ta-text-tertiary)">
-      共 {{ previewData.length }} 个模型
+      {{ $t('tenant.models.previewCount', { count: previewData.length }) }}
     </div>
     <ATable
       :columns="previewColumns"
@@ -486,11 +495,11 @@ defineExpose({ openPreviewModal })
     @cancel="showQuickDiscount = false"
     @ok="saveQuickDiscount"
     :ok-loading="quickSaving"
-    ok-text="保存折扣"
+    :ok-text="$t('tenant.models.saveDiscount')"
   >
-    <template #title>快速折扣 - {{ pricingModel?.model_code }}</template>
+    <template #title>{{ $t('tenant.models.quickDiscountTitle', { model: pricingModel?.model_code }) }}</template>
     <div style="font-size: 12px; color: var(--color-text-3); margin-bottom: 8px">
-      最终价 = 平台定价 × 折扣比例（全模型价格维度统一生效）
+      {{ $t('tenant.models.quickDiscountFormula') }}
     </div>
     <div style="display: flex; gap: 8px; margin-bottom: 12px">
       <Button
@@ -499,7 +508,7 @@ defineExpose({ openPreviewModal })
         size="small"
         :type="quickRatio === d ? 'primary' : 'outline'"
         @click="quickRatio = d"
-      >{{ d === 0.95 ? '95折' : d === 0.85 ? '85折' : `${d * 10}折` }}</Button>
+      >{{ presetLabels[d] }}</Button>
     </div>
     <AInputNumber
       v-model="quickRatio"
@@ -507,7 +516,7 @@ defineExpose({ openPreviewModal })
       :max="1"
       :step="0.05"
       :precision="2"
-      placeholder="自定义折扣，如 0.8 = 8折"
+      :placeholder="$t('tenant.models.discountPlaceholder')"
       style="width: 100%"
     />
   </AModal>

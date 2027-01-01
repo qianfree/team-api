@@ -7,6 +7,7 @@ import VendorLogo from '@/components/common/VendorLogo.vue'
 import request from '@/utils/request'
 import { formatBilling } from '@/composables/useCurrency'
 import { vendorMetaList, vendorLabel } from '@/constants/vendor'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 
@@ -62,20 +63,21 @@ interface ModelItem {
 	price_change_note?: string | null
 }
 
+// 能力枚举显示名：键保持原值，未知值回退原值
 const capabilityLabel: Record<string, string> = {
-	vision: '图片识别',
-	function_calling: '工具调用',
-	parallel_function_calling: '并行工具调用',
-	tool_choice: '工具选择',
-	response_schema: '结构化输出',
-	system_messages: '系统消息',
-	prompt_caching: '提示词缓存',
-	audio_input: '音频输入',
-	audio_output: '音频输出',
-	pdf_input: 'PDF 输入',
-	embedding_image: '图像嵌入',
-	reasoning: '深度思考',
-	web_search: '联网搜索',
+	vision: tr('service.models.capVision'),
+	function_calling: tr('service.models.capFunctionCalling'),
+	parallel_function_calling: tr('service.models.capParallelFunctionCalling'),
+	tool_choice: tr('service.models.capToolChoice'),
+	response_schema: tr('service.models.capResponseSchema'),
+	system_messages: tr('service.models.capSystemMessages'),
+	prompt_caching: tr('service.models.capPromptCaching'),
+	audio_input: tr('service.models.capAudioInput'),
+	audio_output: tr('service.models.capAudioOutput'),
+	pdf_input: tr('service.models.capPdfInput'),
+	embedding_image: tr('service.models.capEmbeddingImage'),
+	reasoning: tr('service.models.capReasoning'),
+	web_search: tr('service.models.capWebSearch'),
 }
 
 function parseCapabilities(raw: string): string[] {
@@ -143,23 +145,24 @@ function togglePricingExpand(id: number) {
 	expandedPricingId.value = expandedPricingId.value === id ? null : id
 }
 
+// 模型分类复用 layout.modelCategory 词条
 const categories = [
-	{ value: '', label: '全部' },
-	{ value: 'chat', label: '对话' },
-	{ value: 'embedding', label: '嵌入' },
-	{ value: 'image', label: '图像' },
-	{ value: 'audio', label: '语音' },
-	{ value: 'video', label: '视频' },
-	{ value: 'rerank', label: '重排' },
+	{ value: '', label: tr('service.common.all') },
+	{ value: 'chat', label: tr('layout.modelCategory.chat') },
+	{ value: 'embedding', label: tr('layout.modelCategory.embedding') },
+	{ value: 'image', label: tr('layout.modelCategory.image') },
+	{ value: 'audio', label: tr('layout.modelCategory.audio') },
+	{ value: 'video', label: tr('layout.modelCategory.video') },
+	{ value: 'rerank', label: tr('layout.modelCategory.rerank') },
 ]
 
 const categoryLabel: Record<string, string> = {
-	chat: '对话',
-	embedding: '嵌入',
-	image: '图像',
-	audio: '语音',
-	video: '视频',
-	rerank: '重排',
+	chat: tr('layout.modelCategory.chat'),
+	embedding: tr('layout.modelCategory.embedding'),
+	image: tr('layout.modelCategory.image'),
+	audio: tr('layout.modelCategory.audio'),
+	video: tr('layout.modelCategory.video'),
+	rerank: tr('layout.modelCategory.rerank'),
 }
 
 const categoryBadgeStyle: Record<string, string> = {
@@ -252,27 +255,27 @@ function getTieredStartPrice(m: ModelItem): string {
 // ── 时段价目展示辅助（价格为后端换算好的展示价，前端直接渲染） ──
 
 function daysLabel(days?: number[] | null): string {
-	if (!days || days.length === 0) return '每天'
+	if (!days || days.length === 0) return tr('service.models.everyDay')
 	const sorted = [...days].sort((a, b) => a - b)
-	if (sorted.join(',') === '1,2,3,4,5') return '工作日'
-	if (sorted.join(',') === '6,7') return '周末'
-	const names = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+	if (sorted.join(',') === '1,2,3,4,5') return tr('service.models.weekday')
+	if (sorted.join(',') === '6,7') return tr('service.models.weekend')
+	const names = ['', tr('service.models.dayMon'), tr('service.models.dayTue'), tr('service.models.dayWed'), tr('service.models.dayThu'), tr('service.models.dayFri'), tr('service.models.daySat'), tr('service.models.daySun')]
 	return sorted.map((d) => names[d] || String(d)).join('、')
 }
 
 function timeWindow(tp: TimePriceItem): string {
 	const parts: string[] = [daysLabel(tp.days)]
 	if (tp.start_time && tp.end_time) parts.push(`${tp.start_time}~${tp.end_time}`)
-	else parts.push('全天')
-	if (tp.valid_from) parts.push(tp.valid_to ? `${tp.valid_from}~${tp.valid_to}` : `${tp.valid_from} 起`)
+	else parts.push(tr('service.models.allDay'))
+	if (tp.valid_from) parts.push(tp.valid_to ? `${tp.valid_from}~${tp.valid_to}` : tr('service.models.validFromSuffix', { from: tp.valid_from }))
 	return parts.join(' · ')
 }
 
 function timePriceText(m: ModelItem, tp: TimePriceItem): string {
-	if (m.billing_mode === 'per_second' || m.billing_mode === 'special') return `${formatPrice(tp.per_second_price ?? null)} /秒`
-	if (m.billing_mode === 'per_request') return `${formatPrice(tp.per_request_price ?? null)} /次`
-	if (m.billing_mode === 'tiered') return `输入 ${formatPrice(tp.input_price ?? null)} · 输出 ${formatPrice(tp.output_price ?? null)} 起`
-	return `输入 ${formatPrice(tp.input_price ?? null)} · 输出 ${formatPrice(tp.output_price ?? null)}`
+	if (m.billing_mode === 'per_second' || m.billing_mode === 'special') return `${formatPrice(tp.per_second_price ?? null)}${tr('service.models.unitPerSecond')}`
+	if (m.billing_mode === 'per_request') return `${formatPrice(tp.per_request_price ?? null)}${tr('service.models.unitPerRequest')}`
+	if (m.billing_mode === 'tiered') return tr('service.models.tieredTimePrice', { input: formatPrice(tp.input_price ?? null), output: formatPrice(tp.output_price ?? null) })
+	return tr('service.models.tokenTimePrice', { input: formatPrice(tp.input_price ?? null), output: formatPrice(tp.output_price ?? null) })
 }
 
 async function fetchModels() {
@@ -294,24 +297,24 @@ onMounted(fetchModels)
 	<div>
 		<div class="page-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div class="min-w-0">
-				<h1 class="page-title">可用模型</h1>
+				<h1 class="page-title">{{ $t('route.models.title') }}</h1>
 				<p class="page-description">
-					查看当前组织可使用的 AI 模型及其配置信息。如果需要体验模型，请前往
+					{{ $t('service.models.description') }}
 					<a
 						class="font-medium text-primary-600 hover:text-primary-700 underline underline-offset-2 transition-colors cursor-pointer"
 						@click="goToPlayground"
-					>在线体验</a>
-					功能
+					>{{ $t('route.playground.title') }}</a>
+					{{ $t('service.models.descriptionSuffix') }}
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2.5 flex-shrink-0 self-start sm:self-auto">
 				<router-link to="/marketplace" class="btn btn-secondary">
 					<Icon name="grid" size="sm" />
-					模型广场
+					{{ $t('route.marketplace.title') }}
 				</router-link>
 				<router-link to="/tenant/model-comparison" class="btn btn-secondary">
 					<Icon name="chart" size="sm" />
-					模型对比
+					{{ $t('route.modelComparison.title') }}
 				</router-link>
 			</div>
 		</div>
@@ -337,7 +340,7 @@ onMounted(fetchModels)
 					</button>
 				</div>
 				<div class="w-full sm:w-64">
-					<n-input v-model:value="searchQuery" type="text" placeholder="搜索模型...">
+					<n-input v-model:value="searchQuery" type="text" :placeholder="$t('layout.apiKey.searchPlaceholder')">
 						<template #prefix><Icon name="search" size="sm" class="text-ink-3" /></template>
 					</n-input>
 				</div>
@@ -345,7 +348,7 @@ onMounted(fetchModels)
 
 			<!-- 厂商平铺多选：只显示当前条件下有模型的厂商，点选过滤（OR），「全部」清空 -->
 			<div v-if="vendorChips.length" class="flex flex-wrap items-center gap-2 border-t border-line-soft px-6 pb-4 pt-3">
-				<span class="mr-1 text-xs font-medium text-ink-3">厂商</span>
+				<span class="mr-1 text-xs font-medium text-ink-3">{{ $t('service.models.vendorLabel') }}</span>
 				<button
 					type="button"
 					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-[0.98]"
@@ -356,7 +359,7 @@ onMounted(fetchModels)
 					"
 					@click="activeVendors = []"
 				>
-					全部
+					{{ $t('service.common.all') }}
 				</button>
 				<button
 					v-for="vendor in vendorChips"
@@ -386,8 +389,8 @@ onMounted(fetchModels)
 		<div v-else-if="models.length === 0" class="card">
 			<div class="empty-state">
 				<Icon name="cube" size="xl" class="empty-state-icon" />
-				<h3 class="empty-state-title">暂无可用模型</h3>
-				<p class="empty-state-description">请联系管理员为您的组织分配模型</p>
+				<h3 class="empty-state-title">{{ $t('service.models.emptyTitle') }}</h3>
+				<p class="empty-state-description">{{ $t('service.models.emptyHint') }}</p>
 			</div>
 		</div>
 
@@ -395,8 +398,8 @@ onMounted(fetchModels)
 		<div v-else-if="filteredModels.length === 0" class="card">
 			<div class="empty-state">
 				<Icon name="search" size="xl" class="empty-state-icon" />
-				<h3 class="empty-state-title">未找到匹配的模型</h3>
-				<p class="empty-state-description">尝试更换筛选条件或搜索关键词</p>
+				<h3 class="empty-state-title">{{ $t('service.models.noMatchTitle') }}</h3>
+				<p class="empty-state-description">{{ $t('service.models.noMatchHint') }}</p>
 			</div>
 		</div>
 
@@ -448,7 +451,7 @@ onMounted(fetchModels)
 							<span class="text-xs text-ink-3 font-mono truncate">{{ m.model_id }}</span>
 							<button
 								class="shrink-0 p-0.5 rounded text-ink-weak hover:text-primary-500 transition-colors duration-150"
-								title="复制模型编码"
+								:title="$t('service.models.copyModelId')"
 								@click="copyModelId(m.model_id)"
 							>
 								<Icon v-if="copiedId !== m.model_id" name="copy" size="xs" />
@@ -463,12 +466,12 @@ onMounted(fetchModels)
 
 						<!-- Key specs (dot-separated) -->
 						<div class="mt-2.5 flex items-center gap-1.5 text-[11px] text-ink-3">
-							<span v-if="m.max_context_tokens">{{ formatTokens(m.max_context_tokens) }} 上下文</span>
+							<span v-if="m.max_context_tokens">{{ $t('service.models.contextSpec', { tokens: formatTokens(m.max_context_tokens) }) }}</span>
 							<span v-if="m.max_context_tokens && m.max_output_tokens" class="text-ink-weak">·</span>
-							<span v-if="m.max_output_tokens">{{ formatTokens(m.max_output_tokens) }} 输出</span>
+							<span v-if="m.max_output_tokens">{{ $t('service.models.outputSpec', { tokens: formatTokens(m.max_output_tokens) }) }}</span>
 							<template v-if="m.max_concurrency">
 								<span class="text-ink-weak">·</span>
-								<span>并发 {{ m.max_concurrency }}</span>
+								<span>{{ $t('service.models.concurrencySpec', { n: m.max_concurrency }) }}</span>
 							</template>
 						</div>
 
@@ -498,79 +501,79 @@ onMounted(fetchModels)
 							<span>{{ m.price_change_note }}</span>
 						</div>
 
-						<!-- Pricing (pushed to bottom) -->
-						<div v-if="hasPricing(m)" class="mt-auto pt-3 border-t border-line-soft">
-							<template v-if="m.billing_mode === 'token'">
-								<div class="flex items-baseline gap-3 text-xs">
-									<span>
-										<span class="text-ink-3">输入</span>
-										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.input_price) }}</span>
-									</span>
-									<span>
-										<span class="text-ink-3">输出</span>
-										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.output_price) }}</span>
-									</span>
-									<span v-if="m.cache_read_price">
-										<span class="text-ink-3">缓存读取</span>
-										<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.cache_read_price) }}</span>
-									</span>
-									<span class="text-ink-weak">/1M tokens</span>
-								</div>
-							</template>
-
-							<template v-else-if="m.billing_mode === 'per_request'">
-								<div class="text-xs">
-									<span class="font-semibold text-ink">{{ formatPrice(m.per_request_price) }}</span>
-									<span class="text-ink-3"> /次</span>
-								</div>
-							</template>
-
-							<!-- 按秒/特殊计费：分辨率 × 每秒单价矩阵（special 的矩阵为输出生成组件参考单价，
-							     素材组件单价见模型详情的特殊计费说明） -->
-							<template v-else-if="m.billing_mode === 'per_second' || m.billing_mode === 'special'">
-								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-									<span
-										v-for="([spec, price], idx) in perSecondEntries(m)"
-										:key="idx"
-									>
-										<span class="text-ink-3">{{ spec === '*' ? '其他' : spec }}</span>
-										<span class="ml-1 font-semibold text-ink">{{ formatPrice(price) }}</span>
-										<span class="text-ink-3">/秒</span>
-									</span>
-								</div>
-							</template>
-
-							<template v-else-if="m.billing_mode === 'tiered'">
-								<div class="flex items-center justify-between">
-									<div class="text-xs">
-										<span class="font-semibold text-ink">{{ getTieredStartPrice(m) }}</span>
-										<span class="text-ink-3"> 起 /1M tokens</span>
-									</div>
-									<button
-										class="flex items-center gap-0.5 text-xs text-primary-500 hover:text-primary-600 transition-colors"
-										@click.stop="togglePricingExpand(m.id)"
-									>
-										{{ expandedPricingId === m.id ? '收起' : '阶梯详情' }}
-										<Icon :name="expandedPricingId === m.id ? 'chevronUp' : 'chevronDown'" size="xs" />
-									</button>
-								</div>
-								<div v-if="expandedPricingId === m.id && m.pricing_tiers?.length" class="mt-2 bg-surface-2 rounded-lg p-2.5 space-y-1.5">
-									<div
-										v-for="(tier, idx) in m.pricing_tiers"
-										:key="idx"
-										class="flex items-center justify-between text-xs"
-									>
-										<span class="text-ink-3 font-mono">{{ formatTokenRange(tier.min_tokens, tier.max_tokens) }}</span>
+							<!-- Pricing (pushed to bottom) -->
+							<div v-if="hasPricing(m)" class="mt-auto pt-3 border-t border-line-soft">
+								<template v-if="m.billing_mode === 'token'">
+									<div class="flex items-baseline gap-3 text-xs">
 										<span>
-											<span class="text-ink-3">输入</span>
-											<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.input_price) }}</span>
-											<span class="text-ink-weak mx-1">|</span>
-											<span class="text-ink-3">输出</span>
-											<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.output_price) }}</span>
+											<span class="text-ink-3">{{ $t('service.common.input') }}</span>
+											<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.input_price) }}</span>
+										</span>
+										<span>
+											<span class="text-ink-3">{{ $t('service.common.output') }}</span>
+											<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.output_price) }}</span>
+										</span>
+										<span v-if="m.cache_read_price">
+											<span class="text-ink-3">{{ $t('service.common.cacheRead') }}</span>
+											<span class="ml-1 font-semibold text-ink">{{ formatPrice(m.cache_read_price) }}</span>
+										</span>
+										<span class="text-ink-weak">/1M tokens</span>
+									</div>
+								</template>
+
+								<template v-else-if="m.billing_mode === 'per_request'">
+									<div class="text-xs">
+										<span class="font-semibold text-ink">{{ formatPrice(m.per_request_price) }}</span>
+										<span class="text-ink-3">{{ $t('service.models.unitPerRequest') }}</span>
+									</div>
+								</template>
+
+								<!-- 按秒/特殊计费：分辨率 × 每秒单价矩阵（special 的矩阵为输出生成组件参考单价，
+								     素材组件单价见模型详情的特殊计费说明） -->
+								<template v-else-if="m.billing_mode === 'per_second' || m.billing_mode === 'special'">
+									<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+										<span
+											v-for="([spec, price], idx) in perSecondEntries(m)"
+											:key="idx"
+										>
+											<span class="text-ink-3">{{ spec === '*' ? $t('service.models.specOther') : spec }}</span>
+											<span class="ml-1 font-semibold text-ink">{{ formatPrice(price) }}</span>
+											<span class="text-ink-3">{{ $t('service.models.unitPerSecond') }}</span>
 										</span>
 									</div>
-								</div>
-							</template>
+								</template>
+
+								<template v-else-if="m.billing_mode === 'tiered'">
+									<div class="flex items-center justify-between">
+										<div class="text-xs">
+											<span class="font-semibold text-ink">{{ getTieredStartPrice(m) }}</span>
+											<span class="text-ink-3">{{ $t('service.models.tieredUnit') }}</span>
+										</div>
+										<button
+											class="flex items-center gap-0.5 text-xs text-primary-500 hover:text-primary-600 transition-colors"
+											@click.stop="togglePricingExpand(m.id)"
+										>
+											{{ expandedPricingId === m.id ? $t('service.models.collapse') : $t('service.models.tierDetails') }}
+											<Icon :name="expandedPricingId === m.id ? 'chevronUp' : 'chevronDown'" size="xs" />
+										</button>
+									</div>
+									<div v-if="expandedPricingId === m.id && m.pricing_tiers?.length" class="mt-2 bg-surface-2 rounded-lg p-2.5 space-y-1.5">
+										<div
+											v-for="(tier, idx) in m.pricing_tiers"
+											:key="idx"
+											class="flex items-center justify-between text-xs"
+										>
+											<span class="text-ink-3 font-mono">{{ formatTokenRange(tier.min_tokens, tier.max_tokens) }}</span>
+											<span>
+												<span class="text-ink-3">{{ $t('service.common.input') }}</span>
+												<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.input_price) }}</span>
+												<span class="text-ink-weak mx-1">|</span>
+												<span class="text-ink-3">{{ $t('service.common.output') }}</span>
+												<span class="font-medium text-ink-2 ml-0.5">{{ formatPrice(tier.output_price) }}</span>
+											</span>
+										</div>
+									</div>
+								</template>
 
 							<!-- 时段价目（平台配置了时段定价时展示，价格为换算后的展示价） -->
 							<div v-if="m.time_prices?.length" class="mt-2 space-y-1 border-t border-dashed border-line-soft pt-2">

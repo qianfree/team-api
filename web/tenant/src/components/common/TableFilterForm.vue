@@ -3,6 +3,7 @@ import { ref, computed, h } from 'vue'
 import { NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NButton, NDrawer, NDrawerContent, NDropdown } from 'naive-ui'
 import Icon from './Icon.vue'
 import MobileRangeFilter from './MobileRangeFilter.vue'
+import { tr } from '@/i18n'
 
 // 表单字段配置类型
 export interface FilterField {
@@ -55,7 +56,7 @@ const showFilterDrawer = ref(false)
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = computed(() =>
   props.exportFormats.map(format => ({
-    label: format === 'csv' ? '导出 CSV' : '导出 Excel',
+    label: format === 'csv' ? tr('layout.export.csv') : tr('layout.export.excel'),
     key: format,
   }))
 )
@@ -130,11 +131,12 @@ function dayEnd(offsetDays: number): number {
   return d.getTime()
 }
 
+// 快捷选项的 label 直接作为对象键（经 Object.entries 派生按钮文字），故用翻译后的字符串作键
 const defaultShortcuts = {
-  今日: () => [dayStart(0), dayEnd(0)] as [number, number],
-  昨天: () => [dayStart(-1), dayEnd(-1)] as [number, number],
-  近3天: () => [dayStart(-2), dayEnd(0)] as [number, number],
-  近一周: () => [dayStart(-6), dayEnd(0)] as [number, number],
+  [tr('layout.shortcuts.today')]: () => [dayStart(0), dayEnd(0)] as [number, number],
+  [tr('layout.shortcuts.yesterday')]: () => [dayStart(-1), dayEnd(-1)] as [number, number],
+  [tr('layout.shortcuts.last3Days')]: () => [dayStart(-2), dayEnd(0)] as [number, number],
+  [tr('layout.shortcuts.lastWeek')]: () => [dayStart(-6), dayEnd(0)] as [number, number],
 }
 
 // 渲染单个字段
@@ -146,7 +148,7 @@ const renderField = (field: FilterField) => {
       return h(NInput, {
         value: modelValue.value[field.key],
         'onUpdate:value': (val: string) => { modelValue.value[field.key] = val },
-        placeholder: field.placeholder || '请输入',
+        placeholder: field.placeholder || tr('layout.form.enterPlaceholder'),
         style: { width },
         clearable: field.clearable !== false,
         onKeyup: (e: KeyboardEvent) => e.key === 'Enter' && handleSearch(),
@@ -157,7 +159,7 @@ const renderField = (field: FilterField) => {
         value: modelValue.value[field.key],
         'onUpdate:value': (val: any) => { modelValue.value[field.key] = val },
         options: field.options || [],
-        placeholder: field.placeholder || '请选择',
+        placeholder: field.placeholder || tr('layout.form.selectPlaceholder'),
         style: { width: useDrawer.value ? '100%' : (field.width || '120px') },
         clearable: field.clearable !== false,
       })
@@ -167,7 +169,7 @@ const renderField = (field: FilterField) => {
         value: modelValue.value[field.key],
         'onUpdate:value': (val: number | null) => { modelValue.value[field.key] = val },
         type: 'date',
-        placeholder: field.placeholder || '选择日期',
+        placeholder: field.placeholder || tr('layout.form.datePlaceholder'),
         style: { width },
         clearable: field.clearable !== false,
       })
@@ -186,7 +188,7 @@ const renderField = (field: FilterField) => {
         value: modelValue.value[field.key],
         'onUpdate:value': (val: [number, number] | null) => { modelValue.value[field.key] = val },
         type: 'daterange',
-        placeholder: field.placeholder || '选择日期范围',
+        placeholder: field.placeholder || tr('layout.form.dateRangePlaceholder'),
         style: { width: field.width || '280px' },
         clearable: field.clearable !== false,
       })
@@ -206,7 +208,7 @@ const renderField = (field: FilterField) => {
         'onUpdate:value': (val: [number, number] | null) => { modelValue.value[field.key] = val },
         type: 'datetimerange',
         shortcuts: field.shortcuts || defaultShortcuts,
-        placeholder: field.placeholder || '选择时间范围',
+        placeholder: field.placeholder || tr('layout.form.timeRangePlaceholder'),
         style: { width: field.width || '400px' },
         clearable: field.clearable !== false,
         actions: ['clear', 'confirm'],
@@ -216,7 +218,7 @@ const renderField = (field: FilterField) => {
       return h(NInputNumber, {
         value: modelValue.value[field.key],
         'onUpdate:value': (val: number | null) => { modelValue.value[field.key] = val },
-        placeholder: field.placeholder || '请输入',
+        placeholder: field.placeholder || tr('layout.form.enterPlaceholder'),
         style: { width: useDrawer.value ? '100%' : (field.width || '120px') },
         min: field.min,
         max: field.max,
@@ -242,7 +244,7 @@ const renderField = (field: FilterField) => {
           <template #icon>
             <Icon name="search" size="sm" />
           </template>
-          筛选
+          {{ $t('layout.filter.button') }}
           <span v-if="activeFilterCount > 0" class="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-xs font-semibold">
             {{ activeFilterCount }}
           </span>
@@ -260,7 +262,7 @@ const renderField = (field: FilterField) => {
               <template #icon>
                 <Icon name="download" size="sm" />
               </template>
-              导出
+              {{ $t('layout.export.button') }}
             </n-button>
           </n-dropdown>
 
@@ -272,7 +274,7 @@ const renderField = (field: FilterField) => {
 
     <!-- 抽屉筛选面板 -->
     <n-drawer v-model:show="showFilterDrawer" :width="'85%'" :max-width="400" placement="right">
-      <n-drawer-content title="筛选条件" closable>
+      <n-drawer-content :title="$t('layout.filter.drawerTitle')" closable>
         <n-form label-placement="top" :show-feedback="false">
           <div class="space-y-4">
             <!-- 动态渲染查询字段 -->
@@ -297,10 +299,10 @@ const renderField = (field: FilterField) => {
               <template #icon>
                 <Icon name="search" size="sm" />
               </template>
-              搜索
+              {{ $t('layout.filter.search') }}
             </n-button>
             <n-button block :disabled="loading" @click="handleReset">
-              重置
+              {{ $t('layout.filter.reset') }}
             </n-button>
           </div>
         </template>
@@ -334,10 +336,10 @@ const renderField = (field: FilterField) => {
               <template #icon>
                 <Icon name="search" size="sm" />
               </template>
-              搜索
+              {{ $t('layout.filter.search') }}
             </n-button>
             <n-button :disabled="loading" @click="handleReset">
-              重置
+              {{ $t('layout.filter.reset') }}
             </n-button>
 
             <!-- 导出按钮 -->
@@ -352,7 +354,7 @@ const renderField = (field: FilterField) => {
                   <template #icon>
                     <Icon name="download" size="sm" />
                   </template>
-                  导出
+                  {{ $t('layout.export.button') }}
                   <template #icon-right>
                     <Icon name="chevronDown" size="xs" />
                   </template>

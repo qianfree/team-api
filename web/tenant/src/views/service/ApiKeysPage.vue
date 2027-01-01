@@ -12,6 +12,7 @@ import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const { confirm } = useConfirm()
 
@@ -45,12 +46,12 @@ const total = ref(0)
 // 有效性筛选：默认仅展示可用密钥
 const validityFilter = ref('valid')
 const validityOptions = [
-	{ label: '仅可用', key: 'valid' },
-	{ label: '所有', key: 'all' },
-	{ label: '仅失效', key: 'invalid' },
+	{ label: tr('service.apiKeys.filterValidOnly'), key: 'valid' },
+	{ label: tr('service.apiKeys.filterAll'), key: 'all' },
+	{ label: tr('service.apiKeys.filterInvalidOnly'), key: 'invalid' },
 ]
 const currentValidityLabel = computed(
-	() => validityOptions.find((o) => o.key === validityFilter.value)?.label ?? '仅可用',
+	() => validityOptions.find((o) => o.key === validityFilter.value)?.label ?? tr('service.apiKeys.filterValidOnly'),
 )
 
 function handleValiditySelect(key: string | number) {
@@ -73,7 +74,7 @@ const scopeModalModels = ref<string[]>([])
 const scopeModalLoading = ref(false)
 
 async function openScopeModal(keyId: number, keyName: string) {
-	scopeModalTitle.value = keyName + ' — 可用模型'
+	scopeModalTitle.value = tr('service.apiKeys.scopeModalTitle', { name: keyName })
 	scopeModalModels.value = []
 	scopeModalLoading.value = true
 	showScopeModal.value = true
@@ -94,11 +95,12 @@ const statusBadgeClass: Record<string, string> = {
 	expired: 'badge-warning',
 }
 
+// 状态枚举显示名：键保持原值，未知值回退原值
 const statusLabel: Record<string, string> = {
-	active: '活跃',
-	disabled: '已禁用',
-	revoked: '已吊销',
-	expired: '已过期',
+	active: tr('service.apiKeys.statusActive'),
+	disabled: tr('service.apiKeys.statusDisabled'),
+	revoked: tr('service.apiKeys.statusRevoked'),
+	expired: tr('service.apiKeys.statusExpired'),
 }
 
 // 已过期的密钥 status 仍为 active，展示时按 expires_at 归一为"已过期"
@@ -140,20 +142,20 @@ function openEditModal(key: ApiKey) {
 }
 
 function formatLimit(value: number | null | undefined, suffix = ''): string {
-	if (value === null || value === undefined) return '默认'
-	if (value <= 0) return '不限'
+	if (value === null || value === undefined) return tr('service.apiKeys.limitDefault')
+	if (value <= 0) return tr('service.apiKeys.limitUnlimited')
 	return `${value}${suffix}`
 }
 
 // Key 额度展示（bil 层，本位币直显）
 function formatQuota(key: ApiKey): string {
 	const used = key.used_quota || 0
-	if (!key.total_quota || key.total_quota <= 0) return `${formatBilling(used, 2)} / 不限`
+	if (!key.total_quota || key.total_quota <= 0) return tr('service.apiKeys.quotaUnlimited', { used: formatBilling(used, 2) })
 	return `${formatBilling(used, 2)} / ${formatBilling(key.total_quota, 2)}`
 }
 
 async function disableKey(keyId: number) {
-	if (!await confirm({ message: '确定禁用该 API Key？禁用后将无法使用。', confirmText: '确认禁用', danger: true })) return
+	if (!await confirm({ message: tr('service.apiKeys.disableConfirmMsg'), confirmText: tr('service.apiKeys.disableConfirmText'), danger: true })) return
 	try {
 		await request.delete(`/tenant/api-keys/${keyId}`)
 		// 禁用后刷新列表，保证"仅可用"筛选下失效密钥即时移除
@@ -170,15 +172,15 @@ async function copyKey(keyId: number) {
 		const res: any = await request.get(`/tenant/api-keys/${keyId}/value`)
 		const plainKey = res.data?.data?.key
 		if (typeof plainKey !== 'string' || plainKey.length === 0) {
-			toast.error('未获取到 API Key')
+			toast.error(tr('service.apiKeys.keyFetchFailed'))
 			return
 		}
 
 		try {
 			await navigator.clipboard.writeText(plainKey)
-			toast.success('API Key 已复制到剪贴板')
+			toast.success(tr('service.apiKeys.copied'))
 		} catch {
-			toast.error('复制失败，请检查浏览器剪贴板权限')
+			toast.error(tr('service.apiKeys.copyFailed'))
 		}
 	} catch {
 		// 请求错误由统一拦截器提示。
@@ -190,22 +192,22 @@ async function copyKey(keyId: number) {
 async function copyBaseUrl() {
 	try {
 		await navigator.clipboard.writeText(baseUrl)
-		toast.success('Base URL 已复制到剪贴板')
+		toast.success(tr('service.apiKeys.baseUrlCopied'))
 	} catch {
-		toast.error('复制失败，请检查浏览器剪贴板权限')
+		toast.error(tr('service.apiKeys.copyFailed'))
 	}
 }
 
 function formatDate(d: string | null): string {
-	if (!d) return '永不过期'
+	if (!d) return tr('service.apiKeys.neverExpires')
 	return d.replace('T', ' ').substring(0, 16)
 }
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<ApiKey>>(() => [
-	{ title: '名称', key: 'name', width: 130, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
+	{ title: tr('service.apiKeys.colName'), key: 'name', width: 130, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
 	{
-		title: 'API Key',
+		title: tr('service.apiKeys.colApiKey'),
 		key: 'key_masked',
 		width: 170,
 		render: (row) =>
@@ -218,7 +220,7 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 						class:
 							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
 						disabled: copyingKeyId.value !== null,
-						title: copyingKeyId.value === row.id ? '正在复制' : '复制 API Key',
+						title: copyingKeyId.value === row.id ? tr('service.apiKeys.copying') : tr('service.apiKeys.copyKeyTitle'),
 						onClick: () => copyKey(row.id),
 					},
 					copyingKeyId.value === row.id
@@ -228,7 +230,7 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 			]),
 	},
 	{
-		title: '权限',
+		title: tr('service.apiKeys.colScope'),
 		key: 'model_count',
 		width: 110,
 		render: (row) =>
@@ -236,35 +238,35 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 				? h(
 						NTag,
 						{ type: 'info', size: 'small', style: 'cursor:pointer', onClick: () => openScopeModal(row.id, row.name) },
-						{ default: () => `${row.model_count} 个模型` }
+						{ default: () => tr('service.apiKeys.modelCount', { n: row.model_count }) }
 					)
-				: renderBadge('unlimited', { unlimited: '不限模型' }, { unlimited: 'badge-gray' }),
+				: renderBadge('unlimited', { unlimited: tr('service.apiKeys.unlimitedModels') }, { unlimited: 'badge-gray' }),
 	},
 	{
-		title: '限制',
+		title: tr('service.apiKeys.colLimits'),
 		key: 'limits',
 		width: 200,
 		render: (row) =>
 			h('div', { class: 'space-y-1 text-xs text-ink-3' }, [
 				h('div', { class: 'flex items-center gap-3 whitespace-nowrap' }, [
-					h('span', {}, `QPS：${formatLimit(row.rate_limit_qps)}`),
-					h('span', {}, `并发：${formatLimit(row.rate_limit_concurrency)}`),
+					h('span', {}, tr('service.apiKeys.limitQps', { value: formatLimit(row.rate_limit_qps) })),
+					h('span', {}, tr('service.apiKeys.limitConcurrency', { value: formatLimit(row.rate_limit_concurrency) })),
 				]),
-				h('div', {}, `额度：${formatQuota(row)}`),
+				h('div', {}, tr('service.apiKeys.limitQuota', { value: formatQuota(row) })),
 				// 仅配置了 IP 白名单时才显示该行
-				...(row.ip_whitelist?.length ? [h('div', {}, `IP：${row.ip_whitelist.length} 条`)] : []),
+				...(row.ip_whitelist?.length ? [h('div', {}, tr('service.apiKeys.limitIpCount', { n: row.ip_whitelist.length }))] : []),
 			]),
 	},
-	{ title: '状态', key: 'status', width: 90, render: (row) => renderBadge(displayStatus(row), statusLabel, statusBadgeClass) },
-	{ title: '过期时间', key: 'expires_at', width: 150, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, formatDate(row.expires_at)) },
+	{ title: tr('service.common.colStatus'), key: 'status', width: 90, render: (row) => renderBadge(displayStatus(row), statusLabel, statusBadgeClass) },
+	{ title: tr('service.apiKeys.colExpiresAt'), key: 'expires_at', width: 150, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, formatDate(row.expires_at)) },
 	{
-		title: '创建时间',
+		title: tr('service.apiKeys.colCreatedAt'),
 		key: 'created_at',
 		width: 150,
 		render: (row) => h('span', { class: 'text-ink-3 text-xs' }, (row.created_at || '').replace('T', ' ').substring(0, 16)),
 	},
 	{
-		title: '操作',
+		title: tr('service.common.colActions'),
 		key: 'actions',
 		align: 'right',
 		width: 110,
@@ -274,17 +276,17 @@ const columns = computed<DataTableColumns<ApiKey>>(() => [
 					? h(
 							NButton,
 							{ text: true, size: 'small', onClick: () => openEditModal(row) },
-							{ icon: () => h(Icon, { name: 'edit', size: 'xs' }), default: () => '编辑' }
+							{ icon: () => h(Icon, { name: 'edit', size: 'xs' }), default: () => tr('service.apiKeys.edit') }
 						)
 					: null,
 				row.status === 'active'
 					? h(
 							NButton,
 							{ text: true, size: 'small', type: 'error', onClick: () => disableKey(row.id) },
-							{ icon: () => h(Icon, { name: 'trash', size: 'xs' }), default: () => '禁用' }
+							{ icon: () => h(Icon, { name: 'trash', size: 'xs' }), default: () => tr('service.apiKeys.disable') }
 						)
 					: null,
-				row.status === 'disabled' ? h('span', { class: 'text-xs text-ink-3' }, '已禁用') : null,
+				row.status === 'disabled' ? h('span', { class: 'text-xs text-ink-3' }, tr('service.apiKeys.statusDisabled')) : null,
 			]),
 	},
 ])
@@ -304,16 +306,16 @@ onMounted(() => {
 		<!-- Page Header -->
 		<div class="page-header flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 			<div class="min-w-0">
-				<h1 class="page-title">API 密钥</h1>
+				<h1 class="page-title">{{ $t('route.apiKeys.title') }}</h1>
 				<p class="page-description flex flex-wrap items-center gap-x-1.5 gap-y-2">
-					<span>管理您的个人 API 访问密钥。调用 OpenAI 兼容接口时请使用</span>
+					<span>{{ $t('service.apiKeys.description') }}</span>
 					<span class="font-medium text-ink-2">Base URL</span>
 					<code class="code break-all text-xs sm:text-sm">{{ baseUrl }}</code>
 					<button
 						type="button"
 						class="inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
-						aria-label="复制 Base URL"
-						title="复制 Base URL"
+						:aria-label="$t('service.apiKeys.copyBaseUrl')"
+						:title="$t('service.apiKeys.copyBaseUrl')"
 						@click="copyBaseUrl"
 					>
 						<Icon name="copy" size="xs" />
@@ -330,7 +332,7 @@ onMounted(() => {
 				</NDropdown>
 				<button class="btn btn-primary" @click="showCreateModal = true">
 					<Icon name="plus" size="sm" />
-					创建密钥
+					{{ $t('service.apiKeys.create') }}
 				</button>
 			</div>
 		</div>
@@ -362,10 +364,22 @@ onMounted(() => {
 					<div class="empty-state">
 						<Icon name="key" size="xl" class="empty-state-icon" />
 						<p class="empty-state-title">
-							{{ validityFilter === 'valid' ? '暂无可用密钥' : validityFilter === 'invalid' ? '暂无失效密钥' : '暂无个人密钥' }}
+							{{
+								validityFilter === 'valid'
+									? $t('service.apiKeys.emptyValidTitle')
+									: validityFilter === 'invalid'
+									? $t('service.apiKeys.emptyInvalidTitle')
+									: $t('service.apiKeys.emptyAllTitle')
+							}}
 						</p>
 						<p class="empty-state-description">
-							{{ validityFilter === 'valid' ? '所有密钥均已失效或尚未创建' : validityFilter === 'invalid' ? '所有密钥均正常可用' : '创建第一个密钥以开始使用 AI 模型' }}
+							{{
+								validityFilter === 'valid'
+									? $t('service.apiKeys.emptyValidHint')
+									: validityFilter === 'invalid'
+									? $t('service.apiKeys.emptyInvalidHint')
+									: $t('service.apiKeys.emptyAllHint')
+							}}
 						</p>
 					</div>
 				</template>
@@ -401,11 +415,11 @@ onMounted(() => {
 				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-line-soft last:border-b-0">
 					<p class="text-sm font-mono text-ink-2">{{ name }}</p>
 				</div>
-				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">无模型</div>
+				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">{{ $t('service.apiKeys.scopeEmpty') }}</div>
 			</div>
 			<template #footer>
 				<div class="text-xs text-ink-3">
-					共 {{ scopeModalModels.length }} 个模型
+					{{ $t('service.apiKeys.scopeTotal', { n: scopeModalModels.length }) }}
 				</div>
 			</template>
 		</BaseModal>

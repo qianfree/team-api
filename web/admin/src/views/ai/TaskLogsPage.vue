@@ -18,6 +18,7 @@ import { useTableColumns } from '@/composables/useTableColumns'
 import { useDateRange } from '@/composables/useDateRange'
 import { formatBilling } from '@/composables/useCurrency'
 import { renderRequestMetaCell, requestMetaEntries } from '@/utils/requestMeta'
+import { tr } from '@/i18n'
 
 const { defaultEnd, defaultTodayRange, quickDateRanges } = useDateRange()
 
@@ -40,22 +41,22 @@ const filterTenantId = ref<number | undefined>(undefined)
 const filterUserId = ref<number | undefined>(undefined)
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '未开始', value: 'NOT_START' },
-  { label: '已提交', value: 'SUBMITTED' },
-  { label: '进行中', value: 'IN_PROGRESS' },
-  { label: '成功', value: 'SUCCESS' },
-  { label: '失败', value: 'FAILURE' },
+  { label: tr('ai.tasks.allStatus'), value: '' },
+  { label: tr('ai.tasks.statusNotStart'), value: 'NOT_START' },
+  { label: tr('ai.tasks.statusSubmitted'), value: 'SUBMITTED' },
+  { label: tr('ai.tasks.statusInProgress'), value: 'IN_PROGRESS' },
+  { label: tr('ai.tasks.statusSuccess'), value: 'SUCCESS' },
+  { label: tr('ai.tasks.statusFailure'), value: 'FAILURE' },
 ]
 
 const platformOptions = [
-  { label: '全部平台', value: '' },
+  { label: tr('ai.tasks.allPlatforms'), value: '' },
   { label: 'Sora', value: 'sora' },
   { label: 'Kling', value: 'kling' },
   { label: 'Midjourney', value: 'midjourney' },
   { label: 'Suno', value: 'suno' },
-  { label: '火山引擎', value: 'volcengine' },
-  { label: '阿里', value: 'ali' },
+  { label: tr('ai.tasks.platformVolcengine'), value: 'volcengine' },
+  { label: tr('ai.tasks.platformAli'), value: 'ali' },
   { label: 'MiniMax', value: 'minimax' },
 ]
 
@@ -68,11 +69,11 @@ const statusTagColor: Record<string, string | undefined> = {
 }
 
 const statusTagLabel: Record<string, string> = {
-  NOT_START: '未开始',
-  SUBMITTED: '已提交',
-  IN_PROGRESS: '进行中',
-  SUCCESS: '成功',
-  FAILURE: '失败',
+  NOT_START: tr('ai.tasks.statusNotStart'),
+  SUBMITTED: tr('ai.tasks.statusSubmitted'),
+  IN_PROGRESS: tr('ai.tasks.statusInProgress'),
+  SUCCESS: tr('ai.tasks.statusSuccess'),
+  FAILURE: tr('ai.tasks.statusFailure'),
 }
 
 const platformLabel: Record<string, string> = {
@@ -80,16 +81,16 @@ const platformLabel: Record<string, string> = {
   kling: 'Kling',
   midjourney: 'Midjourney',
   suno: 'Suno',
-  volcengine: '火山引擎',
-  ali: '阿里',
+  volcengine: tr('ai.tasks.platformVolcengine'),
+  ali: tr('ai.tasks.platformAli'),
   minimax: 'MiniMax',
 }
 
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '任务ID', dataIndex: 'public_task_id', width: 160, ellipsis: true, tooltip: true },
+  { title: tr('ai.tasks.colTaskId'), dataIndex: 'public_task_id', width: 160, ellipsis: true, tooltip: true },
   {
-    title: '租户',
+    title: tr('monitor.col.tenant'),
     dataIndex: 'tenant_name',
     width: 120,
     ellipsis: true,
@@ -98,7 +99,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '平台',
+    title: tr('ai.tasks.colPlatform'),
     dataIndex: 'platform',
     width: 110,
     render({ record }) {
@@ -106,14 +107,14 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '动作',
+    title: tr('ai.tasks.colAction'),
     dataIndex: 'action',
     width: 120,
     ellipsis: true,
     tooltip: true,
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 100,
     render({ record }) {
@@ -124,19 +125,19 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '进度',
+    title: tr('ai.tasks.colProgress'),
     dataIndex: 'progress',
     width: 80,
   },
   {
-    title: '模型',
+    title: tr('monitor.col.model'),
     dataIndex: 'model_name',
     width: 150,
     ellipsis: true,
     tooltip: true,
   },
   {
-    title: '规格',
+    title: tr('ai.tasks.colSpec'),
     dataIndex: 'request_meta',
     width: 180,
     render({ record }) {
@@ -144,7 +145,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '费用',
+    title: tr('ai.tasks.colCost'),
     dataIndex: 'actual_cost',
     width: 100,
     render({ record }) {
@@ -152,28 +153,28 @@ const baseColumns: TableColumnData[] = [
         return formatBilling(record.actual_cost, 6)
       }
       if (record.pre_deduct_amount > 0) {
-        return `${formatBilling(record.pre_deduct_amount, 6)} (预扣)`
+        return `${formatBilling(record.pre_deduct_amount, 6)}${tr('ai.tasks.preDeductSuffix')}`
       }
       return '-'
     },
   },
-  { title: '提交时间', dataIndex: 'submit_time', width: 170 },
-  { title: '完成时间', dataIndex: 'finish_time', width: 170 },
+  { title: tr('ai.tasks.colSubmitTime'), dataIndex: 'submit_time', width: 170 },
+  { title: tr('ai.tasks.colFinishTime'), dataIndex: 'finish_time', width: 170 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 120,
     fixed: 'right',
     render({ record }) {
       const buttons: any[] = [
-        h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => '详情'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => tr('ai.tasks.actionDetail')),
       ]
       if (record.status === 'NOT_START' || record.status === 'SUBMITTED' || record.status === 'IN_PROGRESS') {
         buttons.push(
           h(Popconfirm, {
-            content: '确定取消该任务？',
+            content: tr('ai.tasks.confirmCancel'),
             onOk: () => cancelTask(record),
-          }, () => h(Button, { size: 'small', type: 'text', status: 'warning' }, () => '取消')),
+          }, () => h(Button, { size: 'small', type: 'text', status: 'warning' }, () => tr('common.action.cancel'))),
         )
       }
       return h(Space, { size: 0 }, () => buttons)
@@ -257,7 +258,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = statusOptions.find(o => o.value === filterStatus.value)
     chips.push({
       key: 'status',
-      label: '状态',
+      label: tr('monitor.col.status'),
       value: opt?.label || filterStatus.value,
       onRemove: () => { filterStatus.value = null; handleFilter() },
     })
@@ -266,7 +267,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = platformOptions.find(o => o.value === filterPlatform.value)
     chips.push({
       key: 'platform',
-      label: '平台',
+      label: tr('ai.tasks.colPlatform'),
       value: opt?.label || filterPlatform.value,
       onRemove: () => { filterPlatform.value = null; handleFilter() },
     })
@@ -274,7 +275,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterTaskId.value) {
     chips.push({
       key: 'public_task_id',
-      label: '任务ID',
+      label: tr('ai.tasks.colTaskId'),
       value: filterTaskId.value,
       onRemove: () => { filterTaskId.value = ''; handleFilter() },
     })
@@ -282,7 +283,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterModel.value) {
     chips.push({
       key: 'model',
-      label: '模型',
+      label: tr('monitor.col.model'),
       value: filterModel.value,
       onRemove: () => { filterModel.value = ''; handleFilter() },
     })
@@ -290,7 +291,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterTenantId.value) {
     chips.push({
       key: 'tenant_id',
-      label: '租户ID',
+      label: tr('ai.tasks.chipTenantId'),
       value: String(filterTenantId.value),
       onRemove: () => { filterTenantId.value = undefined; handleFilter() },
     })
@@ -298,7 +299,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterUserId.value) {
     chips.push({
       key: 'user_id',
-      label: '用户ID',
+      label: tr('ai.tasks.chipUserId'),
       value: String(filterUserId.value),
       onRemove: () => { filterUserId.value = undefined; handleFilter() },
     })
@@ -330,7 +331,7 @@ function handleRefresh() {
 async function cancelTask(row: any) {
   try {
     await request.post(`/admin/tasks/${row.id}/cancel`)
-    Message.success('任务已取消')
+    Message.success(tr('ai.tasks.cancelSuccess'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -383,22 +384,22 @@ async function reloadDetail(id?: number) {
 
 // 状态语义色：抬头区状态点、进度条与时间线节点共用（与列表 Tag 的色彩语义一致）
 const statusVisual: Record<string, { label: string; dot: string; bar: string }> = {
-  NOT_START: { label: '未开始', dot: 'var(--color-text-4)', bar: 'var(--color-text-4)' },
-  SUBMITTED: { label: '已提交', dot: 'rgb(var(--arcoblue-6))', bar: 'rgb(var(--arcoblue-6))' },
-  IN_PROGRESS: { label: '进行中', dot: 'rgb(var(--arcoblue-6))', bar: 'rgb(var(--arcoblue-6))' },
-  SUCCESS: { label: '成功', dot: 'var(--ta-success)', bar: 'var(--ta-success)' },
-  FAILURE: { label: '失败', dot: 'var(--ta-danger)', bar: 'var(--ta-danger)' },
+  NOT_START: { label: tr('ai.tasks.statusNotStart'), dot: 'var(--color-text-4)', bar: 'var(--color-text-4)' },
+  SUBMITTED: { label: tr('ai.tasks.statusSubmitted'), dot: 'rgb(var(--arcoblue-6))', bar: 'rgb(var(--arcoblue-6))' },
+  IN_PROGRESS: { label: tr('ai.tasks.statusInProgress'), dot: 'rgb(var(--arcoblue-6))', bar: 'rgb(var(--arcoblue-6))' },
+  SUCCESS: { label: tr('ai.tasks.statusSuccess'), dot: 'var(--ta-success)', bar: 'var(--ta-success)' },
+  FAILURE: { label: tr('ai.tasks.statusFailure'), dot: 'var(--ta-danger)', bar: 'var(--ta-danger)' },
 }
 
 // 平台 → 任务类型，用于抬头区类型标签（覆盖范围与 platformOptions 一致）
 const platformKind: Record<string, string> = {
-  sora: '视频',
-  kling: '视频',
-  volcengine: '视频',
-  ali: '视频',
-  minimax: '视频',
-  midjourney: '图片',
-  suno: '音乐',
+  sora: tr('ai.tasks.kindVideo'),
+  kling: tr('ai.tasks.kindVideo'),
+  volcengine: tr('ai.tasks.kindVideo'),
+  ali: tr('ai.tasks.kindVideo'),
+  minimax: tr('ai.tasks.kindVideo'),
+  midjourney: tr('ai.tasks.kindImage'),
+  suno: tr('ai.tasks.kindMusic'),
 }
 
 const detailVisual = computed(() => {
@@ -433,12 +434,12 @@ function diffMs(start?: string, end?: string): number | null {
 
 function formatDuration(ms: number): string {
   const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s} 秒`
+  if (s < 60) return tr('ai.tasks.durationSec', { s })
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m} 分 ${s % 60} 秒`
+  if (m < 60) return tr('ai.tasks.durationMin', { m, s: s % 60 })
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h} 小时 ${m % 60} 分`
-  return `${Math.floor(h / 24)} 天 ${h % 24} 小时`
+  if (h < 24) return tr('ai.tasks.durationHour', { h, m: m % 60 })
+  return tr('ai.tasks.durationDay', { d: Math.floor(h / 24), h: h % 24 })
 }
 
 // 终态显示总耗时，进行中显示至今已运行时长
@@ -446,11 +447,11 @@ const runningOrTotalText = computed(() => {
   const d = detailData.value || {}
   if (d.status === 'SUCCESS' || d.status === 'FAILURE') {
     const total = diffMs(d.created_at, d.finish_time)
-    return total === null ? '' : `总耗时 ${formatDuration(total)}`
+    return total === null ? '' : tr('ai.tasks.totalDuration', { duration: formatDuration(total) })
   }
   const since = parseTime(d.start_time) ?? parseTime(d.submit_time) ?? parseTime(d.created_at)
   if (since === null) return ''
-  return `已运行 ${formatDuration(Math.max(0, nowTs.value - since))}`
+  return tr('ai.tasks.runningFor', { duration: formatDuration(Math.max(0, nowTs.value - since)) })
 })
 
 const timelineNodes = computed(() => {
@@ -466,19 +467,19 @@ const timelineNodes = computed(() => {
     color: time ? active : 'var(--color-text-4)',
   })
   return [
-    mk('创建', d.created_at),
-    mk('提交上游', d.submit_time),
-    mk('开始执行', d.start_time),
-    mk('完成', d.finish_time),
+    mk(tr('ai.tasks.nodeCreate'), d.created_at),
+    mk(tr('ai.tasks.nodeSubmit'), d.submit_time),
+    mk(tr('ai.tasks.nodeStart'), d.start_time),
+    mk(tr('ai.tasks.nodeFinish'), d.finish_time),
   ]
 })
 
 const durationList = computed(() => {
   const d = detailData.value || {}
   const items: { label: string; ms: number | null }[] = [
-    { label: '排队耗时', ms: diffMs(d.created_at, d.submit_time) },
-    { label: '执行耗时', ms: diffMs(d.start_time || d.submit_time, d.finish_time) },
-    { label: '总耗时', ms: diffMs(d.created_at, d.finish_time) },
+    { label: tr('ai.tasks.durQueue'), ms: diffMs(d.created_at, d.submit_time) },
+    { label: tr('ai.tasks.durExecute'), ms: diffMs(d.start_time || d.submit_time, d.finish_time) },
+    { label: tr('ai.tasks.durTotal'), ms: diffMs(d.created_at, d.finish_time) },
   ]
   return items
     .filter((i): i is { label: string; ms: number } => i.ms !== null)
@@ -499,9 +500,9 @@ async function copyText(text: string) {
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
-    Message.success('已复制')
+    Message.success(tr('ai.common.copied'))
   } catch {
-    Message.error('复制失败，请手动选择复制')
+    Message.error(tr('ai.common.copyFailed'))
   }
 }
 
@@ -553,7 +554,7 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="任务日志" description="大模型异步生成任务（视频/图片/音乐）的执行记录与管理" />
+    <PageHeader :title="$t('route.taskLogs')" :description="$t('ai.tasks.description')" />
 
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4" :body-style="{ padding: '12px 16px' }">
@@ -578,7 +579,7 @@ onMounted(() => {
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix">时间</span>
+                <span class="fb-prefix">{{ $t('monitor.col.time') }}</span>
               </template>
             </ResponsiveRangePicker>
           </FilterItem>
@@ -587,12 +588,12 @@ onMounted(() => {
             <ASelect
               v-model="filterPlatform"
               :options="platformOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPlatform }">平台</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterPlatform }">{{ $t('ai.tasks.colPlatform') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -601,12 +602,12 @@ onMounted(() => {
             <ASelect
               v-model="filterStatus"
               :options="statusOptions"
-              placeholder="全部"
+              :placeholder="$t('ai.common.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">{{ $t('monitor.col.status') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -614,13 +615,13 @@ onMounted(() => {
           <FilterItem primary name="model" :mobile-span="2">
             <AInput
               v-model="filterModel"
-              placeholder="输入名称"
+              :placeholder="$t('ai.tasks.modelPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">{{ $t('monitor.col.model') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -628,13 +629,13 @@ onMounted(() => {
           <FilterItem name="public_task_id" :mobile-span="2">
             <AInput
               v-model="filterTaskId"
-              placeholder="输入 ID"
+              :placeholder="$t('ai.tasks.idPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTaskId }">任务ID</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTaskId }">{{ $t('ai.tasks.colTaskId') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -642,7 +643,7 @@ onMounted(() => {
           <FilterItem name="tenant_id">
             <AInputNumber
               v-model="filterTenantId"
-              placeholder="输入 ID"
+              :placeholder="$t('ai.tasks.idPlaceholder')"
               :min="1"
               allow-clear
               @keydown.enter="apply"
@@ -650,7 +651,7 @@ onMounted(() => {
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTenantId }">租户</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterTenantId }">{{ $t('monitor.col.tenant') }}</span>
               </template>
             </AInputNumber>
           </FilterItem>
@@ -658,7 +659,7 @@ onMounted(() => {
           <FilterItem name="user_id">
             <AInputNumber
               v-model="filterUserId"
-              placeholder="输入 ID"
+              :placeholder="$t('ai.tasks.idPlaceholder')"
               :min="1"
               allow-clear
               @keydown.enter="apply"
@@ -666,7 +667,7 @@ onMounted(() => {
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">用户</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterUserId }">{{ $t('ai.tasks.prefixUser') }}</span>
               </template>
             </AInputNumber>
           </FilterItem>
@@ -677,7 +678,7 @@ onMounted(() => {
     <!-- Table -->
     <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
-        <span class="text-xs text-[var(--color-text-3)]">任务明细</span>
+        <span class="text-xs text-[var(--color-text-3)]">{{ $t('ai.tasks.listLabel') }}</span>
         <div class="flex items-center gap-0.5">
           <AButton
             type="text"
@@ -687,7 +688,7 @@ onMounted(() => {
             @click="handleRefresh"
           >
             <template #icon><IconSync /></template>
-            刷新
+            {{ $t('ai.common.refresh') }}
           </AButton>
           <TableColumnSetting
             button-type="text"
@@ -736,7 +737,7 @@ onMounted(() => {
     </ACard>
 
     <!-- Detail Drawer -->
-    <ADrawer v-model:visible="showDetail" :width="760" title="任务详情" unmount-on-close>
+    <ADrawer v-model:visible="showDetail" :width="760" :title="$t('ai.tasks.detailTitle')" unmount-on-close>
       <ASpin class="detail-spin" :loading="detailLoading">
         <template v-if="detailData">
           <!-- 状态抬头区：打开抽屉第一眼就能判断任务处境 -->
@@ -760,21 +761,21 @@ onMounted(() => {
               :color="detailVisual.bar"
             />
             <div class="detail-hero__foot">
-              <span>进度 {{ detailData.progress || '0%' }}</span>
+              <span>{{ $t('ai.tasks.progressValue', { value: detailData.progress || '0%' }) }}</span>
               <span v-if="runningOrTotalText">{{ runningOrTotalText }}</span>
             </div>
           </div>
 
           <!-- 失败原因：紧跟抬头区，避免埋在字段表末尾被忽略 -->
           <div v-if="detailData.fail_reason" class="detail-alert">
-            <span class="detail-alert__title">失败原因</span>
+            <span class="detail-alert__title">{{ $t('ai.tasks.failReason') }}</span>
             <span class="detail-alert__body">{{ detailData.fail_reason }}</span>
           </div>
 
           <!-- 任务ID：等宽 + 单行省略，长 ID 不再折行破坏整体对齐 -->
           <div class="detail-idbar">
             <div class="detail-idbar__main">
-              <span class="detail-idbar__label">任务ID</span>
+              <span class="detail-idbar__label">{{ $t('ai.tasks.colTaskId') }}</span>
               <ATooltip :content="detailData.public_task_id" position="top" :disabled="!detailData.public_task_id">
                 <span class="detail-idbar__value">{{ detailData.public_task_id || '-' }}</span>
               </ATooltip>
@@ -783,29 +784,29 @@ onMounted(() => {
                 size="mini"
                 type="text"
                 @click="copyText(detailData.public_task_id)"
-              >复制</AButton>
+              >{{ $t('ai.common.copy') }}</AButton>
             </div>
-            <AButton size="mini" type="text" :loading="detailLoading" @click="reloadDetail()">刷新</AButton>
+            <AButton size="mini" type="text" :loading="detailLoading" @click="reloadDetail()">{{ $t('ai.common.refresh') }}</AButton>
           </div>
 
-          <h3 class="detail-section-title">任务实例</h3>
+          <h3 class="detail-section-title">{{ $t('ai.tasks.sectionInstance') }}</h3>
           <div class="detail-grid">
-            <span class="detail-grid__k">平台</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colPlatform') }}</span>
             <span class="detail-grid__v">{{ platformLabel[detailData.platform] || detailData.platform || '-' }}</span>
-            <span class="detail-grid__k">动作</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colAction') }}</span>
             <span class="detail-grid__v">{{ detailData.action || '-' }}</span>
-            <span class="detail-grid__k">模型</span>
+            <span class="detail-grid__k">{{ $t('monitor.col.model') }}</span>
             <span class="detail-grid__v detail-mono">{{ detailData.model_name || '-' }}</span>
-            <span class="detail-grid__k">上游模型</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colUpstreamModel') }}</span>
             <span class="detail-grid__v detail-mono">{{ detailData.upstream_model || '-' }}</span>
-            <span class="detail-grid__k">租户ID</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.chipTenantId') }}</span>
             <span class="detail-grid__v">#{{ detailData.tenant_id }}</span>
-            <span class="detail-grid__k">用户ID</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.chipUserId') }}</span>
             <span class="detail-grid__v">#{{ detailData.user_id }}</span>
           </div>
 
           <template v-if="requestMetaEntries(detailData.request_meta).length">
-            <h3 class="detail-section-title">请求规格</h3>
+            <h3 class="detail-section-title">{{ $t('ai.tasks.sectionRequestSpec') }}</h3>
             <div class="detail-grid">
               <template v-for="entry in requestMetaEntries(detailData.request_meta)" :key="entry.label">
                 <span class="detail-grid__k">{{ entry.label }}</span>
@@ -814,27 +815,27 @@ onMounted(() => {
             </div>
           </template>
 
-          <h3 class="detail-section-title">计费</h3>
+          <h3 class="detail-section-title">{{ $t('ai.tasks.sectionBilling') }}</h3>
           <div class="detail-metrics">
             <div class="detail-metric">
-              <div class="detail-metric__label">预扣金额</div>
+              <div class="detail-metric__label">{{ $t('ai.tasks.preDeductAmount') }}</div>
               <div class="detail-metric__value">
                 {{ detailData.pre_deduct_amount > 0 ? formatBilling(detailData.pre_deduct_amount, 4) : '-' }}
               </div>
             </div>
             <div class="detail-metric">
-              <div class="detail-metric__label">实际费用</div>
+              <div class="detail-metric__label">{{ $t('ai.tasks.actualCost') }}</div>
               <div class="detail-metric__value">
-                {{ detailData.billing_settled ? formatBilling(detailData.actual_cost, 4) : '未结算' }}
+                {{ detailData.billing_settled ? formatBilling(detailData.actual_cost, 4) : $t('ai.tasks.unsettled') }}
               </div>
             </div>
             <div class="detail-metric">
-              <div class="detail-metric__label">结算状态</div>
-              <div class="detail-metric__value">{{ detailData.billing_settled ? '已结算' : '待结算' }}</div>
+              <div class="detail-metric__label">{{ $t('ai.tasks.settleStatus') }}</div>
+              <div class="detail-metric__value">{{ detailData.billing_settled ? $t('ai.tasks.settled') : $t('ai.tasks.pendingSettle') }}</div>
             </div>
           </div>
 
-          <h3 class="detail-section-title">时间线</h3>
+          <h3 class="detail-section-title">{{ $t('ai.tasks.sectionTimeline') }}</h3>
           <div class="detail-timeline">
             <span class="detail-timeline__track"></span>
             <div v-for="n in timelineNodes" :key="n.label" class="detail-timeline__node">
@@ -847,35 +848,35 @@ onMounted(() => {
             <span v-for="i in durationList" :key="i.label">{{ i.label }} {{ i.value }}</span>
           </div>
 
-          <h3 class="detail-section-title">排障标识</h3>
+          <h3 class="detail-section-title">{{ $t('ai.tasks.sectionDebugIds') }}</h3>
           <div class="detail-grid detail-grid--wide">
-            <span class="detail-grid__k">请求ID</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colRequestId') }}</span>
             <span class="detail-grid__v">
               <template v-if="detailData.request_id">
                 <ATooltip :content="detailData.request_id" position="top">
                   <span class="detail-mono detail-ellipsis">{{ detailData.request_id }}</span>
                 </ATooltip>
-                <AButton size="mini" type="text" @click="copyText(detailData.request_id)">复制</AButton>
+                <AButton size="mini" type="text" @click="copyText(detailData.request_id)">{{ $t('ai.common.copy') }}</AButton>
               </template>
               <span v-else>-</span>
             </span>
-            <span class="detail-grid__k">上游任务ID</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colUpstreamTaskId') }}</span>
             <span class="detail-grid__v">
               <template v-if="detailData.upstream_task_id">
                 <ATooltip :content="detailData.upstream_task_id" position="top">
                   <span class="detail-mono detail-ellipsis">{{ detailData.upstream_task_id }}</span>
                 </ATooltip>
-                <AButton size="mini" type="text" @click="copyText(detailData.upstream_task_id)">复制</AButton>
+                <AButton size="mini" type="text" @click="copyText(detailData.upstream_task_id)">{{ $t('ai.common.copy') }}</AButton>
               </template>
               <span v-else>-</span>
             </span>
-            <span class="detail-grid__k">上游请求ID</span>
+            <span class="detail-grid__k">{{ $t('ai.tasks.colUpstreamRequestId') }}</span>
             <span class="detail-grid__v">
               <template v-if="detailData.upstream_request_id">
                 <ATooltip :content="detailData.upstream_request_id" position="top">
                   <span class="detail-mono detail-ellipsis">{{ detailData.upstream_request_id }}</span>
                 </ATooltip>
-                <AButton size="mini" type="text" @click="copyText(detailData.upstream_request_id)">复制</AButton>
+                <AButton size="mini" type="text" @click="copyText(detailData.upstream_request_id)">{{ $t('ai.common.copy') }}</AButton>
               </template>
               <span v-else>-</span>
             </span>
@@ -883,18 +884,18 @@ onMounted(() => {
 
           <!-- 结果：图片缩略图 / 视频音频内联播放 / 其余回退为链接 -->
           <template v-if="detailData.result_url">
-            <h3 class="detail-section-title">结果</h3>
+            <h3 class="detail-section-title">{{ $t('ai.tasks.sectionResult') }}</h3>
             <div class="result-preview">
               <a
                 v-if="resultKind === 'image'"
                 :href="detailData.result_url"
                 target="_blank"
                 rel="noopener"
-                title="点击查看原图"
+                :title="$t('ai.tasks.viewOriginal')"
               >
                 <img
                   :src="detailData.result_thumb_url || detailData.result_url"
-                  alt="任务结果"
+                  :alt="$t('ai.tasks.resultAlt')"
                   class="result-image"
                 />
               </a>
@@ -917,8 +918,8 @@ onMounted(() => {
               </a>
             </div>
             <div class="result-actions">
-              <a :href="detailData.result_url" target="_blank" rel="noopener" class="result-action">打开原文件</a>
-              <a class="result-action" @click="copyText(detailData.result_url)">复制链接</a>
+              <a :href="detailData.result_url" target="_blank" rel="noopener" class="result-action">{{ $t('ai.tasks.openOriginal') }}</a>
+              <a class="result-action" @click="copyText(detailData.result_url)">{{ $t('ai.tasks.copyLink') }}</a>
             </div>
           </template>
         </template>

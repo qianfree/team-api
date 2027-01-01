@@ -6,6 +6,8 @@ import PageHeader from '@/components/PageHeader.vue'
 import request from '@/utils/request'
 import { hasPermission } from '@/utils/permission'
 import { displayCurrency, currencySymbol } from '@/composables/useCurrency'
+import { I18nT } from 'vue-i18n'
+import { tr } from '@/i18n'
 
 // ===== 数据契约（与 internal/logic/billing/tool_pricing.go 严格对齐）=====
 // sys_options.tool_call_prices = JSON 对象：
@@ -43,31 +45,38 @@ function rowKey(r: PriceRow): string {
 	return prefix ? `${tool}:${prefix}` : tool
 }
 
-function rowError(r: PriceRow): string {
+// 行校验结果：field 标记错误归属的输入框（'tool' | 'prefix' | 'price'），message 为提示文案。
+// 归属判断用 field 而非文案匹配（多语言下文案会变）；空行（两者皆空）返回 field=''、message=''
+interface RowError {
+	field: '' | 'tool' | 'prefix' | 'price'
+	message: string
+}
+
+function rowError(r: PriceRow): RowError {
 	const tool = r.tool.trim()
 	const prefix = r.prefix.trim()
-	if (!tool && !prefix) return ''
-	if (!tool) return '缺少工具名'
-	if (!TOOL_PATTERN.test(tool)) return '工具名只能是小写字母、数字、下划线'
-	if (prefix && !PREFIX_PATTERN.test(prefix)) return '模型前缀只能含字母、数字、点、横线、下划线和 *'
+	if (!tool && !prefix) return { field: '', message: '' }
+	if (!tool) return { field: 'tool', message: tr('ai.toolPricing.errToolMissing') }
+	if (!TOOL_PATTERN.test(tool)) return { field: 'tool', message: tr('ai.toolPricing.errToolPattern') }
+	if (prefix && !PREFIX_PATTERN.test(prefix)) return { field: 'prefix', message: tr('ai.toolPricing.errPrefixPattern') }
 	const p = Number(r.price)
 	if (r.price === undefined || r.price === null || !Number.isFinite(p) || p < 0 || p > MAX_PRICE) {
-		return `单价需在 0 ~ ${MAX_PRICE} 之间`
+		return { field: 'price', message: tr('ai.toolPricing.errPriceRange', { max: MAX_PRICE }) }
 	}
-	return ''
+	return { field: '', message: '' }
 }
 
 // 字段级错误态：错误文案归属哪个输入框（Input 的 error 会透传到内部 Input）
 function toolInvalid(r: PriceRow): boolean {
-	return rowError(r).includes('工具名')
+	return rowError(r).field === 'tool'
 }
 function prefixInvalid(r: PriceRow): boolean {
-	return rowError(r).includes('模型前缀')
+	return rowError(r).field === 'prefix'
 }
 
 // 合法且非空的行才参与保存，避免半填状态把脏 key 落到配置里
 function validRows(): PriceRow[] {
-	return rows.value.filter((r) => rowKey(r) !== '' && rowError(r) === '')
+	return rows.value.filter((r) => rowKey(r) !== '' && rowError(r).message === '')
 }
 
 // 合法行 → 价格表对象；价格固定 6 位小数与后端存储精度对齐
@@ -136,20 +145,20 @@ async function loadModelOptions() {
 }
 
 function invalidCount(): number {
-	return rows.value.filter((r) => rowError(r) !== '').length
+	return rows.value.filter((r) => rowError(r).message !== '').length
 }
 
 async function save() {
 	const invalid = invalidCount()
 	if (invalid > 0) {
-		Message.warning(`有 ${invalid} 行存在校验错误，保存时这些行将被忽略`)
+		Message.warning(tr('ai.toolPricing.invalidRowsWarning', { count: invalid }))
 	}
 	saving.value = true
 	try {
 		await request.put('/admin/models/tool-pricing', { prices: buildPrices() })
 		savedSnapshot = JSON.stringify(buildPrices())
 		dirty.value = false
-		Message.success('工具价格已保存')
+		Message.success(tr('ai.toolPricing.saved'))
 	} catch {
 		// 错误提示由拦截器统一处理
 	} finally {
@@ -179,7 +188,7 @@ onMounted(() => {
 // 有未保存修改时离开页面前确认（快照兜底：编辑后还原为已保存内容不算脏）
 onBeforeRouteLeave(() => {
 	if (dirty.value && JSON.stringify(buildPrices()) !== savedSnapshot) {
-		return window.confirm('有未保存的工具价格修改，确定离开？')
+		return window.confirm(tr('ai.toolPricing.confirmLeave'))
 	}
 	return true
 })
@@ -200,7 +209,7 @@ const configuredByKey = computed(() => {
 	const map = new Map<string, number>()
 	for (const r of rows.value) {
 		const k = rowKey(r)
-		if (!k || rowError(r) !== '') continue
+		if (!k || rowError(r).message !== '') continue
 		map.set(k, Number(r.price ?? 0))
 	}
 	return map
@@ -219,18 +228,18 @@ const canEdit = hasPermission('model:edit')
 <template>
 	<div class="page-table">
 		<PageHeader
-			title="工具调用价格"
-			description="云端工具 / 联网搜索按调用次数单独计费，与 token 费用分开结算，不参与租户折扣、时段与参数倍率。未配置的工具不计费（免费）。"
+			:title="$t('route.toolPricing')"
+			:description="$t('ai.toolPricing.description')"
 		>
 			<template #actions>
-				<AButton v-if="canEdit" size="small" @click="addRow">新增价格项</AButton>
+				<AButton v-if="canEdit" size="small" @click="addRow">{{ $t('ai.toolPricing.addRow') }}</AButton>
 				<AButton
 					v-if="canEdit"
 					type="primary"
 					:loading="saving"
 					:disabled="!dirty"
 					@click="save"
-				>保存{{ dirty ? '' : '（无改动）' }}</AButton>
+				>{{ $t('ai.toolPricing.save') }}{{ dirty ? '' : $t('ai.toolPricing.saveNoChange') }}</AButton>
 			</template>
 		</PageHeader>
 
@@ -239,52 +248,53 @@ const canEdit = hasPermission('model:edit')
 			<div class="tp-overview__stats">
 				<div class="tp-overview__stat">
 					<span class="tp-overview__num">{{ validCount }}</span>
-					<span class="tp-overview__label">价格项</span>
+					<span class="tp-overview__label">{{ $t('ai.toolPricing.statEntries') }}</span>
 				</div>
 				<div class="tp-overview__stat">
 					<span class="tp-overview__num">{{ prefixRowCount }}</span>
-					<span class="tp-overview__label">模型前缀档</span>
+					<span class="tp-overview__label">{{ $t('ai.toolPricing.statPrefix') }}</span>
 				</div>
 				<div class="tp-overview__stat">
 					<span class="tp-overview__num">{{ freeCount }}</span>
-					<span class="tp-overview__label">免费项</span>
+					<span class="tp-overview__label">{{ $t('ai.toolPricing.statFree') }}</span>
 				</div>
 				<div v-if="errorCount" class="tp-overview__stat tp-overview__stat--danger">
 					<span class="tp-overview__num">{{ errorCount }}</span>
-					<span class="tp-overview__label">待修正</span>
+					<span class="tp-overview__label">{{ $t('ai.toolPricing.statInvalid') }}</span>
 				</div>
 			</div>
 			<div class="tp-overview__currency">
-				本位币 <b>{{ displayCurrency }}</b>
-				<span class="tp-overview__hint">价格直接按本位币填写，不随汇率变动</span>
+				{{ $t('ai.toolPricing.currencyLabel') }} <b>{{ displayCurrency }}</b>
+				<span class="tp-overview__hint">{{ $t('ai.toolPricing.currencyHint') }}</span>
 			</div>
 		</div>
 
 		<!-- 价格项列表 -->
 		<div v-if="rows.length === 0" class="tp-empty">
-			<div class="tp-empty__title">{{ loading ? '正在加载价格表…' : '还没有配置任何工具价格' }}</div>
+			<div class="tp-empty__title">{{ loading ? $t('ai.toolPricing.loading') : $t('ai.toolPricing.emptyTitle') }}</div>
 			<div v-if="!loading" class="tp-empty__desc">
-				当前所有工具调用都不产生附加费。点右上角「新增价格项」，为需要收费的工具填写单价；
-				需要按模型区分价格时，在冒号后填模型前缀（如 <code>gpt-4o*</code>）。
+				<I18nT keypath="ai.toolPricing.emptyDesc" tag="span" scope="global">
+					<template #code><code>gpt-4o*</code></template>
+				</I18nT>
 			</div>
 		</div>
 		<div v-else class="tp-rows" :class="{ 'tp-rows--loading': loading }">
 			<div class="tp-row tp-row--head">
-				<span>工具名 / 模型前缀</span>
-				<span>单价（{{ currencySymbol }} / 次）</span>
+				<span>{{ $t('ai.toolPricing.headKey') }}</span>
+				<span>{{ $t('ai.toolPricing.headPrice', { symbol: currencySymbol }) }}</span>
 				<span></span>
 			</div>
 			<div
 				v-for="row in rows"
 				:key="row.uid"
 				class="tp-row"
-				:class="{ 'tp-row--invalid': rowError(row) !== '' }"
+				:class="{ 'tp-row--invalid': rowError(row).message !== '' }"
 			>
 				<div class="tp-row__key">
 					<AInput
 						v-model="row.tool"
 						class="tp-row__tool"
-						placeholder="如 web_search"
+						:placeholder="$t('ai.toolPricing.toolPlaceholder')"
 						:error="toolInvalid(row)"
 						:disabled="!canEdit"
 						@change="markDirty"
@@ -295,7 +305,7 @@ const canEdit = hasPermission('model:edit')
 						class="tp-row__prefix"
 						:data="modelIdOptions"
 						allow-clear
-						placeholder="模型前缀，如 gpt-4o*（留空 = 全部模型）"
+						:placeholder="$t('ai.toolPricing.prefixPlaceholder')"
 						:error="prefixInvalid(row)"
 						:disabled="!canEdit"
 						@change="markDirty"
@@ -313,26 +323,30 @@ const canEdit = hasPermission('model:edit')
 					/>
 				</div>
 				<div class="tp-row__ops">
-					<ATag v-if="duplicateKeys.has(rowKey(row))" size="small" color="orange">重复</ATag>
+					<ATag v-if="duplicateKeys.has(rowKey(row))" size="small" color="orange">{{ $t('ai.toolPricing.tagDuplicate') }}</ATag>
 					<ATag
 						v-else-if="configuredByKey.has(rowKey(row)) && configuredByKey.get(rowKey(row)) === 0"
 						size="small"
-					>免费</ATag>
+					>{{ $t('ai.toolPricing.tagFree') }}</ATag>
 					<AButton
 						v-if="canEdit"
 						size="mini"
 						type="text"
 						status="danger"
 						@click="removeRow(row.uid)"
-					>删除</AButton>
+					>{{ $t('monitor.action.del') }}</AButton>
 				</div>
-				<div v-if="rowError(row)" class="tp-row__error">{{ rowError(row) }}</div>
+				<div v-if="rowError(row).message" class="tp-row__error">{{ rowError(row).message }}</div>
 			</div>
 		</div>
 
 		<div class="tp-tip">
-			匹配顺序：<b>最长模型前缀</b> → 工具默认价 → 免费。前缀尾部 <code>*</code> 可省略（语义相同），
-			例如 <code>web_search:gpt-4o*</code> 与 <code>web_search:gpt-4o</code> 等价。
+			<I18nT keypath="ai.toolPricing.tip" tag="span" scope="global">
+				<template #prefix><b>{{ $t('ai.toolPricing.tipLongestPrefix') }}</b></template>
+				<template #star><code>*</code></template>
+				<template #ex1><code>web_search:gpt-4o*</code></template>
+				<template #ex2><code>web_search:gpt-4o</code></template>
+			</I18nT>
 		</div>
 	</div>
 </template>

@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/qianfree/team-api/internal/jsplugin/contract"
 )
 
 // 图标上传通道的安全校验（规则见 docs/plugin-api/v1.md）。
@@ -33,20 +33,20 @@ var (
 func ValidateIconDataURI(dataURI string) (mimeType string, err error) {
 	loc := dataURIHeaderRe.FindStringIndex(dataURI)
 	if loc == nil {
-		return "", gerror.New("图标需为 data:image/svg+xml 或 data:image/png 的 base64 data URI")
+		return "", contract.ValidationError("图标需为 data:image/svg+xml 或 data:image/png 的 base64 data URI")
 	}
 	mimeType = dataURI[loc[0]+5 : loc[1]-8] // "image/xxx"（截去 data: 前缀与 ;base64, 后缀）
 	payload := dataURI[loc[1]:]
 	raw, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
-		return "", gerror.New("图标 base64 解码失败")
+		return "", contract.ValidationError("图标 base64 解码失败")
 	}
 	if len(raw) == 0 || len(raw) > maxIconBytes {
-		return "", gerror.Newf("图标大小需在 1-%d 字节之间", maxIconBytes)
+		return "", contract.ValidationError("图标大小需在 1-%d 字节之间", maxIconBytes)
 	}
 	if strings.Contains(mimeType, "png") {
 		if len(raw) < 8 || string(raw[:8]) != "\x89PNG\r\n\x1a\n" {
-			return "", gerror.New("PNG 图标缺少 PNG 文件签名")
+			return "", contract.ValidationError("PNG 图标缺少 PNG 文件签名")
 		}
 		return mimeType, nil
 	}
@@ -58,7 +58,7 @@ func ValidateIconDataURI(dataURI string) (mimeType string, err error) {
 		svgJavascriptURL.MatchString(svg) || svgDoctype.MatchString(svg) ||
 		svgExternalRef.MatchString(svg) || svgProtocolRelativeRef.MatchString(svg) ||
 		!strings.Contains(svg, "<svg") {
-		return "", gerror.New("SVG 图标包含不允许的构造（script/事件属性/javascript:/DOCTYPE/外链）或缺少 svg 根")
+		return "", contract.ValidationError("SVG 图标包含不允许的构造（script/事件属性/javascript:/DOCTYPE/外链）或缺少 svg 根")
 	}
 	return mimeType, nil
 }

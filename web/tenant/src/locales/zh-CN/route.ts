@@ -1,0 +1,48 @@
+// 路由标题词条：菜单、标签页、document.title
+export default {
+	login: { title: '登录' },
+	register: { title: '注册' },
+	forgotPassword: { title: '找回密码' },
+	join: { title: '加入组织' },
+	marketplace: { title: '模型广场' },
+	home: {
+		// vue-i18n 消息里竖线需写作 {'|'}，TS 字符串改用双引号包裹
+		title: "Team-API — 团队统一充值、按人分额、用量实时入账 {'|'} 企业级多租户 AI 网关",
+		// 顶栏/搜索结果里的站点标题：{name} = 站点名称（设置可改，默认 Team-API）
+		docTitle: "{name} — 团队统一充值、按人分额、用量实时入账 {'|'} 企业级多租户 AI 网关",
+		description:
+			'开源自托管的企业级多租户 AI 网关：团队统一充值、按成员与项目分配额度、用量实时入账，预算触线自动熔断。完全兼容 OpenAI SDK，一个 Key 接入所有大模型。',
+		keywords:
+			'Team-API, 大模型网关, API Gateway, 多租户, 额度管控, 预算熔断, 团队管理, 用量计费, RBAC, 开源, OpenAI 兼容',
+	},
+	dashboard: { title: '仪表盘' },
+	personalDashboard: { title: '个人看板' },
+	members: { title: '成员管理' },
+	invitations: { title: '邀请记录' },
+	memberDetail: { title: '成员详情' },
+	projects: { title: '项目管理' },
+	projectDetail: { title: '项目详情' },
+	models: { title: '可用模型' },
+	playground: { title: '在线体验' },
+	modelComparison: { title: '模型对比' },
+	apiKeys: { title: 'API 密钥' },
+	usageLogs: { title: '用量日志' },
+	requestAuditLogs: { title: '请求审计日志' },
+	taskLogs: { title: '任务日志' },
+	wallet: { title: '钱包' },
+	transactions: { title: '交易记录' },
+	orders: { title: '订单记录' },
+	redeem: { title: '兑换码' },
+	notifications: { title: '通知中心' },
+	notificationPreferences: { title: '通知偏好' },
+	tickets: { title: '工单中心' },
+	feedback: { title: '意见反馈' },
+	help: { title: '帮助中心' },
+	organization: { title: '组织设置' },
+	auditConfig: { title: '审计设置' },
+	loginHistory: { title: '登录历史' },
+	profile: { title: '个人设置' },
+	openApps: { title: '开放平台' },
+	webhooks: { title: 'Webhook' },
+	docs: { title: 'API 文档' },
+}

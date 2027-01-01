@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 // 通用插件配置弹窗：按 config-schema 驱动渲染（分组小节 + 双列网格 + 说明下置 +
 // 加密字段密码输入）。插件管理页与插件功能页共用——启用插件后可在自己的页面内
@@ -51,7 +52,7 @@ async function load() {
 		}
 		form.value = next
 	} catch {
-		Message.error('加载配置失败')
+		Message.error(tr('channel.pluginConfig.loadFailed'))
 		emit('update:visible', false)
 	} finally {
 		loading.value = false
@@ -64,7 +65,7 @@ async function submit() {
 		await request.put(`/admin/plugins/${props.pluginName}/config`, {
 			config: form.value,
 		})
-		Message.success('配置已保存')
+		Message.success(tr('channel.pluginConfig.saved'))
 		emit('update:visible', false)
 		emit('saved')
 	} catch {
@@ -97,12 +98,15 @@ function isWideField(field: any): boolean {
 	if (field.half_width) return false
 	return field.type === 'string' || field.type === 'json' || field.type === 'text'
 }
+
+// 弹窗标题：调用方未传 title 时按「配置 - 插件名」生成
+const modalTitle = computed(() => props.title || tr('channel.pluginConfig.title', { name: props.pluginName }))
 </script>
 
 <template>
 	<AModal
 		:visible="visible"
-		:title="title || `配置 - ${pluginName}`"
+		:title="modalTitle"
 		:mask-closable="false"
 		:width="660"
 		:ok-loading="submitting"
@@ -172,13 +176,13 @@ function isWideField(field: any): boolean {
 								allow-clear
 							/>
 							<div v-if="field.encrypted && form[field.key]" class="config-encrypted-hint">
-								已配置（回显为掩码，留空或保持掩码提交即不改动）
+								{{ $t('channel.pluginConfig.encryptedHint') }}
 							</div>
 						</AFormItem>
 					</div>
 				</template>
 			</AForm>
-			<AEmpty v-else description="该插件无可配置项" />
+			<AEmpty v-else :description="$t('channel.pluginConfig.empty')" />
 		</ASpin>
 	</AModal>
 </template>

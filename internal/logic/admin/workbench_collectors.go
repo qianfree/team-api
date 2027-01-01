@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -53,8 +54,8 @@ func (s *sAdmin) wbCollectAvailability(ctx context.Context) ([]v1.WorkbenchModel
 			items = append(items, wbNew(
 				"model_no_channel:"+model,
 				v1.WorkbenchSeverityP0, v1.WorkbenchDomainAvailability, "channel:view",
-				fmt.Sprintf("模型 %s 零可用渠道", model),
-				fmt.Sprintf("承载该模型的 %d 个渠道全部处于熔断或不可用状态，该模型请求当前必然失败", av.Total),
+				wbT("模型 %s 零可用渠道", model),
+				wbD(wbT("承载该模型的 %s 个渠道全部处于熔断或不可用状态，该模型请求当前必然失败", strconv.Itoa(av.Total))),
 				"查看渠道", "AdminChannels", map[string]string{"status": "active"}, nil,
 			))
 		}
@@ -74,8 +75,8 @@ func (s *sAdmin) wbCollectAvailability(ctx context.Context) ([]v1.WorkbenchModel
 		items = append(items, wbNew(
 			fmt.Sprintf("channel_breaker:%d", id),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainAvailability, "channel:view",
-			fmt.Sprintf("渠道 %s 已熔断", name),
-			"该渠道全部模型已被调度器摘除，容量下降，恢复前流量会压到其余渠道",
+			wbT("渠道 %s 已熔断", name),
+			wbD(wbT("该渠道全部模型已被调度器摘除，容量下降，恢复前流量会压到其余渠道")),
 			"查看渠道", "AdminChannelDetail", map[string]string{"id": fmt.Sprint(id)}, nil,
 		))
 	}
@@ -106,26 +107,37 @@ func (s *sAdmin) wbChannelKeyIssues(ctx context.Context) []wbItem {
 	items := make([]wbItem, 0, len(rows))
 	for _, r := range rows {
 		status := r["status"].String()
-		label := "已禁用"
-		if status == "exhausted" {
-			label = "额度耗尽"
-		}
+		exhausted := status == "exhausted"
 		total := r["total_keys"].Int()
-		desc := fmt.Sprintf("渠道「%s」的 Key「%s」%s", r["channel_name"].String(), r["name"].String(), label)
-		if total > 1 {
-			desc += fmt.Sprintf("，该渠道可用 Key %d/%d，容量下降", total-1, total)
+
+		// 描述由「状态主干 + Key 余量 + 最后错误」三段拼接，条件互斥的段落
+		// 各自成模板入典，避免 2×2×2 的组合模板爆炸
+		var titleT wbText
+		var descSegs []wbText
+		if exhausted {
+			titleT = wbT("%s Key 额度耗尽", r["channel_name"].String())
+			descSegs = append(descSegs, wbT("渠道「%s」的 Key「%s」额度耗尽",
+				r["channel_name"].String(), r["name"].String()))
 		} else {
-			desc += "，该渠道已无可用 Key"
+			titleT = wbT("%s Key 已禁用", r["channel_name"].String())
+			descSegs = append(descSegs, wbT("渠道「%s」的 Key「%s」已禁用",
+				r["channel_name"].String(), r["name"].String()))
+		}
+		if total > 1 {
+			descSegs = append(descSegs, wbT("，该渠道可用 Key %s/%s，容量下降",
+				strconv.Itoa(total-1), strconv.Itoa(total)))
+		} else {
+			descSegs = append(descSegs, wbT("，该渠道已无可用 Key"))
 		}
 		if e := strings.TrimSpace(r["last_error"].String()); e != "" {
-			desc += "；最后错误：" + truncate(e, 120)
+			descSegs = append(descSegs, wbT("；最后错误：%s", truncate(e, 120)))
 		}
 
 		items = append(items, wbNew(
 			fmt.Sprintf("channel_key_invalid:%d", r["id"].Int64()),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainAvailability, "channel:view",
-			fmt.Sprintf("%s Key %s", r["channel_name"].String(), label),
-			desc,
+			titleT,
+			descSegs,
 			"查看渠道", "AdminChannelDetail",
 			map[string]string{"id": r["channel_id"].String()}, nil,
 		))
@@ -157,21 +169,21 @@ func (s *sAdmin) wbOAuthExpiring(ctx context.Context) []wbItem {
 		expired := expAt != nil && expAt.Before(gtime.Now())
 
 		sev := v1.WorkbenchSeverityP1
-		title := fmt.Sprintf("%s OAuth 令牌即将过期", r["channel_name"].String())
-		desc := fmt.Sprintf("Key「%s」将于 %s 过期，过期后该渠道立即不可用",
+		title := wbT("%s OAuth 令牌即将过期", r["channel_name"].String())
+		desc := wbT("Key「%s」将于 %s 过期，过期后该渠道立即不可用",
 			r["name"].String(), fmtTime(expAt))
 		if expired {
 			// 已经过期就不是预警而是故障了
 			sev = v1.WorkbenchSeverityP0
-			title = fmt.Sprintf("%s OAuth 令牌已过期", r["channel_name"].String())
-			desc = fmt.Sprintf("Key「%s」已于 %s 过期，该渠道当前不可用",
+			title = wbT("%s OAuth 令牌已过期", r["channel_name"].String())
+			desc = wbT("Key「%s」已于 %s 过期，该渠道当前不可用",
 				r["name"].String(), fmtTime(expAt))
 		}
 
 		items = append(items, wbNew(
 			fmt.Sprintf("channel_oauth_expiring:%d", r["id"].Int64()),
 			sev, v1.WorkbenchDomainAvailability, "channel:view",
-			title, desc,
+			title, wbD(desc),
 			"重新授权", "AdminChannelDetail",
 			map[string]string{"id": r["channel_id"].String()}, nil,
 		))
@@ -216,9 +228,9 @@ func (s *sAdmin) wbHealthDrop(ctx context.Context) []wbItem {
 		items = append(items, wbNew(
 			fmt.Sprintf("channel_health_drop:%d", r["channel_id"].Int64()),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainAvailability, "channel:view",
-			fmt.Sprintf("%s 健康分骤降", r["channel_name"].String()),
-			fmt.Sprintf("1 小时内从 %d 分跌至 %d 分，调度权重已自动下调，尚未触发熔断",
-				r["prev_score"].Int(), r["now_score"].Int()),
+			wbT("%s 健康分骤降", r["channel_name"].String()),
+			wbD(wbT("1 小时内从 %s 分跌至 %s 分，调度权重已自动下调，尚未触发熔断",
+				strconv.Itoa(r["prev_score"].Int()), strconv.Itoa(r["now_score"].Int()))),
 			"查看健康趋势", "AdminChannelDetail",
 			map[string]string{"id": r["channel_id"].String()},
 			r["snapshot_at"].GTime(),
@@ -292,10 +304,10 @@ func (s *sAdmin) wbWalletDrift(ctx context.Context) []wbItem {
 	return []wbItem{wbNew(
 		"wallet_drift",
 		v1.WorkbenchSeverityP0, v1.WorkbenchDomainMoney, "billing:view",
-		"钱包 Redis 与 DB 物化余额偏差",
-		fmt.Sprintf("抽查发现 %d 个钱包偏差超阈值，最大偏差 %.2f（租户「%s」）。"+
+		wbT("钱包 Redis 与 DB 物化余额偏差"),
+		wbD(wbT("抽查发现 %s 个钱包偏差超阈值，最大偏差 %s（租户「%s」）。"+
 			"DB 余额由物化器每 5 秒覆盖，持续偏差说明物化器可能停摆，当前 DB 余额不可用于对账",
-			driftCount, worstDrift, worstTenant),
+			strconv.Itoa(driftCount), fmt.Sprintf("%.2f", worstDrift), worstTenant)),
 		"查看定时任务", "AdminCronJobs", nil, nil,
 	)}
 }
@@ -340,9 +352,9 @@ func (s *sAdmin) wbFrozenStale(ctx context.Context) []wbItem {
 		items = append(items, wbNew(
 			fmt.Sprintf("frozen_stale:%d", tenantID),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainMoney, "billing:view",
-			fmt.Sprintf("租户「%s」%d 笔冻结超时未释放", r["tenant_name"].String(), staleCount),
-			fmt.Sprintf("合计 %.6f 被锁定超过 %d 小时，客户可用余额受影响，通常是异步任务未回收",
-				staleTotal, wbFrozenStaleHours),
+			wbT("租户「%s」%s 笔冻结超时未释放", r["tenant_name"].String(), strconv.Itoa(staleCount)),
+			wbD(wbT("合计 %s 被锁定超过 %s 小时，客户可用余额受影响，通常是异步任务未回收",
+				fmt.Sprintf("%.6f", staleTotal), strconv.Itoa(wbFrozenStaleHours))),
 			"查看冻结明细", "AdminTenantDetail",
 			map[string]string{"id": fmt.Sprint(tenantID), "tab": "wallet"}, nil,
 		))
@@ -373,9 +385,9 @@ func (s *sAdmin) wbOrderUnfulfilled(ctx context.Context) []wbItem {
 		items = append(items, wbNew(
 			"order_unfulfilled:"+r["order_no"].String(),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainMoney, "order:view",
-			fmt.Sprintf("订单 %s 已支付未履约", r["order_no"].String()),
-			fmt.Sprintf("租户「%s」支付 ¥%.2f 于 %s，至今未履约，客户可能已在催",
-				r["tenant_name"].String(), r["final_amount"].Float64(), fmtTime(paidAt)),
+			wbT("订单 %s 已支付未履约", r["order_no"].String()),
+			wbD(wbT("租户「%s」支付 ¥%s 于 %s，至今未履约，客户可能已在催",
+				r["tenant_name"].String(), fmt.Sprintf("%.2f", r["final_amount"].Float64()), fmtTime(paidAt))),
 			"处理订单", "AdminOrders",
 			map[string]string{"order_no": r["order_no"].String()}, paidAt,
 		))
@@ -407,9 +419,9 @@ func (s *sAdmin) wbLowBalanceTenants(ctx context.Context) []wbItem {
 	return []wbItem{wbNew(
 		"tenant_low_balance",
 		v1.WorkbenchSeverityP2, v1.WorkbenchDomainCustomer, "billing:view",
-		fmt.Sprintf("%d 个租户余额低于预警阈值", cnt),
-		fmt.Sprintf("合计可用余额 %.6f，既是服务中断风险，也是催充与流失干预的窗口",
-			rows[0]["available"].Float64()),
+		wbT("%s 个租户余额低于预警阈值", strconv.Itoa(cnt)),
+		wbD(wbT("合计可用余额 %s，既是服务中断风险，也是催充与流失干预的窗口",
+			fmt.Sprintf("%.6f", rows[0]["available"].Float64()))),
 		"查看租户", "AdminTenants", nil, nil,
 	)}
 }
@@ -452,9 +464,9 @@ func (s *sAdmin) wbTicketIssues(ctx context.Context) []wbItem {
 			items = append(items, wbNew(
 				fmt.Sprintf("ticket_sla_breach:%d", r["id"].Int64()),
 				sev, v1.WorkbenchDomainCustomer, "support:view",
-				fmt.Sprintf("工单「%s」超 SLA 未首次响应", truncate(r["title"].String(), 40)),
-				fmt.Sprintf("提交方「%s」，已等待 %s（SLA %d 小时）",
-					r["tenant_name"].String(), humanizeSince(createdAt), wbTicketSLAHours),
+				wbT("工单「%s」超 SLA 未首次响应", truncate(r["title"].String(), 40)),
+				wbD(wbT("提交方「%s」，已等待 %s（SLA %s 小时）",
+					r["tenant_name"].String(), humanizeSince(createdAt), strconv.Itoa(wbTicketSLAHours))),
 				"去回复", "AdminTickets",
 				map[string]string{"id": r["id"].String()}, createdAt,
 			))
@@ -471,8 +483,8 @@ func (s *sAdmin) wbTicketIssues(ctx context.Context) []wbItem {
 			items = append(items, wbNew(
 				"ticket_unassigned",
 				v1.WorkbenchSeverityP2, v1.WorkbenchDomainCustomer, "support:view",
-				fmt.Sprintf("%d 个工单未分配处理人", n),
-				"无人认领的工单容易在交接中被漏掉，建议指派到人",
+				wbT("%s 个工单未分配处理人", strconv.Itoa(n)),
+				wbD(wbT("无人认领的工单容易在交接中被漏掉，建议指派到人")),
 				"去分配", "AdminTickets", nil, nil,
 			))
 		}
@@ -500,8 +512,8 @@ func (s *sAdmin) wbFeedbackPending(ctx context.Context) []wbItem {
 	return []wbItem{wbNew(
 		"feedback_pending",
 		v1.WorkbenchSeverityP2, v1.WorkbenchDomainCustomer, "support:view",
-		fmt.Sprintf("%d 条用户反馈待处理", cnt),
-		fmt.Sprintf("最早 1 条已等待 %s", humanizeSince(oldest)),
+		wbT("%s 条用户反馈待处理", strconv.Itoa(cnt)),
+		wbD(wbT("最早 1 条已等待 %s", humanizeSince(oldest))),
 		"去处理", "AdminFeedback", nil, nil,
 	)}
 }
@@ -528,8 +540,8 @@ func (s *sAdmin) wbPlanExpiring(ctx context.Context) []wbItem {
 	return []wbItem{wbNew(
 		"plan_expiring",
 		v1.WorkbenchSeverityP2, v1.WorkbenchDomainCustomer, "plan:view",
-		fmt.Sprintf("%d 个租户套餐 %d 天内到期", cnt, wbPlanExpiringDays),
-		"均未开启自动续费，到期即停服，建议提前触达",
+		wbT("%s 个租户套餐 %s 天内到期", strconv.Itoa(cnt), strconv.Itoa(wbPlanExpiringDays)),
+		wbD(wbT("均未开启自动续费，到期即停服，建议提前触达")),
 		"查看租户", "AdminTenants", nil, nil,
 	)}
 }
@@ -589,28 +601,31 @@ func (s *sAdmin) wbCronStalled(ctx context.Context) []wbItem {
 			sev = v1.WorkbenchSeverityP0
 		}
 
-		var desc string
+		// 描述按失败形态选主干段，资金相关任务追加后缀段 —— 两段各自入典，
+		// 渲染时按序拼接（出口 wbRenderText），避免组合模板爆炸
+		var descSegs []wbText
 		switch {
 		case failed:
-			desc = "最近一次执行失败"
 			if e := strings.TrimSpace(r["last_error_message"].String()); e != "" {
-				desc += "：" + truncate(e, 150)
+				descSegs = append(descSegs, wbT("最近一次执行失败：%s", truncate(e, 150)))
+			} else {
+				descSegs = append(descSegs, wbT("最近一次执行失败"))
 			}
 		case startedAt == nil:
-			desc = "自服务启动以来从未执行过，调度器可能未正常注册该任务"
+			descSegs = append(descSegs, wbT("自服务启动以来从未执行过，调度器可能未正常注册该任务"))
 		default:
-			desc = fmt.Sprintf("正常约 %s 执行一次，已 %s 未执行，任务可能已停摆",
-				humanizeDuration(interval), humanizeSince(startedAt))
+			descSegs = append(descSegs, wbT("正常约 %s 执行一次，已 %s 未执行，任务可能已停摆",
+				humanizeDuration(interval), humanizeSince(startedAt)))
 		}
 		if isMoneyCriticalJob(name) {
-			desc += "。该任务涉及资金结算，停摆会持续累积差错"
+			descSegs = append(descSegs, wbT("。该任务涉及资金结算，停摆会持续累积差错"))
 		}
 
 		items = append(items, wbNew(
 			"cron_stalled:"+name,
 			sev, v1.WorkbenchDomainSystem, "system:view",
-			fmt.Sprintf("定时任务 %s 异常", name),
-			desc,
+			wbT("定时任务 %s 异常", name),
+			descSegs,
 			"查看定时任务", "AdminCronJobs", nil, startedAt,
 		))
 	}
@@ -665,19 +680,19 @@ func (s *sAdmin) wbEmailFailures(ctx context.Context) []wbItem {
 		return nil
 	}
 
-	desc := fmt.Sprintf("近 1 小时内 %d 封邮件发送失败", cnt)
+	descSegs := []wbText{wbT("近 1 小时内 %s 封邮件发送失败", strconv.Itoa(cnt))}
 	if vc := rows[0]["verify_cnt"].Int(); vc > 0 {
-		desc += fmt.Sprintf("，其中 %d 封为验证码类 —— 新用户注册与找回密码链路已实际中断", vc)
+		descSegs = append(descSegs, wbT("，其中 %s 封为验证码类 —— 新用户注册与找回密码链路已实际中断", strconv.Itoa(vc)))
 	}
 	if e := strings.TrimSpace(rows[0]["sample_error"].String()); e != "" {
-		desc += "；样本错误：" + truncate(e, 120)
+		descSegs = append(descSegs, wbT("；样本错误：%s", truncate(e, 120)))
 	}
 
 	return []wbItem{wbNew(
 		"email_failures",
 		v1.WorkbenchSeverityP1, v1.WorkbenchDomainSystem, "system:view",
-		"邮件发送连续失败",
-		desc,
+		wbT("邮件发送连续失败"),
+		descSegs,
 		"查看发送记录", "AdminEmailLogs", map[string]string{"status": "failed"}, nil,
 	)}
 }
@@ -706,16 +721,18 @@ func (s *sAdmin) wbAlertUnacked(ctx context.Context) []wbItem {
 	if criticalCnt > 0 {
 		sev = v1.WorkbenchSeverityP1
 	}
-	desc := fmt.Sprintf("最早 1 条触发于 %s", humanizeSince(rows[0]["oldest"].GTime()))
+	// 严重级别前缀段在前、时间后缀段在后，与原字符串拼接顺序逐字一致
+	var descSegs []wbText
 	if criticalCnt > 0 {
-		desc = fmt.Sprintf("其中 %d 条为严重级别；", criticalCnt) + desc
+		descSegs = append(descSegs, wbT("其中 %s 条为严重级别；", strconv.Itoa(criticalCnt)))
 	}
+	descSegs = append(descSegs, wbT("最早 1 条触发于 %s", humanizeSince(rows[0]["oldest"].GTime())))
 
 	return []wbItem{wbNew(
 		"alert_unack",
 		sev, v1.WorkbenchDomainSystem, "monitor:view",
-		fmt.Sprintf("%d 条告警事件未确认", cnt),
-		desc,
+		wbT("%s 条告警事件未确认", strconv.Itoa(cnt)),
+		descSegs,
 		"去确认", "AdminAlertEvents", map[string]string{"status": "firing"}, nil,
 	)}
 }
@@ -738,16 +755,16 @@ func (s *sAdmin) wbErrorLogsUnresolved(ctx context.Context) []wbItem {
 		return nil
 	}
 
-	desc := "近 7 天内产生"
+	descSegs := []wbText{wbT("近 7 天内产生")}
 	if d := rows[0]["distinct_cnt"].Int(); d > 0 && cnt > d {
-		desc += fmt.Sprintf("，去重后仅 %d 种，建议按类型合并排查", d)
+		descSegs = append(descSegs, wbT("，去重后仅 %s 种，建议按类型合并排查", strconv.Itoa(d)))
 	}
 
 	return []wbItem{wbNew(
 		"error_log_unresolved",
 		v1.WorkbenchSeverityP2, v1.WorkbenchDomainSystem, "monitor:view",
-		fmt.Sprintf("%d 条系统错误日志未处理", cnt),
-		desc,
+		wbT("%s 条系统错误日志未处理", strconv.Itoa(cnt)),
+		descSegs,
 		"查看错误日志", "AdminErrorLogs", nil, nil,
 	)}
 }
@@ -773,16 +790,21 @@ func (s *sAdmin) wbNewIPLogin(ctx context.Context) []wbItem {
 	items := make([]wbItem, 0, len(rows))
 	for _, r := range rows {
 		createdAt := r["created_at"].GTime()
+		ip := maskIP(r["ip_address"].String())
+		// 归属地缺失时「未知归属地」并进模板整体翻译，而非作为数据参数嵌回
+		// （参数不参与词典翻译，拆出去会让英文用户看到中文兜底词）
 		loc := strings.TrimSpace(r["location"].String())
+		var desc wbText
 		if loc == "" {
-			loc = "未知归属地"
+			desc = wbT("IP %s（未知归属地），此前无该设备记录，请确认是否本人操作", ip)
+		} else {
+			desc = wbT("IP %s（%s），此前无该设备记录，请确认是否本人操作", ip, loc)
 		}
 		items = append(items, wbNew(
 			fmt.Sprintf("admin_new_ip_login:%d", r["id"].Int64()),
 			v1.WorkbenchSeverityP1, v1.WorkbenchDomainSystem, "audit:view",
-			fmt.Sprintf("管理员 %s 从新设备登录", r["username"].String()),
-			fmt.Sprintf("IP %s（%s），此前无该设备记录，请确认是否本人操作",
-				maskIP(r["ip_address"].String()), loc),
+			wbT("管理员 %s 从新设备登录", r["username"].String()),
+			wbD(desc),
 			"查看登录历史", "AdminLoginHistory", nil, createdAt,
 		))
 	}
@@ -797,8 +819,8 @@ func (s *sAdmin) wbNewIPLogin(ctx context.Context) []wbItem {
 //
 // 收入对比刻意用「昨日同期」而非「昨日全天」：全天对比在每天早晨永远是 -80%，
 // 是个看了就要在脑子里做一次除法的假信号。
-func (s *sAdmin) wbCollectMetrics(ctx context.Context) []v1.WorkbenchMetric {
-	metrics := make([]v1.WorkbenchMetric, 0, 3)
+func (s *sAdmin) wbCollectMetrics(ctx context.Context) []wbMetric {
+	metrics := make([]wbMetric, 0, 3)
 
 	// --- 今日收入 vs 昨日同期 ---
 	var todayCost, yesterdayCost float64
@@ -818,9 +840,9 @@ func (s *sAdmin) wbCollectMetrics(ctx context.Context) []v1.WorkbenchMetric {
 		yesterdayCost = rows[0]["yesterday_cost"].Float64()
 	}
 
-	revenueMetric := v1.WorkbenchMetric{
-		Key: "today_revenue", Label: "今日收入", Value: todayCost,
-		Unit: "money", Sub: "较昨日同期",
+	revenueMetric := wbMetric{
+		Key: "today_revenue", Label: wbT("今日收入"), Value: todayCost,
+		Unit: "money", Sub: wbT("较昨日同期"),
 	}
 	if yesterdayCost > 0 {
 		growth := (todayCost - yesterdayCost) / yesterdayCost * 100
@@ -843,9 +865,9 @@ func (s *sAdmin) wbCollectMetrics(ctx context.Context) []v1.WorkbenchMetric {
 			errRate = rows[0]["errors"].Float64() / total * 100
 		}
 	}
-	metrics = append(metrics, v1.WorkbenchMetric{
-		Key: "error_rate_5m", Label: "实时错误率", Value: round2(errRate),
-		Unit: "percent", Sub: "近 5 分钟",
+	metrics = append(metrics, wbMetric{
+		Key: "error_rate_5m", Label: wbT("实时错误率"), Value: round2(errRate),
+		Unit: "percent", Sub: wbT("近 5 分钟"),
 	})
 
 	// --- 余额告警租户数 ---
@@ -862,9 +884,9 @@ func (s *sAdmin) wbCollectMetrics(ctx context.Context) []v1.WorkbenchMetric {
 	} else if len(rows) > 0 {
 		lowBalance = rows[0]["cnt"].Float64()
 	}
-	metrics = append(metrics, v1.WorkbenchMetric{
-		Key: "low_balance_tenants", Label: "余额告警租户", Value: lowBalance,
-		Unit: "count", Sub: "低于预警阈值",
+	metrics = append(metrics, wbMetric{
+		Key: "low_balance_tenants", Label: wbT("余额告警租户"), Value: lowBalance,
+		Unit: "count", Sub: wbT("低于预警阈值"),
 	})
 
 	return metrics

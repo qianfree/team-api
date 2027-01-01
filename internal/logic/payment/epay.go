@@ -103,7 +103,7 @@ func (p *EpayProvider) HandleCallback(ctx context.Context, r *http.Request, conf
 	// 成功回调解析失败直接拒绝（返回非 success，渠道会重试）。
 	money, parseErr := strconv.ParseFloat(strings.TrimSpace(r.FormValue("money")), 64)
 	if tradeStatus == "TRADE_SUCCESS" && (parseErr != nil || money <= 0) {
-		return nil, lcommon.NewBusinessError(422, fmt.Sprintf("易支付回调金额无效: %q", r.FormValue("money")))
+		return nil, lcommon.NewBusinessErrorf(422, "易支付回调金额无效: %q", r.FormValue("money"))
 	}
 	if parseErr != nil {
 		money = 0

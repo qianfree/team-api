@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { hasPermission } from '@/utils/permission'
 
 const canEdit = hasPermission('support:edit')
@@ -19,9 +20,9 @@ const statusFilter = ref<string | undefined>(undefined)
 const categoryFilter = ref<number | undefined>(undefined)
 
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('system.helpArticles.draft'), value: 'draft' },
+  { label: tr('system.helpArticles.published'), value: 'published' },
 ]
 
 function categoryName(id: number) {
@@ -30,26 +31,26 @@ function categoryName(id: number) {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
-  { title: '分类', dataIndex: 'category_id', width: 120, render({ record }) { return categoryName(record.category_id) }},
-  { title: '路径标识', dataIndex: 'slug', width: 140, ellipsis: true },
-  { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
-    return h(Tag, { color: record.status === 'published' ? 'green' : undefined, size: 'small' }, () => record.status === 'published' ? '已发布' : '草稿')
+  { title: tr('system.helpArticles.colTitle'), dataIndex: 'title', width: 200, ellipsis: true },
+  { title: tr('system.helpArticles.colCategory'), dataIndex: 'category_id', width: 120, render({ record }) { return categoryName(record.category_id) }},
+  { title: tr('system.helpCategories.colSlug'), dataIndex: 'slug', width: 140, ellipsis: true },
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 80, render({ record }) {
+    return h(Tag, { color: record.status === 'published' ? 'green' : undefined, size: 'small' }, () => record.status === 'published' ? tr('system.helpArticles.published') : tr('system.helpArticles.draft'))
   }},
-  { title: '浏览量', dataIndex: 'view_count', width: 80 },
-  { title: '排序', dataIndex: 'sort_order', width: 70 },
-  { title: '发布时间', dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' }},
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('system.helpArticles.colViews'), dataIndex: 'view_count', width: 80 },
+  { title: tr('system.helpCategories.colSort'), dataIndex: 'sort_order', width: 70 },
+  { title: tr('system.helpArticles.colPublishedAt'), dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' }},
+  { title: tr('system.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       if (!canEdit) return '-'
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEdit(record) }, () => '编辑'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
         record.status === 'draft'
-          ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishArticle(record) }, () => '发布')
+          ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishArticle(record) }, () => tr('system.helpArticles.publish'))
           : null,
-        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteArticle(record) }, () => '删除'),
+        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteArticle(record) }, () => tr('monitor.action.del')),
       ])
     },
   },
@@ -134,19 +135,19 @@ function addKeyword() {
 function removeKeyword(idx: number) { form.keywords.splice(idx, 1) }
 
 async function handleSubmit() {
-  if (!form.title.trim()) { Message.warning('请输入标题'); return }
-  if (!form.slug.trim()) { Message.warning('请输入路径标识'); return }
-  if (!form.content.trim()) { Message.warning('请输入内容'); return }
+  if (!form.title.trim()) { Message.warning(tr('system.helpArticles.titleRequired')); return }
+  if (!form.slug.trim()) { Message.warning(tr('system.helpCategories.slugRequired')); return }
+  if (!form.content.trim()) { Message.warning(tr('system.helpArticles.contentRequired')); return }
   formLoading.value = true
   try {
-    if (editingId.value) { await request.put(`/admin/help-articles/${editingId.value}`, form); Message.success('更新成功') }
-    else { await request.post('/admin/help-articles', form); Message.success('创建成功') }
+    if (editingId.value) { await request.put(`/admin/help-articles/${editingId.value}`, form); Message.success(tr('system.common.updated')) }
+    else { await request.post('/admin/help-articles', form); Message.success(tr('system.common.created')) }
     showDrawer.value = false; fetchList()
   } catch {} finally { formLoading.value = false }
 }
 
 async function publishArticle(row: any) {
-  Modal.confirm({ title: '确认发布', content: `确定发布文章「${row.title}」？`, okText: '发布', cancelText: '取消', onOk: async () => {
+  Modal.confirm({ title: tr('system.common.confirmPublish'), content: tr('system.helpArticles.publishConfirm', { title: row.title }), okText: tr('system.helpArticles.publish'), cancelText: tr('common.action.cancel'), onOk: async () => {
     try {
       // 显式传更新所需字段：不展开整行（列表行不含 content，且避免把无关字段一并回传）
       await request.put(`/admin/help-articles/${row.id}`, {
@@ -158,14 +159,14 @@ async function publishArticle(row: any) {
         sort_order: row.sort_order || 0,
         keywords: row.keywords || [],
       })
-      Message.success('发布成功'); fetchList()
+      Message.success(tr('system.helpArticles.publishedMsg')); fetchList()
     } catch {}
   }})
 }
 
 async function deleteArticle(row: any) {
-  Modal.confirm({ title: '确认删除', content: `确定删除文章「${row.title}」？`, okText: '删除', cancelText: '取消', onOk: async () => {
-    try { await request.delete(`/admin/help-articles/${row.id}`); Message.success('删除成功'); fetchList() } catch {}
+  Modal.confirm({ title: tr('system.common.confirmDelete'), content: tr('system.helpArticles.deleteConfirm', { title: row.title }), okText: tr('monitor.action.del'), cancelText: tr('common.action.cancel'), onOk: async () => {
+    try { await request.delete(`/admin/help-articles/${row.id}`); Message.success(tr('system.common.deleted')); fetchList() } catch {}
   }})
 }
 
@@ -188,19 +189,19 @@ onMounted(() => { fetchCategories() })
 
 <template>
   <div class="page-table">
-    <PageHeader title="帮助文章" description="管理帮助中心的文章内容">
+    <PageHeader :title="$t('route.helpArticles')" :description="$t('system.helpArticles.desc')">
       <template #actions>
-        <AButton v-if="canEdit" type="primary" @click="openCreate">创建文章</AButton>
+        <AButton v-if="canEdit" type="primary" @click="openCreate">{{ $t('system.helpArticles.create') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>文章列表</span>
+          <span>{{ $t('system.helpArticles.listTitle') }}</span>
           <Space>
-            <ASelect v-model="categoryFilter" :options="categoryOptions" style="width: 140px" allow-clear placeholder="按分类筛选" @change="() => { pagination.current = 1; fetchList() }" />
-            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear placeholder="状态筛选" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="categoryFilter" :options="categoryOptions" style="width: 140px" allow-clear :placeholder="$t('system.helpArticles.filterByCategory')" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear :placeholder="$t('system.helpArticles.filterStatus')" @change="() => { pagination.current = 1; fetchList() }" />
           </Space>
         </div>
       </template>
@@ -211,39 +212,39 @@ onMounted(() => { fetchCategories() })
       </div>
     </ACard>
 
-    <ADrawer v-model:visible="showDrawer" :title="editingId ? '编辑文章' : '创建文章'" :width="680" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showDrawer" :title="editingId ? $t('system.helpArticles.editTitle') : $t('system.helpArticles.create')" :width="680" :mask-closable="false" :footer="true" unmount-on-close>
       <ASpin :loading="detailLoading" class="w-full">
         <AForm :model="form" :auto-label-width="true" layout="vertical">
-          <AFormItem label="标题" required><AInput v-model="form.title" placeholder="文章标题" /></AFormItem>
-          <AFormItem label="路径标识" required><AInput v-model="form.slug" placeholder="url-friendly-identifier" /></AFormItem>
+          <AFormItem :label="$t('system.helpArticles.colTitle')" required><AInput v-model="form.title" :placeholder="$t('system.helpArticles.colTitle')" /></AFormItem>
+          <AFormItem :label="$t('system.helpCategories.colSlug')" required><AInput v-model="form.slug" placeholder="url-friendly-identifier" /></AFormItem>
           <div class="flex gap-4">
-            <AFormItem label="分类" required class="flex-1 min-w-[160px]">
-              <ASelect v-model="form.category_id" :options="categoryOptions" placeholder="选择分类" allow-clear />
+            <AFormItem :label="$t('system.helpArticles.colCategory')" required class="flex-1 min-w-[160px]">
+              <ASelect v-model="form.category_id" :options="categoryOptions" :placeholder="$t('system.helpArticles.categoryPlaceholder')" allow-clear />
             </AFormItem>
-            <AFormItem label="状态" class="w-40">
-              <ASelect v-model="form.status" :options="[{ label: '草稿', value: 'draft' }, { label: '已发布', value: 'published' }]" />
+            <AFormItem :label="$t('monitor.col.status')" class="w-40">
+              <ASelect v-model="form.status" :options="[{ label: $t('system.helpArticles.draft'), value: 'draft' }, { label: $t('system.helpArticles.published'), value: 'published' }]" />
             </AFormItem>
-            <AFormItem label="排序" class="w-28">
+            <AFormItem :label="$t('system.helpCategories.colSort')" class="w-28">
               <AInputNumber v-model="form.sort_order" :min="0" class="w-full" />
             </AFormItem>
           </div>
-          <AFormItem label="摘要"><ATextarea v-model="form.summary" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="文章摘要（可选）" /></AFormItem>
-          <AFormItem label="关键词">
+          <AFormItem :label="$t('system.helpArticles.labelSummary')"><ATextarea v-model="form.summary" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="$t('system.helpArticles.summaryPlaceholder')" /></AFormItem>
+          <AFormItem :label="$t('system.helpArticles.labelKeywords')">
             <div class="flex gap-2 mb-2 flex-wrap" v-if="form.keywords.length">
               <ATag v-for="(kw, idx) in form.keywords" :key="idx" closable @close="removeKeyword(idx)">{{ kw }}</ATag>
             </div>
             <div class="flex gap-2">
-              <AInput v-model="keywordInput" placeholder="输入关键词后回车" @press-enter="addKeyword" />
-              <AButton @click="addKeyword">添加</AButton>
+              <AInput v-model="keywordInput" :placeholder="$t('system.helpArticles.keywordPlaceholder')" @press-enter="addKeyword" />
+              <AButton @click="addKeyword">{{ $t('system.helpArticles.add') }}</AButton>
             </div>
           </AFormItem>
-          <AFormItem label="内容" required>
-            <ATextarea v-model="form.content" :auto-size="{ minRows: 12, maxRows: 40 }" placeholder="文章内容（支持 Markdown）" />
+          <AFormItem :label="$t('system.common.labelContent')">
+            <ATextarea v-model="form.content" :auto-size="{ minRows: 12, maxRows: 40 }" :placeholder="$t('system.helpArticles.contentPlaceholder')" />
           </AFormItem>
         </AForm>
       </ASpin>
       <template #footer>
-        <Space><AButton @click="showDrawer = false">取消</AButton><AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton></Space>
+        <Space><AButton @click="showDrawer = false">{{ $t('common.action.cancel') }}</AButton><AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton></Space>
       </template>
     </ADrawer>
   </div>

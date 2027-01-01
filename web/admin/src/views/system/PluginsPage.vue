@@ -9,6 +9,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import PluginConfigModal from '@/components/PluginConfigModal.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -17,21 +18,21 @@ const filterCategory = ref<string>('')
 const filterStatus = ref<string>('')
 
 const categoryOptions = [
-  { label: '全部分类', value: '' },
-  { label: '代理扩展', value: 'relay' },
-  { label: '中间件', value: 'middleware' },
-  { label: '计费', value: 'billing' },
-  { label: '通知', value: 'notification' },
-  { label: '通用扩展', value: 'extension' },
+  { label: tr('system.plugins.allCategories'), value: '' },
+  { label: tr('system.plugins.catRelay'), value: 'relay' },
+  { label: tr('system.plugins.catMiddleware'), value: 'middleware' },
+  { label: tr('system.plugins.catBilling'), value: 'billing' },
+  { label: tr('system.plugins.catNotification'), value: 'notification' },
+  { label: tr('system.plugins.catExtension'), value: 'extension' },
 ]
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '已注册', value: 'registered' },
-  { label: '已安装', value: 'installed' },
-  { label: '已启用', value: 'enabled' },
-  { label: '已禁用', value: 'disabled' },
-  { label: '异常', value: 'error' },
+  { label: tr('system.plugins.allStatus'), value: '' },
+  { label: tr('system.plugins.statusRegistered'), value: 'registered' },
+  { label: tr('system.plugins.statusInstalled'), value: 'installed' },
+  { label: tr('system.plugins.statusEnabled'), value: 'enabled' },
+  { label: tr('system.plugins.statusDisabled'), value: 'disabled' },
+  { label: tr('system.plugins.statusError'), value: 'error' },
 ]
 
 const categoryTagColor: Record<string, string> = {
@@ -43,11 +44,11 @@ const categoryTagColor: Record<string, string> = {
 }
 
 const categoryTagLabel: Record<string, string> = {
-  relay: '代理扩展',
-  middleware: '中间件',
-  billing: '计费',
-  notification: '通知',
-  extension: '通用扩展',
+  relay: tr('system.plugins.catRelay'),
+  middleware: tr('system.plugins.catMiddleware'),
+  billing: tr('system.plugins.catBilling'),
+  notification: tr('system.plugins.catNotification'),
+  extension: tr('system.plugins.catExtension'),
 }
 
 const statusTagColor: Record<string, string | undefined> = {
@@ -59,11 +60,11 @@ const statusTagColor: Record<string, string | undefined> = {
 }
 
 const statusTagLabel: Record<string, string> = {
-  registered: '已注册',
-  installed: '已安装',
-  enabled: '已启用',
-  disabled: '已禁用',
-  error: '异常',
+  registered: tr('system.plugins.statusRegistered'),
+  installed: tr('system.plugins.statusInstalled'),
+  enabled: tr('system.plugins.statusEnabled'),
+  disabled: tr('system.plugins.statusDisabled'),
+  error: tr('system.plugins.statusError'),
 }
 
 // --- Config modal（渲染与逻辑在通用组件 PluginConfigModal，此处只保留开关状态） ---
@@ -95,7 +96,7 @@ function handleFilter() {
 async function doAction(action: string, name: string, extra?: Record<string, any>) {
   try {
     await request.post(`/admin/plugins/${name}/${action}`, extra)
-    Message.success('操作成功')
+    Message.success(tr('system.common.opSuccess'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -111,7 +112,7 @@ async function openConfig(name: string) {
 
 const columns: TableColumnData[] = [
   {
-    title: '名称',
+    title: tr('channel.list.colName'),
     dataIndex: 'name',
     width: 140,
     render({ record }) {
@@ -122,18 +123,18 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '描述',
+    title: tr('tenant.tx.colDescription'),
     dataIndex: 'description',
     width: 220,
     ellipsis: true,
   },
   {
-    title: '版本',
+    title: tr('system.plugins.colVersion'),
     dataIndex: 'version',
     width: 80,
   },
   {
-    title: '分类',
+    title: tr('system.helpArticles.colCategory'),
     dataIndex: 'category',
     width: 100,
     render({ record }) {
@@ -141,7 +142,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 100,
     render({ record }) {
@@ -151,7 +152,7 @@ const columns: TableColumnData[] = [
       if (record.status === 'error' && record.error_msg) {
         children.push(
           h(Tooltip, { content: record.error_msg }, () =>
-            h('span', { style: 'font-size: 12px; color: var(--color-text-3); cursor: help; margin-left: 4px;' }, '查看原因')
+            h('span', { style: 'font-size: 12px; color: var(--color-text-3); cursor: help; margin-left: 4px;' }, tr('system.plugins.viewReason'))
           )
         )
       }
@@ -159,12 +160,12 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '作者',
+    title: tr('system.plugins.colAuthor'),
     dataIndex: 'author',
     width: 100,
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 260,
     fixed: 'right',
@@ -174,53 +175,53 @@ const columns: TableColumnData[] = [
 
       if (s === 'registered') {
         btns.push(
-          h(Popconfirm, { content: `确定安装插件「${record.label}」？`, onOk: () => doAction('install', record.name) },
-            () => h(Button, { size: 'small', type: 'primary' }, () => '安装')
+          h(Popconfirm, { content: tr('system.plugins.installConfirm', { name: record.label }), onOk: () => doAction('install', record.name) },
+            () => h(Button, { size: 'small', type: 'primary' }, () => tr('system.plugins.install'))
           )
         )
       }
 
       if (s === 'installed' || s === 'disabled') {
         btns.push(
-          h(Popconfirm, { content: `确定启用插件「${record.label}」？`, onOk: () => doAction('enable', record.name) },
-            () => h(Button, { size: 'small', type: 'primary' }, () => '启用')
+          h(Popconfirm, { content: tr('system.plugins.enableConfirm', { name: record.label }), onOk: () => doAction('enable', record.name) },
+            () => h(Button, { size: 'small', type: 'primary' }, () => tr('system.plugins.enable'))
           )
         )
       }
 
       if (s === 'installed' || s === 'disabled') {
         btns.push(
-          h(Popconfirm, { content: `确定卸载插件「${record.label}」？数据将被删除。`, onOk: () => doAction('uninstall', record.name) },
-            () => h(Button, { size: 'small', status: 'danger' }, () => '卸载')
+          h(Popconfirm, { content: tr('system.plugins.uninstallConfirm', { name: record.label }), onOk: () => doAction('uninstall', record.name) },
+            () => h(Button, { size: 'small', status: 'danger' }, () => tr('system.plugins.uninstall'))
           )
         )
       }
 
       if (s === 'enabled') {
         btns.push(
-          h(Popconfirm, { content: `确定禁用插件「${record.label}」？`, onOk: () => doAction('disable', record.name) },
-            () => h(Button, { size: 'small' }, () => '禁用')
+          h(Popconfirm, { content: tr('system.plugins.disableConfirm', { name: record.label }), onOk: () => doAction('disable', record.name) },
+            () => h(Button, { size: 'small' }, () => tr('system.plugins.disable'))
           )
         )
         btns.push(
-          h(Button, { size: 'small', type: 'outline', onClick: () => openConfig(record.name) }, () => '配置')
+          h(Button, { size: 'small', type: 'outline', onClick: () => openConfig(record.name) }, () => tr('system.plugins.config'))
         )
         btns.push(
-          h(Popconfirm, { content: `确定升级插件「${record.label}」？`, onOk: () => doAction('upgrade', record.name) },
-            () => h(Button, { size: 'small', type: 'outline' }, () => '升级')
+          h(Popconfirm, { content: tr('system.plugins.upgradeConfirm', { name: record.label }), onOk: () => doAction('upgrade', record.name) },
+            () => h(Button, { size: 'small', type: 'outline' }, () => tr('system.plugins.upgrade'))
           )
         )
       }
 
       if (s === 'error') {
         btns.push(
-          h(Popconfirm, { content: `确定禁用插件「${record.label}」？`, onOk: () => doAction('disable', record.name) },
-            () => h(Button, { size: 'small' }, () => '禁用')
+          h(Popconfirm, { content: tr('system.plugins.disableConfirm', { name: record.label }), onOk: () => doAction('disable', record.name) },
+            () => h(Button, { size: 'small' }, () => tr('system.plugins.disable'))
           )
         )
         btns.push(
-          h(Popconfirm, { content: `确定卸载插件「${record.label}」？`, onOk: () => doAction('uninstall', record.name) },
-            () => h(Button, { size: 'small', status: 'danger' }, () => '卸载')
+          h(Popconfirm, { content: tr('system.plugins.uninstallConfirm', { name: record.label }), onOk: () => doAction('uninstall', record.name) },
+            () => h(Button, { size: 'small', status: 'danger' }, () => tr('system.plugins.uninstall'))
           )
         )
       }
@@ -237,7 +238,7 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="插件管理" description="管理系统插件，查看安装状态并进行生命周期管理" />
+    <PageHeader :title="$t('route.plugins')" :description="$t('system.plugins.desc')" />
 
     <!-- Filters -->
     <ACard :bordered="false" class="mb-4">
@@ -245,7 +246,7 @@ onMounted(() => {
         <ASelect
           v-model="filterCategory"
           :options="categoryOptions"
-          placeholder="分类"
+          :placeholder="$t('system.helpArticles.colCategory')"
           allow-clear
           style="width: 140px"
           @change="handleFilter"
@@ -253,12 +254,12 @@ onMounted(() => {
         <ASelect
           v-model="filterStatus"
           :options="statusOptions"
-          placeholder="状态"
+          :placeholder="$t('monitor.col.status')"
           allow-clear
           style="width: 120px"
           @change="handleFilter"
         />
-        <AButton @click="handleFilter">刷新</AButton>
+        <AButton @click="handleFilter">{{ $t('system.common.refresh') }}</AButton>
       </ASpace>
     </ACard>
 
@@ -278,7 +279,7 @@ onMounted(() => {
         :card-fields="['category', 'version', 'author']"
       />
       <AEmpty v-if="!loading && data.length === 0" style="margin-top: 40px">
-        <template #description>暂无已注册的插件</template>
+        <template #description>{{ $t('system.plugins.emptyText') }}</template>
       </AEmpty>
       <div class="table-footer">
         <TableStats :total="data.length" />

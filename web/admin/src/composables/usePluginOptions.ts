@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 /**
  * JS 任务插件渠道（type=43）绑定插件的下拉选项。
@@ -19,7 +20,11 @@ export function usePluginOptions() {
       const res: any = await request.get('/admin/js-plugins')
       const list = res.data?.data?.list || res.data?.list || []
       pluginOptions.value = list.map((p: any) => ({
-        label: p.in_service ? `${p.name}（${p.key}）` : `${p.name}（${p.key}）· 未启用`,
+        label: tr('layout.plugin.optionLabel', {
+          name: p.name,
+          key: p.key,
+          suffix: p.in_service ? '' : tr('layout.plugin.disabledSuffix'),
+        }),
         value: p.key,
         disabled: !p.in_service,
       }))

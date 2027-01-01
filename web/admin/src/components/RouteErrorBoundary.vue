@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onErrorCaptured, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { tr } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,11 +32,11 @@ async function goToDashboard() {
 <template>
   <slot v-if="!error" />
   <div v-else class="route-error">
-    <AResult status="error" title="页面加载失败" subtitle="页面数据异常，请重试或返回仪表盘">
+    <AResult status="error" :title="tr('layout.error.title')" :subtitle="tr('layout.error.desc')">
       <template #extra>
         <ASpace>
-          <AButton type="primary" @click="reloadPage">重新加载</AButton>
-          <AButton @click="goToDashboard">返回仪表盘</AButton>
+          <AButton type="primary" @click="reloadPage">{{ tr('layout.error.reload') }}</AButton>
+          <AButton @click="goToDashboard">{{ tr('layout.error.backToDashboard') }}</AButton>
         </ASpace>
       </template>
     </AResult>

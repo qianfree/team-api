@@ -2,7 +2,6 @@ package tenant
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -294,7 +293,7 @@ func (s *sTenant) ApiKeyCreate(ctx context.Context, req *v1.TenantApiKeyCreateRe
 				ApiKeyId:  keyID,
 				ModelName: modelName,
 			}); err != nil {
-				return nil, lcommon.NewBusinessError(consts.CodeBadRequest, fmt.Sprintf("写入模型范围 %s 失败", modelName))
+				return nil, lcommon.NewBusinessErrorf(consts.CodeBadRequest, "写入模型范围 %s 失败", modelName)
 			}
 		}
 	}

@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/url"
 	"sort"
@@ -62,8 +61,8 @@ func (s *sAdmin) FetchChannelUpstreamModels(ctx context.Context, req *v1.Channel
 		}
 	}
 	if !supportsUpstreamModelList(providerType) {
-		return nil, common.NewBadRequestError(fmt.Sprintf(
-			"「%s」类型渠道没有标准模型列表接口，请手动填写模型名", providerType.String()))
+		return nil, common.NewBadRequestErrorf(
+			"「%s」类型渠道没有标准模型列表接口，请手动填写模型名", providerType.String())
 	}
 
 	type keyRow struct {
@@ -187,14 +186,14 @@ func fetchUpstreamModelList(ctx context.Context, pt constant.ProviderType, baseU
 
 	resp, err := doTestHTTPRequest(ctx, "GET", reqURL, headers, nil, useProxy)
 	if err != nil {
-		return nil, protocol, common.NewBadRequestError(fmt.Sprintf("请求上游失败：%v", err))
+		return nil, protocol, common.NewBadRequestErrorf("请求上游失败：%v", err)
 	}
 	defer resp.Body.Close()
 
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, protocol, common.NewBadRequestError(fmt.Sprintf(
-			"上游返回 HTTP %d：%s（可手动填写模型名）", resp.StatusCode, truncateStr(strings.TrimSpace(string(raw)), 200)))
+		return nil, protocol, common.NewBadRequestErrorf(
+			"上游返回 HTTP %d：%s（可手动填写模型名）", resp.StatusCode, truncateStr(strings.TrimSpace(string(raw)), 200))
 	}
 
 	list := parseUpstreamModelList(raw)

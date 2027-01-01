@@ -2,6 +2,7 @@
 import { ref, watch, computed } from 'vue'
 import { Tag } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 // 审计日志会话视图抽屉：从锚点记录还原完整对话（段/分支/缺失标注齐全）。
 // 关联置信度透明展示（精确/内容/推断分层），压缩断点可见摘要，
@@ -49,9 +50,9 @@ async function fetchView(id: number) {
 }
 
 const modeLabel: Record<string, string> = {
-	session_key: '精确关联（会话键）',
-	content_chain: '内容关联（消息衔接验证）',
-	identity_inferred: '身份推断（同用户同Key同时间段）',
+	session_key: tr('security.conversation.mode.session_key'),
+	content_chain: tr('security.conversation.mode.content_chain'),
+	identity_inferred: tr('security.conversation.mode.identity_inferred'),
 }
 const modeColor: Record<string, string> = {
 	session_key: 'green',
@@ -59,20 +60,20 @@ const modeColor: Record<string, string> = {
 	identity_inferred: 'orange',
 }
 const resetLabel: Record<string, string> = {
-	context_compression: '上下文压缩/续接',
-	context_rewrite: '历史改写/话题新建',
-	inferred_gap: '推断间隔超窗',
+	context_compression: tr('security.conversation.reset.context_compression'),
+	context_rewrite: tr('security.conversation.reset.context_rewrite'),
+	inferred_gap: tr('security.conversation.reset.inferred_gap'),
 }
 const missingLabel: Record<string, string> = {
-	response_not_recorded: '该轮回复未按当前审计级别记录',
-	body_truncated: '请求体记录被截断',
-	unaligned_inferred: '推断模式：与对话流内容无关联（可能为并发其他会话），未并入',
+	response_not_recorded: tr('security.conversation.missing.response_not_recorded'),
+	body_truncated: tr('security.conversation.missing.body_truncated'),
+	unaligned_inferred: tr('security.conversation.missing.unaligned_inferred'),
 }
 const roleLabel: Record<string, string> = {
-	system: '系统提示',
-	user: '用户',
-	assistant: '助手',
-	tool: '工具结果',
+	system: tr('security.conversation.role.system'),
+	user: tr('security.conversation.role.user'),
+	assistant: tr('security.conversation.role.assistant'),
+	tool: tr('security.conversation.role.tool'),
 }
 
 // 段边界标记：渲染序列里 segment_index 变化处插入分隔
@@ -100,7 +101,7 @@ function openRecord(id: number) {
 	<a-drawer
 		:visible="visible"
 		:width="760"
-		title="会话视图"
+		:title="$t('security.conversation.title')"
 		:footer="false"
 		@cancel="emit('update:visible', false)"
 	>
@@ -111,18 +112,18 @@ function openRecord(id: number) {
 					<Tag :color="modeColor[view.correlation_mode] || 'gray'" size="small">
 						{{ modeLabel[view.correlation_mode] || view.correlation_mode }}
 					</Tag>
-					<span v-if="view.session_key_masked" class="conv-meta">会话键 {{ view.session_key_masked }}</span>
-					<span class="conv-meta">共 {{ view.record_count }} 条记录</span>
-					<Tag v-if="view.truncated" color="red" size="small">已截断（仅保留最近部分）</Tag>
+					<span v-if="view.session_key_masked" class="conv-meta">{{ $t('security.conversation.sessionKeyLabel') }} {{ view.session_key_masked }}</span>
+					<span class="conv-meta">{{ $t('security.conversation.recordCount', { count: view.record_count }) }}</span>
+					<Tag v-if="view.truncated" color="red" size="small">{{ $t('security.conversation.truncated') }}</Tag>
 				</div>
 
 				<!-- 缺失提示 -->
 				<a-alert v-if="view.missing?.length" class="mb-3" type="warning">
-					{{ view.missing.length }} 处内容缺失：
+					{{ $t('security.conversation.missingCount', { count: view.missing.length }) }}
 					{{
 						view.missing
 							.map((m: any) => `#${m.record_id} ${missingLabel[m.reason] || m.reason}`)
-							.join('；')
+							.join($t('security.conversation.missingJoiner'))
 					}}
 				</a-alert>
 
@@ -131,12 +132,12 @@ function openRecord(id: number) {
 					<div class="conv-seg-line">
 						<template v-for="(seg, i) in view.segments" :key="seg.segment_index">
 							<span v-if="i > 0" class="conv-seg-break">⚡{{ resetLabel[seg.reset_reason] || seg.reset_reason }} →</span>
-							<span class="conv-seg">段{{ seg.segment_index }}（{{ seg.records.length }}轮）</span>
+							<span class="conv-seg">{{ $t('security.conversation.segLabel', { index: seg.segment_index, count: seg.records.length }) }}</span>
 						</template>
 					</div>
 					<!-- 压缩摘要折叠 -->
 					<details v-for="seg in view.segments.filter((s: any) => s.summary_text)" :key="'sum' + seg.segment_index" class="conv-summary">
-						<summary>段{{ seg.segment_index }} 压缩摘要原文</summary>
+						<summary>{{ $t('security.conversation.segSummary', { index: seg.segment_index }) }}</summary>
 						<pre class="conv-pre">{{ seg.summary_text }}</pre>
 					</details>
 				</div>
@@ -149,7 +150,7 @@ function openRecord(id: number) {
 							v-if="i > 0 && msg.segment_index !== view.messages[i - 1].segment_index"
 							class="conv-boundary"
 						>
-							⚡ {{ resetLabel[segmentBreaks.get(msg.segment_index)?.reset_reason] || '上下文重置' }}
+							⚡ {{ resetLabel[segmentBreaks.get(msg.segment_index)?.reset_reason] || $t('security.conversation.contextReset') }}
 						</div>
 
 						<!-- 系统提示：居中说明条 -->
@@ -165,7 +166,7 @@ function openRecord(id: number) {
 									<span class="conv-role-tag">⚙ {{ roleLabel.tool }}</span>
 									<span v-if="msg.tool_call_id" class="conv-tool-id">{{ msg.tool_call_id }}</span>
 								</div>
-								<pre class="conv-pre">{{ msg.text || '（空结果）' }}</pre>
+								<pre class="conv-pre">{{ msg.text || $t('security.conversation.emptyResult') }}</pre>
 							</div>
 							<a class="conv-source" @click="openRecord(msg.source_record_id)">#{{ msg.source_record_id }}</a>
 						</div>
@@ -173,10 +174,10 @@ function openRecord(id: number) {
 						<!-- 用户/助手：气泡 -->
 						<div v-else :class="['conv-row', msg.role === 'user' ? 'conv-row-user' : 'conv-row-asst']">
 							<div :class="['conv-bubble', msg.role === 'user' ? 'conv-bubble-user' : 'conv-bubble-asst']">
-								<div class="conv-text">{{ msg.text || '（无文本内容）' }}</div>
+								<div class="conv-text">{{ msg.text || $t('security.conversation.noText') }}</div>
 								<!-- 工具调用折叠 -->
 								<details v-if="msg.tool_calls?.length" class="conv-tools">
-									<summary>{{ msg.tool_calls.length }} 次工具调用</summary>
+									<summary>{{ $t('security.conversation.toolCallsCount', { count: msg.tool_calls.length }) }}</summary>
 									<div v-for="(tc, j) in msg.tool_calls" :key="j" class="conv-tool-item">
 										<span class="conv-tool-name">{{ tc.name || tc.id }}</span>
 										<pre class="conv-pre">{{ tc.args }}</pre>
@@ -191,21 +192,21 @@ function openRecord(id: number) {
 				<!-- 段记录明细（可追溯） -->
 				<div class="mt-4">
 					<details class="conv-summary">
-						<summary>记录明细（{{ view.record_count }} 条）</summary>
+						<summary>{{ $t('security.conversation.recordsDetail', { count: view.record_count }) }}</summary>
 						<div class="conv-records">
 							<div v-for="rec in view.segments.flatMap((s: any) => s.records)" :key="rec.id" class="conv-record-row">
 								<a class="conv-source" @click="openRecord(rec.id)">#{{ rec.id }}</a>
 								<span class="conv-meta">{{ rec.created_at }}</span>
 								<span class="conv-meta">{{ rec.model_name || '-' }}</span>
 								<span class="conv-meta">{{ formatMs(rec.latency_ms) }}</span>
-								<Tag v-if="rec.is_anchor" color="arcoblue" size="small">锚点</Tag>
-								<Tag v-if="rec.is_branch" color="orange" size="small">分支</Tag>
+								<Tag v-if="rec.is_anchor" color="arcoblue" size="small">{{ $t('security.conversation.anchor') }}</Tag>
+								<Tag v-if="rec.is_branch" color="orange" size="small">{{ $t('security.conversation.branch') }}</Tag>
 							</div>
 						</div>
 					</details>
 				</div>
 			</template>
-			<a-empty v-else-if="!loading" description="无会话数据" />
+			<a-empty v-else-if="!loading" :description="$t('security.conversation.noData')" />
 		</a-spin>
 	</a-drawer>
 </template>

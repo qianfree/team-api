@@ -9,6 +9,7 @@ import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import FilterBar, { type FilterChip } from '@/components/FilterBar.vue'
 import { FilterItem } from '@/components/filter-grid'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const list = ref<any[]>([])
 const loading = ref(false)
@@ -29,17 +30,17 @@ const searchForm = reactive({
 })
 
 const successOptions = [
-  { label: '全部', value: undefined },
-  { label: '成功', value: true },
-  { label: '失败', value: false },
+  { label: tr('channel.status.all'), value: undefined },
+  { label: tr('security.loginCommon.success'), value: true },
+  { label: tr('security.loginCommon.failed'), value: false },
 ]
 
 const methodOptions = [
-  { label: '全部', value: '' },
-  { label: '密码', value: 'password' },
-  { label: '双因素', value: 'totp' },
-  { label: '单点登录', value: 'sso' },
-  { label: '恢复码', value: 'backup_code' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('security.loginCommon.method.password'), value: 'password' },
+  { label: tr('security.loginCommon.method.totp'), value: 'totp' },
+  { label: tr('security.loginCommon.method.sso'), value: 'sso' },
+  { label: tr('security.loginCommon.method.backup_code'), value: 'backup_code' },
 ]
 
 const tenantOptions = ref<{ label: string; value: number }[]>([])
@@ -126,10 +127,10 @@ function onReset() {
 
 function methodLabel(method: string) {
   const map: Record<string, string> = {
-    password: '密码',
-    totp: '双因素',
-    sso: '单点登录',
-    backup_code: '恢复码',
+    password: tr('security.loginCommon.method.password'),
+    totp: tr('security.loginCommon.method.totp'),
+    sso: tr('security.loginCommon.method.sso'),
+    backup_code: tr('security.loginCommon.method.backup_code'),
   }
   return map[method] || method
 }
@@ -151,7 +152,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = tenantOptions.value.find(o => o.value === searchForm.tenant_id)
     chips.push({
       key: 'tenant_id',
-      label: '租户',
+      label: tr('monitor.col.tenant'),
       value: opt?.label || `#${searchForm.tenant_id}`,
       onRemove: () => { searchForm.tenant_id = undefined; onSearch() },
     })
@@ -159,7 +160,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (searchForm.username) {
     chips.push({
       key: 'username',
-      label: '用户名',
+      label: tr('security.loginCommon.usernamePrefix'),
       value: searchForm.username,
       onRemove: () => { searchForm.username = ''; onSearch() },
     })
@@ -175,8 +176,8 @@ const filterChips = computed<FilterChip[]>(() => {
   if (searchForm.success !== undefined) {
     chips.push({
       key: 'success',
-      label: '状态',
-      value: searchForm.success ? '成功' : '失败',
+      label: tr('monitor.col.status'),
+      value: searchForm.success ? tr('security.loginCommon.success') : tr('security.loginCommon.failed'),
       onRemove: () => { searchForm.success = undefined; onSearch() },
     })
   }
@@ -184,7 +185,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = methodOptions.find(o => o.value === searchForm.login_method)
     chips.push({
       key: 'login_method',
-      label: '登录方式',
+      label: tr('security.loginCommon.colMethod'),
       value: opt?.label || searchForm.login_method,
       onRemove: () => { searchForm.login_method = ''; onSearch() },
     })
@@ -208,10 +209,10 @@ function restoreFilters(s: ReturnType<typeof snapshotFilters>) {
 }
 
 const columns: TableColumnData[] = [
-  { title: '时间', dataIndex: 'created_at', width: 180 },
-  { title: '租户ID', dataIndex: 'tenant_id', width: 90 },
+  { title: tr('monitor.col.time'), dataIndex: 'created_at', width: 180 },
+  { title: tr('security.tenantLoginHistory.colTenantId'), dataIndex: 'tenant_id', width: 90 },
   {
-    title: '用户',
+    title: tr('tenant.tx.colUser'),
     dataIndex: 'username',
     width: 160,
     render({ record }: any) {
@@ -222,33 +223,33 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '登录方式',
+    title: tr('security.loginCommon.colMethod'),
     dataIndex: 'login_method',
     width: 110,
     render({ record }: any) {
       return h(Tag, { color: methodColor(record.login_method), size: 'small' }, () => methodLabel(record.login_method))
     },
   },
-  { title: 'IP 地址', dataIndex: 'ip_address', width: 150 },
-  { title: '设备', dataIndex: 'user_agent', width: 200, ellipsis: true },
+  { title: tr('security.loginCommon.colIp'), dataIndex: 'ip_address', width: 150 },
+  { title: tr('security.loginCommon.colDevice'), dataIndex: 'user_agent', width: 200, ellipsis: true },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'success',
     width: 80,
     render({ record }: any) {
-      return h(Tag, { color: record.success ? 'green' : 'red', size: 'small' }, () => record.success ? '成功' : '失败')
+      return h(Tag, { color: record.success ? 'green' : 'red', size: 'small' }, () => record.success ? tr('security.loginCommon.success') : tr('security.loginCommon.failed'))
     },
   },
   {
-    title: '新设备',
+    title: tr('security.loginCommon.newDevice'),
     dataIndex: 'is_new_device',
     width: 80,
     render({ record }: any) {
-      return record.is_new_device ? h(Tag, { color: 'orangered', size: 'small' }, () => '新设备') : '-'
+      return record.is_new_device ? h(Tag, { color: 'orangered', size: 'small' }, () => tr('security.loginCommon.newDevice')) : '-'
     },
   },
   {
-    title: '失败原因',
+    title: tr('security.loginCommon.colFailReason'),
     dataIndex: 'fail_reason',
     width: 180,
     ellipsis: true,
@@ -261,7 +262,7 @@ const columns: TableColumnData[] = [
 
 <template>
   <div class="page-table">
-    <PageHeader title="租户登录历史" description="查看所有租户用户的登录记录" />
+    <PageHeader :title="$t('route.tenantLoginHistory')" :description="$t('security.tenantLoginHistory.desc')" />
 
     <ACard :bordered="false" style="margin-bottom: 16px" :body-style="{ padding: '12px 16px' }">
       <FilterBar
@@ -280,11 +281,11 @@ const columns: TableColumnData[] = [
             <ResponsiveRangePicker
               v-model="searchForm.date_range"
               format="YYYY-MM-DD"
-              :placeholder="['开始日期', '结束日期']"
+              :placeholder="[$t('layout.range.startDate'), $t('layout.range.endDate')]"
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix">时间</span>
+                <span class="fb-prefix">{{ $t('monitor.col.time') }}</span>
               </template>
             </ResponsiveRangePicker>
           </FilterItem>
@@ -293,7 +294,7 @@ const columns: TableColumnData[] = [
             <ASelect
               v-model="searchForm.tenant_id"
               :options="tenantOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               allow-search
               :filter-option="false"
@@ -302,7 +303,7 @@ const columns: TableColumnData[] = [
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.tenant_id !== undefined }">租户</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.tenant_id !== undefined }">{{ $t('monitor.col.tenant') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -310,13 +311,13 @@ const columns: TableColumnData[] = [
           <FilterItem primary name="username" :mobile-span="2">
             <AInput
               v-model="searchForm.username"
-              placeholder="搜索用户名"
+              :placeholder="$t('security.loginCommon.usernamePlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.username }">用户名</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.username }">{{ $t('security.loginCommon.usernamePrefix') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -325,13 +326,13 @@ const columns: TableColumnData[] = [
             <ASelect
               v-model="searchForm.success"
               :options="successOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.success !== undefined }">状态</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': searchForm.success !== undefined }">{{ $t('monitor.col.status') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -340,13 +341,13 @@ const columns: TableColumnData[] = [
             <ASelect
               v-model="searchForm.login_method"
               :options="methodOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.login_method }">方式</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!searchForm.login_method }">{{ $t('security.loginCommon.methodPrefix') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -354,7 +355,7 @@ const columns: TableColumnData[] = [
           <FilterItem name="ip_address">
             <AInput
               v-model="searchForm.ip_address"
-              placeholder="搜索 IP"
+              :placeholder="$t('security.loginCommon.ipPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"

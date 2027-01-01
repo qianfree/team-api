@@ -10,6 +10,7 @@ import EndpointDetail from './docs/EndpointDetail.vue'
 import CodeExamplesSection from './docs/CodeExamplesSection.vue'
 import ErrorCodesSection from './docs/ErrorCodesSection.vue'
 import { sections, categories } from './docs/catalog'
+import { tr } from '@/i18n'
 import type { Endpoint } from './docs/types'
 import './docs/docs-shared.css'
 
@@ -42,7 +43,7 @@ const activeEndpointDetail = computed(() =>
 
 // 顶部面包屑当前章节名（api-reference 详情页的末级由 activeEndpointDetail 提供）
 const currentSectionLabel = computed(
-	() => sections.find(s => s.id === activeSection.value)?.label || '文档',
+	() => sections.find(s => s.id === activeSection.value)?.label || tr('docs.page.fallback'),
 )
 
 // 搜索过滤：命中端点标题、路径或分类名时保留整组
@@ -164,12 +165,12 @@ function goToPlayground() {
 
 		<!-- ==================== 主内容 ==================== -->
 		<div class="docs-main">
-			<h1 class="sr-only">API 文档</h1>
+			<h1 class="sr-only">{{ $t('docs.page.title') }}</h1>
 
 			<!-- 顶部工具条：面包屑 + 操作。标题已在全局顶栏出现，这里不再重复大标题 -->
 			<div class="docs-topbar">
-				<nav class="docs-crumb" aria-label="当前位置">
-					<button type="button" class="docs-crumb-link" @click="openSection('quickstart')">API 文档</button>
+				<nav class="docs-crumb" :aria-label="$t('docs.page.here')">
+					<button type="button" class="docs-crumb-link" @click="openSection('quickstart')">{{ $t('docs.page.title') }}</button>
 					<span class="docs-crumb-sep" aria-hidden="true">/</span>
 					<span class="docs-crumb-item">{{ currentSectionLabel }}</span>
 					<template v-if="activeEndpointDetail">
@@ -180,11 +181,11 @@ function goToPlayground() {
 				<div class="docs-topbar-actions">
 					<button class="docs-mobile-toc btn btn-secondary btn-sm" @click="railOpen = true">
 						<Icon name="menu" size="sm" />
-						目录
+						{{ $t('docs.page.toc') }}
 					</button>
 					<button class="btn btn-primary btn-sm" @click="goToPlayground">
 						<Icon name="play" size="sm" />
-						在线测试
+						{{ $t('docs.page.testOnline') }}
 					</button>
 				</div>
 			</div>

@@ -19,6 +19,7 @@ import { marked } from 'marked'
 import request from '@/utils/request'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { usePublicSettings } from '@/composables/usePublicSettings'
 import hljs from 'highlight.js/lib/core'
@@ -82,9 +83,9 @@ const assistantDisabled = computed(
 
 /** 空态引导问句：点一下填进输入框（不直接发送，留出改字空间） */
 const QUICK_ASKS = [
-  '平台支持哪些计费方式？',
-  '帮我起草一条系统维护公告',
-  '计费表达式该怎么写？',
+  tr('aiassistant.chat.quickAsk1'),
+  tr('aiassistant.chat.quickAsk2'),
+  tr('aiassistant.chat.quickAsk3'),
 ]
 
 /** 助手正在等待首个 token：气泡位置显示打字指示器 */
@@ -138,11 +139,11 @@ function renderMarkdown(text: string): string {
 /** 工具调用的展示名（agent 循环里的 write/append/edit/validate） */
 function toolLabel(name: string): string {
   switch (name) {
-    case 'write_code': return '写入代码'
-    case 'append_code': return '追加代码'
-    case 'edit_code': return '修改代码'
-    case 'validate_code': return '校验'
-    default: return name || '工具调用'
+    case 'write_code': return tr('aiassistant.tool.writeCode')
+    case 'append_code': return tr('aiassistant.tool.appendCode')
+    case 'edit_code': return tr('aiassistant.tool.editCode')
+    case 'validate_code': return tr('aiassistant.tool.validate')
+    default: return name || tr('aiassistant.tool.default')
   }
 }
 
@@ -158,13 +159,11 @@ function highlightedCode(part: MessagePart): string {
   }
 }
 
-/** 历史会话里的已下线技能仍要显示可读名（新建会话不再提供入口） */
-const LEGACY_SKILL_LABELS: Record<string, string> = {
-  js_plugin: 'JS 插件',
-}
-
+/** 技能可读名：历史会话里的已下线技能（js_plugin）也仍要显示（新建会话不再提供入口） */
 function skillLabel(key: string): string {
-  return SKILL_OPTIONS.find((o) => o.key === key)?.label || LEGACY_SKILL_LABELS[key] || key
+  if (key === 'billing_formula') return tr('aiassistant.skill.billingFormula')
+  if (key === 'js_plugin') return tr('aiassistant.skill.jsPlugin')
+  return key
 }
 
 /** 续写被截断的代码：增量并回原代码段，结束后自动重新校验 */
@@ -211,9 +210,9 @@ function quickAsk(text: string) {
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    Message.success('已复制')
+    Message.success(tr('jsplugin.gen.copied'))
   } catch {
-    Message.error('复制失败')
+    Message.error(tr('jsplugin.gen.copyFailed'))
   }
 }
 
@@ -531,7 +530,7 @@ async function saveConfig() {
     // 密钥为空 = 保持现值：不发送该字段，避免把密钥清空
     if (!configForm.ai_assistant_api_key) delete payload.ai_assistant_api_key
     await request.put('/admin/ai-assistant/config', { settings: payload })
-    Message.success('配置已保存')
+    Message.success(tr('aiassistant.config.saved'))
     configForm.ai_assistant_api_key = ''
     await fetchSettings(true)
     await loadConfig()
@@ -576,16 +575,16 @@ watch(activeView, (v) => {
             v-if="activeView === 'config'"
             type="button"
             class="ai-head__btn ai-head__btn--back"
-            title="返回对话"
+            :title="$t('aiassistant.chat.backToChat')"
             @click="activeView = 'chat'"
           >
             <IconLeft />
           </button>
           <span v-else class="ai-head__mark"><IconRobot /></span>
           <div class="ai-head__titles">
-            <span class="ai-head__title">{{ activeView === 'config' ? '助手设置' : 'AI 助手' }}</span>
+            <span class="ai-head__title">{{ activeView === 'config' ? $t('aiassistant.chat.settings') : $t('aiassistant.chat.title') }}</span>
             <span class="ai-head__sub">
-              {{ activeView === 'config' ? '仅对当前管理员生效' : '运营问答 · 文案起草 · 排障' }}
+              {{ activeView === 'config' ? $t('aiassistant.chat.settingsScope') : $t('aiassistant.chat.subtitle') }}
             </span>
           </div>
         </div>
@@ -594,7 +593,7 @@ watch(activeView, (v) => {
             v-if="activeView === 'chat' && visibleMessages.length > 0"
             type="button"
             class="ai-head__btn"
-            title="新对话"
+            :title="$t('aiassistant.chat.newChatTitle')"
             @click="clearAll"
           >
             <IconRefresh />
@@ -603,12 +602,12 @@ watch(activeView, (v) => {
             v-if="activeView === 'chat' && canConfig"
             type="button"
             class="ai-head__btn"
-            title="助手设置"
+            :title="$t('aiassistant.chat.settings')"
             @click="activeView = 'config'"
           >
             <IconSettings />
           </button>
-          <button type="button" class="ai-head__btn" title="关闭 (Esc)" @click="close">
+          <button type="button" class="ai-head__btn" :title="$t('aiassistant.chat.closeTitle')" @click="close">
             <IconClose />
           </button>
         </div>
@@ -622,8 +621,8 @@ watch(activeView, (v) => {
             <section class="cfg-card">
               <div class="cfg-switch">
                 <div class="cfg-switch__text">
-                  <p class="cfg-switch__title">启用 AI 助手</p>
-                  <p class="cfg-switch__desc">关闭后所有管理员都无法使用该助手</p>
+                  <p class="cfg-switch__title">{{ $t('aiassistant.config.enableTitle') }}</p>
+                  <p class="cfg-switch__desc">{{ $t('aiassistant.config.enableDesc') }}</p>
                 </div>
                 <ASwitch v-model="configForm.ai_assistant_enabled" />
               </div>
@@ -631,96 +630,94 @@ watch(activeView, (v) => {
 
             <!-- 连接配置 -->
             <section class="cfg-card">
-              <h3 class="cfg-card__title">连接配置</h3>
+              <h3 class="cfg-card__title">{{ $t('aiassistant.config.connTitle') }}</h3>
               <div class="cfg-field">
-                <span class="cfg-label">端点模式</span>
+                <span class="cfg-label">{{ $t('aiassistant.config.endpointMode') }}</span>
                 <ARadioGroup v-model="configForm.ai_assistant_endpoint_mode">
-                  <ARadio value="base">基地址（自动拼 /chat/completions）</ARadio>
-                  <ARadio value="full">完整地址</ARadio>
+                  <ARadio value="base">{{ $t('aiassistant.config.endpointBase') }}</ARadio>
+                  <ARadio value="full">{{ $t('aiassistant.config.endpointFull') }}</ARadio>
                 </ARadioGroup>
                 <p class="cfg-hint">
                   {{ configForm.ai_assistant_endpoint_mode === 'base'
-                    ? '只填到 /v1 这一级，请求路径由服务端拼接。'
-                    : '直接填写完整的请求地址，服务端不再拼接路径。' }}
+                    ? $t('aiassistant.config.endpointBaseHint')
+                    : $t('aiassistant.config.endpointFullHint') }}
                 </p>
               </div>
               <div class="cfg-field">
-                <span class="cfg-label">端点地址</span>
+                <span class="cfg-label">{{ $t('aiassistant.config.endpointUrl') }}</span>
                 <AInput
                   v-model="configForm.ai_assistant_base_url"
-                  :placeholder="configForm.ai_assistant_endpoint_mode === 'base' ? '如 https://api.example.com/v1' : '完整请求地址'"
+                  :placeholder="configForm.ai_assistant_endpoint_mode === 'base' ? $t('aiassistant.config.baseUrlPlaceholder') : $t('aiassistant.config.fullUrlPlaceholder')"
                 />
               </div>
               <div class="cfg-field">
-                <span class="cfg-label">密钥</span>
+                <span class="cfg-label">{{ $t('aiassistant.config.apiKey') }}</span>
                 <AInput
                   v-model="configForm.ai_assistant_api_key"
                   type="password"
                   autocomplete="new-password"
-                  placeholder="留空保持现值"
+                  :placeholder="$t('aiassistant.config.apiKeyPlaceholder')"
                 />
               </div>
               <div class="cfg-field">
-                <span class="cfg-label">模型</span>
-                <AInput v-model="configForm.ai_assistant_model" placeholder="如 deepseek-chat、gpt-4o-mini" />
+                <span class="cfg-label">{{ $t('aiassistant.config.model') }}</span>
+                <AInput v-model="configForm.ai_assistant_model" :placeholder="$t('aiassistant.config.modelPlaceholder')" />
               </div>
             </section>
 
             <!-- 生成参数 -->
             <section class="cfg-card">
-              <h3 class="cfg-card__title">生成参数</h3>
+              <h3 class="cfg-card__title">{{ $t('aiassistant.config.genTitle') }}</h3>
               <div class="cfg-grid cfg-grid--3">
                 <div class="cfg-cell">
-                  <span class="cfg-label">输出上限 <em>tokens</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.maxTokens') }} <em>tokens</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_max_tokens" :min="64" :max="128000" hide-button />
                 </div>
                 <div class="cfg-cell">
-                  <span class="cfg-label">温度 <em>0–2</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.temperature') }} <em>0–2</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_temperature" :min="0" :max="2" :step="0.1" hide-button />
                 </div>
                 <div class="cfg-cell">
-                  <span class="cfg-label">超时 <em>ms</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.timeout') }} <em>ms</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_timeout_ms" :min="1000" :max="600000" :step="1000" hide-button />
                 </div>
               </div>
               <p class="cfg-hint">
-                激活技能生成代码时，输出上限自动抬到 10,240、温度降到 0.2（你的配置更严格时以你的为准，上游不接受时自动回退）；
-                单次输出被截断时已到达的源码会保留，模型从断点续写。
+                {{ $t('aiassistant.config.genHint') }}
               </p>
             </section>
 
             <!-- 会话与限流 -->
             <section class="cfg-card">
-              <h3 class="cfg-card__title">会话与限流</h3>
+              <h3 class="cfg-card__title">{{ $t('aiassistant.config.sessionTitle') }}</h3>
               <div class="cfg-grid cfg-grid--2">
                 <div class="cfg-cell">
-                  <span class="cfg-label">历史上限 <em>条</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.historyLimit') }} <em>{{ $t('aiassistant.config.unitItems') }}</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_history_limit" :min="2" :max="200" hide-button />
                 </div>
                 <div class="cfg-cell">
-                  <span class="cfg-label">主动对话限流 <em>次/分</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.rateLimit') }} <em>{{ $t('aiassistant.config.unitPerMin') }}</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_rate_limit_per_min" :min="0" :max="1000" hide-button />
                 </div>
                 <div class="cfg-cell">
-                  <span class="cfg-label">自动续轮限流 <em>次/分</em></span>
+                  <span class="cfg-label">{{ $t('aiassistant.config.agentRateLimit') }} <em>{{ $t('aiassistant.config.unitPerMin') }}</em></span>
                   <AInputNumber v-model="configForm.ai_assistant_agent_rate_limit_per_min" :min="0" :max="3000" hide-button />
                 </div>
               </div>
               <p class="cfg-hint">
-                历史上限决定每轮带入的对话条数。限流按管理员计，0 表示不限；主动对话与自动续轮分开计数——
-                插件生成的多轮工具调用（每轮一次请求）走自动续轮档位，不会占掉主动对话的额度。
+                {{ $t('aiassistant.config.sessionHint') }}
               </p>
             </section>
 
             <!-- 系统提示词 -->
             <section class="cfg-card">
-              <h3 class="cfg-card__title">系统提示词</h3>
+              <h3 class="cfg-card__title">{{ $t('aiassistant.config.sysPromptTitle') }}</h3>
               <ATextarea
                 v-model="configForm.ai_assistant_system_prompt"
                 :auto-size="{ minRows: 3, maxRows: 8 }"
-                placeholder="自定义助手人设与规则，留空使用内置默认"
+                :placeholder="$t('aiassistant.config.sysPromptPlaceholder')"
               />
-              <p class="cfg-hint">留空时使用内置人设；填写后整体覆盖内置规则。</p>
+              <p class="cfg-hint">{{ $t('aiassistant.config.sysPromptHint') }}</p>
             </section>
 
             <!-- 连通性结果 -->
@@ -735,24 +732,24 @@ watch(activeView, (v) => {
               </span>
               <div class="cfg-result__text">
                 <p class="cfg-result__title">
-                  {{ testResult.ok ? '连通正常' : '连通失败' }}
+                  {{ testResult.ok ? $t('aiassistant.config.testOk') : $t('aiassistant.config.testFail') }}
                   <template v-if="testResult.ok">· {{ testResult.model }} · {{ testResult.latency_ms }}ms</template>
                 </p>
                 <p class="cfg-result__body">{{ testResult.ok ? testResult.reply : testResult.error }}</p>
               </div>
             </div>
 
-            <p class="cfg-note">测试使用「已保存」的配置发起最小补全；技能参考与校验在服务端本地完成，对话内容不进租户审计。</p>
+            <p class="cfg-note">{{ $t('aiassistant.config.testNote') }}</p>
           </div>
         </ASpin>
         <!-- 固定操作栏：不随表单滚动 -->
         <div class="cfg-bar">
-          <span class="cfg-bar__hint">修改后需保存生效</span>
+          <span class="cfg-bar__hint">{{ $t('aiassistant.config.barHint') }}</span>
           <div class="cfg-bar__actions">
-            <AButton :loading="testing" @click="testConnection">测试连通性</AButton>
+            <AButton :loading="testing" @click="testConnection">{{ $t('aiassistant.config.testConn') }}</AButton>
             <AButton type="primary" :loading="configSaving" @click="saveConfig">
               <template #icon><IconCheck /></template>
-              保存配置
+              {{ $t('aiassistant.config.save') }}
             </AButton>
           </div>
         </div>
@@ -765,14 +762,14 @@ watch(activeView, (v) => {
           <div v-if="visibleMessages.length === 0" class="ai-empty">
             <span class="ai-empty__mark"><IconRobot /></span>
             <template v-if="assistantDisabled">
-              <p class="ai-empty__title">AI 助手未启用</p>
-              <p class="ai-empty__desc">请联系拥有「AI 助手配置」权限的管理员开启。</p>
-              <button v-if="canConfig" type="button" class="ai-empty__btn" @click="activeView = 'config'">去配置</button>
+              <p class="ai-empty__title">{{ $t('aiassistant.chat.disabledTitle') }}</p>
+              <p class="ai-empty__desc">{{ $t('aiassistant.chat.disabledDesc') }}</p>
+              <button v-if="canConfig" type="button" class="ai-empty__btn" @click="activeView = 'config'">{{ $t('aiassistant.chat.goConfig') }}</button>
             </template>
             <template v-else>
-              <p class="ai-empty__title">有什么可以帮你？</p>
+              <p class="ai-empty__title">{{ $t('aiassistant.chat.emptyTitle') }}</p>
               <p class="ai-empty__desc">
-                运营问答、文案起草、排障思路都可以问；激活「计费表达式」技能，可按管理端同口径生成并自动校验。
+                {{ $t('aiassistant.chat.emptyDesc') }}
               </p>
               <div class="ai-empty__asks">
                 <button v-for="q in QUICK_ASKS" :key="q" type="button" class="ai-ask" @click="quickAsk(q)">
@@ -796,9 +793,9 @@ watch(activeView, (v) => {
               >
                 <button type="button" class="ai-think__head" @click="toggleThink(msg)">
                   <i class="ai-think__dot" />
-                  <span class="ai-think__label">{{ msg.id === thinkingLiveId ? '正在思考…' : '思考过程' }}</span>
-                  <span class="ai-think__meta">{{ msg.thinking.length.toLocaleString() }} 字</span>
-                  <span class="ai-think__chev">{{ isThinkOpen(msg) ? '收起' : '展开' }}</span>
+                  <span class="ai-think__label">{{ msg.id === thinkingLiveId ? $t('aiassistant.chat.thinking') : $t('aiassistant.chat.thinkLabel') }}</span>
+                  <span class="ai-think__meta">{{ $t('aiassistant.chat.charCount', { count: msg.thinking.length.toLocaleString() }) }}</span>
+                  <span class="ai-think__chev">{{ isThinkOpen(msg) ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}</span>
                 </button>
                 <div
                   v-if="isThinkOpen(msg)"
@@ -817,14 +814,14 @@ watch(activeView, (v) => {
                 <!-- 代码：专用通道渲染，不经 markdown（防反引号拆碎源码） -->
                 <div v-else-if="part.type === 'code'" class="ai-code">
                   <div class="ai-code__head">
-                    <span class="ai-code__lang">{{ part.lang === 'formula' ? '计费表达式' : (part.lang || '代码') }}</span>
+                    <span class="ai-code__lang">{{ part.lang === 'formula' ? $t('aiassistant.chat.codeFormula') : (part.lang || $t('aiassistant.chat.codeDefault')) }}</span>
                     <button type="button" class="ai-code__btn" @click="toggleExpand(`${msg.id}:${idx}`)">
-                      {{ partCollapsed(msg, idx) ? '展开' : '收起' }}
+                      {{ partCollapsed(msg, idx) ? $t('layout.filter.expand') : $t('layout.filter.collapse') }}
                     </button>
-                    <button type="button" class="ai-code__icon" title="下载" @click="downloadCode(part)">
+                    <button type="button" class="ai-code__icon" :title="$t('jsplugin.gen.download')" @click="downloadCode(part)">
                       <IconDownload />
                     </button>
-                    <button type="button" class="ai-code__icon" title="复制" @click="copyText(part.content)">
+                    <button type="button" class="ai-code__icon" :title="$t('jsplugin.gen.copy')" @click="copyText(part.content)">
                       <IconCopy />
                     </button>
                   </div>
@@ -832,24 +829,24 @@ watch(activeView, (v) => {
                   <!-- 被 max_tokens 截断 / 分段输出未完：明确告知 + 一键续写（自动续写超限时出现） -->
                   <div v-if="part.truncated || part.pendingMore" class="ai-trunc">
                     <span class="ai-trunc__text">
-                      {{ part.truncated ? '输出达到长度上限，代码不完整' : '已达自动续写上限，还有后续段落' }}
+                      {{ part.truncated ? $t('aiassistant.chat.truncText') : $t('aiassistant.chat.truncPending') }}
                     </span>
                     <button type="button" class="ai-trunc__btn" :disabled="streaming" @click="onContinueCode(part)">
-                      {{ streaming ? '续写中…' : '续写剩余部分' }}
+                      {{ streaming ? $t('aiassistant.chat.continuing') : $t('aiassistant.chat.continueRest') }}
                     </button>
                   </div>
                   <!-- 校验报告 -->
                   <div v-if="part.report" class="ai-report" :class="part.report.ok ? 'ai-report--ok' : 'ai-report--fail'">
                     <div class="ai-report__title">
-                      {{ part.report.ok ? '✓ 校验通过' : '✗ 校验未通过' }}
-                      <span v-if="part.report.skill === 'billing_formula'" class="ai-report__sub">（与管理端「校验并试算」同口径）</span>
-                      <span v-else class="ai-report__sub">（与插件上传自检同口径）</span>
+                      {{ part.report.ok ? $t('aiassistant.chat.reportOk') : $t('aiassistant.chat.reportFail') }}
+                      <span v-if="part.report.skill === 'billing_formula'" class="ai-report__sub">{{ $t('aiassistant.chat.reportSubFormula') }}</span>
+                      <span v-else class="ai-report__sub">{{ $t('aiassistant.chat.reportSubPlugin') }}</span>
                     </div>
                     <div v-if="part.report.error" class="ai-report__error">{{ part.report.error }}</div>
                     <!-- 公式：烟测试算表 -->
                     <table v-if="part.report.preview?.length" class="ai-report__table">
                       <thead>
-                        <tr><th>样例向量</th><th>价格系数</th></tr>
+                        <tr><th>{{ $t('aiassistant.chat.previewVector') }}</th><th>{{ $t('aiassistant.chat.previewFactor') }}</th></tr>
                       </thead>
                       <tbody>
                         <tr v-for="p in part.report.preview" :key="p.name">
@@ -869,7 +866,7 @@ watch(activeView, (v) => {
                       type="button"
                       class="ai-report__repair"
                       @click="onRepair(part.report!)"
-                    >让 AI 修复</button>
+                    >{{ $t('aiassistant.chat.repair') }}</button>
                   </div>
                 </div>
               </template>
@@ -879,7 +876,7 @@ watch(activeView, (v) => {
                 <span v-for="(tc, ti) in msg.toolCalls" :key="tc.id || ti" class="ai-toolcall">
                   <i class="ai-toolcall__dot" />
                   <b>{{ toolLabel(tc.name) }}</b>
-                  <em v-if="tc.arguments.length">{{ tc.arguments.length.toLocaleString() }} 字符</em>
+                  <em v-if="tc.arguments.length">{{ $t('aiassistant.chat.argsChars', { count: tc.arguments.length.toLocaleString() }) }}</em>
                 </span>
               </div>
 
@@ -907,7 +904,7 @@ watch(activeView, (v) => {
               v-model="input"
               class="ai-composer__textarea"
               rows="1"
-              placeholder="输入问题…"
+              :placeholder="$t('aiassistant.chat.inputPlaceholder')"
               :disabled="assistantDisabled && !canConfig"
               @input="autoGrow"
               @keydown.enter.exact.prevent="onSend"
@@ -922,18 +919,18 @@ watch(activeView, (v) => {
                   :class="{ 'ai-skill--on': activeSkills.includes(s.key) }"
                   :disabled="streaming"
                   :aria-pressed="activeSkills.includes(s.key)"
-                  :title="activeSkills.includes(s.key) ? `已激活「${s.label}」` : `激活「${s.label}」技能`"
+                  :title="activeSkills.includes(s.key) ? $t('aiassistant.chat.skillOnTitle', { name: skillLabel(s.key) }) : $t('aiassistant.chat.skillOffTitle', { name: skillLabel(s.key) })"
                   @click="toggleSkill(s.key)"
                 >
                   <IconCode class="ai-skill__icon" />
-                  {{ s.label }}
+                  {{ skillLabel(s.key) }}
                 </button>
               </div>
-              <span class="ai-composer__hint">Enter 发送 · Shift + Enter 换行</span>
-              <button v-if="streaming" type="button" class="ai-send ai-send--stop" title="停止生成" @click="stop">
+              <span class="ai-composer__hint">{{ $t('aiassistant.chat.hintEnter') }}</span>
+              <button v-if="streaming" type="button" class="ai-send ai-send--stop" :title="$t('aiassistant.chat.stopTitle')" @click="stop">
                 <i class="ai-send__stop" />
               </button>
-              <button v-else type="button" class="ai-send" :disabled="!canSend" title="发送 (Enter)" @click="onSend">
+              <button v-else type="button" class="ai-send" :disabled="!canSend" :title="$t('aiassistant.chat.sendTitle')" @click="onSend">
                 <IconArrowUp />
               </button>
             </div>

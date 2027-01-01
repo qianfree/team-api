@@ -395,9 +395,9 @@ cmd（路由注册）
 
 **data 字段规范**：分页列表 `{list, total, page, page_size}`，不分页 `{list}`，创建 `{id}`，详情直接返回对象，更新/删除 `null`。数组字段名统一用 `list`，list 内部可为空但不能有 null。
 
-**后端**：统一使用 `internal/response` 包（`response.Success` / `response.Error`），禁止直接拼 `g.Map`。业务错误码 >= 10000 定义在 `internal/consts/consts.go`，映射为 HTTP 422。`message` 必须中文，禁止暴露技术细节。
+**后端**：统一使用 `internal/response` 包（`response.Success` / `response.Error`），禁止直接拼 `g.Map`。业务错误码 >= 10000 定义在 `internal/consts/consts.go`，映射为 HTTP 422。`message` 在代码中**用中文书写**（禁止暴露技术细节），由响应出口按请求 `Accept-Language` 统一翻译——新增或修改文案必须同步在 `internal/i18n/locales/en-US.json` 补充英文译文（中文原文即词典 key；带参数的文案用 `NewBusinessErrorf` 等模板构造，已迁移目录由 `internal/i18n/coverage_test.go` 强制校验译文完整性）。`/api/open` 与代理端点固定中文不翻译；日志与 `sys_error_logs` 始终写中文原文。
 
-**前端**：Axios 拦截器以 `code === 0` 为唯一成功判据，统一处理错误提示。所有 API 调用 `try/catch` 包裹。
+**前端**：Axios 拦截器以 `code === 0` 为唯一成功判据，统一处理错误提示。所有 API 调用 `try/catch` 包裹。界面固定文案必须走词典（`web/{admin,tenant}/src/locales/`，zh-CN 与 en-US 文件一一对应；模板用 `$t()`、脚本用 `tr()`，禁止拼接句子，后端数据不得传入 `tr()`），`bun scripts/i18n/check.mjs` 是提交前门禁；流程判断不得依赖文案内容，一律按错误码或稳定标识（详见 `docs/国际化多语言开发方案.md`）。
 
 #### 大模型代理接口（`/v1/*`、`/v1beta/*`、`/suno/*`）
 

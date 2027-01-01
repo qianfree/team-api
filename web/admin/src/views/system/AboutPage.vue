@@ -2,6 +2,7 @@
 import { h } from 'vue'
 import type { Component } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { tr } from '@/i18n'
 import {
   IconInfoCircle,
   IconGithub,
@@ -24,11 +25,11 @@ const licenseUrl = `${repoUrl}/blob/main/LICENSE`
 const readmeUrl = `${repoUrl}#readme`
 
 const projectInfo = [
-  { label: '项目名称', value: 'Team-API' },
-  { label: '构建版本', value: appVersion },
-  { label: '开源许可证', value: 'AGPLv3 / 商业授权另议', url: licenseUrl },
-  { label: '代码仓库', value: repoUrl.replace('https://', ''), url: repoUrl },
-  { label: '问题反馈', value: 'GitHub Issues', url: issuesUrl },
+  { label: tr('system.about.labelProjectName'), value: 'Team-API' },
+  { label: tr('system.about.labelVersion'), value: appVersion },
+  { label: tr('system.about.labelLicense'), value: tr('system.about.licenseValue'), url: licenseUrl },
+  { label: tr('system.about.labelRepo'), value: repoUrl.replace('https://', ''), url: repoUrl },
+  { label: tr('system.about.labelIssues'), value: 'GitHub Issues', url: issuesUrl },
 ]
 
 interface Feature {
@@ -40,33 +41,33 @@ interface Feature {
 const features: Feature[] = [
   {
     icon: IconUserGroup,
-    title: '多租户架构',
-    desc: '行级租户隔离；管理后台与租户控制台双独立用户体系，互不越权。',
+    title: tr('system.about.f1Title'),
+    desc: tr('system.about.f1Desc'),
   },
   {
     icon: IconApps,
-    title: '多供应商适配',
-    desc: 'OpenAI / Claude / Gemini / DeepSeek / 通义千问 / 智谱 / Ollama 等，按需启用。',
+    title: tr('system.about.f2Title'),
+    desc: tr('system.about.f2Desc'),
   },
   {
     icon: IconCodeBlock,
-    title: 'OpenAI 兼容 API',
-    desc: '无缝替换 OpenAI SDK；支持对话补全、向量嵌入、图像生成、语音、实时通信。',
+    title: tr('system.about.f3Title'),
+    desc: tr('system.about.f3Desc'),
   },
   {
     icon: IconBranch,
-    title: '智能渠道调度',
-    desc: '优先级 / 权重路由、自动故障转移、健康监控、渠道亲和性，按成本与可用性动态分配。',
+    title: tr('system.about.f4Title'),
+    desc: tr('system.about.f4Desc'),
   },
   {
     icon: IconSafe,
-    title: '三层额度 + 实时计费',
-    desc: '租户钱包 → 项目预算 / 成员额度 → Key 额度；预扣 → 转发 → 结算 → 退款，Redis 原子操作。',
+    title: tr('system.about.f5Title'),
+    desc: tr('system.about.f5Desc'),
   },
   {
     icon: IconEye,
-    title: '全链路可观测',
-    desc: '请求日志、操作审计、监控告警；Request ID 贯穿全链路，问题定位不再跨服务拼日志。',
+    title: tr('system.about.f6Title'),
+    desc: tr('system.about.f6Desc'),
   },
 ]
 </script>
@@ -74,8 +75,8 @@ const features: Feature[] = [
 <template>
   <div class="about-page">
     <PageHeader
-      title="关于"
-      description="项目介绍、核心特性、开源许可证与第三方组件声明"
+      :title="$t('route.about')"
+      :description="$t('system.about.desc')"
     />
 
     <div class="about-grid">
@@ -85,7 +86,7 @@ const features: Feature[] = [
           <div class="project-logo">T</div>
           <div>
             <div class="project-name">Team-API</div>
-            <div class="project-desc">多租户大模型 API 网关管理平台</div>
+            <div class="project-desc">{{ $t('system.about.projectDesc') }}</div>
           </div>
         </div>
         <div class="about-card__body">
@@ -116,11 +117,11 @@ const features: Feature[] = [
       <div class="about-card about-card--wide about-card--intro">
         <div class="about-card__title">
           <IconApps />
-          项目介绍
+          {{ $t('system.about.introTitle') }}
         </div>
         <div class="about-card__body">
           <p class="intro-text">
-            Team-API 是一个多租户大模型 API 网关：把多家大模型供应商封装成统一的 OpenAI 兼容接口，配合计费、限流、监控和多租户隔离，让你专心做产品，不必为每家供应商写一遍适配。
+            {{ $t('system.about.introText') }}
           </p>
           <div class="feature-grid">
             <div
@@ -145,7 +146,7 @@ const features: Feature[] = [
               class="license-link"
             >
               <IconFile />
-              查看完整 README
+              {{ $t('system.about.viewReadme') }}
             </a>
           </div>
         </div>
@@ -155,14 +156,14 @@ const features: Feature[] = [
       <div class="about-card">
         <div class="about-card__title">
           <IconInfoCircle />
-          许可证说明
+          {{ $t('system.about.licenseSection') }}
         </div>
         <div class="about-card__body">
           <p class="license-text">
-            本项目在 GNU Affero General Public License version 3（AGPLv3）下开源。你可以自由使用、修改、分发本软件的源代码，但必须遵守 AGPLv3 的 copyleft 义务：一旦对外提供网络服务，就需要向用户公开相应的源代码。
+            {{ $t('system.about.licenseText1') }}
           </p>
           <p class="license-text">
-            如需 AGPLv3 之外的商业授权（例如 SaaS/OEM/转售、免除 copyleft 义务），请与版权方另行签署书面协议。
+            {{ $t('system.about.licenseText2') }}
           </p>
           <div class="license-actions">
             <a
@@ -172,7 +173,7 @@ const features: Feature[] = [
               class="license-link"
             >
               <IconFile />
-              查看完整 LICENSE
+              {{ $t('system.about.viewLicense') }}
             </a>
           </div>
         </div>
@@ -182,11 +183,11 @@ const features: Feature[] = [
       <div class="about-card">
         <div class="about-card__title">
           <IconFile />
-          第三方组件声明
+          {{ $t('system.about.noticesSection') }}
         </div>
         <div class="about-card__body">
           <p class="section-text">
-            本项目使用了大量优秀的开源组件与库。第三方组件的完整授权信息、版权声明及源码引用可在仓库的 THIRD_PARTY_NOTICES.md 中查阅。
+            {{ $t('system.about.noticesText') }}
           </p>
           <div class="license-actions">
             <a
@@ -196,7 +197,7 @@ const features: Feature[] = [
               class="license-link"
             >
               <IconLink />
-              查看 THIRD_PARTY_NOTICES.md
+              {{ $t('system.about.viewNotices') }}
             </a>
           </div>
         </div>
@@ -210,9 +211,9 @@ const features: Feature[] = [
           <IconGithub />
         </div>
         <div class="star-card__text">
-          <div class="star-card__title">开源不易，欢迎支持</div>
+          <div class="star-card__title">{{ $t('system.about.starTitle') }}</div>
           <div class="star-card__desc">
-            如果 Team-API 对你有帮助，欢迎在 GitHub 点个 Star，让更多人发现这个项目。
+            {{ $t('system.about.starDesc') }}
           </div>
         </div>
       </div>
@@ -223,7 +224,7 @@ const features: Feature[] = [
         class="star-card__btn"
       >
         <IconStar />
-        前往 GitHub 点赞
+        {{ $t('system.about.starBtn') }}
       </a>
     </div>
   </div>

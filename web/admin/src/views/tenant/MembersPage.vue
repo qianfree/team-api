@@ -12,6 +12,7 @@ import request from '@/utils/request'
 import { useExport } from '@/composables/useExport'
 import { hasPermission } from '@/utils/permission'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const loading = ref(false)
@@ -59,8 +60,8 @@ const createForm = reactive({
 })
 
 const createRoleOptions = [
-  { label: 'Admin', value: 'admin' },
-  { label: 'Member', value: 'member' },
+  { label: tr('tenant.enum.roleAdmin'), value: 'admin' },
+  { label: tr('tenant.enum.roleMember'), value: 'member' },
 ]
 
 async function fetchTenantOptions(keyword: string) {
@@ -98,7 +99,7 @@ async function handleCreateSubmit(done: () => void) {
   createFormLoading.value = true
   try {
     await request.post('/admin/members', createForm)
-    Message.success('成员添加成功')
+    Message.success(tr('tenant.members.created'))
     done()
     fetchData()
   } catch {
@@ -109,17 +110,17 @@ async function handleCreateSubmit(done: () => void) {
 }
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '正常', value: 'active' },
-  { label: '禁用', value: 'disabled' },
-  { label: '锁定', value: 'locked' },
+  { label: tr('tenant.members.statusAll'), value: '' },
+  { label: tr('tenant.enum.memberStatusActive'), value: 'active' },
+  { label: tr('tenant.enum.memberStatusDisabled'), value: 'disabled' },
+  { label: tr('tenant.enum.memberStatusLocked'), value: 'locked' },
 ]
 
 const roleOptions = [
-  { label: '全部角色', value: '' },
-  { label: 'Owner', value: 'owner' },
-  { label: 'Admin', value: 'admin' },
-  { label: 'Member', value: 'member' },
+  { label: tr('tenant.members.roleAll'), value: '' },
+  { label: tr('tenant.enum.roleOwner'), value: 'owner' },
+  { label: tr('tenant.enum.roleAdmin'), value: 'admin' },
+  { label: tr('tenant.enum.roleMember'), value: 'member' },
 ]
 
 const roleTagColor: Record<string, string> = {
@@ -128,9 +129,9 @@ const roleTagColor: Record<string, string> = {
   member: undefined,
 }
 const roleTagLabel: Record<string, string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
+  owner: tr('tenant.enum.roleOwner'),
+  admin: tr('tenant.enum.roleAdmin'),
+  member: tr('tenant.enum.roleMember'),
 }
 
 const statusTagColor: Record<string, string> = {
@@ -139,15 +140,15 @@ const statusTagColor: Record<string, string> = {
   locked: 'red',
 }
 const statusTagLabel: Record<string, string> = {
-  active: '正常',
-  disabled: '禁用',
-  locked: '锁定',
+  active: tr('tenant.enum.memberStatusActive'),
+  disabled: tr('tenant.enum.memberStatusDisabled'),
+  locked: tr('tenant.enum.memberStatusLocked'),
 }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
   {
-    title: '用户名',
+    title: tr('tenant.members.colUsername'),
     dataIndex: 'username',
     width: 130,
     ellipsis: true,
@@ -157,10 +158,10 @@ const columns: TableColumnData[] = [
       }, () => record.username)
     },
   },
-  { title: '显示名', dataIndex: 'display_name', width: 100, ellipsis: true, render({ record }) { return record.display_name || '-' } },
-  { title: '邮箱', dataIndex: 'email', width: 180, ellipsis: true, render({ record }) { return record.email || '-' } },
+  { title: tr('tenant.members.colDisplayName'), dataIndex: 'display_name', width: 100, ellipsis: true, render({ record }) { return record.display_name || '-' } },
+  { title: tr('tenant.members.colEmail'), dataIndex: 'email', width: 180, ellipsis: true, render({ record }) { return record.email || '-' } },
   {
-    title: '角色',
+    title: tr('tenant.members.colRole'),
     dataIndex: 'role',
     width: 80,
     render({ record }) {
@@ -168,7 +169,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 70,
     render({ record }) {
@@ -177,13 +178,13 @@ const columns: TableColumnData[] = [
       return h(Tag, { color: statusTagColor[key], size: 'small' }, () => statusTagLabel[key] || record.status)
     },
   },
-  { title: '所属租户', dataIndex: 'tenant_name', width: 130, ellipsis: true },
-  { title: '租户代码', dataIndex: 'tenant_code', width: 100 },
-  { title: '最后登录', dataIndex: 'last_login_at', width: 180 },
-  { title: '登录IP', dataIndex: 'last_login_ip', width: 130 },
-  { title: '创建时间', dataIndex: 'created_at', width: 180 },
+  { title: tr('tenant.members.colTenant'), dataIndex: 'tenant_name', width: 130, ellipsis: true },
+  { title: tr('tenant.members.colTenantCode'), dataIndex: 'tenant_code', width: 100 },
+  { title: tr('tenant.members.colLastLogin'), dataIndex: 'last_login_at', width: 180 },
+  { title: tr('tenant.members.colLoginIp'), dataIndex: 'last_login_ip', width: 130 },
+  { title: tr('tenant.common.createdAt'), dataIndex: 'created_at', width: 180 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 230,
     fixed: 'right',
@@ -193,7 +194,7 @@ const columns: TableColumnData[] = [
           type: 'outline',
           size: 'mini',
           onClick: () => goDetail(record.id),
-        }, () => '详情'),
+        }, () => tr('channel.action.detail')),
       ]
       // 禁用/启用/改密/解锁四个动作在后端要求 member:manage（只读的 member:view
       // 只能看列表与详情）。无权限时不渲染写操作按钮，避免点了才拿到 403。
@@ -206,12 +207,12 @@ const columns: TableColumnData[] = [
             size: 'mini',
             status: isDisabled ? 'success' : 'warning',
             onClick: () => handleToggleStatus(record),
-          }, () => isDisabled ? '启用' : '禁用'),
+          }, () => isDisabled ? tr('tenant.enum.memberActionEnable') : tr('tenant.enum.memberActionDisable')),
           h(Button, {
             type: 'outline',
             size: 'mini',
             onClick: () => handleResetPassword(record),
-          }, () => '重置密码'),
+          }, () => tr('tenant.members.resetPassword')),
         )
         if (locked) {
           actions.push(h(Button, {
@@ -219,7 +220,7 @@ const columns: TableColumnData[] = [
             size: 'mini',
             status: 'success',
             onClick: () => handleUnlock(record),
-          }, () => '解锁'))
+          }, () => tr('tenant.members.unlock')))
         }
       }
       return h(Space, { size: 4 }, () => actions)
@@ -253,20 +254,19 @@ async function fetchData() {
 
 function handleToggleStatus(record: any) {
   const isDisabled = record.status === 'disabled'
-  const action = isDisabled ? '启用' : '禁用'
   Modal.warning({
-    title: `确认${action}`,
-    content: `确定要${action}成员「${record.username}」吗？`,
+    title: isDisabled ? tr('tenant.members.confirmEnableTitle') : tr('tenant.members.confirmDisableTitle'),
+    content: isDisabled ? tr('tenant.members.confirmEnable', { username: record.username }) : tr('tenant.members.confirmDisable', { username: record.username }),
     hideCancel: false,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         const endpoint = isDisabled
           ? `/admin/members/${record.id}/enable`
           : `/admin/members/${record.id}/disable`
         await request.put(endpoint)
-        Message.success(`${action}成功`)
+        Message.success(isDisabled ? tr('tenant.members.enableSuccess') : tr('tenant.members.disableSuccess'))
         fetchData()
       } catch {
         // error toast already shown by interceptor
@@ -277,15 +277,15 @@ function handleToggleStatus(record: any) {
 
 function handleUnlock(record: any) {
   Modal.warning({
-    title: '确认解锁',
-    content: `确定要解除成员「${record.username}」的登录锁定吗？`,
+    title: tr('tenant.members.confirmUnlockTitle'),
+    content: tr('tenant.members.confirmUnlock', { username: record.username }),
     hideCancel: false,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.put(`/admin/members/${record.id}/unlock`)
-        Message.success('解锁成功')
+        Message.success(tr('tenant.members.unlockSuccess'))
         fetchData()
       } catch {
         // error toast already shown by interceptor
@@ -296,23 +296,23 @@ function handleUnlock(record: any) {
 
 function handleResetPassword(record: any) {
   Modal.warning({
-    title: '确认重置密码',
-    content: `确定要重置成员「${record.username}」的密码吗？系统将生成新的随机密码。`,
+    title: tr('tenant.members.confirmResetTitle'),
+    content: tr('tenant.members.confirmReset', { username: record.username }),
     hideCancel: false,
-    okText: '确定重置',
-    cancelText: '取消',
+    okText: tr('tenant.members.okReset'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         const res: any = await request.put(`/admin/members/${record.id}/reset-password`)
         const newPassword = res.data?.data?.new_password
         if (newPassword) {
           Modal.success({
-            title: '密码已重置',
-            content: `成员「${record.username}」的新密码为：${newPassword}\n\n请妥善保管，关闭后无法再次查看。`,
-            okText: '我知道了',
+            title: tr('tenant.members.resetDoneTitle'),
+            content: tr('tenant.members.resetDone', { username: record.username, password: newPassword }),
+            okText: tr('tenant.members.okGotIt'),
           })
         } else {
-          Message.success('密码重置成功')
+          Message.success(tr('tenant.members.resetSuccess'))
         }
       } catch {
         // error toast already shown by interceptor
@@ -362,14 +362,14 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="成员列表" subtitle="查看和管理所有租户下的成员">
+    <PageHeader :title="$t('route.members')" :description="$t('tenant.members.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreate">添加成员</AButton>
+        <AButton type="primary" @click="openCreate">{{ $t('tenant.members.add') }}</AButton>
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('tenant.members.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
       </template>
@@ -381,7 +381,7 @@ const { exporting, exportFile } = useExport({
         <ASelect
           v-model="filterTenantId"
           :options="filterTenantOptions"
-          placeholder="选择租户"
+          :placeholder="$t('tenant.members.selectTenant')"
           allow-clear
           allow-search
           :filter-option="false"
@@ -393,7 +393,7 @@ const { exporting, exportFile } = useExport({
         <ASelect
           v-model="filterStatus"
           :options="statusOptions"
-          placeholder="状态"
+          :placeholder="$t('monitor.col.status')"
           allow-clear
           style="width: 120px"
           @change="handleFilter"
@@ -401,21 +401,21 @@ const { exporting, exportFile } = useExport({
         <ASelect
           v-model="filterRole"
           :options="roleOptions"
-          placeholder="角色"
+          :placeholder="$t('tenant.members.rolePlaceholder')"
           allow-clear
           style="width: 120px"
           @change="handleFilter"
         />
         <AInput
           v-model="filterSearch"
-          placeholder="搜索用户名/邮箱..."
+          :placeholder="$t('tenant.members.searchPlaceholder')"
           allow-clear
           style="width: 200px"
           @keydown.enter="handleFilter"
           @clear="handleFilter"
         />
         <div class="filter-actions">
-          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</AButton>
+          <AButton type="primary" @click="handleFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
         </div>
       </div>
     </ACard>
@@ -437,7 +437,7 @@ const { exporting, exportFile } = useExport({
         <!-- 卡片操作栏：移动端用 small outline（比桌面列 render 的 mini 更易点）；桌面端表格走列 render 的 outline 按钮 -->
         <template #card-actions="{ row }">
           <AButton size="small" type="outline" @click="goDetail(row.id)">
-            详情
+            {{ $t('channel.action.detail') }}
           </AButton>
           <template v-if="hasPermission('member:manage')">
             <AButton
@@ -446,10 +446,10 @@ const { exporting, exportFile } = useExport({
               :status="row.status === 'disabled' ? 'success' : 'warning'"
               @click="handleToggleStatus(row)"
             >
-              {{ row.status === 'disabled' ? '启用' : '禁用' }}
+              {{ row.status === 'disabled' ? $t('tenant.enum.memberActionEnable') : $t('tenant.enum.memberActionDisable') }}
             </AButton>
             <AButton size="small" type="outline" @click="handleResetPassword(row)">
-              重置密码
+              {{ $t('tenant.members.resetPassword') }}
             </AButton>
             <AButton
               v-if="row.locked_until && new Date(row.locked_until) > new Date()"
@@ -458,7 +458,7 @@ const { exporting, exportFile } = useExport({
               status="success"
               @click="handleUnlock(row)"
             >
-              解锁
+              {{ $t('tenant.members.unlock') }}
             </AButton>
           </template>
         </template>
@@ -480,36 +480,36 @@ const { exporting, exportFile } = useExport({
     <!-- Create Member Modal -->
     <AModal
       v-model:visible="showCreateModal"
-      title="添加成员"
+      :title="$t('tenant.members.add')"
       :mask-closable="false"
       :width="520"
       :on-before-ok="handleCreateSubmit"
       :ok-loading="createFormLoading"
     >
       <AForm ref="createFormRef" :model="createForm" :auto-label-width="true" layout="vertical">
-        <AFormItem field="tenant_id" label="所属租户" :rules="[{ required: true, message: '请选择租户' }]">
+        <AFormItem field="tenant_id" :label="$t('tenant.members.formTenant')" :rules="[{ required: true, message: $t('tenant.members.formTenantRequired') }]">
           <ASelect
             v-model="createForm.tenant_id"
             :options="tenantOptions"
-            placeholder="搜索租户名称/代码"
+            :placeholder="$t('tenant.members.formTenantPlaceholder')"
             allow-search
             :filter-option="false"
             @search="fetchTenantOptions"
           />
         </AFormItem>
-        <AFormItem field="username" label="用户名" :rules="[{ required: true, message: '请输入用户名' }, { minLength: 3, maxLength: 50, message: '用户名长度为3-50位' }]">
-          <AInput v-model="createForm.username" placeholder="登录用户名" />
+        <AFormItem field="username" :label="$t('tenant.members.formUsername')" :rules="[{ required: true, message: $t('tenant.members.formUsernameRequired') }, { minLength: 3, maxLength: 50, message: $t('tenant.members.formUsernameLength') }]">
+          <AInput v-model="createForm.username" :placeholder="$t('tenant.members.formUsernamePlaceholder')" />
         </AFormItem>
-        <AFormItem field="email" label="邮箱" :rules="[{ required: true, message: '请输入邮箱' }, { type: 'email', message: '邮箱格式不正确' }]">
-          <AInput v-model="createForm.email" placeholder="成员邮箱" />
+        <AFormItem field="email" :label="$t('tenant.members.formEmail')" :rules="[{ required: true, message: $t('tenant.members.formEmailRequired') }, { type: 'email', message: $t('tenant.members.formEmailInvalid') }]">
+          <AInput v-model="createForm.email" :placeholder="$t('tenant.members.formEmailPlaceholder')" />
         </AFormItem>
-        <AFormItem field="password" label="密码" :rules="[{ required: true, message: '请输入密码' }, { minLength: 8, maxLength: 64, message: '密码长度为8-64位' }]">
-          <AInput v-model="createForm.password" type="password" placeholder="需包含字母和数字，至少8位" />
+        <AFormItem field="password" :label="$t('tenant.members.formPassword')" :rules="[{ required: true, message: $t('tenant.members.formPasswordRequired') }, { minLength: 8, maxLength: 64, message: $t('tenant.members.formPasswordLength') }]">
+          <AInput v-model="createForm.password" type="password" :placeholder="$t('tenant.members.formPasswordPlaceholder')" />
         </AFormItem>
-        <AFormItem field="display_name" label="显示名称">
-          <AInput v-model="createForm.display_name" placeholder="可选，默认同用户名" />
+        <AFormItem field="display_name" :label="$t('tenant.members.formDisplayName')">
+          <AInput v-model="createForm.display_name" :placeholder="$t('tenant.members.formDisplayNamePlaceholder')" />
         </AFormItem>
-        <AFormItem field="role" label="角色" :rules="[{ required: true, message: '请选择角色' }]">
+        <AFormItem field="role" :label="$t('tenant.members.formRole')" :rules="[{ required: true, message: $t('tenant.members.formRoleRequired') }]">
           <ASelect v-model="createForm.role" :options="createRoleOptions" />
         </AFormItem>
       </AForm>

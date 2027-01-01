@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/middleware"
@@ -176,6 +177,11 @@ func (s *sTenant) ImportRecordGet(ctx context.Context, req *v1.TenantImportRecor
 	if record.ResultJSON != "" {
 		var details []ImportResult
 		json.Unmarshal([]byte(record.ResultJSON), &details)
+		// Error 为行级失败原因：写入端除 DB 原始错误外均为固定中文模板，出口按请求语言
+		// 翻译（DB 动态错误匹配不到词典时原样回落）；库中原文不动
+		for i := range details {
+			details[i].Error = i18n.T(ctx, details[i].Error)
+		}
 		res.Details = details
 	}
 

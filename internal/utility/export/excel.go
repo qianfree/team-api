@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 
@@ -9,6 +10,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/xuri/excelize/v2"
+
+	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 )
 
 type excelStyles struct {
@@ -189,9 +193,15 @@ func resolveColumnWidth(col Column) float64 {
 }
 
 // BuildExcelBuffer 生成 Excel 二进制内容（同时供 HTTP 响应写入和单元测试复用）。
+// 无 ctx 场景按中文输出；HTTP 路径请使用 BuildExcelBufferCtx。
 func BuildExcelBuffer(config Config, data []map[string]any) (*bytes.Buffer, error) {
+	return BuildExcelBufferCtx(context.Background(), config, data)
+}
+
+// BuildExcelBufferCtx 按 ctx 语言生成 Excel 二进制内容。
+func BuildExcelBufferCtx(ctx context.Context, config Config, data []map[string]any) (*bytes.Buffer, error) {
 	var buf bytes.Buffer
-	err := WriteExcelStream(&buf, config, func(yield func(map[string]any) bool) {
+	err := WriteExcelStreamCtx(ctx, &buf, config, func(yield func(map[string]any) bool) {
 		for _, row := range data {
 			if !yield(row) {
 				break
@@ -204,15 +214,28 @@ func BuildExcelBuffer(config Config, data []map[string]any) (*bytes.Buffer, erro
 	return &buf, nil
 }
 
-// WriteExcelStream 边拉取边通过 excelize.StreamWriter 写入 Excel，
-// 避免 30 万行全量 []map[string]any 驻留内存；超限时提前中止并返回 ErrExportRowLimitExceeded。
+// WriteExcelStream 边拉取边通过 excelize.StreamWriter 写入 Excel（无 ctx，按中文输出）。
+// HTTP 路径请使用 WriteExcelStreamCtx；超限时提前中止并返回 ErrExportRowLimitExceeded。
 func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[string]any) bool)) error {
+	return WriteExcelStreamCtx(context.Background(), w, config, queryFn)
+}
+
+// WriteExcelStreamCtx 边拉取边通过 excelize.StreamWriter 写入 Excel，
+// 避免 30 万行全量 []map[string]any 驻留内存；超限时提前中止并返回 ErrExportRowLimitExceeded。
+// 文件内容固定词（合计/对账汇总等）按 ctx 语言翻译；错误消息保持中文原文，
+// 由统一响应出口按请求语言翻译。
+func WriteExcelStreamCtx(ctx context.Context, w io.Writer, config Config, queryFn func(yield func(map[string]any) bool)) error {
 	maxRows := config.GetMaxRows()
 
 	f := excelize.NewFile()
 	defer f.Close()
 
 	styles := newExcelStyles(f)
+
+	// 默认/兜底汇总 Sheet 名与合计行标签按语言翻译（重命名与写入引用同一译名，
+	// 且英文译名满足 Excel 工作表名约束：≤31 字符、不含 : \ / ? * [ ]）
+	totalLabel := i18n.T(ctx, "合计")
+	summaryDefaultSheet := i18n.T(ctx, "对账汇总")
 
 	hasSummary := config.SummaryBuilder != nil
 	detailSheet := config.GetSheetName()
@@ -280,10 +303,11 @@ func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[st
 		return writeErr
 	}
 	if overflow {
-		// 必须挂 4xx 业务码：统一响应出口只放行业务码/4xx 的原始消息，否则这条分流引导
+		// 必须挂业务码：统一响应出口只放行业务码/4xx 的原始消息，否则这条分流引导
 		// 会被脱敏成「服务器内部错误」并落 sys_error_logs，前端 fallback_async 自动分流随之失效。
+		// 前端凭 CodeExportRequiresAsync（而非中文文案）判断转异步，多语言下依然成立。
 		// WrapCode 保持对哨兵的包装关系，errors.Is 识别不受影响。
-		return gerror.WrapCode(gcode.New(400, "", nil), ErrExportRowLimitExceeded,
+		return gerror.WrapCode(gcode.New(consts.CodeExportRequiresAsync, "", nil), ErrExportRowLimitExceeded,
 			fmt.Sprintf("数据量超过同步导出上限 %d 行，请使用后台异步导出", maxRows))
 	}
 
@@ -293,7 +317,7 @@ func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[st
 		footerCells := make([]any, len(config.Columns))
 		for i, col := range config.Columns {
 			if i == 0 {
-				footerCells[i] = excelize.Cell{StyleID: styles.footerText, Value: "合计"}
+				footerCells[i] = excelize.Cell{StyleID: styles.footerText, Value: totalLabel}
 				continue
 			}
 			if col.Summable {
@@ -338,15 +362,15 @@ func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[st
 		if summary != nil {
 			summarySheetName := summary.SheetName
 			if summarySheetName == "" {
-				summarySheetName = "对账汇总"
+				summarySheetName = summaryDefaultSheet
 			}
 			if summarySheetName == detailSheet {
-				summarySheetName = "对账汇总"
+				summarySheetName = summaryDefaultSheet
 			}
 			if err := f.SetSheetName(summaryPlaceholder, summarySheetName); err != nil {
 				return fmt.Errorf("重命名汇总工作表失败: %w", err)
 			}
-			if err := writeSummarySheet(f, summarySheetName, summary, styles); err != nil {
+			if err := writeSummarySheet(ctx, f, summarySheetName, summary, styles); err != nil {
 				return err
 			}
 			f.SetActiveSheet(0)
@@ -364,7 +388,7 @@ func WriteExcelStream(w io.Writer, config Config, queryFn func(yield func(map[st
 // StreamExcel 流式构建 Excel 并直接写入 HTTP 响应（超限时响应头尚未发出，可干净返回 JSON 错误）。
 func StreamExcel(r *ghttp.Request, config Config, queryFn func(yield func(map[string]any) bool)) error {
 	var buf bytes.Buffer
-	if err := WriteExcelStream(&buf, config, queryFn); err != nil {
+	if err := WriteExcelStreamCtx(r.Context(), &buf, config, queryFn); err != nil {
 		return err
 	}
 
@@ -390,12 +414,14 @@ type ExcelPartWriter struct {
 	rowCount     int
 	freezeHeader bool
 	enableFooter bool
+	lang         i18n.Lang
 }
 
 // NewExcelPartWriter 创建一个分片 Excel 流式写入器并写出表头。
-func NewExcelPartWriter(sheet string, columns []Column, freezeHeader, enableFooter bool) (*ExcelPartWriter, error) {
+// sheet 与 columns 由调用方按语言翻译后传入；合计行等文件内固定词按 ctx 语言翻译。
+func NewExcelPartWriter(ctx context.Context, sheet string, columns []Column, freezeHeader, enableFooter bool) (*ExcelPartWriter, error) {
 	if sheet == "" {
-		sheet = "用量明细"
+		sheet = i18n.T(ctx, "用量明细")
 	}
 	f := excelize.NewFile()
 	if sheet != "Sheet1" {
@@ -430,6 +456,7 @@ func NewExcelPartWriter(sheet string, columns []Column, freezeHeader, enableFoot
 		rowCells:     make([]any, len(columns)),
 		freezeHeader: freezeHeader,
 		enableFooter: enableFooter,
+		lang:         i18n.FromCtx(ctx),
 	}, nil
 }
 
@@ -459,7 +486,7 @@ func (p *ExcelPartWriter) WriteToAndClose(w io.Writer) error {
 		footerCells := make([]any, len(p.columns))
 		for i, col := range p.columns {
 			if i == 0 {
-				footerCells[i] = excelize.Cell{StyleID: p.styles.footerText, Value: "合计"}
+				footerCells[i] = excelize.Cell{StyleID: p.styles.footerText, Value: i18n.TL(p.lang, "合计")}
 				continue
 			}
 			if col.Summable {
@@ -509,7 +536,8 @@ func (p *ExcelPartWriter) Close() error {
 }
 
 // writeSummarySheet 写入「对账汇总」工作表（导出条件 + 总览指标 + 分组统计表）。
-func writeSummarySheet(f *excelize.File, sheet string, summary *SummarySheet, styles excelStyles) error {
+// 区块标题（导出信息/对账汇总指标）按 ctx 语言翻译；标签与数据由调用方产出。
+func writeSummarySheet(ctx context.Context, f *excelize.File, sheet string, summary *SummarySheet, styles excelStyles) error {
 	row := 1
 	maxCols := 2
 	for _, tbl := range summary.Tables {
@@ -530,7 +558,7 @@ func writeSummarySheet(f *excelize.File, sheet string, summary *SummarySheet, st
 
 	// 元信息区（导出范围/筛选条件）
 	if len(summary.Meta) > 0 {
-		_ = f.SetCellValue(sheet, fmt.Sprintf("A%d", row), "导出信息")
+		_ = f.SetCellValue(sheet, fmt.Sprintf("A%d", row), i18n.T(ctx, "导出信息"))
 		_ = f.MergeCell(sheet, fmt.Sprintf("A%d", row), fmt.Sprintf("%s%d", lastColName, row))
 		_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", row), fmt.Sprintf("%s%d", lastColName, row), styles.summarySection)
 		_ = f.SetRowHeight(sheet, row, 22)
@@ -548,7 +576,7 @@ func writeSummarySheet(f *excelize.File, sheet string, summary *SummarySheet, st
 
 	// 核心汇总指标区
 	if len(summary.Metrics) > 0 {
-		_ = f.SetCellValue(sheet, fmt.Sprintf("A%d", row), "对账汇总指标")
+		_ = f.SetCellValue(sheet, fmt.Sprintf("A%d", row), i18n.T(ctx, "对账汇总指标"))
 		_ = f.MergeCell(sheet, fmt.Sprintf("A%d", row), fmt.Sprintf("%s%d", lastColName, row))
 		_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", row), fmt.Sprintf("%s%d", lastColName, row), styles.summarySection)
 		_ = f.SetRowHeight(sheet, row, 22)
@@ -614,7 +642,8 @@ func writeSummarySheet(f *excelize.File, sheet string, summary *SummarySheet, st
 
 // BuildSummaryOnlyExcelBuffer 生成仅含「对账汇总」工作表的 Excel 二进制内容，
 // 供异步海量导出打包进 ZIP（与分片 CSV 搭配，避免 5000 万行写入单个 Excel 爆内存）。
-func BuildSummaryOnlyExcelBuffer(summary *SummarySheet) (*bytes.Buffer, error) {
+// summary 的标签/表头由调用方按语言产出，此处按 ctx 语言翻译文件内固定词。
+func BuildSummaryOnlyExcelBuffer(ctx context.Context, summary *SummarySheet) (*bytes.Buffer, error) {
 	if summary == nil {
 		return nil, gerror.New("汇总数据为空")
 	}
@@ -624,14 +653,14 @@ func BuildSummaryOnlyExcelBuffer(summary *SummarySheet) (*bytes.Buffer, error) {
 	styles := newExcelStyles(f)
 	sheetName := summary.SheetName
 	if sheetName == "" {
-		sheetName = "对账汇总"
+		sheetName = i18n.T(ctx, "对账汇总")
 	}
 	if sheetName != "Sheet1" {
 		if err := f.SetSheetName("Sheet1", sheetName); err != nil {
 			return nil, fmt.Errorf("重命名汇总工作表失败: %w", err)
 		}
 	}
-	if err := writeSummarySheet(f, sheetName, summary, styles); err != nil {
+	if err := writeSummarySheet(ctx, f, sheetName, summary, styles); err != nil {
 		return nil, err
 	}
 	f.SetActiveSheet(0)
@@ -646,7 +675,7 @@ func BuildSummaryOnlyExcelBuffer(summary *SummarySheet) (*bytes.Buffer, error) {
 // WriteExcel generates an Excel file and writes it as an HTTP response.
 // The entire dataset must fit in memory; use CSV for very large exports.
 func WriteExcel(r *ghttp.Request, config Config, data []map[string]any) error {
-	buf, err := BuildExcelBuffer(config, data)
+	buf, err := BuildExcelBufferCtx(r.Context(), config, data)
 	if err != nil {
 		return err
 	}

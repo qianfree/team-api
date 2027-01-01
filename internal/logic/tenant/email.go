@@ -2,14 +2,17 @@ package tenant
 
 import (
 	"context"
-	do "github.com/qianfree/team-api/internal/model/do"
+	"fmt"
+	"html"
 	"strings"
 
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
 	"github.com/qianfree/team-api/internal/consts"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/middleware"
+	do "github.com/qianfree/team-api/internal/model/do"
 	"github.com/qianfree/team-api/internal/model/entity"
 	"github.com/qianfree/team-api/internal/utility/crypto"
 )
@@ -186,19 +189,21 @@ func (s *sTenant) ChangeEmail(ctx context.Context, req *v1.TenantChangeEmailReq)
 		sender := common.NewEmailSender(emailCfg)
 
 		// Notify old email
+		subject, body := changeEmailNotifyOldText(bgCtx, newEmail)
 		sender.Send(bgCtx, &common.EmailMessage{
 			To:       oldEmail,
-			Subject:  "邮箱变更通知",
-			BodyHTML: "<p>您的账号邮箱已变更为 " + newEmail + "。如非本人操作，请立即联系管理员。</p>",
+			Subject:  subject,
+			BodyHTML: body,
 			TenantID: tenantID,
 			UserID:   userID,
 		})
 
 		// Notify new email
+		subject, body = changeEmailConfirmText(bgCtx)
 		sender.Send(bgCtx, &common.EmailMessage{
 			To:       newEmail,
-			Subject:  "邮箱变更确认",
-			BodyHTML: "<p>您的账号邮箱已成功变更为本邮箱。</p>",
+			Subject:  subject,
+			BodyHTML: body,
 			TenantID: tenantID,
 			UserID:   userID,
 		})
@@ -260,4 +265,25 @@ func rejectSameEmail(ctx context.Context, userID int64, newEmail string) error {
 		return common.NewBadRequestError("新邮箱与当前邮箱一致，无需修改")
 	}
 	return nil
+}
+
+// changeEmailNotifyOldText 按操作人请求语言返回「旧邮箱变更通知」邮件的主题与正文。
+// 与 verifyCodeEmailText 同构：邮件是服务端直出文本（不走响应出口翻译），bgCtx 由
+// WithoutCancel 派生、语言随请求 ctx 保留；新邮箱地址以 %s 参数拼入并做 HTML 转义
+// （正常地址不含 HTML 特殊字符，中文输出与原拼接逐字一致）。
+func changeEmailNotifyOldText(ctx context.Context, newEmail string) (subject, body string) {
+	addr := html.EscapeString(newEmail)
+	if i18n.FromCtx(ctx) != i18n.EnUS {
+		return "邮箱变更通知", fmt.Sprintf("<p>您的账号邮箱已变更为 %s。如非本人操作，请立即联系管理员。</p>", addr)
+	}
+	return "Email Change Notification",
+		fmt.Sprintf("<p>The email address of your account has been changed to %s. If this was not done by you, please contact your administrator immediately.</p>", addr)
+}
+
+// changeEmailConfirmText 按操作人请求语言返回「新邮箱变更确认」邮件的主题与正文。
+func changeEmailConfirmText(ctx context.Context) (subject, body string) {
+	if i18n.FromCtx(ctx) != i18n.EnUS {
+		return "邮箱变更确认", "<p>您的账号邮箱已成功变更为本邮箱。</p>"
+	}
+	return "Email Change Confirmation", "<p>Your account email has been successfully changed to this address.</p>"
 }

@@ -16,6 +16,8 @@ import { FilterItem } from '@/components/filter-grid'
 import { useTableColumns } from '@/composables/useTableColumns'
 import { useExport } from '@/composables/useExport'
 import { hasPermission } from '@/utils/permission'
+import { I18nT } from 'vue-i18n'
+import { tr } from '@/i18n'
 import { providerTypeOptions, providerTypeName, filterProviderOption } from '@/constants/channel'
 
 const router = useRouter()
@@ -38,30 +40,30 @@ const filterBaseURL = ref('')
 const filterDebug = ref<string | null>(null)
 
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '启用', value: 'active' }, { label: '禁用', value: 'disabled' }, { label: '测试中', value: 'testing' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('monitor.state.enabled'), value: 'active' }, { label: tr('monitor.state.disabled'), value: 'disabled' }, { label: tr('channel.status.testing'), value: 'testing' },
 ]
 
 // 调试日志开关筛选：后端按 settings JSONB 的 debug_log_enabled 过滤，与统计口径一致
 const debugOptions = [
-  { label: '全部', value: '' },
-  { label: '已开启', value: 'true' }, { label: '未开启', value: 'false' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('channel.status.opened'), value: 'true' }, { label: tr('channel.status.closed'), value: 'false' },
 ]
 
 // 筛选下拉带「全部」项（值为空串， fetchData 空值跳过），与模型列表筛选约定一致
-const typeFilterOptions = [{ label: '全部', value: '' }, ...providerTypeOptions]
+const typeFilterOptions = [{ label: tr('channel.status.all'), value: '' }, ...providerTypeOptions]
 const breakerTagColor: Record<number, string> = { 0: 'green', 1: 'red', 2: 'orange' }
-const breakerLabel: Record<number, string> = { 0: '正常', 1: '熔断', 2: '半开' }
+const breakerLabel: Record<number, string> = { 0: tr('channel.list.breakerNormal'), 1: tr('channel.list.breakerOpen'), 2: tr('channel.list.breakerHalfOpen') }
 
 // 调度状态悬浮说明：渠道级熔断 / 半开探活 / 模型级熔断的语义区分。
 function breakerTooltip(state: number, models: number): string {
-  if (state === 1) return '渠道级熔断中：该渠道已被调度器硬排除，请求会路由到其他渠道。上游修复后可点击「重置健康度」立即复位熔断。'
-  if (state === 2) return '渠道半开探活中：冷却期已过，调度器按窗口放行少量真实请求验证上游恢复，探测成功即自动闭合。'
-  if (models > 0) return `渠道本体正常，但 ${models} 个模型处于熔断/半开：这些模型的请求会被排除或进入探测限流。`
-  return '调度运行正常，无熔断。'
+  if (state === 1) return tr('channel.list.breakerTipOpen')
+  if (state === 2) return tr('channel.list.breakerTipHalf')
+  if (models > 0) return tr('channel.list.breakerTipModels', { count: String(models) })
+  return tr('channel.list.breakerTipOk')
 }
 
-const tierLabel: Record<string, string> = { primary: '首选', secondary: '备用', reserve: '保底' }
+const tierLabel: Record<string, string> = { primary: tr('channel.tier.primary'), secondary: tr('channel.tier.secondary'), reserve: tr('channel.tier.reserve') }
 const tierTagColor: Record<string, string> = { primary: 'arcoblue', secondary: 'orange', reserve: 'gray' }
 
 function healthColor(score: number | null | undefined) {
@@ -86,9 +88,9 @@ function openChannelTest(row: any) {
 
 const baseColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '名称', dataIndex: 'name', width: 140 },
+  { title: tr('channel.list.colName'), dataIndex: 'name', width: 140 },
   {
-    title: '类型', dataIndex: 'type', width: 140,
+    title: tr('monitor.col.type'), dataIndex: 'type', width: 140,
     render({ record }) {
       const label = providerTypeName[record.type] || `Unknown(${record.type})`
       // JS 任务插件渠道：类型下方标注绑定的插件 key（分发器按 plugin_key 绑定调度）
@@ -100,7 +102,7 @@ const baseColumns: TableColumnData[] = [
             title: record.plugin_key,
           }, record.plugin_key))
         } else {
-          nodes.push(h('span', { style: 'font-size:12px;color:#e6532e' }, '未绑定插件'))
+          nodes.push(h('span', { style: 'font-size:12px;color:#e6532e' }, tr('channel.list.noPluginBound')))
         }
         return h('div', { style: 'display:flex;flex-direction:column;gap:2px;line-height:1.3' }, nodes)
       }
@@ -109,7 +111,7 @@ const baseColumns: TableColumnData[] = [
   },
   { title: 'Base URL', dataIndex: 'base_url', width: 250, ellipsis: true },
   {
-    title: '层级', dataIndex: 'tier', width: 120,
+    title: tr('channel.list.colTier'), dataIndex: 'tier', width: 120,
     render({ record }) {
       // 无编辑权限时只读展示
       if (!hasPermission('channel:edit')) {
@@ -120,9 +122,9 @@ const baseColumns: TableColumnData[] = [
         size: 'small',
         style: 'width: 108px',
         options: [
-          { label: '首选', value: 'primary' },
-          { label: '备用', value: 'secondary' },
-          { label: '保底', value: 'reserve' },
+          { label: tr('channel.tier.primary'), value: 'primary' },
+          { label: tr('channel.tier.secondary'), value: 'secondary' },
+          { label: tr('channel.tier.reserve'), value: 'reserve' },
         ],
         'onUpdate:modelValue': (val: any) => { record.tier = val },
         onChange: (val: any) => saveTier(record, val),
@@ -130,7 +132,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '权重', dataIndex: 'weight', width: 100,
+    title: tr('channel.list.colWeight'), dataIndex: 'weight', width: 100,
     render({ record }) {
       // 无编辑权限时只读展示
       if (!hasPermission('channel:edit')) return h('span', {}, record.weight)
@@ -147,7 +149,7 @@ const baseColumns: TableColumnData[] = [
     },
   },
   {
-    title: '健康度', dataIndex: 'health_score', width: 80,
+    title: tr('channel.list.colHealth'), dataIndex: 'health_score', width: 80,
     render({ record }) {
       if (record.health_score === null || record.health_score === undefined) return h('span', { style: 'color:var(--ta-text-tertiary)' }, 'N/A')
       const score = h('span', { style: { color: healthColor(record.health_score), fontWeight: 600 } }, record.health_score.toFixed(0))
@@ -162,13 +164,13 @@ const baseColumns: TableColumnData[] = [
         score,
         h('span', {
           style: `color:${healthColor(worst)}; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`,
-          title: `最差模型 ${record.worst_model}：${worst.toFixed(0)} 分`,
+          title: tr('channel.list.worstModelTitle', { model: record.worst_model, score: worst.toFixed(0) }),
         }, `⚠ ${record.worst_model} ${worst.toFixed(0)}`),
       ])
     },
   },
   {
-    title: '调度状态', dataIndex: 'breaker_state', width: 110,
+    title: tr('channel.list.colBreaker'), dataIndex: 'breaker_state', width: 110,
     render({ record }) {
       // disabled / testing 渠道不在目录快照中，熔断状态无意义，置灰展示
       if (record.status !== 'active') {
@@ -184,7 +186,7 @@ const baseColumns: TableColumnData[] = [
       const content = () => h('div', { style: 'line-height:1.8' }, [
         h('div', null, breakerTooltip(state, models)),
         (state === 1 || state === 2 || models > 0) && hasPermission('channel:edit')
-          ? h('a', { style: 'color:#165dff;cursor:pointer', onClick: () => resetHealth(record) }, '重置健康度')
+          ? h('a', { style: 'color:#165dff;cursor:pointer', onClick: () => resetHealth(record) }, tr('channel.action.resetHealth'))
           : null,
       ])
       return h(Tooltip, null, { default: () => trigger, content })
@@ -193,7 +195,7 @@ const baseColumns: TableColumnData[] = [
   {
     // 启停独立成列：开关状态即渠道状态（active=开）。开关受控（modelValue 绑 record.status），
     // 点击只弹确认框，确认后由 toggleStatus 乐观更新驱动开关联动；取消则开关不动。
-    title: '状态', dataIndex: 'status', width: 110,
+    title: tr('monitor.col.status'), dataIndex: 'status', width: 110,
     render({ record }) {
       const nodes = [
         h(Switch, {
@@ -202,50 +204,50 @@ const baseColumns: TableColumnData[] = [
           loading: !!record._toggling,
           disabled: !hasPermission('channel:edit'),
           onChange: () => confirmAction(
-            `确定${record.status === 'active' ? '禁用' : '启用'}该渠道？`,
+            record.status === 'active' ? tr('channel.list.confirmDisable') : tr('channel.list.confirmEnable'),
             () => toggleStatus(record)),
         }),
       ]
       // testing 渠道开关为关，但语义是「测试中」而非「禁用」，补标签区分
       if (record.status === 'testing') {
-        nodes.push(h(Tag, { color: 'orange', size: 'small' }, () => '测试中'))
+        nodes.push(h(Tag, { color: 'orange', size: 'small' }, () => tr('channel.status.testing')))
       }
       return h('span', { style: 'display:inline-flex;align-items:center;gap:6px' }, nodes)
     },
   },
   {
     // 日常动作（检测/详情）常驻；低频/危险动作（重置健康度/删除）收进「更多」下拉，避免操作列撑爆换行
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       // 破坏性写操作按权限点渲染（super_admin 在 hasPermission 内直接放行）。
       const moreItems = []
       if (hasPermission('channel:edit')) {
         moreItems.push(h(Doption, {
-          onClick: () => confirmAction('确定重置该渠道健康度？', () => resetHealth(record)),
-        }, { icon: () => h(IconRefresh), default: () => '重置健康度' }))
+          onClick: () => confirmAction(tr('channel.list.confirmResetHealth'), () => resetHealth(record)),
+        }, { icon: () => h(IconRefresh), default: () => tr('channel.action.resetHealth') }))
       }
       if (hasPermission('channel:delete')) {
         // 删除不可逆，在下拉里标红，避免顺手点到
         moreItems.push(h(Doption, {
           class: 'doption-danger',
-          onClick: () => confirmAction('确定删除该渠道？', () => deleteChannel(record), true),
-        }, { icon: () => h(IconDelete), default: () => '删除' }))
+          onClick: () => confirmAction(tr('channel.list.confirmDelete'), () => deleteChannel(record), true),
+        }, { icon: () => h(IconDelete), default: () => tr('monitor.action.del') }))
       }
       const nodes = [
         h(Button, {
           size: 'small',
           onClick: () => openChannelTest(record),
-        }, () => '检测'),
+        }, () => tr('channel.action.test')),
         h(Button, {
           size: 'small',
           type: 'primary',
           onClick: () => openDetail(record),
-        }, () => '详情'),
+        }, () => tr('channel.action.detail')),
       ]
       if (moreItems.length) {
         // 文字按钮 + 悬停展开：日常视线焦点留在检测/详情，更多低频动作悬停即现
         nodes.push(h(Dropdown, { trigger: 'hover' }, {
-          default: () => h(Button, { size: 'small', type: 'text' }, () => '更多'),
+          default: () => h(Button, { size: 'small', type: 'text' }, () => tr('channel.action.more')),
           content: () => moreItems,
         }))
       }
@@ -326,7 +328,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterID.value) {
     chips.push({
       key: 'id',
-      label: '渠道ID',
+      label: tr('channel.list.chipId'),
       value: String(filterID.value),
       onRemove: () => { filterID.value = null; handleFilter() },
     })
@@ -335,7 +337,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = typeFilterOptions.find(o => o.value === filterType.value)
     chips.push({
       key: 'type',
-      label: '类型',
+      label: tr('monitor.col.type'),
       value: opt?.label || String(filterType.value),
       onRemove: () => { filterType.value = null; handleFilter() },
     })
@@ -344,7 +346,7 @@ const filterChips = computed<FilterChip[]>(() => {
     const opt = statusOptions.find(o => o.value === filterStatus.value)
     chips.push({
       key: 'status',
-      label: '状态',
+      label: tr('monitor.col.status'),
       value: opt?.label || filterStatus.value,
       onRemove: () => { filterStatus.value = null; handleFilter() },
     })
@@ -352,7 +354,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterModel.value) {
     chips.push({
       key: 'model',
-      label: '模型',
+      label: tr('monitor.col.model'),
       value: filterModel.value,
       onRemove: () => { filterModel.value = ''; handleFilter() },
     })
@@ -360,7 +362,7 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterBaseURL.value) {
     chips.push({
       key: 'base_url',
-      label: '地址',
+      label: tr('channel.list.chipBaseUrl'),
       value: filterBaseURL.value,
       onRemove: () => { filterBaseURL.value = ''; handleFilter() },
     })
@@ -368,8 +370,8 @@ const filterChips = computed<FilterChip[]>(() => {
   if (filterDebug.value) {
     chips.push({
       key: 'debug_log_enabled',
-      label: '调试',
-      value: filterDebug.value === 'true' ? '已开启' : '未开启',
+      label: tr('channel.list.chipDebug'),
+      value: filterDebug.value === 'true' ? tr('channel.status.opened') : tr('channel.status.closed'),
       onRemove: () => { filterDebug.value = null; handleFilter() },
     })
   }
@@ -412,7 +414,7 @@ function handleCreated() {
 async function deleteChannel(row: any) {
   try {
     await request.delete(`/admin/channels/${row.id}`)
-    message.success('删除成功')
+    message.success(tr('channel.list.deleted'))
     fetchData()
     fetchChannelStats() // 删除影响总数/启用计数
   } catch { /* interceptor handles error toast */ }
@@ -422,7 +424,7 @@ async function deleteChannel(row: any) {
 async function resetHealth(row: any) {
   try {
     await request.post(`/admin/channels/${row.id}/reset-health`)
-    message.success('已重置健康度')
+    message.success(tr('channel.list.healthReset'))
     fetchData()
   } catch { /* interceptor handles error toast */ }
 }
@@ -435,10 +437,10 @@ async function resetHealth(row: any) {
  */
 function confirmAction(content: string, onOk: () => void, danger = false) {
   Modal.confirm({
-    title: '确认操作',
+    title: tr('channel.list.confirmTitle'),
     content,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     okButtonProps: danger ? { status: 'danger' } : undefined,
     onOk,
   })
@@ -457,7 +459,7 @@ async function toggleStatus(record: any) {
     await request.put(`/admin/channels/${record.id}`, {
       status: nextStatus,
     })
-    message.success(nextStatus === 'active' ? '已启用' : '已禁用')
+    message.success(nextStatus === 'active' ? tr('channel.list.enabledNow') : tr('channel.list.disabledNow'))
     fetchChannelStats() // 启停影响启用计数，同步刷新统计
   } catch {
     record.status = prevStatus // 失败回滚，错误提示由 request 拦截器统一处理
@@ -492,7 +494,7 @@ async function saveWeight(record: any, val: number) {
       weight: val,
     })
     record._savedWeight = val
-    message.success('权重已更新')
+    message.success(tr('channel.list.weightUpdated'))
   } catch {
     record.weight = prev // 失败回滚显示值
   } finally {
@@ -509,7 +511,7 @@ async function saveTier(record: any, val: string) {
       tier: val,
     })
     record._tierSaved = val
-    message.success('层级已更新')
+    message.success(tr('channel.list.tierUpdated'))
   } catch {
     record.tier = prev // 失败回滚
   } finally {
@@ -573,7 +575,7 @@ async function handleOAuthStart() {
       oauthStep2.value = true
     } else if (data?.key_id) {
       // Cookie 模式：已完成
-      message.success('Cookie 授权成功，渠道已创建')
+      message.success(tr('channel.oauth.cookieSuccess'))
       showOAuthDialog.value = false
       fetchData()
     }
@@ -582,7 +584,7 @@ async function handleOAuthStart() {
 }
 
 async function handleOAuthExchange() {
-  if (!oauthForm.code) { message.warning('请输入授权码'); return }
+  if (!oauthForm.code) { message.warning(tr('channel.oauth.codeRequired')); return }
   oauthLoading.value = true
   try {
     await request.post('/admin/channels/oauth/exchange', {
@@ -590,7 +592,7 @@ async function handleOAuthExchange() {
       code: oauthForm.code,
       state: oauthForm.state || undefined,
     })
-    message.success('OAuth 授权成功，渠道已创建')
+    message.success(tr('channel.oauth.success'))
     showOAuthDialog.value = false
     oauthStep2.value = false
     fetchData()
@@ -615,46 +617,54 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="渠道管理" description="管理 AI 模型供应商渠道（每渠道一个 Key）">
+    <PageHeader :title="$t('route.channels')" :description="$t('channel.list.desc')">
       <template #actions>
-        <AButton type="primary" data-tour="channels-create" @click="openCreate">创建渠道</AButton>
-        <AButton type="outline" status="success" @click="showOAuthDialog = true">官方渠道授权</AButton>
+        <AButton type="primary" data-tour="channels-create" @click="openCreate">{{ $t('channel.list.create') }}</AButton>
+        <AButton type="outline" status="success" @click="showOAuthDialog = true">{{ $t('channel.list.oauth') }}</AButton>
         <AButton type="text" @click="showSchedulingGuide = true">
           <template #icon><IconInfoCircle /></template>
-          调度说明
+          {{ $t('channel.list.dispatchGuide') }}
         </AButton>
       </template>
     </PageHeader>
 
     <!-- 调度说明弹窗 -->
-    <AModal v-model:visible="showSchedulingGuide" title="新版渠道调度说明" :width="680" :footer="false">
+    <AModal v-model:visible="showSchedulingGuide" :title="$t('channel.guide.title')" :width="680" :footer="false">
       <div class="scheduling-guide">
-        <p class="guide-intro">新版渠道调度开启时，请求按以下规则选择渠道：</p>
+        <p class="guide-intro">{{ $t('channel.guide.intro') }}</p>
 
         <section class="guide-section">
-          <div class="guide-title"><span class="guide-index">1</span>候选渠道</div>
-          <p>先筛选已启用、支持当前模型、符合租户范围且存在可用 Key 的渠道。健康度低于 20 的渠道通常会被排除；如果全部低于 20，则保留作为降级候选。</p>
+          <div class="guide-title"><span class="guide-index">1</span>{{ $t('channel.guide.s1Title') }}</div>
+          <p>{{ $t('channel.guide.s1Body') }}</p>
         </section>
 
         <section class="guide-section">
-          <div class="guide-title"><span class="guide-index">2</span>优先级与权重</div>
-          <p>数字越大优先级越高，仅最高可用优先级组参与分配。同组通过加权稳定选路建立新亲和，<code>权重=0</code> 的渠道不参与调度；健康度 50-79 时有效权重减半，20-49 时降至 1/4。</p>
+          <div class="guide-title"><span class="guide-index">2</span>{{ $t('channel.guide.s2Title') }}</div>
+          <I18nT keypath="channel.guide.s2Body" tag="p" scope="global">
+            <template #w0><code>{{ $t('channel.guide.weight0') }}</code></template>
+          </I18nT>
         </section>
 
         <section class="guide-section">
-          <div class="guide-title"><span class="guide-index">3</span>渠道亲和</div>
-          <p>首次请求或亲和失效后，调度器按权重稳定选择渠道。请求成功后，同一租户、用户、API Key 和模型会尽量复用该渠道，默认有效期为 30 分钟，后续成功会刷新有效期，以提高上游缓存命中率。</p>
+          <div class="guide-title"><span class="guide-index">3</span>{{ $t('channel.guide.s3Title') }}</div>
+          <p>{{ $t('channel.guide.s3Body') }}</p>
         </section>
 
         <section class="guide-section">
-          <div class="guide-title"><span class="guide-index">4</span>故障与容量</div>
-          <p>亲和渠道发生硬失败时会清除绑定并重新选择。渠道达到并发上限时，仅当前请求临时溢出到其他可用渠道，不覆盖原亲和；后续请求仍会优先尝试原渠道。</p>
+          <div class="guide-title"><span class="guide-index">4</span>{{ $t('channel.guide.s4Title') }}</div>
+          <p>{{ $t('channel.guide.s4Body') }}</p>
         </section>
 
         <div class="guide-example">
-          <div class="guide-example-title">配置示例</div>
-          <p><code>优先级=100</code> 的主力渠道可用时，不会选择 <code>优先级=50</code> 的备用渠道；主力组不可用后才会降级。</p>
-          <p>同一优先级内设置 <code>权重=70</code> 和 <code>权重=30</code>，表示大量新亲和主体约按 7:3 建立绑定。由于后续请求保持亲和，用户请求量不同会使总请求比例偏离 7:3。</p>
+          <div class="guide-example-title">{{ $t('channel.guide.exampleTitle') }}</div>
+          <I18nT keypath="channel.guide.example1" tag="p" scope="global">
+            <template #p100><code>{{ $t('channel.guide.prio100') }}</code></template>
+            <template #p50><code>{{ $t('channel.guide.prio50') }}</code></template>
+          </I18nT>
+          <I18nT keypath="channel.guide.example2" tag="p" scope="global">
+            <template #w70><code>{{ $t('channel.guide.weight70') }}</code></template>
+            <template #w30><code>{{ $t('channel.guide.weight30') }}</code></template>
+          </I18nT>
         </div>
       </div>
     </AModal>
@@ -677,7 +687,7 @@ const { exporting, exportFile } = useExport({
           <FilterItem primary name="search">
             <AInput
               v-model="filterSearch"
-              placeholder="搜索渠道名称"
+              :placeholder="$t('channel.list.searchPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
@@ -692,14 +702,14 @@ const { exporting, exportFile } = useExport({
             <ASelect
               v-model="filterType"
               :options="typeFilterOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               allow-search
               :filter-option="filterProviderOption"
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterType }">类型</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterType }">{{ $t('monitor.col.type') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -708,12 +718,12 @@ const { exporting, exportFile } = useExport({
             <ASelect
               v-model="filterStatus"
               :options="statusOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">状态</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterStatus }">{{ $t('monitor.col.status') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -721,7 +731,7 @@ const { exporting, exportFile } = useExport({
           <FilterItem name="id">
             <AInputNumber
               v-model="filterID"
-              placeholder="输入 ID"
+              :placeholder="$t('channel.list.idPlaceholder')"
               :min="1"
               allow-clear
               @keydown.enter="apply"
@@ -737,13 +747,13 @@ const { exporting, exportFile } = useExport({
           <FilterItem name="model">
             <AInput
               v-model="filterModel"
-              placeholder="输入模型名"
+              :placeholder="$t('channel.list.modelPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">模型</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterModel }">{{ $t('monitor.col.model') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -751,13 +761,13 @@ const { exporting, exportFile } = useExport({
           <FilterItem name="base_url" :mobile-span="2">
             <AInput
               v-model="filterBaseURL"
-              placeholder="输入 Base URL"
+              :placeholder="$t('channel.list.baseUrlPlaceholder')"
               allow-clear
               @keydown.enter="apply"
               @clear="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterBaseURL }">地址</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterBaseURL }">{{ $t('channel.list.chipBaseUrl') }}</span>
               </template>
             </AInput>
           </FilterItem>
@@ -766,12 +776,12 @@ const { exporting, exportFile } = useExport({
             <ASelect
               v-model="filterDebug"
               :options="debugOptions"
-              placeholder="全部"
+              :placeholder="$t('channel.status.all')"
               allow-clear
               @change="apply"
             >
               <template #prefix>
-                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterDebug }">调试</span>
+                <span class="fb-prefix" :class="{ 'fb-prefix--active': !!filterDebug }">{{ $t('channel.list.chipDebug') }}</span>
               </template>
             </ASelect>
           </FilterItem>
@@ -782,16 +792,18 @@ const { exporting, exportFile } = useExport({
     <!-- Table -->
     <ACard :bordered="false" :body-style="{ padding: '8px 16px 14px' }">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-1)] pb-1.5">
-        <span v-if="channelStats" class="text-xs text-[var(--color-text-3)]">
-          共 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.total }}</strong> 个渠道
-          · 启用 <strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.active }}</strong>
-          · 调试日志
-          <strong
-            class="font-semibold"
-            :class="channelStats.debug_enabled > 0 ? 'text-[#f59e0b]' : 'text-[var(--color-text-1)]'"
-          >{{ channelStats.debug_enabled }}</strong>
-        </span>
-        <span v-else class="text-xs text-[var(--color-text-3)]">渠道列表</span>
+        <I18nT
+          v-if="channelStats"
+          keypath="channel.list.stats"
+          tag="span"
+          class="text-xs text-[var(--color-text-3)]"
+          scope="global"
+        >
+          <template #total><strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.total }}</strong></template>
+          <template #active><strong class="font-semibold text-[var(--color-text-1)]">{{ channelStats.active }}</strong></template>
+          <template #debug><strong class="font-semibold" :class="channelStats.debug_enabled > 0 ? 'text-[#f59e0b]' : 'text-[var(--color-text-1)]'">{{ channelStats.debug_enabled }}</strong></template>
+        </I18nT>
+        <span v-else class="text-xs text-[var(--color-text-3)]">{{ $t('channel.list.title') }}</span>
         <div class="flex items-center gap-0.5">
           <ADropdown trigger="hover">
             <AButton
@@ -801,11 +813,11 @@ const { exporting, exportFile } = useExport({
               :loading="exporting"
             >
               <template #icon><IconDownload /></template>
-              导出
+              {{ $t('channel.action.export') }}
             </AButton>
             <template #content>
-              <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-              <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+              <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+              <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
             </template>
           </ADropdown>
           <TableColumnSetting
@@ -858,11 +870,11 @@ const { exporting, exportFile } = useExport({
     />
 
     <!-- OAuth Dialog -->
-    <AModal v-model:visible="showOAuthDialog" title="官方渠道 OAuth 授权" :width="560" :footer="false" :mask-closable="false">
+    <AModal v-model:visible="showOAuthDialog" :title="$t('channel.oauth.title')" :width="560" :footer="false" :mask-closable="false">
       <!-- Step 1: Choose platform & mode -->
       <div v-if="!oauthStep2">
         <AForm :model="oauthForm" layout="vertical">
-          <AFormItem label="选择平台" required>
+          <AFormItem :label="$t('channel.oauth.platform')" required>
             <ARadioGroup v-model="oauthForm.platform">
               <Radio value="claude">Claude</Radio>
               <Radio value="openai">OpenAI</Radio>
@@ -870,39 +882,39 @@ const { exporting, exportFile } = useExport({
               <Radio value="gemini">Gemini</Radio>
             </ARadioGroup>
           </AFormItem>
-          <AFormItem v-if="oauthForm.platform === 'claude'" label="授权模式">
+          <AFormItem v-if="oauthForm.platform === 'claude'" :label="$t('channel.oauth.authMode')">
             <ARadioGroup v-model="oauthForm.auth_mode">
-              <Radio value="browser">浏览器授权</Radio>
-              <Radio value="cookie">Cookie 授权 (sessionKey)</Radio>
+              <Radio value="browser">{{ $t('channel.oauth.modeBrowser') }}</Radio>
+              <Radio value="cookie">{{ $t('channel.oauth.modeCookie') }}</Radio>
             </ARadioGroup>
           </AFormItem>
           <AFormItem v-if="oauthForm.auth_mode === 'cookie'" label="Session Key">
-            <AInput v-model="oauthForm.session_key" type="textarea" :auto-size="{ minRows: 2 }" placeholder="粘贴 claude.ai 的 sessionKey cookie 值" />
+            <AInput v-model="oauthForm.session_key" type="textarea" :auto-size="{ minRows: 2 }" :placeholder="$t('channel.oauth.sessionKeyPlaceholder')" />
           </AFormItem>
-          <AFormItem v-if="oauthForm.platform === 'claude'" label="授权范围">
+          <AFormItem v-if="oauthForm.platform === 'claude'" :label="$t('channel.oauth.scope')">
             <ARadioGroup v-model="oauthForm.scope">
-              <Radio value="full">完整权限</Radio>
-              <Radio value="inference">仅推理</Radio>
+              <Radio value="full">{{ $t('channel.oauth.scopeFull') }}</Radio>
+              <Radio value="inference">{{ $t('channel.oauth.scopeInference') }}</Radio>
             </ARadioGroup>
           </AFormItem>
           <AButton type="primary" :loading="oauthLoading" long @click="handleOAuthStart">
-            {{ oauthForm.auth_mode === 'cookie' ? '执行 Cookie 授权' : '生成授权链接' }}
+            {{ oauthForm.auth_mode === 'cookie' ? $t('channel.oauth.runCookie') : $t('channel.oauth.genUrl') }}
           </AButton>
         </AForm>
       </div>
       <!-- Step 2: Enter code -->
       <div v-else>
-        <AAlert type="info" class="mb-4">请在弹出窗口中完成授权，将回调 URL 中的 code 参数粘贴到下方。</AAlert>
+        <AAlert type="info" class="mb-4">{{ $t('channel.oauth.step2Alert') }}</AAlert>
         <AForm :model="oauthForm" layout="vertical">
           <AFormItem label="Authorization Code" required>
-            <AInput v-model="oauthForm.code" placeholder="粘贴 code 参数值" />
+            <AInput v-model="oauthForm.code" :placeholder="$t('channel.oauth.codePlaceholder')" />
           </AFormItem>
-          <AFormItem label="State（可选）">
-            <AInput v-model="oauthForm.state" placeholder="粘贴 state 参数值（如有）" />
+          <AFormItem :label="$t('channel.oauth.stateLabel')">
+            <AInput v-model="oauthForm.state" :placeholder="$t('channel.oauth.statePlaceholder')" />
           </AFormItem>
           <ASpace direction="vertical" fill class="w-full">
-            <AButton type="primary" :loading="oauthLoading" long @click="handleOAuthExchange">换取令牌</AButton>
-            <AButton long @click="oauthStep2 = false">返回上一步</AButton>
+            <AButton type="primary" :loading="oauthLoading" long @click="handleOAuthExchange">{{ $t('channel.oauth.exchange') }}</AButton>
+            <AButton long @click="oauthStep2 = false">{{ $t('channel.oauth.back') }}</AButton>
           </ASpace>
         </AForm>
       </div>

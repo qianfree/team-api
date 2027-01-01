@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import Icon from './Icon.vue'
+import { tr } from '@/i18n'
 
 // 快捷范围项：label 为按钮文字，range 返回 [startTs, endTs]（ms 时间戳）
 export interface RangeShortcut {
@@ -40,11 +41,12 @@ function dayEnd(offsetDays: number): number {
 	return d.getTime()
 }
 
+// 默认快捷范围（label 直接作为对象键，用翻译后的字符串作键）
 const defaultShortcuts: Record<string, () => [number, number]> = {
-	今日: () => [dayStart(0), dayEnd(0)],
-	昨天: () => [dayStart(-1), dayEnd(-1)],
-	近3天: () => [dayStart(-2), dayEnd(0)],
-	近一周: () => [dayStart(-6), dayEnd(0)],
+	[tr('layout.shortcuts.today')]: () => [dayStart(0), dayEnd(0)],
+	[tr('layout.shortcuts.yesterday')]: () => [dayStart(-1), dayEnd(-1)],
+	[tr('layout.shortcuts.last3Days')]: () => [dayStart(-2), dayEnd(0)],
+	[tr('layout.shortcuts.lastWeek')]: () => [dayStart(-6), dayEnd(0)],
 }
 
 const quickItems = computed<RangeShortcut[]>(() => {
@@ -144,7 +146,7 @@ onMounted(() => {
 				"
 				@click="showCustom = !showCustom"
 			>
-				自定义
+				{{ $t('layout.shortcuts.custom') }}
 				<Icon :name="showCustom ? 'chevronUp' : 'chevronDown'" size="xs" />
 			</button>
 		</div>
@@ -152,7 +154,7 @@ onMounted(() => {
 		<!-- 自定义范围：原生输入，移动端弹出系统全屏选择器，无溢出 -->
 		<div v-if="showCustom" class="space-y-2">
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-ink-3">开始</span>
+				<span class="mb-1 block text-xs text-ink-3">{{ $t('layout.range.start') }}</span>
 				<input
 					v-model="customStart"
 					:type="type === 'daterange' ? 'date' : 'datetime-local'"
@@ -161,7 +163,7 @@ onMounted(() => {
 				/>
 			</label>
 			<label class="block min-w-0">
-				<span class="mb-1 block text-xs text-ink-3">结束</span>
+				<span class="mb-1 block text-xs text-ink-3">{{ $t('layout.range.end') }}</span>
 				<input
 					v-model="customEnd"
 					:type="type === 'daterange' ? 'date' : 'datetime-local'"

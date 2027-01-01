@@ -7,10 +7,11 @@ package contract
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 
-	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/qianfree/team-api/internal/i18n"
 )
 
 // APIVersion 当前契约版本。
@@ -131,7 +132,7 @@ func (l *LocalizedString) UnmarshalJSON(data []byte) error {
 	}
 	var m map[string]string
 	if err := json.Unmarshal(data, &m); err != nil {
-		return gerror.Wrap(err, "本地化对象需为字符串表")
+		return WrapValidationError("本地化对象需为字符串表", err)
 	}
 	// zh 优先 → en → 首个非空
 	for _, key := range []string{"zh", "zh-CN", "zh_CN", "en"} {
@@ -199,62 +200,62 @@ func (r Route) ResolveRender(defaultName string) string {
 // Validate 校验 manifest 合法性（上传与激活两个时点都会调用）。
 func (m *Manifest) Validate() error {
 	if m.APIVersion != APIVersion {
-		return gerror.Newf("apiVersion 必须为 %d，当前 %d", APIVersion, m.APIVersion)
+		return ValidationError("apiVersion 必须为 %d，当前 %d", APIVersion, m.APIVersion)
 	}
 	if !pluginKeyPattern.MatchString(m.Key) {
-		return gerror.Newf("key %q 不合法：小写字母开头，仅小写字母/数字/连字符，长度 2-30", m.Key)
+		return ValidationError("key %q 不合法：小写字母开头，仅小写字母/数字/连字符，长度 2-30", m.Key)
 	}
 	if strings.TrimSpace(m.Name) == "" {
-		return gerror.New("name 不能为空")
+		return ValidationError("name 不能为空")
 	}
 	if !versionPattern.MatchString(m.Version) {
-		return gerror.Newf("version %q 不合法：需 semver（如 1.0.0）", m.Version)
+		return ValidationError("version %q 不合法：需 semver（如 1.0.0）", m.Version)
 	}
 	if len(m.Models) == 0 {
-		return gerror.New("models 不能为空：至少声明一个接管的模型")
+		return ValidationError("models 不能为空：至少声明一个接管的模型")
 	}
 	for i, model := range m.Models {
 		if strings.TrimSpace(model) == "" {
-			return gerror.Newf("models[%d] 为空", i)
+			return ValidationError("models[%d] 为空", i)
 		}
 	}
 	switch m.FetchMode {
 	case "", "batch", "per_task":
 	default:
-		return gerror.Newf("fetchMode %q 不合法：batch 或 per_task", m.FetchMode)
+		return ValidationError("fetchMode %q 不合法：batch 或 per_task", m.FetchMode)
 	}
 	// routes 与 standardVideos 至少声明其一：纯标准端点插件（仅经 /v1/videos、
 	// /v1/video/generations 提交，不暴露 /pjs 原生路由）可省略 routes 及原生路由
 	// 专属钩子（decodeRequest/renderSubmit/renderTask）——标准端点响应由平台渲染
 	if len(m.Routes) == 0 && m.StandardVideos == "" {
-		return gerror.New("routes 不能为空：至少声明一条路由；仅经标准端点服务的插件可省略 routes，但须声明 meta.standardVideos")
+		return ValidationError("routes 不能为空：至少声明一条路由；仅经标准端点服务的插件可省略 routes，但须声明 meta.standardVideos")
 	}
 	seen := make(map[string]struct{}, len(m.Routes))
 	for i, route := range m.Routes {
 		if err := route.Validate(); err != nil {
-			return gerror.Wrapf(err, "routes[%d]", i)
+			return WrapValidationError(fmt.Sprintf("routes[%d]", i), err)
 		}
 		// 插件内 method+路径形状唯一（:param 段视为同一形状）
 		shape := route.Method + " " + NormalizePathShape(route.Path)
 		if _, dup := seen[shape]; dup {
-			return gerror.Newf("routes[%d] 重复：%s %s", i, route.Method, route.Path)
+			return ValidationError("routes[%d] 重复：%s %s", i, route.Method, route.Path)
 		}
 		seen[shape] = struct{}{}
 	}
 	for i, host := range m.AllowedHosts {
 		if err := ValidateHostEntry(host); err != nil {
-			return gerror.Wrapf(err, "allowedHosts[%d]", i)
+			return WrapValidationError(fmt.Sprintf("allowedHosts[%d]", i), err)
 		}
 	}
 	if m.Website != "" && !strings.HasPrefix(m.Website, "https://") {
-		return gerror.New("website 需为 https 绝对地址")
+		return ValidationError("website 需为 https 绝对地址")
 	}
 	if m.StandardVideos != "" && !ValidateHookName(m.StandardVideos) {
-		return gerror.Newf("standardVideos %q 不合法（需为导出函数名形态）", m.StandardVideos)
+		return ValidationError("standardVideos %q 不合法（需为导出函数名形态）", m.StandardVideos)
 	}
 	for _, role := range m.ReferenceRoles {
 		if !isReferenceRole(role) {
-			return gerror.Newf("referenceRoles 含非法角色 %q（可选 first_frame/last_frame/reference_image/reference_video/reference_audio/file/link）", role)
+			return ValidationError("referenceRoles 含非法角色 %q（可选 first_frame/last_frame/reference_image/reference_video/reference_audio/file/link）", role)
 		}
 	}
 	if err := m.validateModelsFromConfig(); err != nil {
@@ -279,19 +280,19 @@ func (m *Manifest) validateModelsFromConfig() error {
 		return nil
 	}
 	if !factKeyPattern.MatchString(m.ModelsFromConfig) {
-		return gerror.Newf("modelsFromConfig %q 不合法（需为配置键形态）", m.ModelsFromConfig)
+		return ValidationError("modelsFromConfig %q 不合法（需为配置键形态）", m.ModelsFromConfig)
 	}
 	field := m.ConfigFieldByKey(m.ModelsFromConfig)
 	if field == nil {
-		return gerror.Newf("modelsFromConfig %q 未在 config 中声明", m.ModelsFromConfig)
+		return ValidationError("modelsFromConfig %q 未在 config 中声明", m.ModelsFromConfig)
 	}
 	switch field.Type {
 	case "text", "string", "json":
 	default:
-		return gerror.Newf("modelsFromConfig %q 的配置类型需为 text/string/json（当前 %q）", m.ModelsFromConfig, field.Type)
+		return ValidationError("modelsFromConfig %q 的配置类型需为 text/string/json（当前 %q）", m.ModelsFromConfig, field.Type)
 	}
 	if field.Encrypted {
-		return gerror.Newf("modelsFromConfig %q 不允许声明 encrypted", m.ModelsFromConfig)
+		return ValidationError("modelsFromConfig %q 不允许声明 encrypted", m.ModelsFromConfig)
 	}
 	return nil
 }
@@ -315,7 +316,7 @@ func ParseConfigModels(value any) ([]string, error) {
 				for _, item := range arr {
 					s, ok := item.(string)
 					if !ok {
-						return nil, gerror.Newf("扩展模型数组元素需为字符串，得到 %T", item)
+						return nil, ValidationError("扩展模型数组元素需为字符串，得到 %T", item)
 					}
 					raws = append(raws, s)
 				}
@@ -329,12 +330,12 @@ func ParseConfigModels(value any) ([]string, error) {
 		for _, item := range v {
 			s, ok := item.(string)
 			if !ok {
-				return nil, gerror.Newf("扩展模型数组元素需为字符串，得到 %T", item)
+				return nil, ValidationError("扩展模型数组元素需为字符串，得到 %T", item)
 			}
 			raws = append(raws, s)
 		}
 	default:
-		return nil, gerror.Newf("扩展模型配置需为字符串或字符串数组，得到 %T", value)
+		return nil, ValidationError("扩展模型配置需为字符串或字符串数组，得到 %T", value)
 	}
 	out := make([]string, 0, len(raws))
 	seen := make(map[string]struct{}, len(raws))
@@ -350,7 +351,7 @@ func ParseConfigModels(value any) ([]string, error) {
 		out = append(out, name)
 	}
 	if len(out) > MaxConfigModels {
-		return nil, gerror.Newf("扩展模型超过 %d 个上限（当前 %d）", MaxConfigModels, len(out))
+		return nil, ValidationError("扩展模型超过 %d 个上限（当前 %d）", MaxConfigModels, len(out))
 	}
 	if len(out) == 0 {
 		return nil, nil // 空输入归一为 nil（与「未配置」同语义）
@@ -371,11 +372,11 @@ func (m *Manifest) validateIcon() error {
 		return nil
 	}
 	if len(m.Icon) > 128 {
-		return gerror.New("icon 过长（≤128 字符）")
+		return ValidationError("icon 过长（≤128 字符）")
 	}
 	lower := strings.ToLower(m.Icon)
 	if strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
-		return gerror.New("icon 不允许 data:/http 链接（图片请走上传的 icon 文件通道）")
+		return ValidationError("icon 不允许 data:/http 链接（图片请走上传的 icon 文件通道）")
 	}
 	if m.Icon == "text" {
 		return nil
@@ -383,12 +384,12 @@ func (m *Manifest) validateIcon() error {
 	if strings.HasPrefix(m.Icon, "text:") {
 		label := m.Icon[len("text:"):]
 		if label == "" || len([]rune(label)) > 4 {
-			return gerror.New("icon text: 标签需 1-4 字符")
+			return ValidationError("icon text: 标签需 1-4 字符")
 		}
 		return nil
 	}
 	if !iconNamePattern.MatchString(m.Icon) {
-		return gerror.Newf("icon %q 不是合法图标名（小写字母/数字/连字符）或 text 形态", m.Icon)
+		return ValidationError("icon %q 不是合法图标名（小写字母/数字/连字符）或 text 形态", m.Icon)
 	}
 	return nil
 }
@@ -401,26 +402,26 @@ func (m *Manifest) validateConfig() error {
 	}
 	for i, f := range m.Config {
 		if !factKeyPattern.MatchString(f.Key) {
-			return gerror.Newf("config[%d].key %q 不合法：小写字母开头的字母/数字/下划线", i, f.Key)
+			return ValidationError("config[%d].key %q 不合法：小写字母开头的字母/数字/下划线", i, f.Key)
 		}
 		if _, dup := seen[f.Key]; dup {
-			return gerror.Newf("config[%d].key %q 重复", i, f.Key)
+			return ValidationError("config[%d].key %q 重复", i, f.Key)
 		}
 		if isHostConfigKey(f.Key) {
-			return gerror.Newf("config[%d].key %q 为宿主保留配置项，插件不可声明", i, f.Key)
+			return ValidationError("config[%d].key %q 为宿主保留配置项，插件不可声明", i, f.Key)
 		}
 		seen[f.Key] = struct{}{}
 		if strings.TrimSpace(f.Label) == "" {
-			return gerror.Newf("config[%d] %q 缺少 label", i, f.Key)
+			return ValidationError("config[%d] %q 缺少 label", i, f.Key)
 		}
 		if _, ok := validTypes[f.Type]; !ok {
-			return gerror.Newf("config[%d] %q 类型 %q 不合法", i, f.Key, f.Type)
+			return ValidationError("config[%d] %q 类型 %q 不合法", i, f.Key, f.Type)
 		}
 		if f.Type == "select" && len(f.Options) == 0 {
-			return gerror.Newf("config[%d] %q 为 select，必须声明 options", i, f.Key)
+			return ValidationError("config[%d] %q 为 select，必须声明 options", i, f.Key)
 		}
 		if f.Encrypted && f.Default != nil && f.Default != "" {
-			return gerror.Newf("config[%d] %q 为加密字段，不允许默认值", i, f.Key)
+			return ValidationError("config[%d] %q 为加密字段，不允许默认值", i, f.Key)
 		}
 	}
 	return nil
@@ -506,24 +507,24 @@ func (m *Manifest) ConfigFieldByKey(key string) *ConfigField {
 func (r Route) Validate() error {
 	method := strings.ToUpper(r.Method)
 	if _, ok := allowedMethods[method]; !ok {
-		return gerror.Newf("method %q 不合法", r.Method)
+		return ValidationError("method %q 不合法", r.Method)
 	}
 	if !routePathPattern.MatchString(r.Path) {
-		return gerror.Newf("path %q 不合法：需以 / 开头的合法路径段", r.Path)
+		return ValidationError("path %q 不合法：需以 / 开头的合法路径段", r.Path)
 	}
 	switch r.Type {
 	case RouteTypeSubmit, RouteTypeQuery, RouteTypeDynamic:
 	default:
-		return gerror.Newf("type %q 不合法：submit、query 或 dynamic", r.Type)
+		return ValidationError("type %q 不合法：submit、query 或 dynamic", r.Type)
 	}
 	if r.Render != "" && !ValidateHookName(r.Render) {
-		return gerror.Newf("render %q 不合法（需为导出函数名形态）", r.Render)
+		return ValidationError("render %q 不合法（需为导出函数名形态）", r.Render)
 	}
 	if r.Decode != "" && !ValidateHookName(r.Decode) {
-		return gerror.Newf("decode %q 不合法（需为导出函数名形态）", r.Decode)
+		return ValidationError("decode %q 不合法（需为导出函数名形态）", r.Decode)
 	}
 	if r.Decode != "" && r.Type != RouteTypeSubmit && r.Type != RouteTypeDynamic {
-		return gerror.New("decode 别名仅 submit/dynamic 路由允许")
+		return ValidationError("decode 别名仅 submit/dynamic 路由允许")
 	}
 	return nil
 }
@@ -567,7 +568,8 @@ func CheckRemovedFields(metaJSON []byte) error {
 	}
 	for field, hint := range RemovedManifestFields {
 		if _, ok := raw[field]; ok {
-			return gerror.Newf("meta.%s 已移除：%s", field, hint)
+			// hint 是固定中文提示短语，包 Term 随语言翻译
+			return ValidationError("meta.%s 已移除：%s", field, i18n.Term(hint))
 		}
 	}
 	return nil
@@ -578,10 +580,10 @@ func CheckRemovedFields(metaJSON []byte) error {
 func ValidateHostEntry(entry string) error {
 	entry = strings.ToLower(strings.TrimSpace(entry))
 	if entry == "" {
-		return gerror.New("不能为空")
+		return ValidationError("不能为空")
 	}
 	if strings.ContainsAny(entry, "/?#@") {
-		return gerror.Newf("%q 不允许包含 scheme/path/凭据/查询", entry)
+		return ValidationError("%q 不允许包含 scheme/path/凭据/查询", entry)
 	}
 	host, port, ok := splitLastColon(entry)
 	if !ok {
@@ -591,11 +593,11 @@ func ValidateHostEntry(entry string) error {
 		return err
 	}
 	if port == "" || len(port) > 5 {
-		return gerror.Newf("%q 端口不合法", entry)
+		return ValidationError("%q 端口不合法", entry)
 	}
 	for _, c := range port {
 		if c < '0' || c > '9' {
-			return gerror.Newf("%q 端口不合法", entry)
+			return ValidationError("%q 端口不合法", entry)
 		}
 	}
 	return nil
@@ -622,7 +624,7 @@ func validateHostName(host string) error {
 		return nil // IPv6 字面量
 	}
 	if host == "" || len(host) > 253 {
-		return gerror.Newf("%q host 不合法", host)
+		return ValidationError("%q host 不合法", host)
 	}
 	return nil
 }

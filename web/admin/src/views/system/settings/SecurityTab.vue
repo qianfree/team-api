@@ -29,21 +29,24 @@ watch(() => values['ip_blacklist_list'], (raw) => {
 watch(ipBlacklistTags, (tags) => {
   values['ip_blacklist_list'] = JSON.stringify(tags)
 })
+
+// 示例禁用词为真实会屏蔽的中文词，属输入示例数据，不进词典
+const forbiddenWordsPlaceholder = 'admin,system,root,api,test,administrator,管理员,系统' // i18n-ignore: 输入示例数据
 </script>
 
 <template>
 	<div class="tab-content">
 		<!-- 登录安全 -->
-		<SettingsSection title="登录安全" size="half">
+		<SettingsSection :title="$t('system.settingsSecurity.sectionLogin')" size="half">
 			<div class="section-grid">
-				<AFormItem label="登录最大尝试次数">
+				<AFormItem :label="$t('system.settingsSecurity.labelMaxAttempts')">
 					<AInputNumber
 						:model-value="values['login_max_attempts'] as number"
 						@change="(v: number | undefined) => values['login_max_attempts'] = v ?? 5"
 						:min="1" :max="30" style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="登录锁定时长(分钟)">
+				<AFormItem :label="$t('system.settingsSecurity.labelLockoutMinutes')">
 					<AInputNumber
 						:model-value="values['login_lockout_minutes'] as number"
 						@change="(v: number | undefined) => values['login_lockout_minutes'] = v ?? 30"
@@ -54,9 +57,9 @@ watch(ipBlacklistTags, (tags) => {
 		</SettingsSection>
 
 		<!-- 滑块验证码 -->
-		<SettingsSection title="滑块验证码" desc="登录、注册、重置密码时必须完成滑块验证" size="half">
+		<SettingsSection :title="$t('system.settingsSecurity.sectionCaptcha')" :desc="$t('system.settingsSecurity.descCaptcha')" size="half">
 			<div class="section-grid">
-				<AFormItem label="验证码有效期(秒)">
+				<AFormItem :label="$t('system.settingsSecurity.labelCaptchaExpire')">
 					<AInputNumber
 						:model-value="values['captcha_expire_seconds'] as number"
 						@change="(v: number | undefined) => values['captcha_expire_seconds'] = v ?? 300"
@@ -67,11 +70,11 @@ watch(ipBlacklistTags, (tags) => {
 		</SettingsSection>
 
 		<!-- Turnstile 人机验证 -->
-		<SettingsSection title="Turnstile 人机验证" desc="集成 Cloudflare Turnstile，防止自动化攻击和暴力破解">
+		<SettingsSection :title="$t('system.settingsSecurity.sectionTurnstile')" :desc="$t('system.settingsSecurity.descTurnstile')">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用 Turnstile</div>
+						<div class="switch-item__label">{{ $t('system.settingsSecurity.labelTurnstileEnabled') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['turnstile_enabled']"
@@ -99,30 +102,30 @@ watch(ipBlacklistTags, (tags) => {
 
 		<!-- 注册禁用词 -->
 		<SettingsSection
-			title="注册禁用词"
-			desc="组织名称、组织代码、用户名中包含这些词时禁止注册（不区分大小写），多个禁用词用英文逗号分隔"
+			:title="$t('system.settingsSecurity.labelForbiddenWords')"
+			:desc="$t('system.settingsSecurity.descForbiddenWords')"
 		>
-			<div class="section-grid">
-				<AFormItem label="禁用词列表" class="field-full">
-					<ATextarea
-						:model-value="values['register_forbidden_words'] ?? ''"
-						@update:model-value="(v: string) => values['register_forbidden_words'] = v"
-						placeholder="admin,system,root,api,test,administrator,管理员,系统"
-						:auto-size="{ minRows: 3, maxRows: 6 }"
-					/>
-				</AFormItem>
-			</div>
+				<div class="section-grid">
+					<AFormItem :label="$t('system.settingsSecurity.labelForbiddenList')" class="field-full">
+						<ATextarea
+							:model-value="values['register_forbidden_words'] ?? ''"
+							@update:model-value="(v: string) => values['register_forbidden_words'] = v"
+							:placeholder="forbiddenWordsPlaceholder"
+							:auto-size="{ minRows: 3, maxRows: 6 }"
+						/>
+					</AFormItem>
+				</div>
 		</SettingsSection>
 
 		<!-- IP 黑名单 -->
 		<SettingsSection
-			title="IP 黑名单"
-			desc="开启后，命中黑名单的 IP 访问任何端点（管理后台 / 租户控制台 / AI 代理）都会被直接拒绝，保存后即时生效。拦截次数统计在仪表盘展示（存于缓存，不落库）"
+			:title="$t('system.settingsSecurity.sectionIpBlacklist')"
+			:desc="$t('system.settingsSecurity.descIpBlacklist')"
 		>
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用 IP 黑名单</div>
+						<div class="switch-item__label">{{ $t('system.settingsSecurity.labelIpBlacklistEnabled') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['ip_blacklist_enabled']"
@@ -131,15 +134,15 @@ watch(ipBlacklistTags, (tags) => {
 				</div>
 			</div>
 			<div class="section-grid">
-				<AFormItem label="黑名单列表" class="field-full">
+				<AFormItem :label="$t('system.settingsSecurity.labelBlacklistList')" class="field-full">
 					<AInputTag
 						v-model="ipBlacklistTags"
-						placeholder="输入 IP 或网段后回车添加，如 1.2.3.4、10.0.0.0/8"
+						:placeholder="$t('system.settingsSecurity.placeholderBlacklist')"
 						unique-value
 						allow-clear
 					/>
 					<template #extra>
-						<span class="field-help">输入后回车添加为标签，点标签上的 × 删除；支持精确 IP（1.2.3.4）与 CIDR 网段（10.0.0.0/8），保存时校验格式</span>
+						<span class="field-help">{{ $t('system.settingsSecurity.helpBlacklist') }}</span>
 					</template>
 				</AFormItem>
 			</div>

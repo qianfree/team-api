@@ -9,6 +9,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const announcements = ref<any[]>([])
@@ -16,41 +17,41 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: 
 
 const statusFilter = ref<string | undefined>(undefined)
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
-  { label: '已归档', value: 'archived' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.common.status.draft'), value: 'draft' },
+  { label: tr('operation.common.status.published'), value: 'published' },
+  { label: tr('operation.common.status.archived'), value: 'archived' },
 ]
 
 const typeOptions = [
-  { label: '通知', value: 'info' },
-  { label: '警告', value: 'warning' },
-  { label: '重要', value: 'important' },
+  { label: tr('operation.announcements.type.info'), value: 'info' },
+  { label: tr('operation.announcements.type.warning'), value: 'warning' },
+  { label: tr('operation.announcements.type.important'), value: 'important' },
 ]
 const typeColorMap: Record<string, string> = { info: 'arcoblue', warning: 'orangered', important: 'red' }
-const typeLabelMap: Record<string, string> = { info: '通知', warning: '警告', important: '重要' }
+const typeLabelMap: Record<string, string> = { info: tr('operation.announcements.type.info'), warning: tr('operation.announcements.type.warning'), important: tr('operation.announcements.type.important') }
 
 const positionOptions = [
-  { label: '登录页', value: 'login' },
-  { label: '控制台', value: 'console' },
-  { label: '两者都显示', value: 'both' },
+  { label: tr('operation.announcements.position.login'), value: 'login' },
+  { label: tr('operation.announcements.position.console'), value: 'console' },
+  { label: tr('operation.announcements.position.both'), value: 'both' },
 ]
-const positionLabelMap: Record<string, string> = { login: '登录页', console: '控制台', both: '两者' }
+const positionLabelMap: Record<string, string> = { login: tr('operation.announcements.position.login'), console: tr('operation.announcements.position.console'), both: tr('operation.announcements.position.bothLabel') }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '标题', dataIndex: 'title', width: 180, ellipsis: true, tooltip: true },
-  { title: '类型', dataIndex: 'type', width: 80, render({ record }) {
+  { title: tr('operation.common.colTitle'), dataIndex: 'title', width: 180, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.type'), dataIndex: 'type', width: 80, render({ record }) {
     return h(Tag, { color: typeColorMap[record.type] || undefined, size: 'small' }, () => typeLabelMap[record.type] || record.type)
   }},
-  { title: '状态', dataIndex: 'status', width: 80, render({ record }) {
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 80, render({ record }) {
     const colorMap: Record<string, string> = { draft: undefined, published: 'green', archived: 'orangered' }
-    const labelMap: Record<string, string> = { draft: '草稿', published: '已发布', archived: '已归档' }
+    const labelMap: Record<string, string> = { draft: tr('operation.common.status.draft'), published: tr('operation.common.status.published'), archived: tr('operation.common.status.archived') }
     return h(Tag, { color: colorMap[record.status] || undefined, size: 'small' }, () => labelMap[record.status] || record.status)
   }},
   // 置顶独立成列：开关受控（modelValue 绑 record.is_pinned），复用 PUT /admin/announcements/{id} 仅提交 is_pinned，
   // 乐观更新驱动开关联动，失败回滚。切换不重新拉列表（置顶影响排序，刷新时自然生效）
-  { title: '置顶', dataIndex: 'is_pinned', width: 70, render({ record }) {
+  { title: tr('operation.announcements.colPinned'), dataIndex: 'is_pinned', width: 70, render({ record }) {
     return h(Switch, {
       modelValue: !!record.is_pinned,
       size: 'small',
@@ -58,19 +59,19 @@ const columns: TableColumnData[] = [
       onChange: () => togglePinned(record),
     })
   }},
-  { title: '展示位置', dataIndex: 'display_position', width: 100, render({ record }) {
+  { title: tr('operation.announcements.colPosition'), dataIndex: 'display_position', width: 100, render({ record }) {
     return h('span', {}, positionLabelMap[record.display_position] || record.display_position)
   }},
-  { title: '生效时间', dataIndex: 'effective_at', width: 160, render({ record }) { return record.effective_at || '-' } },
-  { title: '过期时间', dataIndex: 'expires_at', width: 160, render({ record }) { return record.expires_at || '-' } },
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('operation.announcements.colEffectiveAt'), dataIndex: 'effective_at', width: 160, render({ record }) { return record.effective_at || '-' } },
+  { title: tr('operation.common.colExpiresAt'), dataIndex: 'expires_at', width: 160, render({ record }) { return record.expires_at || '-' } },
+  { title: tr('operation.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 220, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 220, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => '编辑'),
-        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishAnnouncement(record) }, () => '发布') : null,
-        record.status === 'published' ? h(Button, { size: 'small', type: 'text', status: 'warning', onClick: () => archiveAnnouncement(record) }, () => '归档') : null,
+        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => tr('monitor.action.edit')),
+        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishAnnouncement(record) }, () => tr('operation.common.publish')) : null,
+        record.status === 'published' ? h(Button, { size: 'small', type: 'text', status: 'warning', onClick: () => archiveAnnouncement(record) }, () => tr('operation.announcements.archive')) : null,
       ])
     },
   },
@@ -137,11 +138,11 @@ function openEditModal(row: any) {
 
 async function handleSubmit() {
   if (!form.title.trim()) {
-    Message.warning('请输入标题')
+    Message.warning(tr('operation.common.titleRequired'))
     return
   }
   if (!form.content.trim()) {
-    Message.warning('请输入内容')
+    Message.warning(tr('operation.common.contentRequired'))
     return
   }
   formLoading.value = true
@@ -153,10 +154,10 @@ async function handleSubmit() {
     }
     if (editingId.value) {
       await request.put(`/admin/announcements/${editingId.value}`, payload)
-      Message.success('更新成功')
+      Message.success(tr('operation.common.updated'))
     } else {
       await request.post('/admin/announcements', payload)
-      Message.success('创建成功')
+      Message.success(tr('operation.common.created'))
     }
     showModal.value = false
     fetchList()
@@ -169,14 +170,14 @@ async function handleSubmit() {
 
 async function publishAnnouncement(row: any) {
   Modal.confirm({
-    title: '确认发布',
-    content: `确定要发布公告「${row.title}」吗？发布后将立即对用户可见。`,
-    okText: '确认发布',
-    cancelText: '取消',
+    title: tr('operation.common.publishConfirmTitle'),
+    content: tr('operation.announcements.publishConfirm', { title: row.title }),
+    okText: tr('operation.common.publishConfirmOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.put(`/admin/announcements/${row.id}/publish`)
-        Message.success('发布成功')
+        Message.success(tr('operation.common.publishedMsg'))
         fetchList()
       } catch {
         // error auto-displayed by Axios interceptor
@@ -187,14 +188,14 @@ async function publishAnnouncement(row: any) {
 
 async function archiveAnnouncement(row: any) {
   Modal.confirm({
-    title: '确认归档',
-    content: `确定要归档公告「${row.title}」吗？归档后用户将无法看到此公告。`,
-    okText: '确认归档',
-    cancelText: '取消',
+    title: tr('operation.announcements.archiveTitle'),
+    content: tr('operation.announcements.archiveConfirm', { title: row.title }),
+    okText: tr('operation.announcements.archiveOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.put(`/admin/announcements/${row.id}/archive`)
-        Message.success('已归档')
+        Message.success(tr('operation.announcements.archivedMsg'))
         fetchList()
       } catch {
         // error auto-displayed by Axios interceptor
@@ -212,7 +213,7 @@ async function togglePinned(record: any) {
   record.is_pinned = next // 乐观更新，开关即时联动
   try {
     await request.put(`/admin/announcements/${record.id}`, { is_pinned: next })
-    Message.success(next ? '已置顶' : '已取消置顶')
+    Message.success(next ? tr('operation.announcements.pinnedMsg') : tr('operation.announcements.unpinnedMsg'))
   } catch {
     record.is_pinned = prev // 失败回滚，错误提示由 request 拦截器统一处理
   } finally {
@@ -239,17 +240,17 @@ onMounted(fetchList)
 
 <template>
   <div class="page-table">
-    <PageHeader title="公告管理" description="管理系统公告，控制发布范围和展示位置">
+    <PageHeader :title="$t('route.announcements')" :description="$t('operation.announcements.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreateModal">创建公告</AButton>
+        <AButton type="primary" @click="openCreateModal">{{ $t('operation.announcements.create') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>公告列表</span>
-          <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear placeholder="状态筛选" @change="() => { pagination.current = 1; fetchList() }" />
+          <span>{{ $t('operation.announcements.listTitle') }}</span>
+          <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.statusFilter')" @change="() => { pagination.current = 1; fetchList() }" />
         </div>
       </template>
       <ResponsiveTable
@@ -270,37 +271,37 @@ onMounted(fetchList)
     </ACard>
 
     <!-- Create/Edit Drawer -->
-    <ADrawer v-model:visible="showModal" :title="editingId ? '编辑公告' : '创建公告'" :width="560" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showModal" :title="editingId ? $t('operation.announcements.editTitle') : $t('operation.announcements.createTitle')" :width="560" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm :model="form" :auto-label-width="true" layout="vertical">
-        <AFormItem label="标题" required>
-          <AInput v-model="form.title" placeholder="请输入公告标题" />
+        <AFormItem :label="$t('operation.common.colTitle')" required>
+          <AInput v-model="form.title" :placeholder="$t('operation.announcements.titlePlaceholder')" />
         </AFormItem>
-        <AFormItem label="类型">
+        <AFormItem :label="$t('monitor.col.type')">
           <ASelect v-model="form.type" :options="typeOptions" />
         </AFormItem>
-        <AFormItem label="内容" required>
-          <ATextarea v-model="form.content" :auto-size="{ minRows: 6, maxRows: 16 }" placeholder="支持 Markdown 格式，可直接粘贴 HTML 代码" />
+        <AFormItem :label="$t('operation.common.colContent')" required>
+          <ATextarea v-model="form.content" :auto-size="{ minRows: 6, maxRows: 16 }" :placeholder="$t('operation.announcements.contentPlaceholder')" />
         </AFormItem>
-        <AFormItem v-if="!editingId" label="状态">
-          <ASelect v-model="form.status" :options="[{ label: '草稿', value: 'draft' }, { label: '发布', value: 'published' }]" />
+        <AFormItem v-if="!editingId" :label="$t('monitor.col.status')">
+          <ASelect v-model="form.status" :options="[{ label: $t('operation.common.status.draft'), value: 'draft' }, { label: $t('operation.announcements.statusPublish'), value: 'published' }]" />
         </AFormItem>
-        <AFormItem label="置顶">
+        <AFormItem :label="$t('operation.announcements.colPinned')">
           <ASwitch v-model="form.is_pinned" />
         </AFormItem>
-        <AFormItem label="展示位置">
+        <AFormItem :label="$t('operation.announcements.colPosition')">
           <ASelect v-model="form.display_position" :options="positionOptions" />
         </AFormItem>
-        <AFormItem label="生效时间">
-          <ResponsiveDatePicker v-model="form.effective_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则立即生效" />
+        <AFormItem :label="$t('operation.announcements.colEffectiveAt')">
+          <ResponsiveDatePicker v-model="form.effective_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" :placeholder="$t('operation.announcements.effectivePlaceholder')" />
         </AFormItem>
-        <AFormItem label="过期时间">
-          <ResponsiveDatePicker v-model="form.expires_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" placeholder="留空则永不过期" />
+        <AFormItem :label="$t('operation.common.colExpiresAt')">
+          <ResponsiveDatePicker v-model="form.expires_at" show-time format="YYYY-MM-DD HH:mm:ss" class="w-full" :placeholder="$t('operation.announcements.expiresPlaceholder')" />
         </AFormItem>
       </AForm>
       <template #footer>
         <Space>
-          <AButton @click="showModal = false">取消</AButton>
-          <AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton>
+          <AButton @click="showModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton>
         </Space>
       </template>
     </ADrawer>

@@ -11,6 +11,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/shopspring/decimal"
 
+	"github.com/qianfree/team-api/internal/consts"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/utility/export"
 )
@@ -72,7 +74,8 @@ func ValidateUsageSyncExportWindow(start, end string) error {
 		return common.NewBadRequestError("结束时间不能早于开始时间")
 	}
 	if endAt.Sub(startAt) >= time.Duration(UsageExportSyncMaxWindowDays)*24*time.Hour {
-		return common.NewBadRequestError(fmt.Sprintf("同步导出时间跨度需小于 %d 天，请使用后台异步导出", UsageExportSyncMaxWindowDays))
+		// 前端凭 CodeExportRequiresAsync 判断转异步导出，不得用回 400（文案判断在多语言下会失效）
+		return common.NewBusinessErrorf(consts.CodeExportRequiresAsync, "同步导出时间跨度需小于 %d 天，请使用后台异步导出", UsageExportSyncMaxWindowDays)
 	}
 	return nil
 }
@@ -177,6 +180,10 @@ func UsageExportColumns(scope UsageExportScope) []export.Column {
 
 // UsageExportRow 用量日志单行标准化数据（从 DB 行解析而来，供行导出与对账汇总共用）。
 type UsageExportRow struct {
+	// Lang 行内枚举标签（请求类型/状态/计费模式）的输出语言；零值=中文。
+	// 由导出链路在 ToMap 前设置（同步=请求语言，异步=任务载荷语言），
+	// 仅影响标签列，用户数据（模型名/请求ID 等）不受影响。
+	Lang                  i18n.Lang
 	ID                    int64
 	CreatedAt             string
 	RequestID             string
@@ -310,9 +317,9 @@ func (r UsageExportRow) ToMap(scope UsageExportScope) map[string]any {
 		"project_name":             r.ProjectName,
 		"api_key_name":             r.APIKeyName,
 		"model_name":               r.ModelName,
-		"request_type":             FormatRequestTypeLabel(r.RequestType),
-		"status":                   FormatUsageStatusLabel(r.Status),
-		"billing_mode":             FormatBillingModeLabel(r.BillingMode),
+		"request_type":             FormatRequestTypeLabel(r.Lang, r.RequestType),
+		"status":                   FormatUsageStatusLabel(r.Lang, r.Status),
+		"billing_mode":             FormatBillingModeLabel(r.Lang, r.BillingMode),
 		"base_input_tokens":        r.BaseInputTokens,
 		"cache_read_tokens":        r.CacheReadTokens,
 		"cache_creation_5m_tokens": r.CacheCreation5mTokens,
@@ -365,6 +372,8 @@ type usageExportGroupAgg struct {
 // UsageExportSummaryAccumulator 对账汇总累加器：边导出明细边精确累计，
 // 保证 Excel「对账汇总」Sheet 与「用量明细」Sheet 的每一分钱完全一致。
 type UsageExportSummaryAccumulator struct {
+	// Lang 汇总页固定标签与分组兜底键的输出语言；零值=中文。构造后赋值即可。
+	Lang        i18n.Lang
 	Scope       UsageExportScope
 	Currency    string
 	Meta        []export.SummaryKV
@@ -402,6 +411,11 @@ func NewUsageExportSummaryAccumulator(scope UsageExportScope, currency string, m
 	}
 }
 
+// tr 按累加器语言翻译汇总页固定文案（零值语言=中文，中文导出逐字一致）。
+func (a *UsageExportSummaryAccumulator) tr(text string) string {
+	return i18n.TL(a.Lang, text)
+}
+
 // Add 累入一条导出记录。
 func (a *UsageExportSummaryAccumulator) Add(r UsageExportRow) {
 	a.TotalRows++
@@ -426,20 +440,20 @@ func (a *UsageExportSummaryAccumulator) Add(r UsageExportRow) {
 
 	modelKey := r.ModelName
 	if modelKey == "" {
-		modelKey = "未知模型"
+		modelKey = a.tr("未知模型")
 	}
 	addGroupAgg(a.byModel, modelKey, r)
 
 	keyLabel := r.APIKeyName
 	if keyLabel == "" {
-		keyLabel = "未命名/已删除"
+		keyLabel = a.tr("未命名/已删除")
 	}
 	addGroupAgg(a.byAPIKey, keyLabel, r)
 
 	if a.Scope == UsageExportScopeAdmin {
 		tenantLabel := r.TenantName
 		if tenantLabel == "" {
-			tenantLabel = fmt.Sprintf("租户#%d", r.TenantID)
+			tenantLabel = fmt.Sprintf(a.tr("租户#%d"), r.TenantID)
 		}
 		addGroupAgg(a.byTenant, tenantLabel, r)
 	}
@@ -462,47 +476,49 @@ func addGroupAgg(m map[string]*usageExportGroupAgg, key string, r UsageExportRow
 }
 
 // BuildSummarySheet 生成 Excel「对账汇总」Sheet。
+// 标签按累加器语言（a.Lang）翻译；调用方传入的 Meta（导出条件等）保持原样，
+// 由导出引擎的汇总页本地化统一翻译。
 func (a *UsageExportSummaryAccumulator) BuildSummarySheet() *export.SummarySheet {
 	meta := make([]export.SummaryKV, 0, len(a.Meta)+3)
-	meta = append(meta, export.SummaryKV{Label: "导出时间", Value: gtime.Now().Format("Y-m-d H:i:s"), Type: export.ColString})
+	meta = append(meta, export.SummaryKV{Label: a.tr("导出时间"), Value: gtime.Now().Format("Y-m-d H:i:s"), Type: export.ColString})
 	meta = append(meta, a.Meta...)
 	meta = append(meta,
-		export.SummaryKV{Label: "计费币种", Value: a.Currency, Type: export.ColString},
-		export.SummaryKV{Label: "导出记录数", Value: a.TotalRows, Type: export.ColInt},
+		export.SummaryKV{Label: a.tr("计费币种"), Value: a.Currency, Type: export.ColString},
+		export.SummaryKV{Label: a.tr("导出记录数"), Value: a.TotalRows, Type: export.ColInt},
 	)
 
 	metrics := []export.SummaryKV{
-		{Label: "总请求数", Value: a.TotalRows, Type: export.ColInt},
-		{Label: "成功请求数", Value: a.SuccessRows, Type: export.ColInt},
-		{Label: "异常/非成功请求数", Value: a.OtherRows, Type: export.ColInt},
-		{Label: "输入Token(不含缓存)合计", Value: a.BaseInputTokens, Type: export.ColInt},
-		{Label: "缓存读取Token合计", Value: a.CacheReadTokens, Type: export.ColInt},
-		{Label: "缓存写入5m Token合计", Value: a.CacheCreation5mTokens, Type: export.ColInt},
-		{Label: "缓存写入1h Token合计", Value: a.CacheCreation1hTokens, Type: export.ColInt},
-		{Label: "输出Token合计", Value: a.OutputTokens, Type: export.ColInt},
-		{Label: fmt.Sprintf("输入费用合计(%s)", a.Currency), Value: a.InputCost, Type: export.ColMoney},
-		{Label: fmt.Sprintf("输出费用合计(%s)", a.Currency), Value: a.OutputCost, Type: export.ColMoney},
-		{Label: fmt.Sprintf("缓存读取费用合计(%s)", a.Currency), Value: a.CacheReadCost, Type: export.ColMoney},
-		{Label: fmt.Sprintf("缓存写入费用合计(%s)", a.Currency), Value: a.CacheCreationCost, Type: export.ColMoney},
-		{Label: fmt.Sprintf("工具附加费合计(%s)", a.Currency), Value: a.ToolSurchargeCost, Type: export.ColMoney},
-		{Label: fmt.Sprintf("实际费用合计(%s)", a.Currency), Value: a.ActualCost, Type: export.ColMoney},
+		{Label: a.tr("总请求数"), Value: a.TotalRows, Type: export.ColInt},
+		{Label: a.tr("成功请求数"), Value: a.SuccessRows, Type: export.ColInt},
+		{Label: a.tr("异常/非成功请求数"), Value: a.OtherRows, Type: export.ColInt},
+		{Label: a.tr("输入Token(不含缓存)合计"), Value: a.BaseInputTokens, Type: export.ColInt},
+		{Label: a.tr("缓存读取Token合计"), Value: a.CacheReadTokens, Type: export.ColInt},
+		{Label: a.tr("缓存写入5m Token合计"), Value: a.CacheCreation5mTokens, Type: export.ColInt},
+		{Label: a.tr("缓存写入1h Token合计"), Value: a.CacheCreation1hTokens, Type: export.ColInt},
+		{Label: a.tr("输出Token合计"), Value: a.OutputTokens, Type: export.ColInt},
+		{Label: fmt.Sprintf(a.tr("输入费用合计(%s)"), a.Currency), Value: a.InputCost, Type: export.ColMoney},
+		{Label: fmt.Sprintf(a.tr("输出费用合计(%s)"), a.Currency), Value: a.OutputCost, Type: export.ColMoney},
+		{Label: fmt.Sprintf(a.tr("缓存读取费用合计(%s)"), a.Currency), Value: a.CacheReadCost, Type: export.ColMoney},
+		{Label: fmt.Sprintf(a.tr("缓存写入费用合计(%s)"), a.Currency), Value: a.CacheCreationCost, Type: export.ColMoney},
+		{Label: fmt.Sprintf(a.tr("工具附加费合计(%s)"), a.Currency), Value: a.ToolSurchargeCost, Type: export.ColMoney},
+		{Label: fmt.Sprintf(a.tr("实际费用合计(%s)"), a.Currency), Value: a.ActualCost, Type: export.ColMoney},
 	}
 
 	tables := []export.SummaryTable{
-		buildGroupSummaryTable("按模型汇总", "模型标识", a.Currency, a.byModel),
-		buildGroupSummaryTable("按 API Key 汇总", "API Key名称", a.Currency, a.byAPIKey),
+		a.buildGroupSummaryTable(a.tr("按模型汇总"), a.tr("模型标识"), a.byModel),
+		a.buildGroupSummaryTable(a.tr("按 API Key 汇总"), a.tr("API Key名称"), a.byAPIKey),
 	}
 	if a.Scope == UsageExportScopeAdmin && len(a.byTenant) > 0 {
-		tables = append(tables, buildGroupSummaryTable("按租户汇总", "租户名称", a.Currency, a.byTenant))
+		tables = append(tables, a.buildGroupSummaryTable(a.tr("按租户汇总"), a.tr("租户名称"), a.byTenant))
 	}
 
-	title := "用量日志对账汇总"
+	title := a.tr("用量日志对账汇总")
 	if a.Scope == UsageExportScopeCustomer {
-		title = "用量日志对账汇总（客户对账版）"
+		title = a.tr("用量日志对账汇总（客户对账版）")
 	}
 
 	return &export.SummarySheet{
-		SheetName: "对账汇总",
+		SheetName: a.tr("对账汇总"),
 		Title:     title,
 		Meta:      meta,
 		Metrics:   metrics,
@@ -510,7 +526,8 @@ func (a *UsageExportSummaryAccumulator) BuildSummarySheet() *export.SummarySheet
 	}
 }
 
-func buildGroupSummaryTable(title, keyHeader, currency string, groups map[string]*usageExportGroupAgg) export.SummaryTable {
+// buildGroupSummaryTable 生成分组汇总表（标题与键列名已按语言传入）。
+func (a *UsageExportSummaryAccumulator) buildGroupSummaryTable(title, keyHeader string, groups map[string]*usageExportGroupAgg) export.SummaryTable {
 	items := make([]*usageExportGroupAgg, 0, len(groups))
 	for _, g := range groups {
 		items = append(items, g)
@@ -544,14 +561,14 @@ func buildGroupSummaryTable(title, keyHeader, currency string, groups map[string
 		Title: title,
 		Columns: []export.Column{
 			{Field: "key", Header: keyHeader, Type: export.ColString, Width: 28},
-			{Field: "requests", Header: "请求数", Type: export.ColInt, Width: 12},
-			{Field: "base_input_tokens", Header: "输入Token(不含缓存)", Type: export.ColInt, Width: 20},
-			{Field: "cache_read_tokens", Header: "缓存读取Token", Type: export.ColInt, Width: 16},
-			{Field: "cache_creation_5m_tokens", Header: "缓存写入5m Token", Type: export.ColInt, Width: 18},
-			{Field: "cache_creation_1h_tokens", Header: "缓存写入1h Token", Type: export.ColInt, Width: 18},
-			{Field: "output_tokens", Header: "输出Token", Type: export.ColInt, Width: 14},
-			{Field: "tool_surcharge_cost", Header: fmt.Sprintf("工具附加费(%s)", currency), Type: export.ColMoney, Width: 18},
-			{Field: "actual_cost", Header: fmt.Sprintf("实际费用(%s)", currency), Type: export.ColMoney, Width: 18},
+			{Field: "requests", Header: a.tr("请求数"), Type: export.ColInt, Width: 12},
+			{Field: "base_input_tokens", Header: a.tr("输入Token(不含缓存)"), Type: export.ColInt, Width: 20},
+			{Field: "cache_read_tokens", Header: a.tr("缓存读取Token"), Type: export.ColInt, Width: 16},
+			{Field: "cache_creation_5m_tokens", Header: a.tr("缓存写入5m Token"), Type: export.ColInt, Width: 18},
+			{Field: "cache_creation_1h_tokens", Header: a.tr("缓存写入1h Token"), Type: export.ColInt, Width: 18},
+			{Field: "output_tokens", Header: a.tr("输出Token"), Type: export.ColInt, Width: 14},
+			{Field: "tool_surcharge_cost", Header: fmt.Sprintf(a.tr("工具附加费(%s)"), a.Currency), Type: export.ColMoney, Width: 18},
+			{Field: "actual_cost", Header: fmt.Sprintf(a.tr("实际费用(%s)"), a.Currency), Type: export.ColMoney, Width: 18},
 		},
 		Rows: rows,
 	}
@@ -584,58 +601,65 @@ func FormatToolUsageText(raw string) string {
 	return strings.Join(parts, ", ")
 }
 
-// FormatRequestTypeLabel 将请求类型枚举转换为中文展示文本。
-func FormatRequestTypeLabel(requestType int) string {
+// FormatRequestTypeLabel 将请求类型枚举转换为展示文本（中文/按 lang 翻译）。
+// 仅用于导出链路的枚举标签列；零值语言按中文输出。
+func FormatRequestTypeLabel(lang i18n.Lang, requestType int) string {
+	var label string
 	switch requestType {
 	case 1:
-		return "同步"
+		label = "同步"
 	case 2:
-		return "流式"
+		label = "流式"
 	case 3:
-		return "异步"
+		label = "异步"
 	case 4:
-		return "WebSocket"
+		label = "WebSocket"
 	default:
 		return ""
 	}
+	return i18n.TL(lang, label)
 }
 
-// FormatUsageStatusLabel 将用量状态转换为中文展示文本。
-func FormatUsageStatusLabel(status string) string {
+// FormatUsageStatusLabel 将用量状态转换为展示文本（中文/按 lang 翻译）。
+func FormatUsageStatusLabel(lang i18n.Lang, status string) string {
+	var label string
 	switch status {
 	case "success":
-		return "成功"
+		label = "成功"
 	case "error":
-		return "错误"
+		label = "错误"
 	case "timeout":
-		return "超时"
+		label = "超时"
 	case "cancelled":
-		return "取消"
+		label = "取消"
 	case "interrupted":
-		return "中断"
+		label = "中断"
 	default:
 		return status
 	}
+	return i18n.TL(lang, label)
 }
 
-// FormatBillingModeLabel 将计费模式转换为中文展示文本。
-func FormatBillingModeLabel(mode string) string {
+// FormatBillingModeLabel 将计费模式转换为展示文本（中文/按 lang 翻译）。
+func FormatBillingModeLabel(lang i18n.Lang, mode string) string {
+	var label string
 	switch mode {
 	case "token":
-		return "按Token"
+		label = "按Token"
 	case "tiered":
-		return "阶梯计费"
+		label = "阶梯计费"
 	case "per_request":
-		return "按次"
+		label = "按次"
 	case "per_second":
-		return "按秒"
+		label = "按秒"
 	case "formula":
-		return "公式计费"
+		label = "公式计费"
 	case "special":
-		return "特殊方案"
+		label = "特殊方案"
 	default:
 		return mode
 	}
+	return i18n.TL(lang, label)
 }
 
 func parseRecordDecimal(rec gdb.Record, key string) decimal.Decimal {

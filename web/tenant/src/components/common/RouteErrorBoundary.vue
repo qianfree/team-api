@@ -29,16 +29,16 @@ async function goToDashboard() {
       <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
         <Icon name="exclamationCircle" size="xl" />
       </div>
-      <h2 class="mt-5 text-lg font-semibold text-ink">页面加载失败</h2>
-      <p class="mt-2 text-sm text-ink-3">页面数据异常，请重试或返回仪表盘</p>
+      <h2 class="mt-5 text-lg font-semibold text-ink">{{ $t('layout.error.title') }}</h2>
+      <p class="mt-2 text-sm text-ink-3">{{ $t('layout.error.desc') }}</p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" class="btn btn-primary" @click="reloadPage">
           <Icon name="refresh" size="sm" />
-          重新加载
+          {{ $t('layout.error.reload') }}
         </button>
         <button type="button" class="btn btn-secondary" @click="goToDashboard">
           <Icon name="chart" size="sm" />
-          返回仪表盘
+          {{ $t('layout.error.backToDashboard') }}
         </button>
       </div>
     </div>

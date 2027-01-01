@@ -6,12 +6,12 @@ const values = useFormValues()
 
 <template>
 	<div class="tab-content">
-		<SettingsSection title="用户协议">
+		<SettingsSection :title="$t('system.settingsAgreement.sectionAgreement')">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用用户协议</div>
-						<div class="switch-item__desc">启用后，管理员可在「运营管理 → 用户协议」页面管理协议版本，用户登录时需接受最新协议</div>
+						<div class="switch-item__label">{{ $t('system.settingsAgreement.labelEnabled') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsAgreement.descEnabled') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['agreement_enabled']"

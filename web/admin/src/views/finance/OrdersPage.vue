@@ -10,6 +10,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
 import { useDayShortcuts } from '@/composables/useDateRange'
@@ -29,11 +30,11 @@ const orderNoFilter = ref('')
 // 时间范围（YYYY-MM-DD 闭区间），缺省查全部
 const dateRange = ref<string[] | undefined>(undefined)
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '待支付', value: 'pending' }, { label: '已支付', value: 'paid' },
-  { label: '已履约', value: 'fulfilled' }, { label: '已过期', value: 'expired' },
-  { label: '已取消', value: 'cancelled' }, { label: '退款中', value: 'refunding' },
-  { label: '已退款', value: 'refunded' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('finance.orders.status.pending'), value: 'pending' }, { label: tr('finance.orders.status.paid'), value: 'paid' },
+  { label: tr('finance.orders.status.fulfilled'), value: 'fulfilled' }, { label: tr('finance.common.expired'), value: 'expired' },
+  { label: tr('finance.orders.status.cancelled'), value: 'cancelled' }, { label: tr('finance.orders.status.refunding'), value: 'refunding' },
+  { label: tr('finance.orders.status.refunded'), value: 'refunded' },
 ]
 
 const statusTagColor: Record<string, string> = {
@@ -41,50 +42,50 @@ const statusTagColor: Record<string, string> = {
   expired: undefined, cancelled: undefined, refunding: 'orangered', refunded: 'red', refund_failed: 'red',
 }
 const statusLabel: Record<string, string> = {
-  pending: '待支付', paid: '已支付', fulfilled: '已履约', expired: '已过期',
-  cancelled: '已取消', refunding: '退款中', refunded: '已退款', refund_failed: '退款失败',
+  pending: tr('finance.orders.status.pending'), paid: tr('finance.orders.status.paid'), fulfilled: tr('finance.orders.status.fulfilled'), expired: tr('finance.common.expired'),
+  cancelled: tr('finance.orders.status.cancelled'), refunding: tr('finance.orders.status.refunding'), refunded: tr('finance.orders.status.refunded'), refund_failed: tr('finance.orders.status.refund_failed'),
 }
 const orderTypeLabel: Record<string, string> = {
-  new_plan: '新购', renew: '续费', upgrade: '升级', downgrade: '降级', recharge: '充值',
+  new_plan: tr('finance.orders.type.new_plan'), renew: tr('finance.orders.type.renew'), upgrade: tr('finance.orders.type.upgrade'), downgrade: tr('finance.orders.type.downgrade'), recharge: tr('finance.orders.type.recharge'),
 }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '订单号', dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
+  { title: tr('finance.orders.colOrderNo'), dataIndex: 'order_no', width: 170, ellipsis: true, tooltip: true },
   {
-    title: '租户', dataIndex: 'tenant_name', width: 150, ellipsis: true, tooltip: true,
+    title: tr('monitor.col.tenant'), dataIndex: 'tenant_name', width: 150, ellipsis: true, tooltip: true,
     render({ record }) { return `[${record.tenant_id}]${record.tenant_name}` },
   },
   {
-    title: '类型', dataIndex: 'order_type', width: 80,
+    title: tr('monitor.col.type'), dataIndex: 'order_type', width: 80,
     render({ record }) { return h(Tag, { size: 'small' }, () => orderTypeLabel[record.order_type] || record.order_type) },
   },
   {
-    title: '金额', dataIndex: 'final_amount', width: 100,
+    title: tr('tenant.tx.colAmount'), dataIndex: 'final_amount', width: 100,
     render({ record }) { return formatOrder(record.final_amount, 2) },
   },
-  { title: '支付渠道', dataIndex: 'payment_channel', width: 90 },
+  { title: tr('finance.orders.colChannel'), dataIndex: 'payment_channel', width: 90 },
   {
-    title: '状态', dataIndex: 'status', width: 90,
+    title: tr('monitor.col.status'), dataIndex: 'status', width: 90,
     render({ record }) { return h(Tag, { color: statusTagColor[record.status], size: 'small' }, () => statusLabel[record.status] || record.status) },
   },
   {
-    title: '创建时间', dataIndex: 'created_at', width: 180,
+    title: tr('finance.common.colCreatedAt'), dataIndex: 'created_at', width: 180,
     render({ record }) {
       return h('span', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums' }, formatDateTime(record.created_at))
     },
   },
   {
-    title: '操作', dataIndex: 'actions', width: 120, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 120, fixed: 'right',
     render({ record }) {
       const btns: any[] = []
       // 退款/手动完成同一权限点（服务端 rbac 对 /refund 与 /complete 均映射 order:refund）
       if (hasPermission('order:refund')) {
         if (record.status === 'pending') {
-          btns.push(h(Button, { size: 'small', status: 'success', onClick: () => handleComplete(record) }, () => '手动完成'))
+          btns.push(h(Button, { size: 'small', status: 'success', onClick: () => handleComplete(record) }, () => tr('finance.orders.complete')))
         }
         if (record.status === 'paid' || record.status === 'fulfilled') {
-          btns.push(h(Button, { size: 'small', status: 'warning', onClick: () => openRefundModal(record) }, () => '退款'))
+          btns.push(h(Button, { size: 'small', status: 'warning', onClick: () => openRefundModal(record) }, () => tr('finance.orders.refund')))
         }
       }
       return h(Space, { size: 'small' }, () => btns)
@@ -123,11 +124,11 @@ function openRefundModal(row: any) {
 }
 
 async function handleRefund(done: () => void) {
-  if (!refundForm.reason.trim()) { Message.warning('请填写退款原因'); return }
+  if (!refundForm.reason.trim()) { Message.warning(tr('finance.orders.reasonRequired')); return }
   refundLoading.value = true
   try {
     await request.post(`/admin/orders/${refundOrderId.value}/refund`, { reason: refundForm.reason })
-    Message.success('退款已发起')
+    Message.success(tr('finance.orders.refundStarted'))
     done(); fetchOrders()
   } catch { return false } finally { refundLoading.value = false }
 }
@@ -137,15 +138,15 @@ async function handleRefund(done: () => void) {
 function handleComplete(row: any) {
   const typeText = orderTypeLabel[row.order_type] || row.order_type
   Modal.confirm({
-    title: '手动完成订单',
-    content: `订单 ${row.order_no}（${typeText}，实付 ${formatOrder(row.final_amount, 2)}）将标记为已支付并立即履约。请确认已通过线下等方式实际收到款项。`,
-    okText: '确认完成',
+    title: tr('finance.orders.completeTitle'),
+    content: tr('finance.orders.completeContent', { no: row.order_no, type: typeText, amount: formatOrder(row.final_amount, 2) }),
+    okText: tr('finance.orders.completeOk'),
     okButtonProps: { status: 'warning' },
-    cancelText: '取消',
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.post(`/admin/orders/${row.id}/complete`)
-        Message.success('订单已完成并履约')
+        Message.success(tr('finance.orders.completedMsg'))
         fetchOrders()
       } catch { /* interceptor handles error toast */ }
     },
@@ -198,13 +199,13 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="订单管理" description="查看和管理所有订单">
+    <PageHeader :title="$t('route.orders')" :description="$t('finance.orders.desc')">
       <template #actions>
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('channel.action.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
       </template>
@@ -225,7 +226,7 @@ const { exporting, exportFile } = useExport({
         <ASelect
           v-model="tenantFilter"
           :options="tenantOptions"
-          placeholder="租户"
+          :placeholder="$t('monitor.col.tenant')"
           allow-search
           allow-clear
           :filter-option="false"
@@ -234,11 +235,11 @@ const { exporting, exportFile } = useExport({
           @change="resetAndFetch"
           @clear="resetAndFetch"
         />
-        <AInput v-model="orderNoFilter" placeholder="订单号" allow-clear style="width: 200px" @clear="resetAndFetch" @keydown.enter="resetAndFetch" />
-        <ASelect v-model="statusFilter" :options="statusOptions" placeholder="状态" style="width: 130px" allow-clear @change="resetAndFetch" />
+        <AInput v-model="orderNoFilter" :placeholder="$t('finance.orders.colOrderNo')" allow-clear style="width: 200px" @clear="resetAndFetch" @keydown.enter="resetAndFetch" />
+        <ASelect v-model="statusFilter" :options="statusOptions" :placeholder="$t('monitor.col.status')" style="width: 130px" allow-clear @change="resetAndFetch" />
         <div class="filter-actions">
-          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>搜索</AButton>
-          <AButton @click="handleReset">重置</AButton>
+          <AButton type="primary" @click="resetAndFetch"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+          <AButton @click="handleReset">{{ $t('monitor.action.reset') }}</AButton>
         </div>
       </div>
     </ACard>
@@ -262,13 +263,13 @@ const { exporting, exportFile } = useExport({
     </ACard>
 
     <!-- Refund Modal -->
-    <AModal v-model:visible="showRefundModal" title="发起退款" :width="450" :mask-closable="false" :on-before-ok="handleRefund" :ok-loading="refundLoading">
+    <AModal v-model:visible="showRefundModal" :title="$t('finance.orders.refundTitle')" :width="450" :mask-closable="false" :on-before-ok="handleRefund" :ok-loading="refundLoading">
       <AForm :model="refundForm" :auto-label-width="true" layout="vertical">
-        <AFormItem label="退款金额">
+        <AFormItem :label="$t('finance.orders.refundAmount')">
           <span class="text-red-500 font-medium">{{ formatOrder(refundAmount, 2) }}</span>
         </AFormItem>
-        <AFormItem label="退款原因" required>
-          <AInput v-model="refundForm.reason" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" placeholder="请填写退款原因" />
+        <AFormItem :label="$t('finance.orders.refundReason')" required>
+          <AInput v-model="refundForm.reason" type="textarea" :auto-size="{ minRows: 3, maxRows: 5 }" :placeholder="$t('finance.orders.reasonRequired')" />
         </AFormItem>
       </AForm>
     </AModal>

@@ -1,5 +1,6 @@
 import { h } from 'vue'
 import { Tag, Space, Tooltip } from '@arco-design/web-vue'
+import { tr } from '@/i18n'
 
 export interface RequestMeta {
   resolution?: string
@@ -77,10 +78,10 @@ export function requestMetaTags(raw: unknown): RequestMetaTag[] {
   if (m.aspect_ratio) tags.push({ text: m.aspect_ratio, color: 'cyan' })
   if (m.quality) tags.push({ text: m.quality, color: qualityColor[m.quality.toLowerCase()] || 'green' })
   if (m.count && m.count > 1) tags.push({ text: `×${m.count}`, color: 'gray' })
-  if (m.has_ref_image) tags.push({ text: '参考图', color: 'gold' })
-  if (m.has_ref_video) tags.push({ text: '参考视频', color: 'magenta' })
+  if (m.has_ref_image) tags.push({ text: tr('layout.meta.refImage'), color: 'gold' })
+  if (m.has_ref_video) tags.push({ text: tr('layout.meta.refVideo'), color: 'magenta' })
   if (tags.length === 0 && m.count === 1) {
-    tags.push({ text: '1张', color: 'gray' })
+    tags.push({ text: tr('layout.meta.oneImage'), color: 'gray' })
   }
   return tags
 }
@@ -90,14 +91,14 @@ export function requestMetaEntries(raw: unknown): RequestMetaEntry[] {
   if (!m) return []
 
   const entries: RequestMetaEntry[] = []
-  if (m.resolution) entries.push({ label: '分辨率', value: m.resolution })
-  if (m.size) entries.push({ label: '尺寸', value: m.size })
-  if (m.aspect_ratio) entries.push({ label: '比例', value: m.aspect_ratio })
-  if (m.quality) entries.push({ label: '质量', value: m.quality })
-  if (m.count && m.count > 0) entries.push({ label: '数量', value: `${m.count}` })
-  if (m.duration && m.duration > 0) entries.push({ label: '时长', value: formatDurationSec(m.duration) })
-  if (m.has_ref_image) entries.push({ label: '参考图', value: '有' })
-  if (m.has_ref_video) entries.push({ label: '参考视频', value: '有' })
+  if (m.resolution) entries.push({ label: tr('layout.meta.resolution'), value: m.resolution })
+  if (m.size) entries.push({ label: tr('layout.meta.size'), value: m.size })
+  if (m.aspect_ratio) entries.push({ label: tr('layout.meta.aspectRatio'), value: m.aspect_ratio })
+  if (m.quality) entries.push({ label: tr('layout.meta.quality'), value: m.quality })
+  if (m.count && m.count > 0) entries.push({ label: tr('layout.meta.count'), value: `${m.count}` })
+  if (m.duration && m.duration > 0) entries.push({ label: tr('layout.meta.duration'), value: formatDurationSec(m.duration) })
+  if (m.has_ref_image) entries.push({ label: tr('layout.meta.refImage'), value: tr('layout.meta.yes') })
+  if (m.has_ref_video) entries.push({ label: tr('layout.meta.refVideo'), value: tr('layout.meta.yes') })
   return entries
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/model/do"
@@ -53,6 +54,11 @@ func handleUsageLogExport(ctx context.Context, rawPayload json.RawMessage) (any,
 	var p billing.UsageLogExportPayload
 	if err := json.Unmarshal(rawPayload, &p); err != nil {
 		return nil, fmt.Errorf("解析导出任务参数失败: %w", err)
+	}
+	// 恢复提交任务时的语言（列头/汇总标签/文件名按该语言输出）；
+	// 旧任务载荷无 lang 字段 → 不注入，i18n.FromCtx 兜底中文，与历史导出逐字一致
+	if p.Lang != "" {
+		ctx = i18n.WithLang(ctx, i18n.Lang(p.Lang))
 	}
 	taskID := TaskIDFromContext(ctx)
 
@@ -105,7 +111,7 @@ acquire:
 	currency := billing.Currency(ctx)
 	columns := billing.UsageExportColumns(scope)
 	selectFields, fromClause, whereClause, filterArgs := billing.BuildAsyncUsageExportQuery(p, scope)
-	meta := billing.BuildAsyncUsageExportMeta(p, scope)
+	meta := billing.BuildAsyncUsageExportMeta(ctx, p, scope)
 
 	_ = UpdateTaskProgress(ctx, taskID, billing.UsageLogExportResult{
 		Stage:    "exporting",
@@ -129,6 +135,7 @@ acquire:
 	stats, err := billing.WriteUsageExportZip(bw, billing.UsageExportZipOptions{
 		Scope:        scope,
 		Format:       format,
+		Lang:         i18n.FromCtx(ctx),
 		Currency:     currency,
 		Columns:      columns,
 		Meta:         meta,
@@ -229,9 +236,10 @@ acquire:
 	}
 
 	ts := time.Now().Format("20060102_150405")
-	filenamePrefix := "用量对账单"
+	// 压缩包文件名前缀按任务语言翻译（中文请求逐字一致）
+	filenamePrefix := i18n.T(ctx, "用量对账单")
 	if scope == billing.UsageExportScopeAdmin {
-		filenamePrefix = "用量日志"
+		filenamePrefix = i18n.T(ctx, "用量日志")
 	}
 	downloadFilename := fmt.Sprintf("%s_%s.zip", filenamePrefix, ts)
 	// storage_path 必须保留 "exports/" 前缀，自动纳入 export_file_cleanup 定时过期清理

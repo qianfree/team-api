@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 export interface CaptchaData {
 	captcha_key: string
@@ -25,10 +26,10 @@ export function useCaptcha() {
 			if (data.code === 0) {
 				captchaData.value = data.data
 			} else {
-				error.value = data.message || '获取验证码失败'
+				error.value = data.message || tr('layout.captcha.fetchFailed')
 			}
 		} catch (e: any) {
-			error.value = '获取验证码失败'
+			error.value = tr('layout.captcha.fetchFailed')
 		} finally {
 			loading.value = false
 		}

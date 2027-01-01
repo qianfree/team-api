@@ -63,14 +63,14 @@ function isCatOpen(id: string) {
 			:value="query"
 			type="search"
 			class="docs-nav-input"
-			placeholder="搜索接口或路径"
-			aria-label="搜索接口"
+			:placeholder="$t('docs.nav.searchPlaceholder')"
+			:aria-label="$t('docs.nav.searchAria')"
 			@input="emit('update:query', ($event.target as HTMLInputElement).value)"
 		>
 		<button
 			v-if="query"
 			class="docs-nav-clear"
-			aria-label="清空搜索"
+			:aria-label="$t('docs.nav.clearSearchAria')"
 			@click="emit('update:query', '')"
 		>
 			<Icon name="x" size="xs" />
@@ -78,8 +78,8 @@ function isCatOpen(id: string) {
 	</div>
 
 	<!-- 目录树 -->
-	<nav class="docs-nav-scroll" aria-label="文档目录">
-		<p class="docs-nav-label">文档</p>
+	<nav class="docs-nav-scroll" :aria-label="$t('docs.nav.navAria')">
+		<p class="docs-nav-label">{{ $t('docs.nav.label') }}</p>
 		<button
 			v-for="section in sections"
 			:key="section.id"
@@ -99,7 +99,7 @@ function isCatOpen(id: string) {
 				@click="emit('open-overview')"
 			>
 				<Icon name="bookOpen" size="sm" class="docs-nav-item-icon" />
-				<span class="truncate">API 参考</span>
+				<span class="truncate">{{ $t('docs.nav.apiReference') }}</span>
 				<span class="docs-nav-count">{{ endpointCount }}</span>
 			</button>
 
@@ -135,7 +135,7 @@ function isCatOpen(id: string) {
 			</div>
 
 			<p v-if="categories.length === 0" class="docs-nav-empty">
-				没有匹配的接口
+				{{ $t('docs.nav.noMatch') }}
 			</p>
 		</div>
 	</nav>

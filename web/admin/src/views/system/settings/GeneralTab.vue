@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import SettingsSection from './SettingsSection.vue'
 import { useFormValues } from './useSettings'
+import { tr } from '@/i18n'
 const values = useFormValues()
 
 // 维护时长必须是 Go duration 格式（如 2h、30m、1h30m）：
@@ -12,7 +13,7 @@ const durationInvalid = computed(() => {
 	return v !== '' && !DURATION_PATTERN.test(v)
 })
 const durationHelp = computed(() =>
-	durationInvalid.value ? '维护时长格式不正确，示例：2h、30m、1h30m' : 'Go 时长格式，如 2h、30m、1h30m'
+	durationInvalid.value ? tr('system.settingsGeneral.durationHelpInvalid') : tr('system.settingsGeneral.durationHelpOk')
 )
 
 // 关闭维护模式时自动清空提示信息和时长
@@ -28,33 +29,33 @@ function handleMaintenanceModeChange(enabled: boolean) {
 <template>
 	<div class="tab-content">
 		<!-- 基本信息 -->
-		<SettingsSection title="基本信息" desc="站点对外展示与回调地址等基础参数">
+		<SettingsSection :title="$t('system.settingsGeneral.sectionBasic')" :desc="$t('system.settingsGeneral.descBasic')">
 			<div class="section-grid">
-				<AFormItem label="站点名称">
+				<AFormItem :label="$t('system.settingsGeneral.labelSiteName')">
 					<AInput v-model="values['site_name']" placeholder="Team-API" />
 				</AFormItem>
-				<AFormItem label="计费时区" help="模型时段定价（峰谷/促销）按此时区解释，IANA 时区名">
+				<AFormItem :label="$t('system.settingsGeneral.labelPricingTimezone')" :help="$t('system.settingsGeneral.helpPricingTimezone')">
 					<AInput v-model="values['pricing_time_timezone']" placeholder="Asia/Shanghai" />
 				</AFormItem>
-				<AFormItem label="站点描述" class="field-full">
-					<AInput v-model="values['site_description']" placeholder="简短描述平台用途" />
+				<AFormItem :label="$t('system.settingsGeneral.labelSiteDescription')" class="field-full">
+					<AInput v-model="values['site_description']" :placeholder="$t('system.settingsGeneral.placeholderSiteDescription')" />
 				</AFormItem>
-				<AFormItem label="租户控制台地址" help="用于生成邀请链接等，如 https://console.example.com" class="field-full">
+				<AFormItem :label="$t('system.settingsGeneral.labelConsoleUrl')" :help="$t('system.settingsGeneral.helpConsoleUrl')" class="field-full">
 					<AInput v-model="values['tenant_console_url']" placeholder="https://console.example.com" />
 				</AFormItem>
-				<AFormItem label="站点后端地址" help="后端 API 对外地址，构造 OAuth 登录回调用，须与 GitHub/Google 应用后台登记的回调域名一致；为空时按当前请求 Host 推断" class="field-full">
+				<AFormItem :label="$t('system.settingsGeneral.labelSiteUrl')" :help="$t('system.settingsGeneral.helpSiteUrl')" class="field-full">
 					<AInput v-model="values['site_url']" placeholder="https://api.example.com" />
 				</AFormItem>
 			</div>
 		</SettingsSection>
 
 		<!-- 注册设置 -->
-		<SettingsSection title="注册设置" size="half">
+		<SettingsSection :title="$t('system.settingsGeneral.sectionRegister')" size="half">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">开放注册</div>
-						<div class="switch-item__desc">是否允许新用户注册</div>
+						<div class="switch-item__label">{{ $t('system.settingsGeneral.labelOpenRegister') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsGeneral.descOpenRegister') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['register_enabled']"
@@ -63,8 +64,8 @@ function handleMaintenanceModeChange(enabled: boolean) {
 				</div>
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">注册邮箱验证</div>
-						<div class="switch-item__desc">注册时是否需要邮箱验证码，关闭时使用滑块验证</div>
+						<div class="switch-item__label">{{ $t('system.settingsGeneral.labelEmailVerify') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsGeneral.descEmailVerify') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['register_email_verification']"
@@ -73,21 +74,21 @@ function handleMaintenanceModeChange(enabled: boolean) {
 				</div>
 			</div>
 			<div class="grid-3">
-				<AFormItem label="IP每小时注册限制" help="同一IP每小时最多注册次数（0表示不限制）">
+				<AFormItem :label="$t('system.settingsGeneral.labelIpHourly')" :help="$t('system.settingsGeneral.helpIpHourly')">
 					<AInputNumber
 						:model-value="values['register_ip_limit_per_hour'] as number"
 						@change="(v: number | undefined) => values['register_ip_limit_per_hour'] = v ?? 50"
 						:min="0" :max="200" style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="IP每天注册限制" help="同一IP每天最多注册次数（0表示不限制）">
+				<AFormItem :label="$t('system.settingsGeneral.labelIpDaily')" :help="$t('system.settingsGeneral.helpIpDaily')">
 					<AInputNumber
 						:model-value="values['register_ip_limit_per_day'] as number"
 						@change="(v: number | undefined) => values['register_ip_limit_per_day'] = v ?? 500"
 						:min="0" :max="1000" style="width: 100%"
 					/>
 				</AFormItem>
-				<AFormItem label="全局每分钟注册限制" help="全系统每分钟最多注册次数（0表示不限制）">
+				<AFormItem :label="$t('system.settingsGeneral.labelGlobalPerMinute')" :help="$t('system.settingsGeneral.helpGlobalPerMinute')">
 					<AInputNumber
 						:model-value="values['register_global_limit_per_minute'] as number"
 						@change="(v: number | undefined) => values['register_global_limit_per_minute'] = v ?? 50"
@@ -98,12 +99,12 @@ function handleMaintenanceModeChange(enabled: boolean) {
 		</SettingsSection>
 
 		<!-- 维护模式 -->
-		<SettingsSection title="维护模式" size="half">
+		<SettingsSection :title="$t('system.settingsGeneral.sectionMaintenance')" size="half">
 			<div class="switch-list">
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">启用维护模式</div>
-						<div class="switch-item__desc">开启后控制台显示维护提示</div>
+						<div class="switch-item__label">{{ $t('system.settingsGeneral.labelMaintenanceMode') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsGeneral.descMaintenanceMode') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['maintenance_mode']"
@@ -112,8 +113,8 @@ function handleMaintenanceModeChange(enabled: boolean) {
 				</div>
 				<div class="switch-item">
 					<div class="switch-item__text">
-						<div class="switch-item__label">全局 API 维护</div>
-						<div class="switch-item__desc">开启后 API 代理返回 503</div>
+						<div class="switch-item__label">{{ $t('system.settingsGeneral.labelApiMaintenance') }}</div>
+						<div class="switch-item__desc">{{ $t('system.settingsGeneral.descApiMaintenance') }}</div>
 					</div>
 					<ASwitch
 						:model-value="!!values['api_maintenance_enabled']"
@@ -122,11 +123,11 @@ function handleMaintenanceModeChange(enabled: boolean) {
 				</div>
 			</div>
 			<div class="section-grid">
-				<AFormItem label="维护提示信息">
-					<AInput v-model="values['maintenance_message']" placeholder="系统维护中，请稍后访问" />
+				<AFormItem :label="$t('system.settingsGeneral.labelMaintenanceMessage')">
+					<AInput v-model="values['maintenance_message']" :placeholder="$t('system.settingsGeneral.placeholderMaintenanceMessage')" />
 				</AFormItem>
-				<AFormItem label="预计维护时长" :validate-status="durationInvalid ? 'error' : undefined" :help="durationHelp">
-					<AInput v-model="values['maintenance_duration']" placeholder="如：2h、30m、1h30m" allow-clear />
+				<AFormItem :label="$t('system.settingsGeneral.labelMaintenanceDuration')" :validate-status="durationInvalid ? 'error' : undefined" :help="durationHelp">
+					<AInput v-model="values['maintenance_duration']" :placeholder="$t('system.settingsGeneral.placeholderDuration')" allow-clear />
 				</AFormItem>
 			</div>
 		</SettingsSection>

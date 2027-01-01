@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
@@ -19,7 +20,7 @@ const filterLevel = ref('')
 const filterEnabled = ref('')
 
 const showModal = ref(false)
-const modalTitle = ref('创建告警规则')
+const modalTitle = ref(tr('monitor.rules.createTitle'))
 const editingId = ref<number | null>(null)
 const editingVersion = ref(1)
 const formLoading = ref(false)
@@ -45,10 +46,10 @@ const adminUsers = ref<any[]>([])
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '规则名称', dataIndex: 'name', width: 160 },
-  { title: '指标', dataIndex: 'metric_type_label', width: 160 },
+  { title: tr('monitor.rules.colName'), dataIndex: 'name', width: 160 },
+  { title: tr('monitor.rules.colMetric'), dataIndex: 'metric_type_label', width: 160 },
   {
-    title: '条件',
+    title: tr('monitor.rules.colCondition'),
     dataIndex: 'condition',
     width: 150,
     render({ record }: { record: any }) {
@@ -57,25 +58,25 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '级别',
+    title: tr('monitor.rules.colLevel'),
     dataIndex: 'level',
     width: 80,
     render({ record }: { record: any }) {
       const colorMap: any = { info: 'arcoblue', warning: 'orange', critical: 'red' }
-      const labelMap: any = { info: '信息', warning: '警告', critical: '严重' }
+      const labelMap: any = { info: tr('monitor.level.info'), warning: tr('monitor.level.warning'), critical: tr('monitor.level.critical') }
       return h(Tag, { color: colorMap[record.level] || 'blue', size: 'small' }, () => labelMap[record.level] || record.level)
     },
   },
   {
-    title: '启用',
+    title: tr('monitor.state.enabled'),
     dataIndex: 'is_enabled',
     width: 80,
     render({ record }: { record: any }) {
-      return h('span', { style: { color: record.is_enabled ? '#00b42a' : '#c9cdd4' } }, record.is_enabled ? '启用' : '禁用')
+      return h('span', { style: { color: record.is_enabled ? '#00b42a' : '#c9cdd4' } }, record.is_enabled ? tr('monitor.state.enabled') : tr('monitor.state.disabled'))
     },
   },
   {
-    title: '上次触发',
+    title: tr('monitor.rules.colLastTrigger'),
     dataIndex: 'last_triggered_at',
     width: 160,
     render({ record }: { record: any }) {
@@ -83,15 +84,15 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     width: 200,
     fixed: 'right',
     render({ record }: { record: any }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => '编辑'),
-        h(Button, { size: 'small', type: record.is_enabled ? 'outline' : 'primary', onClick: () => toggleRule(record) }, () => record.is_enabled ? '禁用' : '启用'),
-        h(Button, { size: 'small', status: 'success', onClick: () => testRule(record) }, () => '测试'),
-        h(Popconfirm, { content: '确定删除该告警规则？此操作不可撤销。', onOk: () => deleteRule(record) }, () => h(Button, { size: 'small', status: 'danger' }, () => '删除')),
+        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
+        h(Button, { size: 'small', type: record.is_enabled ? 'outline' : 'primary', onClick: () => toggleRule(record) }, () => record.is_enabled ? tr('monitor.state.disabled') : tr('monitor.state.enabled')),
+        h(Button, { size: 'small', status: 'success', onClick: () => testRule(record) }, () => tr('monitor.action.test')),
+        h(Popconfirm, { content: tr('monitor.rules.deleteConfirm'), onOk: () => deleteRule(record) }, () => h(Button, { size: 'small', status: 'danger' }, () => tr('monitor.action.del'))),
       ])
     },
   },
@@ -127,7 +128,7 @@ async function fetchOptions() {
 
 function openCreate() {
   editingId.value = null
-  modalTitle.value = '创建告警规则'
+  modalTitle.value = tr('monitor.rules.createTitle')
   Object.assign(form, {
     name: '', metric_type: 'system.cpu_percent', condition: 'gte', threshold: 85,
     duration_seconds: 120, notification_methods: ['email', 'in_app'], webhook_url: '',
@@ -139,7 +140,7 @@ function openCreate() {
 function openEdit(record: any) {
   editingId.value = record.id
   editingVersion.value = record.version
-  modalTitle.value = '编辑告警规则'
+  modalTitle.value = tr('monitor.rules.editTitle')
   Object.assign(form, {
     name: record.name,
     metric_type: record.metric_type,
@@ -157,15 +158,15 @@ function openEdit(record: any) {
 }
 
 async function handleSubmit(done: (closed: boolean) => void) {
-  if (!form.name) { Message.warning('请输入规则名称'); done(false); return }
+  if (!form.name) { Message.warning(tr('monitor.rules.nameRequired')); done(false); return }
   formLoading.value = true
   try {
     if (editingId.value) {
       await request.put(`/admin/alert/rules/${editingId.value}`, { ...form, version: editingVersion.value })
-      Message.success('更新成功')
+      Message.success(tr('monitor.rules.updated'))
     } else {
       await request.post('/admin/alert/rules', form)
-      Message.success('创建成功')
+      Message.success(tr('monitor.rules.created'))
     }
     done(true)
     fetchData()
@@ -179,7 +180,7 @@ async function handleSubmit(done: (closed: boolean) => void) {
 async function toggleRule(record: any) {
   try {
     await request.put(`/admin/alert/rules/${record.id}/toggle`)
-    Message.success(record.is_enabled ? '已禁用' : '已启用')
+    Message.success(record.is_enabled ? tr('monitor.rules.disabledMsg') : tr('monitor.rules.enabledMsg'))
     fetchData()
   } catch {
     // error auto-shown by Axios interceptor
@@ -189,7 +190,7 @@ async function toggleRule(record: any) {
 async function testRule(record: any) {
   try {
     await request.post(`/admin/alert/rules/${record.id}/test`)
-    Message.success('测试通知已发送')
+    Message.success(tr('monitor.rules.testSent'))
   } catch {
     // error auto-shown by Axios interceptor
   }
@@ -198,7 +199,7 @@ async function testRule(record: any) {
 async function deleteRule(record: any) {
   try {
     await request.delete(`/admin/alert/rules/${record.id}`)
-    Message.success('删除成功')
+    Message.success(tr('monitor.rules.deleted'))
     fetchData()
   } catch {
     // error auto-shown by Axios interceptor
@@ -232,26 +233,26 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="告警规则" description="配置系统告警规则">
+    <PageHeader :title="$t('route.alertRules')" :description="$t('monitor.rules.desc')">
       <template #actions>
-        <a-button type="primary" @click="openCreate"><template #icon><IconPlus /></template>创建规则</a-button>
+        <a-button type="primary" @click="openCreate"><template #icon><IconPlus /></template>{{ $t('monitor.rules.create') }}</a-button>
       </template>
     </PageHeader>
 
     <a-card :bordered="false" class="mb-4">
       <div class="filter-bar">
-        <a-select v-model="filterMetricType" :options="metricTypeOptions" placeholder="指标类型" allow-clear style="width: 180px" value-key="value" />
-        <a-select v-model="filterLevel" placeholder="级别" allow-clear style="width: 120px">
-          <a-option value="info">信息</a-option>
-          <a-option value="warning">警告</a-option>
-          <a-option value="critical">严重</a-option>
+        <a-select v-model="filterMetricType" :options="metricTypeOptions" :placeholder="$t('monitor.rules.filterMetric')" allow-clear style="width: 180px" value-key="value" />
+        <a-select v-model="filterLevel" :placeholder="$t('monitor.rules.colLevel')" allow-clear style="width: 120px">
+          <a-option value="info">{{ $t('monitor.level.info') }}</a-option>
+          <a-option value="warning">{{ $t('monitor.level.warning') }}</a-option>
+          <a-option value="critical">{{ $t('monitor.level.critical') }}</a-option>
         </a-select>
-        <a-select v-model="filterEnabled" placeholder="状态" allow-clear style="width: 120px">
-          <a-option value="true">启用</a-option>
-          <a-option value="false">禁用</a-option>
+        <a-select v-model="filterEnabled" :placeholder="$t('monitor.rules.filterStatus')" allow-clear style="width: 120px">
+          <a-option value="true">{{ $t('monitor.state.enabled') }}</a-option>
+          <a-option value="false">{{ $t('monitor.state.disabled') }}</a-option>
         </a-select>
         <div class="filter-actions">
-          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>搜索</a-button>
+          <a-button type="primary" @click="fetchData"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
         </div>
       </div>
     </a-card>
@@ -275,53 +276,53 @@ onMounted(() => {
 
     <a-modal v-model:visible="showModal" :title="modalTitle" :mask-closable="false" :width="600" :on-before-ok="handleSubmit" :ok-loading="formLoading">
       <a-form :model="form" layout="vertical">
-        <a-form-item field="name" label="规则名称" required>
-          <a-input v-model="form.name" placeholder="如：CPU使用率过高" />
+        <a-form-item field="name" :label="$t('monitor.rules.colName')" required>
+          <a-input v-model="form.name" :placeholder="$t('monitor.rules.namePlaceholder')" />
         </a-form-item>
-        <a-form-item field="metric_type" label="指标类型" required>
+        <a-form-item field="metric_type" :label="$t('monitor.rules.filterMetric')" required>
           <a-select v-model="form.metric_type" :options="metricTypeOptions" value-key="value" />
         </a-form-item>
         <a-row :gutter="16">
           <a-col :span="8">
-            <a-form-item field="condition" label="条件" required>
+            <a-form-item field="condition" :label="$t('monitor.rules.colCondition')" required>
               <a-select v-model="form.condition" :options="conditionOptions" value-key="value" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item field="threshold" label="阈值" required>
+            <a-form-item field="threshold" :label="$t('monitor.rules.threshold')" required>
               <a-input-number v-model="form.threshold" :precision="2" style="width: 100%" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item field="level" label="级别" required>
+            <a-form-item field="level" :label="$t('monitor.rules.colLevel')" required>
               <a-select v-model="form.level" :options="levelOptions" value-key="value" />
             </a-form-item>
           </a-col>
         </a-row>
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item field="duration_seconds" label="持续时间（秒）">
+            <a-form-item field="duration_seconds" :label="$t('monitor.rules.durationSec')">
               <a-input-number v-model="form.duration_seconds" :min="0" style="width: 100%" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item field="cooldown_seconds" label="冷却时间（秒）">
+            <a-form-item field="cooldown_seconds" :label="$t('monitor.rules.cooldownSec')">
               <a-input-number v-model="form.cooldown_seconds" :min="0" style="width: 100%" />
             </a-form-item>
           </a-col>
         </a-row>
-        <a-form-item field="notification_methods" label="通知方式">
+        <a-form-item field="notification_methods" :label="$t('monitor.rules.notifyMethods')">
           <a-checkbox-group v-model="form.notification_methods">
-            <a-checkbox value="email">邮件</a-checkbox>
-            <a-checkbox value="in_app">站内信</a-checkbox>
+            <a-checkbox value="email">{{ $t('monitor.rules.email') }}</a-checkbox>
+            <a-checkbox value="in_app">{{ $t('monitor.rules.inApp') }}</a-checkbox>
             <a-checkbox value="webhook">Webhook</a-checkbox>
           </a-checkbox-group>
         </a-form-item>
         <a-form-item v-if="form.notification_methods.includes('webhook')" field="webhook_url" label="Webhook URL">
           <a-input v-model="form.webhook_url" placeholder="https://..." />
         </a-form-item>
-        <a-form-item field="notify_user_ids" label="通知接收人">
-          <a-select v-model="form.notify_user_ids" multiple placeholder="选择管理员" value-key="id">
+        <a-form-item field="notify_user_ids" :label="$t('monitor.rules.notifyReceivers')">
+          <a-select v-model="form.notify_user_ids" multiple :placeholder="$t('monitor.rules.selectAdmins')" value-key="id">
             <a-option v-for="u in adminUsers" :key="u.id" :value="u.id">{{ u.display_name || u.username }}</a-option>
           </a-select>
         </a-form-item>

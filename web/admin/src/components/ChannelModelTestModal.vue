@@ -6,7 +6,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { I18nT } from 'vue-i18n'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const props = defineProps<{
 	visible: boolean
@@ -17,6 +19,11 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
+
+// 弹窗标题：带渠道名时用「模型检测 - 名称」形态
+const modalTitle = computed(() =>
+	props.channelName ? tr('channel.test.titleWithName', { name: props.channelName }) : tr('channel.test.title'),
+)
 
 // === 模型能力列表 ===
 const modelsLoading = ref(false)
@@ -97,7 +104,7 @@ async function runTest(modelName: string) {
 			response_truncated: !!raw?.response_truncated,
 		}
 	} catch (err: any) {
-		results[modelName] = { success: false, model_name: modelName, error: err?.response?.data?.message || err?.message || '测试失败' }
+		results[modelName] = { success: false, model_name: modelName, error: err?.response?.data?.message || err?.message || tr('channel.test.failed') }
 	} finally {
 		testing[modelName] = false
 	}
@@ -243,16 +250,16 @@ function formatBytes(n: number): string {
 }
 
 // 复制到剪切板（含非安全上下文降级）
-function copyText(text: string | null | undefined, label = '内容') {
+function copyText(text: string | null | undefined, label = tr('channel.test.content')) {
 	if (!text) {
-		Message.warning('内容为空')
+		Message.warning(tr('channel.test.copyEmpty'))
 		return
 	}
 	if (navigator.clipboard?.writeText) {
 		navigator.clipboard.writeText(text).then(() => {
-			Message.success(`${label}已复制`)
+			Message.success(tr('channel.test.copied', { label }))
 		}).catch(() => {
-			Message.error('复制失败，请手动选择复制')
+			Message.error(tr('channel.test.copyFailed'))
 		})
 		return
 	}
@@ -264,8 +271,8 @@ function copyText(text: string | null | undefined, label = '内容') {
 	ta.select()
 	const ok = document.execCommand('copy')
 	document.body.removeChild(ta)
-	if (ok) Message.success(`${label}已复制`)
-	else Message.error('复制失败，请手动选择复制')
+	if (ok) Message.success(tr('channel.test.copied', { label }))
+	else Message.error(tr('channel.test.copyFailed'))
 }
 
 // 结果详情中已格式化的文本（放 computed 里，避免模板重复解析大段 JSON）
@@ -286,7 +293,7 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 <template>
 	<AModal
 		:visible="visible"
-		:title="`模型检测${channelName ? ' - ' + channelName : ''}`"
+		:title="modalTitle"
 		:width="'min(1160px, 96vw)'"
 		:footer="false"
 		:body-style="{ maxHeight: '74vh', overflowY: 'auto' }"
@@ -294,11 +301,12 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 	>
 		<!-- 功能限制提示（原渠道详情「测试」tab 的说明，tab 移除后迁到此处，可关闭） -->
 		<AAlert type="info" show-icon closable class="test-hint">
-			<template #title>仅支持文本对话模型测试</template>
-			<div class="test-hint-body">
-				当前检测仅支持<strong>文本对话模型</strong>（如 Chat 系列）的基础连通测试。
-				视频生成、图片生成、Embeddings 等其他类型暂不支持此方式，建议使用<strong>租户端的在线体验功能</strong>做端到端测试，或通过 <strong>API 直接调用</strong>验证。
-			</div>
+			<template #title>{{ $t('channel.test.hintTitle') }}</template>
+			<I18nT keypath="channel.test.hintBody" tag="div" class="test-hint-body" scope="global">
+				<template #chat><strong>{{ $t('channel.test.hintChat') }}</strong></template>
+				<template #tenant><strong>{{ $t('channel.test.hintTenant') }}</strong></template>
+				<template #api><strong>{{ $t('channel.test.hintApi') }}</strong></template>
+			</I18nT>
 		</AAlert>
 
 		<!-- 左右两栏：固定高度，左栏模型列表 / 右栏结果详情各自独立滚动 -->
@@ -306,19 +314,19 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 			<!-- 左：模型列表 -->
 			<section class="test-pane test-pane-list">
 				<div class="pane-head">
-					<span class="pane-title">模型列表</span>
+					<span class="pane-title">{{ $t('channel.test.modelList') }}</span>
 					<span class="pane-meta">
-						<template v-if="testingCount > 0">检测中 {{ testingCount }} · </template>
-						<template v-if="testedCount > 0">通过 {{ passedCount }}/{{ testedCount }}</template>
-						<template v-else>{{ filteredModels.length }} 个</template>
+						<template v-if="testingCount > 0">{{ $t('channel.test.testingCount', { count: testingCount }) }} · </template>
+						<template v-if="testedCount > 0">{{ $t('channel.test.passedRatio', { passed: passedCount, tested: testedCount }) }}</template>
+						<template v-else>{{ $t('channel.test.modelCount', { count: filteredModels.length }) }}</template>
 					</span>
 				</div>
 				<div class="list-body">
 					<div v-if="models.length > 8" class="model-filter">
-						<AInput v-model="filterText" size="small" allow-clear placeholder="搜索模型名 / 上游模型名" />
+						<AInput v-model="filterText" size="small" allow-clear :placeholder="$t('channel.test.filterPlaceholder')" />
 					</div>
 					<div v-if="modelsLoading" class="model-list-state"><ASpin dot /></div>
-					<div v-else-if="models.length === 0" class="model-list-state">该渠道尚未配置模型能力</div>
+					<div v-else-if="models.length === 0" class="model-list-state">{{ $t('channel.test.noAbilities') }}</div>
 					<template v-else>
 						<div
 							v-for="m in filteredModels"
@@ -328,10 +336,10 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 						>
 							<div class="model-name-wrap">
 								<span class="model-name" :title="m.model_name">{{ m.model_name }}</span>
-								<span v-if="m.upstream_model && m.upstream_model !== m.model_name" class="model-upstream" :title="`上游模型名：${m.upstream_model}`">
+								<span v-if="m.upstream_model && m.upstream_model !== m.model_name" class="model-upstream" :title="$t('channel.test.upstreamName', { name: m.upstream_model })">
 									↳ {{ m.upstream_model }}
 								</span>
-								<ATag v-if="!m.enabled" size="small">已禁用</ATag>
+								<ATag v-if="!m.enabled" size="small">{{ $t('channel.test.disabled') }}</ATag>
 							</div>
 							<div class="model-row-actions">
 								<ATag
@@ -339,20 +347,20 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 									:color="results[m.model_name].success ? 'green' : 'red'"
 									size="small"
 									class="row-result-tag"
-									:title="'点击查看该模型检测详情'"
+									:title="$t('channel.test.viewDetailTip')"
 									@click="focusResult(m.model_name)"
 								>
-									{{ results[m.model_name].success ? `通过 ${results[m.model_name].latency_ms}ms` : '失败' }}
+									{{ results[m.model_name].success ? $t('channel.test.passedLatency', { ms: results[m.model_name].latency_ms }) : $t('channel.trace.fail') }}
 								</ATag>
 								<AButton
 									size="mini"
 									type="outline"
 									:loading="testing[m.model_name]"
 									@click="runTest(m.model_name)"
-								>测试</AButton>
+								>{{ $t('monitor.action.test') }}</AButton>
 							</div>
 						</div>
-						<div v-if="filteredModels.length === 0" class="model-list-state">无匹配模型</div>
+						<div v-if="filteredModels.length === 0" class="model-list-state">{{ $t('channel.test.noMatch') }}</div>
 					</template>
 				</div>
 			</section>
@@ -360,15 +368,15 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 			<!-- 右：结果详情（最后一次发起测试 / 手动点选的模型） -->
 			<section class="test-pane test-pane-result">
 				<div class="pane-head">
-					<span class="pane-title">检测结果</span>
-					<span class="pane-meta">{{ activeModel || '未选择模型' }}</span>
+					<span class="pane-title">{{ $t('channel.test.resultTitle') }}</span>
+					<span class="pane-meta">{{ activeModel || $t('channel.test.noModelSelected') }}</span>
 				</div>
 				<div class="result-body">
 					<template v-if="activeResult">
 						<ACard :key="activeModel" :bordered="false" size="small" class="result-card">
 							<template #title>
 								<span :style="{ color: activeResult.success ? '#00b42a' : '#f53f3f', fontWeight: 600 }">
-									{{ activeResult.success ? '测试通过' : '测试失败' }}
+									{{ activeResult.success ? $t('channel.test.passedTitle') : $t('channel.test.failedTitle') }}
 								</span>
 							</template>
 							<template #extra>
@@ -379,8 +387,8 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 
 							<!-- 成功时显示 AI 回复 -->
 							<div v-if="activeResult.success && activeResult.content" class="test-reply">{{ activeResult.content }}</div>
-							<div v-else-if="activeResult.success && activeResult.response_truncated" class="test-reply" style="color: var(--color-text-3)">（响应超过 32KB 被截断，无法解析回复与用量，请查看下方响应原文）</div>
-							<div v-else-if="activeResult.success && !activeResult.content" class="test-reply" style="color: var(--color-text-3)">（AI 无文本回复内容）</div>
+							<div v-else-if="activeResult.success && activeResult.response_truncated" class="test-reply" style="color: var(--color-text-3)">{{ $t('channel.test.truncatedNote') }}</div>
+							<div v-else-if="activeResult.success && !activeResult.content" class="test-reply" style="color: var(--color-text-3)">{{ $t('channel.test.noReplyNote') }}</div>
 
 							<!-- 失败时显示错误 -->
 							<div v-if="!activeResult.success && (activeResult.error || activeResult.message)" class="test-error">{{ activeResult.error || activeResult.message }}</div>
@@ -390,15 +398,15 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 								<ATag v-if="activeResult.usage.prompt !== null" size="small">Prompt: {{ activeResult.usage.prompt }}</ATag>
 								<ATag v-if="activeResult.usage.completion !== null" size="small">Completion: {{ activeResult.usage.completion }}</ATag>
 								<ATag v-if="activeResult.usage.total !== null" size="small">Total: {{ activeResult.usage.total }}</ATag>
-								<ATag v-if="activeResult.usage.cacheRead" size="small" color="arcoblue">缓存读: {{ activeResult.usage.cacheRead }}</ATag>
-								<ATag v-if="activeResult.usage.cacheWrite" size="small" color="orange">缓存写: {{ activeResult.usage.cacheWrite }}</ATag>
+								<ATag v-if="activeResult.usage.cacheRead" size="small" color="arcoblue">{{ $t('channel.test.cacheRead', { count: activeResult.usage.cacheRead }) }}</ATag>
+								<ATag v-if="activeResult.usage.cacheWrite" size="small" color="orange">{{ $t('channel.test.cacheWrite', { count: activeResult.usage.cacheWrite }) }}</ATag>
 							</div>
 
 							<!-- 请求详情 / 响应原文：两块都用等宽字体 + 保留换行的代码块，各自独立滚动 -->
 							<ACollapse :bordered="false" :default-active-key="activeResult.success ? ['response'] : ['request', 'response']">
 								<ACollapseItem key="request">
 									<template #header>
-										<span class="collapse-head">请求详情</span>
+										<span class="collapse-head">{{ $t('channel.test.requestDetail') }}</span>
 									</template>
 									<div v-if="activeResult.request" class="req-panel">
 										<!-- 请求行：方式固定宽度 + 完整 URL。用顶部对齐而非居中，URL 折行时首行仍与方式平齐 -->
@@ -409,8 +417,8 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 												size="mini"
 												type="text"
 												class="debug-copy"
-												@click="copyText(activeResult.request.url, '请求 URL')"
-											>复制</AButton>
+												@click="copyText(activeResult.request.url, $t('channel.test.reqUrl'))"
+											>{{ $t('channel.test.copy') }}</AButton>
 										</div>
 
 										<!-- 请求头：网格两列，键列等宽对齐，值列折行；键过长省略走 title -->
@@ -421,8 +429,8 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 													size="mini"
 													type="text"
 													class="debug-copy"
-													@click="copyText(requestHeadersText, '请求头')"
-												>复制</AButton>
+													@click="copyText(requestHeadersText, $t('channel.test.reqHeaders'))"
+												>{{ $t('channel.test.copy') }}</AButton>
 											</div>
 											<div class="req-headers">
 												<template v-for="h in requestHeaderRows" :key="h.key">
@@ -440,18 +448,18 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 													size="mini"
 													type="text"
 													class="debug-copy"
-													@click="copyText(activeResult.request.body, '请求体')"
-												>复制</AButton>
+													@click="copyText(activeResult.request.body, $t('channel.test.reqBody'))"
+												>{{ $t('channel.test.copy') }}</AButton>
 											</div>
 											<pre class="debug-pre">{{ requestBodyText }}</pre>
 										</div>
 									</div>
-									<div v-else class="debug-empty">无请求信息</div>
+									<div v-else class="debug-empty">{{ $t('channel.test.noRequest') }}</div>
 								</ACollapseItem>
 
 								<ACollapseItem key="response">
 									<template #header>
-										<span class="collapse-head">响应内容</span>
+										<span class="collapse-head">{{ $t('channel.test.respContent') }}</span>
 									</template>
 									<template #extra>
 										<span class="collapse-extra" @click.stop>
@@ -468,27 +476,27 @@ const requestBodySize = computed(() => textBytes(activeResult.value?.request?.bo
 												type="text"
 												class="debug-copy"
 												:disabled="!activeResult.response"
-												@click.stop="copyText(activeResult.response, '响应内容')"
-											>复制</AButton>
+												@click.stop="copyText(activeResult.response, $t('channel.test.respContent'))"
+											>{{ $t('channel.test.copy') }}</AButton>
 										</span>
 									</template>
 									<template v-if="activeResult.response">
 										<AAlert v-if="activeResult.response_truncated" type="warning" class="truncate-tip">
-											响应超过 32KB，仅展示前 32KB 原文
+											{{ $t('channel.test.truncateAlert') }}
 										</AAlert>
 										<pre class="debug-pre debug-pre--tall">{{ responseText }}</pre>
 									</template>
-									<div v-else class="debug-empty">无响应内容（请求未发出或连接失败）</div>
+									<div v-else class="debug-empty">{{ $t('channel.test.noResponse') }}</div>
 								</ACollapseItem>
 							</ACollapse>
 						</ACard>
 					</template>
 					<div v-else-if="activeTesting" class="result-placeholder">
 						<ASpin dot size="small" />
-						<span>正在检测 {{ activeModel }} …</span>
+						<span>{{ $t('channel.test.testingModel', { model: activeModel }) }}</span>
 					</div>
-					<div v-else-if="!modelsLoading && models.length > 0" class="result-placeholder">点击左侧模型行的「测试」按钮发起检测，结果将在此展示</div>
-					<div v-else class="result-placeholder">暂无检测结果</div>
+					<div v-else-if="!modelsLoading && models.length > 0" class="result-placeholder">{{ $t('channel.test.placeholderHint') }}</div>
+					<div v-else class="result-placeholder">{{ $t('channel.test.noResults') }}</div>
 				</div>
 			</section>
 		</div>

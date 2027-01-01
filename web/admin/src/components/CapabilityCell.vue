@@ -6,6 +6,7 @@
  * 字段口径与 relaykit/dispatch/capabilities.go 的 ChannelCapabilities 同源。
  */
 import { computed } from 'vue'
+import { tr } from '@/i18n'
 import { refRoleLabels } from '@/utils/capability'
 
 const props = withDefaults(
@@ -37,7 +38,7 @@ function asList(v: any): string[] {
 // 列表摘要：≤max 项直接拼接，超过时保留前 max 项并标总数（如「480P/720P 等6档」）
 function summarizeList(list: string[], max: number, unit: string): string {
   if (list.length <= max) return list.join('/')
-  return `${list.slice(0, max).join('/')} 等${list.length}${unit}`
+  return tr('channel.cap.more', { list: list.slice(0, max).join('/'), count: String(list.length), unit })
 }
 
 function durationText(min: any, max: any): string {
@@ -51,9 +52,9 @@ function durationText(min: any, max: any): string {
 
 function refLimitText(c: any): string {
   const parts: string[] = []
-  if (Number(c.max_ref_images) > 0) parts.push(`图≤${c.max_ref_images}`)
-  if (Number(c.max_ref_videos) > 0) parts.push(`视频≤${c.max_ref_videos}`)
-  if (Number(c.max_ref_audios) > 0) parts.push(`音频≤${c.max_ref_audios}`)
+  if (Number(c.max_ref_images) > 0) parts.push(tr('channel.cap.refImages', { count: String(c.max_ref_images) }))
+  if (Number(c.max_ref_videos) > 0) parts.push(tr('channel.cap.refVideos', { count: String(c.max_ref_videos) }))
+  if (Number(c.max_ref_audios) > 0) parts.push(tr('channel.cap.refAudios', { count: String(c.max_ref_audios) }))
   return parts.join(' ')
 }
 
@@ -69,43 +70,43 @@ const allPills = computed<CapPill[]>(() => {
   const pills: CapPill[] = []
 
   const res = asList(c.resolutions)
-  if (res.length) pills.push({ key: 'resolutions', text: summarizeList(res, 2, '档'), tone: 'primary' })
+  if (res.length) pills.push({ key: 'resolutions', text: summarizeList(res, 2, tr('channel.cap.unitTier')), tone: 'primary' })
 
   const qualities = asList(c.qualities)
-  if (qualities.length) pills.push({ key: 'qualities', text: summarizeList(qualities, 2, '档画质'), tone: 'primary' })
+  if (qualities.length) pills.push({ key: 'qualities', text: summarizeList(qualities, 2, tr('channel.cap.unitQuality')), tone: 'primary' })
 
   const formats = asList(c.formats)
-  if (formats.length) pills.push({ key: 'formats', text: summarizeList(formats.map((f) => f.toUpperCase()), 2, '种格式'), tone: 'primary' })
+  if (formats.length) pills.push({ key: 'formats', text: summarizeList(formats.map((f) => f.toUpperCase()), 2, tr('channel.cap.unitFormat')), tone: 'primary' })
 
-  if (c.support_transparent === false) pills.push({ key: 'transparent', text: '不支持透明背景', tone: 'primary' })
-  else if (c.support_transparent === true) pills.push({ key: 'transparent', text: '支持透明背景', tone: 'primary' })
+  if (c.support_transparent === false) pills.push({ key: 'transparent', text: tr('layout.caps.noTransparent'), tone: 'primary' })
+  else if (c.support_transparent === true) pills.push({ key: 'transparent', text: tr('channel.cap.transparent'), tone: 'primary' })
 
-  if (Number(c.max_count) > 0) pills.push({ key: 'count', text: `≤${c.max_count}张`, tone: 'primary' })
+  if (Number(c.max_count) > 0) pills.push({ key: 'count', text: tr('layout.caps.maxCount', { count: String(c.max_count) }), tone: 'primary' })
 
   const dur = durationText(c.min_duration, c.max_duration)
   if (dur) pills.push({ key: 'duration', text: dur, tone: 'primary' })
 
-  if (c.smart_duration === true) pills.push({ key: 'smart', text: '支持智能时长', tone: 'primary' })
-  else if (c.smart_duration === false) pills.push({ key: 'smart', text: '不支持智能时长', tone: 'primary' })
+  if (c.smart_duration === true) pills.push({ key: 'smart', text: tr('channel.cap.smartDurationYes'), tone: 'primary' })
+  else if (c.smart_duration === false) pills.push({ key: 'smart', text: tr('channel.cap.smartDurationNo'), tone: 'primary' })
 
   const ratios = asList(c.aspect_ratios)
-  if (ratios.length) pills.push({ key: 'ratios', text: summarizeList(ratios, 2, '种'), tone: 'primary' })
+  if (ratios.length) pills.push({ key: 'ratios', text: summarizeList(ratios, 2, tr('channel.cap.unitKind')), tone: 'primary' })
 
-  if (c.support_audio === false) pills.push({ key: 'audio', text: '不支持音频', tone: 'primary' })
-  else if (c.support_audio === true) pills.push({ key: 'audio', text: '支持音频', tone: 'primary' })
+  if (c.support_audio === false) pills.push({ key: 'audio', text: tr('channel.cap.audioNo'), tone: 'primary' })
+  else if (c.support_audio === true) pills.push({ key: 'audio', text: tr('channel.cap.audioYes'), tone: 'primary' })
 
   if (c.support_references === false) {
-    const textOnly = props.category === 'image' ? '仅文生图' : '仅文生视频'
+    const textOnly = props.category === 'image' ? tr('channel.cap.textToImageOnly') : tr('channel.cap.textToVideoOnly')
     pills.push({ key: 'refs', text: textOnly, tone: 'primary' })
   } else {
     const roles = asList(c.reference_roles).map((r) => refRoleLabels[r] || r)
-    if (roles.length) pills.push({ key: 'roles', text: summarizeList(roles, 2, '类'), tone: 'primary' })
+    if (roles.length) pills.push({ key: 'roles', text: summarizeList(roles, 2, tr('channel.cap.unitRole')), tone: 'primary' })
     const limits = refLimitText(c)
     if (limits) pills.push({ key: 'limits', text: limits, tone: 'primary' })
   }
 
   const profiles = Array.isArray(c.profiles) ? c.profiles : []
-  if (profiles.length) pills.push({ key: 'profiles', text: `组合约束 ×${profiles.length}`, tone: 'warn' })
+  if (profiles.length) pills.push({ key: 'profiles', text: tr('channel.cap.profiles', { count: String(profiles.length) }), tone: 'warn' })
 
   return pills
 })
@@ -121,42 +122,42 @@ const detailRows = computed<Array<{ label: string; value: string }>>(() => {
   const rows: Array<{ label: string; value: string }> = []
 
   const res = asList(c.resolutions)
-  if (res.length) rows.push({ label: '分辨率档位', value: res.join(' / ') })
+  if (res.length) rows.push({ label: tr('channel.cap.labelResolutions'), value: res.join(' / ') })
 
   const qualities = asList(c.qualities)
-  if (qualities.length) rows.push({ label: '画质', value: qualities.join(' / ') })
+  if (qualities.length) rows.push({ label: tr('channel.cap.labelQualities'), value: qualities.join(' / ') })
 
   const formats = asList(c.formats)
-  if (formats.length) rows.push({ label: '输出格式', value: formats.map((f) => f.toUpperCase()).join(' / ') })
+  if (formats.length) rows.push({ label: tr('channel.cap.labelFormats'), value: formats.map((f) => f.toUpperCase()).join(' / ') })
 
-  if (c.support_transparent === true) rows.push({ label: '透明背景', value: '支持' })
-  else if (c.support_transparent === false) rows.push({ label: '透明背景', value: '不支持（background=transparent 请求被排除）' })
+  if (c.support_transparent === true) rows.push({ label: tr('channel.cap.labelTransparent'), value: tr('channel.cap.supported') })
+  else if (c.support_transparent === false) rows.push({ label: tr('channel.cap.labelTransparent'), value: tr('channel.cap.transparentRejected') })
 
-  if (Number(c.max_count) > 0) rows.push({ label: '数量上限', value: `单次 ≤ ${c.max_count} 张` })
+  if (Number(c.max_count) > 0) rows.push({ label: tr('channel.cap.labelCountLimit'), value: tr('channel.cap.singleMax', { count: String(c.max_count) }) })
 
   const dur = durationText(c.min_duration, c.max_duration)
-  if (dur) rows.push({ label: '时长区间', value: dur.replace('s', ' 秒') })
+  if (dur) rows.push({ label: tr('channel.cap.labelDuration'), value: dur.replace('s', tr('channel.cap.secSuffix')) })
 
-  if (c.smart_duration === true) rows.push({ label: '智能时长', value: '支持（duration = -1）' })
-  else if (c.smart_duration === false) rows.push({ label: '智能时长', value: '不支持' })
+  if (c.smart_duration === true) rows.push({ label: tr('layout.caps.smartDuration'), value: tr('channel.cap.smartYesDetail') })
+  else if (c.smart_duration === false) rows.push({ label: tr('layout.caps.smartDuration'), value: tr('channel.cap.unsupported') })
 
   const ratios = asList(c.aspect_ratios)
-  if (ratios.length) rows.push({ label: '宽高比', value: ratios.join(' / ') })
+  if (ratios.length) rows.push({ label: tr('channel.cap.labelRatios'), value: ratios.join(' / ') })
 
-  if (c.support_audio === true) rows.push({ label: '音频生成', value: '支持' })
-  else if (c.support_audio === false) rows.push({ label: '音频生成', value: '不支持（无声）' })
+  if (c.support_audio === true) rows.push({ label: tr('channel.cap.labelAudio'), value: tr('channel.cap.supported') })
+  else if (c.support_audio === false) rows.push({ label: tr('channel.cap.labelAudio'), value: tr('channel.cap.audioMuted') })
 
   if (c.support_references === false) {
-    rows.push({ label: '参考素材', value: '仅文生（禁止一切参考素材）' })
+    rows.push({ label: tr('channel.cap.labelReferences'), value: tr('channel.cap.referencesForbidden') })
   } else {
     const roles = asList(c.reference_roles).map((r) => refRoleLabels[r] || r)
-    if (roles.length) rows.push({ label: '参考角色', value: roles.join(' / ') })
+    if (roles.length) rows.push({ label: tr('channel.cap.labelRefRoles'), value: roles.join(' / ') })
     const limits = refLimitText(c)
-    if (limits) rows.push({ label: '数量上限', value: limits })
+    if (limits) rows.push({ label: tr('channel.cap.labelCountLimit'), value: limits })
   }
 
   const profiles = Array.isArray(c.profiles) ? c.profiles : []
-  if (profiles.length) rows.push({ label: '组合约束', value: `${profiles.length} 条（JSON 高级模式编辑）` })
+  if (profiles.length) rows.push({ label: tr('channel.cap.labelProfiles'), value: tr('channel.cap.profilesDetail', { count: String(profiles.length) }) })
 
   return rows
 })
@@ -193,7 +194,7 @@ const popoverContentStyle = {
       <template #content>
         <div class="cap-pop">
           <div class="cap-pop-head">
-            <span class="cap-pop-title">规格限制</span>
+            <span class="cap-pop-title">{{ $t('channel.cap.popTitle') }}</span>
             <span v-if="modelName" class="cap-pop-model">{{ modelName }}</span>
           </div>
           <div class="cap-pop-body">
@@ -202,13 +203,13 @@ const popoverContentStyle = {
               <span class="cap-pop-value">{{ row.value }}</span>
             </div>
           </div>
-          <div class="cap-pop-foot">未列出的维度不限制；在操作列点击「规格配置」可修改</div>
+          <div class="cap-pop-foot">{{ $t('channel.cap.popFoot') }}</div>
         </div>
       </template>
     </a-popover>
-    <span v-else class="cap-pill is-off">不限制</span>
+    <span v-else class="cap-pill is-off">{{ $t('channel.cap.unlimited') }}</span>
     </template>
-    <a-tooltip v-else :content="category ? `仅视频/图片类模型支持规格配置（当前为 ${category} 类）` : '平台模型库未收录，无法判定模型类别'">
+    <a-tooltip v-else :content="category ? $t('channel.cap.categoryMismatch', { category }) : $t('channel.cap.categoryUnknown')">
       <span class="cap-pill is-off">—</span>
     </a-tooltip>
   </div>

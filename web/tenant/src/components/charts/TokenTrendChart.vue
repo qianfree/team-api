@@ -18,6 +18,7 @@ import Icon from '@/components/common/Icon.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { formatNumber } from '@/utils/renderUtils'
 import { useThemeStore } from '@/stores/theme'
+import { tr } from '@/i18n'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
 
@@ -38,8 +39,8 @@ const props = withDefaults(defineProps<{
 }>(), {
 	data: () => [],
 	days: 7,
-	title: '消费趋势',
-	subtitle: '按天聚合，一次查看一个度量',
+	title: tr('layout.trend.title'),
+	subtitle: tr('layout.trend.subtitle'),
 })
 
 const emit = defineEmits<{
@@ -59,7 +60,7 @@ const METRICS: Record<MetricKey, {
 	format: (value: number) => string
 }> = {
 	cost: {
-		label: '消费',
+		label: tr('layout.trend.metricCost'),
 		color: '#14b8a6',
 		soft: 'rgba(20, 184, 166, 0.12)',
 		value: (item) => Number(item.total_cost) || 0,
@@ -74,7 +75,7 @@ const METRICS: Record<MetricKey, {
 		format: (value) => formatNumber(value),
 	},
 	requests: {
-		label: '请求数',
+		label: tr('layout.trend.metricRequests'),
 		color: '#3b82f6',
 		soft: 'rgba(59, 130, 246, 0.12)',
 		value: (item) => Number(item.requests) || 0,
@@ -182,10 +183,17 @@ const filledData = computed<TrendPoint[]>(() => {
 const chartSummary = computed(() => {
 	const cfg = activeMetric.value
 	const series = filledData.value
-	if (series.length === 0) return `近 ${props.days} 天${cfg.label}趋势：暂无数据`
+	if (series.length === 0) return tr('layout.trend.summaryEmpty', { days: props.days, metric: cfg.label })
 	const values = series.map((item) => cfg.value(item))
 	const maxIdx = values.indexOf(Math.max(...values))
-	return `近 ${props.days} 天${cfg.label}趋势：峰值 ${cfg.format(values[maxIdx])}（${series[maxIdx].date}），最新 ${cfg.format(values[values.length - 1])}，合计 ${cfg.format(values.reduce((a, b) => a + b, 0))}`
+	return tr('layout.trend.summary', {
+		days: props.days,
+		metric: cfg.label,
+		peak: cfg.format(values[maxIdx]),
+		date: series[maxIdx].date,
+		latest: cfg.format(values[values.length - 1]),
+		total: cfg.format(values.reduce((a, b) => a + b, 0)),
+	})
 })
 
 function formatDateLabel(date: string): string {
@@ -281,7 +289,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
-				<div class="inline-flex w-fit items-center gap-1 rounded-xl bg-surface-3 p-1" role="group" aria-label="切换度量">
+				<div class="inline-flex w-fit items-center gap-1 rounded-xl bg-surface-3 p-1" role="group" :aria-label="$t('layout.trend.metricGroupAria')">
 					<button
 						v-for="key in METRIC_ORDER"
 						:key="key"
@@ -295,7 +303,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 					</button>
 				</div>
 
-				<div class="inline-flex w-fit items-center gap-1 rounded-xl border border-line bg-surface/60 p-1 shadow-sm" role="group" aria-label="切换时间范围">
+				<div class="inline-flex w-fit items-center gap-1 rounded-xl border border-line bg-surface/60 p-1 shadow-sm" role="group" :aria-label="$t('layout.trend.rangeGroupAria')">
 					<button
 						v-for="option in [7, 30, 90]"
 						:key="option"
@@ -305,7 +313,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 						:aria-pressed="days === option"
 						@click="emit('changeDays', option)"
 					>
-						{{ option }} 天
+						{{ $t('layout.trend.days', { n: option }) }}
 					</button>
 				</div>
 			</div>
@@ -313,14 +321,14 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
 
 		<div v-if="loading" class="flex h-[300px] items-center justify-center" role="status" aria-live="polite">
 			<div class="spinner h-8 w-8 text-primary-500"></div>
-			<span class="sr-only">加载中</span>
+			<span class="sr-only">{{ $t('layout.common.loadingPlain') }}</span>
 		</div>
 		<div v-else-if="data.length === 0" class="flex h-[300px] flex-col items-center justify-center text-ink-3" role="status">
 			<div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-400">
 				<Icon name="chart" size="lg" />
 			</div>
-			<p class="mt-3 text-sm font-medium text-ink-3">暂无趋势数据</p>
-			<p class="mt-1 text-xs">完成 API 调用后即可查看趋势</p>
+			<p class="mt-3 text-sm font-medium text-ink-3">{{ $t('layout.trend.empty') }}</p>
+			<p class="mt-1 text-xs">{{ $t('layout.trend.emptyHint') }}</p>
 		</div>
 		<div v-else class="h-[300px]" role="img" :aria-label="chartSummary">
 			<Line :data="chartData" :options="chartOptions" />

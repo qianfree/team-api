@@ -1,9 +1,13 @@
 import { ref, reactive, provide, inject, type InjectionKey } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { refreshCurrencySettings } from '@/composables/useCurrency'
 
 const settingsFormKey: InjectionKey<Record<string, any>> = Symbol('settingsFormValues')
+
+// 工具价格 JSON 示例（纯 ASCII，随词条占位符注入错误提示）
+const TOOL_PRICE_EXAMPLE = '{"web_search": 0.01}'
 
 // 各分类保存前校验器：返回错误文案则中断保存（与后端 validateCrossFieldSettings 口径保持一致）
 const categoryValidators: Record<string, (values: Record<string, any>) => string | null> = {
@@ -11,7 +15,7 @@ const categoryValidators: Record<string, (values: Record<string, any>) => string
 		// 维护时长必须是 Go duration 格式（2h/30m/1h30m），否则后端 API 维护的 Retry-After 解析会回退默认值
 		const v = (values['maintenance_duration'] ?? '').toString().trim()
 		if (v && !/^(\d+(\.\d+)?(ms|s|m|h))+$/.test(v)) {
-			return '维护时长格式不正确，请使用如 2h、30m、1h30m 的时长格式'
+			return tr('system.settings.validatorDuration')
 		}
 		return null
 	},
@@ -23,18 +27,18 @@ const categoryValidators: Record<string, (values: Record<string, any>) => string
 		try {
 			obj = JSON.parse(raw)
 		} catch {
-			return '工具调用价格表必须是合法的 JSON 对象，如 {"web_search": 0.01}'
+			return tr('system.settings.toolPriceJson', { example: TOOL_PRICE_EXAMPLE })
 		}
 		if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) {
-			return '工具调用价格表必须是 JSON 对象，如 {"web_search": 0.01}'
+			return tr('system.settings.toolPriceObject', { example: TOOL_PRICE_EXAMPLE })
 		}
 		for (const [key, price] of Object.entries(obj as Record<string, unknown>)) {
 			if (!/^[a-z0-9_]+(:[A-Za-z0-9._*\-]+)?$/.test(key)) {
-				return `key "${key}" 格式非法：应为 工具名 或 工具名:模型前缀*`
+				return tr('system.settings.toolPriceKeyFormat', { key })
 			}
 			const p = Number(price)
 			if (!Number.isFinite(p) || p < 0 || p > 100) {
-				return `key "${key}" 的价格必须是 0~100 之间的数字`
+				return tr('system.settings.toolPriceRange', { key })
 			}
 		}
 		return null
@@ -80,7 +84,7 @@ export function useSettings(category: () => string) {
 		saving.value = true
 		try {
 			await request.put(`/admin/settings/${category()}`, { settings: formValues })
-			Message.success('保存成功')
+			Message.success(tr('system.settings.savedOk'))
 			// 汇率等公共配置变更后强制刷新，已打开页面立即按新值重渲染货币显示
 			refreshCurrencySettings()
 			await refresh()

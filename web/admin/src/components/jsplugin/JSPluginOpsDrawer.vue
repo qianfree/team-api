@@ -7,6 +7,7 @@ import { Button, Drawer, Tag } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue'
 import { IconRefresh } from '@arco-design/web-vue/es/icon'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { formatBilling } from '@/composables/useCurrency'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -66,14 +67,14 @@ function renderSuccessRate(r: JSPluginOpsStatsItem) {
 
 const columns: TableColumnData[] = [
   {
-    title: '插件',
+    title: tr('jsplugin.ops.colPlugin'),
     dataIndex: 'plugin_key',
     width: 190,
     render: ({ record }: any) => {
       const r = record as JSPluginOpsStatsItem
       const tags: any[] = []
-      if (r.orphan) tags.push(h(Tag, { size: 'small' }, () => '已无版本'))
-      else tags.push(h(Tag, { size: 'small', color: r.enabled ? 'green' : 'gray' }, () => (r.enabled ? '服务中' : '未启用')))
+      if (r.orphan) tags.push(h(Tag, { size: 'small' }, () => tr('jsplugin.ops.noVersions')))
+      else tags.push(h(Tag, { size: 'small', color: r.enabled ? 'green' : 'gray' }, () => (r.enabled ? tr('jsplugin.meta.statusLive') : tr('jsplugin.meta.statusOff'))))
       return h('div', { style: 'min-width: 0; line-height: 1.4;' }, [
         h('div', { style: 'display: flex; align-items: center; gap: 6px; min-width: 0;' }, [
           h('span', {
@@ -90,7 +91,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '任务量',
+    title: tr('jsplugin.ops.colTasks'),
     dataIndex: 'tasks_total',
     width: 118,
     align: 'right',
@@ -102,14 +103,14 @@ const columns: TableColumnData[] = [
       if ((r.tasks_processing || 0) > 0) {
         nodes.push(h('span', {
           style: 'font-size: 11.5px; color: var(--color-text-3);',
-          title: '窗口内尚未到终态的任务数',
-        }, `（处理中 ${fmtNum(r.tasks_processing)}）`))
+          title: tr('jsplugin.ops.processingTip'),
+        }, tr('jsplugin.ops.processing', { count: fmtNum(r.tasks_processing) })))
       }
       return h('span', { style: 'white-space: nowrap;' }, nodes)
     },
   },
   {
-    title: '成功',
+    title: tr('jsplugin.ops.colSuccess'),
     dataIndex: 'tasks_success',
     width: 90,
     align: 'right',
@@ -117,7 +118,7 @@ const columns: TableColumnData[] = [
       h('span', { style: 'font-variant-numeric: tabular-nums;' }, fmtNum(record.tasks_success || 0)),
   },
   {
-    title: '失败',
+    title: tr('jsplugin.ops.colFailed'),
     dataIndex: 'tasks_failed',
     width: 90,
     align: 'right',
@@ -129,14 +130,14 @@ const columns: TableColumnData[] = [
       }, fmtNum(record.tasks_failed || 0)),
   },
   {
-    title: '成功率',
+    title: tr('jsplugin.ops.colSuccessRate'),
     dataIndex: 'success_rate',
     width: 96,
     align: 'right',
     render: ({ record }: any) => renderSuccessRate(record as JSPluginOpsStatsItem),
   },
   {
-    title: '营收',
+    title: tr('jsplugin.ops.colRevenue'),
     dataIndex: 'revenue',
     width: 140,
     align: 'right',
@@ -144,7 +145,7 @@ const columns: TableColumnData[] = [
       h('span', { style: 'font-variant-numeric: tabular-nums;' }, formatBilling(record.revenue || 0)),
   },
   {
-    title: '最近任务时间',
+    title: tr('jsplugin.ops.colLastTask'),
     dataIndex: 'last_task_time',
     width: 170,
     render: ({ record }: any) =>
@@ -165,20 +166,20 @@ const columns: TableColumnData[] = [
   >
     <template #title>
       <div class="jo-head">
-        <span class="jo-title">运营统计</span>
-        <span class="jo-sub">最近 {{ days }} 天</span>
+        <span class="jo-title">{{ $t('jsplugin.ops.title') }}</span>
+        <span class="jo-sub">{{ $t('jsplugin.ops.windowDays', { days }) }}</span>
       </div>
     </template>
 
     <div class="jo-toolbar">
       <ARadioGroup type="button" size="small" :model-value="days" @change="(v: any) => setDays(Number(v))">
-        <ARadio v-for="d in dayOptions" :key="d" :value="d">{{ d }}天</ARadio>
+        <ARadio v-for="d in dayOptions" :key="d" :value="d">{{ $t('jsplugin.ops.daysOption', { days: d }) }}</ARadio>
       </ARadioGroup>
       <span class="jo-toolbar__hint">
-        任务量/成功率来自任务记录，营收来自用量账单聚合（本位币）；无任务的插件也列出零值行。
+        {{ $t('jsplugin.ops.hint') }}
       </span>
       <Button size="small" :loading="loading" @click="fetchData">
-        <template #icon><IconRefresh /></template>刷新
+        <template #icon><IconRefresh /></template>{{ $t('jsplugin.ops.refresh') }}
       </Button>
     </div>
 
@@ -194,7 +195,7 @@ const columns: TableColumnData[] = [
       :card-fields="['tasks_total', 'tasks_success', 'tasks_failed', 'success_rate', 'revenue', 'last_task_time']"
     >
       <template #empty>
-        <div class="jo-empty">窗口内暂无插件任务记录。插件被调用并产生任务后，这里会显示任务量与营收。</div>
+        <div class="jo-empty">{{ $t('jsplugin.ops.empty') }}</div>
       </template>
     </ResponsiveTable>
   </Drawer>

@@ -106,10 +106,10 @@ func (e *CompileError) Unwrap() error { return e.Err }
 // Compile 编译插件源码。
 func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 	if strings.TrimSpace(source) == "" {
-		return nil, gerror.New("插件源码为空")
+		return nil, contract.ValidationError("插件源码为空")
 	}
 	if len(source) > MaxPluginSourceBytes {
-		return nil, gerror.Newf("插件源码超过 %d 字节上限", MaxPluginSourceBytes)
+		return nil, contract.ValidationError("插件源码超过 %d 字节上限", MaxPluginSourceBytes)
 	}
 	result := api.Build(api.BuildOptions{
 		Stdin: &api.StdinOptions{
@@ -134,7 +134,7 @@ func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 				first = &result.Errors[i]
 			}
 		}
-		err := gerror.Newf("esbuild 编译失败：%s", strings.Join(msgs, "; "))
+		err := contract.ValidationError("esbuild 编译失败：%s", strings.Join(msgs, "; "))
 		// esbuild 的 Text 不含位置，行/列在 Location 里：带上它，试运行报告才能按行号定位
 		if first != nil && first.Location != nil {
 			return nil, &CompileError{
@@ -146,7 +146,7 @@ func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 		return nil, err
 	}
 	if len(result.OutputFiles) == 0 || len(result.OutputFiles[0].Contents) == 0 {
-		return nil, gerror.New("esbuild 编译产物为空")
+		return nil, contract.ValidationError("esbuild 编译产物为空")
 	}
 	bundle := string(result.OutputFiles[0].Contents)
 
@@ -160,32 +160,32 @@ func (e *GojaEngine) Compile(source string) (*CompiledPlugin, error) {
 	})
 	if err != nil {
 		if isInterruptedErr(err) {
-			return nil, gerror.Newf("插件顶层执行超时（%s），meta 求值不允许死循环/耗时计算", e.probeTimeout)
+			return nil, contract.ValidationError("插件顶层执行超时（%s），meta 求值不允许死循环/耗时计算", e.probeTimeout)
 		}
-		return nil, gerror.Wrap(err, "插件顶层执行失败（meta 求值不允许依赖 utils）")
+		return nil, contract.WrapValidationError("插件顶层执行失败（meta 求值不允许依赖 utils）", err)
 	}
 	exports := probe.Get(globalName)
 	obj, ok := exports.(*goja.Object)
 	if !ok {
-		return nil, gerror.New("插件未导出任何成员（缺少 export const meta 与钩子）")
+		return nil, contract.ValidationError("插件未导出任何成员（缺少 export const meta 与钩子）")
 	}
 	metaVal := obj.Get("meta")
 	if metaVal == nil || goja.IsUndefined(metaVal) || goja.IsNull(metaVal) {
-		return nil, gerror.New("插件缺少 export const meta")
+		return nil, contract.ValidationError("插件缺少 export const meta")
 	}
 	metaJSON, err := stringifyValue(probe, metaVal)
 	if err != nil {
-		return nil, gerror.Wrap(err, "meta 序列化失败")
+		return nil, contract.WrapValidationError("meta 序列化失败", err)
 	}
 	if err := contract.CheckRemovedFields(metaJSON); err != nil {
-		return nil, gerror.Wrap(err, "manifest 校验失败")
+		return nil, contract.WrapValidationError("manifest 校验失败", err)
 	}
 	var m contract.Manifest
 	if err := json.Unmarshal(metaJSON, &m); err != nil {
-		return nil, gerror.Wrap(err, "meta 不是合法的 manifest JSON")
+		return nil, contract.WrapValidationError("meta 不是合法的 manifest JSON", err)
 	}
 	if err := m.Validate(); err != nil {
-		return nil, gerror.Wrap(err, "manifest 校验失败")
+		return nil, contract.WrapValidationError("manifest 校验失败", err)
 	}
 	return &CompiledPlugin{
 		Key:      m.Key,

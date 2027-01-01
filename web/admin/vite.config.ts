@@ -50,5 +50,7 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
+    // 预载 zh-CN 词典，被测模块中的 tr() 不会退化返回 key
+    setupFiles: ['src/test/i18nSetup.ts'],
   },
 })

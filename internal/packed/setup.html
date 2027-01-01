@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Team-API - 系统初始化</title>
+    <title data-i18n="setup.title">Team-API - 系统初始化</title>
     <!--
         样式完全自包含（零外部依赖）：
         初始化向导是全新部署（可能离线/内网）看到的第一个页面，
@@ -184,11 +184,11 @@
                     </svg>
                 </div>
                 <h1 class="text-2xl font-semibold text-gray-900 tracking-tight">Team-API</h1>
-                <p class="text-sm text-gray-500 mt-1.5">系统初始化设置</p>
+                <p class="text-sm text-gray-500 mt-1.5" data-i18n="setup.subtitle">系统初始化设置</p>
             </div>
 
             <!-- Description -->
-            <p class="text-sm text-gray-400 mb-7 animate-fade-up delay-1">
+            <p class="text-sm text-gray-400 mb-7 animate-fade-up delay-1" data-i18n="setup.desc">
                 首次使用，请创建管理员账号以开始配置系统
             </p>
 
@@ -197,65 +197,65 @@
                 <div class="space-y-4">
                     <!-- Username -->
                     <div class="animate-fade-up delay-2">
-                        <label for="username" class="block text-sm font-medium text-gray-700 mb-1.5">用户名</label>
+                        <label for="username" class="block text-sm font-medium text-gray-700 mb-1.5" data-i18n="setup.label.username">用户名</label>
                         <input
                             type="text" id="username" name="username" required autofocus
                             class="input-field w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none"
-                            placeholder="3-20位，字母/数字/下划线" autocomplete="off" spellcheck="false">
+                            placeholder="3-20位，字母/数字/下划线" data-i18n-placeholder="setup.placeholder.username" autocomplete="off" spellcheck="false">
                     </div>
 
                     <!-- Display Name -->
                     <div class="animate-fade-up delay-3">
                         <label for="displayName" class="block text-sm font-medium text-gray-700 mb-1.5">
-                            显示名称 <span class="text-gray-400 font-normal">(可选)</span>
+                            <span data-i18n="setup.label.displayName">显示名称</span> <span class="text-gray-400 font-normal" data-i18n="setup.label.optional">(可选)</span>
                         </label>
                         <input
                             type="text" id="displayName" name="displayName"
                             class="input-field w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none"
-                            placeholder="管理员显示名称" autocomplete="off">
+                            placeholder="管理员显示名称" data-i18n-placeholder="setup.placeholder.displayName" autocomplete="off">
                     </div>
 
                     <!-- Password -->
                     <div class="animate-fade-up delay-4">
-                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1.5">密码</label>
+                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1.5" data-i18n="setup.label.password">密码</label>
                         <input
                             type="password" id="password" name="password" required
                             class="input-field w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none font-mono"
-                            placeholder="至少8位，含字母和数字" autocomplete="new-password">
+                            placeholder="至少8位，含字母和数字" data-i18n-placeholder="setup.placeholder.password" autocomplete="new-password">
                     </div>
 
                     <!-- Confirm Password -->
                     <div class="animate-fade-up delay-5">
-                        <label for="confirmPassword" class="block text-sm font-medium text-gray-700 mb-1.5">确认密码</label>
+                        <label for="confirmPassword" class="block text-sm font-medium text-gray-700 mb-1.5" data-i18n="setup.label.confirmPassword">确认密码</label>
                         <input
                             type="password" id="confirmPassword" name="confirmPassword" required
                             class="input-field w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none font-mono"
-                            placeholder="再次输入密码" autocomplete="new-password">
+                            placeholder="再次输入密码" data-i18n-placeholder="setup.placeholder.confirmPassword" autocomplete="new-password">
                     </div>
 
                     <!-- Base Currency -->
                     <div class="animate-fade-up delay-6">
                         <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                            本位币
-                            <span class="text-amber-600 font-normal text-xs ml-1">初始化后不可更改</span>
+                            <span data-i18n="setup.label.currency">本位币</span>
+                            <span class="text-amber-600 font-normal text-xs ml-1" data-i18n="setup.label.currencyLock">初始化后不可更改</span>
                         </label>
                         <div class="grid grid-cols-2 gap-2.5" id="currencyGroup">
                             <label class="currency-option cursor-pointer flex items-start gap-2.5 px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg transition-colors" data-value="USD">
                                 <input type="radio" name="currency" value="USD" checked class="mt-0.5 accent-primary">
                                 <span>
-                                    <span class="block text-sm font-medium text-gray-900">USD（美元）</span>
-                                    <span class="block text-xs text-gray-400 mt-0.5">与上游模型报价对齐</span>
+                                    <span class="block text-sm font-medium text-gray-900" data-i18n="setup.currency.usd">USD（美元）</span>
+                                    <span class="block text-xs text-gray-400 mt-0.5" data-i18n="setup.currency.usdHint">与上游模型报价对齐</span>
                                 </span>
                             </label>
                             <label class="currency-option cursor-pointer flex items-start gap-2.5 px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg transition-colors" data-value="CNY">
                                 <input type="radio" name="currency" value="CNY" class="mt-0.5 accent-primary">
                                 <span>
-                                    <span class="block text-sm font-medium text-gray-900">CNY（人民币）</span>
-                                    <span class="block text-xs text-gray-400 mt-0.5">面向国内运营</span>
+                                    <span class="block text-sm font-medium text-gray-900" data-i18n="setup.currency.cny">CNY（人民币）</span>
+                                    <span class="block text-xs text-gray-400 mt-0.5" data-i18n="setup.currency.cnyHint">面向国内运营</span>
                                 </span>
                             </label>
                         </div>
-                        <p class="text-xs text-gray-400 mt-1.5">决定系统内部记账与全站显示货币，模型定价按本位币配置</p>
+                        <p class="text-xs text-gray-400 mt-1.5" data-i18n="setup.currency.note">决定系统内部记账与全站显示货币，模型定价按本位币配置</p>
                     </div>
                 </div>
 
@@ -273,14 +273,14 @@
                 <div class="pt-1.5 animate-fade-up delay-7">
                     <button
                         type="submit" id="submitBtn"
-                        class="btn-primary w-full text-white py-2.5 rounded-lg text-sm font-medium">
+                        class="btn-primary w-full text-white py-2.5 rounded-lg text-sm font-medium" data-i18n="setup.submit">
                         初始化系统
                     </button>
                 </div>
             </form>
         </div>
 
-        <p class="text-center text-xs text-gray-400 mt-6">
+        <p class="text-center text-xs text-gray-400 mt-6" data-i18n="setup.footer">
             初始化完成后将自动跳转至登录页面
         </p>
     </div>

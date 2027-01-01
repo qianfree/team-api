@@ -232,7 +232,7 @@ defineExpose({
       type="text"
       inputmode="numeric"
       :autocomplete="i === 0 ? 'one-time-code' : 'off'"
-      :aria-label="`验证码第 ${i + 1} 位`"
+      :aria-label="$t('layout.otp.digitAria', { index: i + 1 })"
       :aria-invalid="invalid || undefined"
       :aria-describedby="describedBy || undefined"
       maxlength="1"

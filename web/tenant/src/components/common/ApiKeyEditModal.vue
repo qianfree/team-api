@@ -6,6 +6,7 @@ import BaseModal from '@/components/common/BaseModal.vue'
 import Icon from '@/components/common/Icon.vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 import { displayCurrency, formatBilling } from '@/composables/useCurrency'
 
 export interface ApiKeyData {
@@ -44,7 +45,7 @@ const form = reactive({
 })
 const formRef = ref<FormInst | null>(null)
 const rules: FormRules = {
-	name: [{ required: true, message: '请输入密钥名称', trigger: ['input', 'blur'] }],
+	name: [{ required: true, message: tr('layout.apiKey.errNameRequired'), trigger: ['input', 'blur'] }],
 }
 const loading = ref(false)
 const createdKey = ref('')
@@ -60,13 +61,14 @@ const allModels = ref<ModelItem[]>([])
 const selectedModelNames = ref<string[]>([])
 const modelSearch = ref('')
 
+// 分类显示名：键保持枚举原值，未知分类回退原值展示
 const categoryLabel: Record<string, string> = {
-	chat: '对话',
-	embedding: '嵌入',
-	image: '图像',
-	audio: '语音',
-	video: '视频',
-	rerank: '重排',
+	chat: tr('layout.modelCategory.chat'),
+	embedding: tr('layout.modelCategory.embedding'),
+	image: tr('layout.modelCategory.image'),
+	audio: tr('layout.modelCategory.audio'),
+	video: tr('layout.modelCategory.video'),
+	rerank: tr('layout.modelCategory.rerank'),
 }
 const categoryBadgeClass: Record<string, string> = {
 	chat: 'badge-primary',
@@ -136,17 +138,17 @@ function parseToTs(s: string | null): number | null {
 	return Number.isNaN(v) ? null : v
 }
 
-// NDatePicker 面板快捷选项
+// NDatePicker 面板快捷选项（label 直接作为对象键，用翻译后的字符串作键）
 const expiresShortcuts = {
-	'1天': () => Date.now() + 24 * 60 * 60 * 1000,
-	'1周': () => Date.now() + 7 * 24 * 60 * 60 * 1000,
-	'1月': () => Date.now() + 30 * 24 * 60 * 60 * 1000,
+	[tr('layout.apiKey.shortcut1Day')]: () => Date.now() + 24 * 60 * 60 * 1000,
+	[tr('layout.apiKey.shortcut1Week')]: () => Date.now() + 7 * 24 * 60 * 60 * 1000,
+	[tr('layout.apiKey.shortcut1Month')]: () => Date.now() + 30 * 24 * 60 * 60 * 1000,
 }
 
 function copyKey() {
 	if (!createdKey.value) return
 	navigator.clipboard.writeText(createdKey.value).then(() => {
-		toast.success('密钥已复制到剪贴板')
+		toast.success(tr('layout.apiKey.copied'))
 	})
 }
 
@@ -188,9 +190,9 @@ function applyLimitFields(body: Record<string, any>) {
 
 const modalTitle = computed(() => {
 	if (props.mode === 'create') {
-		return createdKey.value ? '密钥创建成功' : (props.projectId ? '创建项目密钥' : '创建 API 密钥')
+		return createdKey.value ? tr('layout.apiKey.createdTitle') : (props.projectId ? tr('layout.apiKey.createProjectTitle') : tr('layout.apiKey.createTitle'))
 	}
-	return props.projectId ? '编辑项目密钥' : '编辑 API 密钥'
+	return props.projectId ? tr('layout.apiKey.editProjectTitle') : tr('layout.apiKey.editTitle')
 })
 
 // Load model scopes when editing
@@ -254,7 +256,7 @@ async function handleSubmit() {
 			applyLimitFields(body)
 			if (form.expires_at) body.expires_at = tsToLocalInput(form.expires_at)
 			await request.put(`/tenant/api-keys/${props.apiKey!.id}`, body)
-			toast.success('更新成功')
+			toast.success(tr('layout.apiKey.updated'))
 			emit('update:show', false)
 		}
 		emit('saved')
@@ -280,16 +282,16 @@ const isFormMode = computed(() => {
 		<div v-if="isFormMode">
 			<n-form ref="formRef" :model="form" :rules="rules" label-placement="top">
 				<div class="grid grid-cols-1 items-start gap-x-4 sm:grid-cols-2">
-					<n-form-item path="name" label="名称">
+					<n-form-item path="name" :label="$t('layout.apiKey.nameLabel')">
 						<n-input
 							v-model:value="form.name"
 							:maxlength="64"
 							clearable
-							:placeholder="mode === 'create' ? '例如：生产环境密钥' : '密钥名称'"
+							:placeholder="mode === 'create' ? $t('layout.apiKey.nameCreatePlaceholder') : $t('layout.apiKey.namePlaceholder')"
 						/>
 					</n-form-item>
 
-					<n-form-item label="过期时间">
+					<n-form-item :label="$t('layout.apiKey.expiresLabel')">
 						<n-date-picker
 							v-model:value="form.expires_at"
 							type="datetime"
@@ -297,25 +299,25 @@ const isFormMode = computed(() => {
 							:format="'yyyy-MM-dd HH:mm'"
 							:shortcuts="expiresShortcuts"
 							:actions="['clear', 'confirm']"
-							placeholder="选择过期时间（留空表示用不过期）"
+							:placeholder="$t('layout.apiKey.expiresPlaceholder')"
 							style="width: 100%"
 						/>
 					</n-form-item>
 				</div>
 
-				<n-form-item label="可用模型">
+				<n-form-item :label="$t('layout.apiKey.modelsLabel')">
 					<div class="w-full">
-						<p class="mb-2 text-xs text-ink-3">留空表示不限制。</p>
+						<p class="mb-2 text-xs text-ink-3">{{ $t('layout.apiKey.modelsHint') }}</p>
 						<div class="mb-2 flex items-center gap-2">
 							<div class="flex-1">
-								<n-input v-model:value="modelSearch" clearable placeholder="搜索模型...">
+								<n-input v-model:value="modelSearch" clearable :placeholder="$t('layout.apiKey.searchPlaceholder')">
 									<template #prefix>
 										<Icon name="search" size="sm" class="text-ink-3" />
 									</template>
 								</n-input>
 							</div>
-							<n-button size="small" secondary @click="selectAllModels">全选</n-button>
-							<n-button size="small" secondary @click="clearAllModels">清空</n-button>
+							<n-button size="small" secondary @click="selectAllModels">{{ $t('layout.apiKey.selectAll') }}</n-button>
+							<n-button size="small" secondary @click="clearAllModels">{{ $t('layout.apiKey.clearAll') }}</n-button>
 						</div>
 						<div class="max-h-60 overflow-y-auto divide-y divide-line rounded-xl border border-line">
 							<template v-for="(items, cat) in groupedFilteredModels" :key="cat">
@@ -344,61 +346,61 @@ const isFormMode = computed(() => {
 								</label>
 							</template>
 							<div v-if="filteredModels.length === 0" class="px-4 py-6 text-center text-sm text-ink-3">
-								没有匹配的模型
+								{{ $t('layout.apiKey.noMatch') }}
 							</div>
 						</div>
 						<p class="mt-1 text-xs text-ink-3">
-							已选择 <span class="font-medium text-ink-2">{{ selectedModelNames.length }}</span> 个模型
-							<template v-if="selectedModelNames.length === 0">（不限制）</template>
+							{{ $t('layout.apiKey.selectedPrefix') }} <span class="font-medium text-ink-2">{{ selectedModelNames.length }}</span> {{ $t('layout.apiKey.selectedSuffix') }}
+							<template v-if="selectedModelNames.length === 0">{{ $t('layout.apiKey.unlimitedHint') }}</template>
 						</p>
 					</div>
 				</n-form-item>
 
-				<div class="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-					<n-form-item label="QPS 限速" class="!mb-0">
-						<n-input-number
-							v-model:value="form.rate_limit_qps"
-							:min="0"
-							:show-button="false"
-							clearable
-							placeholder="留空使用默认"
-							style="width: 100%"
-						/>
-					</n-form-item>
-					<n-form-item label="并发限制" class="!mb-0">
-						<n-input-number
-							v-model:value="form.rate_limit_concurrency"
-							:min="0"
-							:show-button="false"
-							clearable
-							placeholder="0 = 不限制"
-							style="width: 100%"
-						/>
-					</n-form-item>
-					<n-form-item :label="`总额度 (${displayCurrency})`" class="!mb-0">
-						<n-input-number
-							v-model:value="form.total_quota"
-							:min="0"
-							:show-button="false"
-							clearable
-							placeholder="0 = 不限制"
-							style="width: 100%"
-						/>
-					</n-form-item>
-				</div>
-				<p v-if="apiKey && apiKey.used_quota" class="input-hint mb-2">已使用 {{ formatBilling(apiKey.used_quota, 4) }}</p>
-
-				<n-form-item label="IP 白名单">
-					<div class="w-full">
-						<n-input
-							v-model:value="form.ip_whitelist_text"
-							type="textarea"
-							:rows="3"
-							placeholder="每行一个 IP 或 CIDR，留空表示不限制"
-						/>
-						<p class="input-hint">支持 192.168.1.10 或 10.0.0.0/24，也可用逗号分隔。</p>
+					<div class="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+						<n-form-item :label="$t('layout.apiKey.qpsLabel')" class="!mb-0">
+							<n-input-number
+								v-model:value="form.rate_limit_qps"
+								:min="0"
+								:show-button="false"
+								clearable
+								:placeholder="$t('layout.apiKey.qpsPlaceholder')"
+								style="width: 100%"
+							/>
+						</n-form-item>
+						<n-form-item :label="$t('layout.apiKey.concurrencyLabel')" class="!mb-0">
+							<n-input-number
+								v-model:value="form.rate_limit_concurrency"
+								:min="0"
+								:show-button="false"
+								clearable
+								:placeholder="$t('layout.apiKey.unlimitedZero')"
+								style="width: 100%"
+							/>
+						</n-form-item>
+						<n-form-item :label="$t('layout.apiKey.totalQuotaLabel', { currency: displayCurrency })" class="!mb-0">
+							<n-input-number
+								v-model:value="form.total_quota"
+								:min="0"
+								:show-button="false"
+								clearable
+								:placeholder="$t('layout.apiKey.unlimitedZero')"
+								style="width: 100%"
+							/>
+						</n-form-item>
 					</div>
-				</n-form-item>
+					<p v-if="apiKey && apiKey.used_quota" class="input-hint mb-2">{{ $t('layout.apiKey.usedQuota', { amount: formatBilling(apiKey.used_quota, 4) }) }}</p>
+
+					<n-form-item :label="$t('layout.apiKey.ipWhitelistLabel')">
+						<div class="w-full">
+							<n-input
+								v-model:value="form.ip_whitelist_text"
+								type="textarea"
+								:rows="3"
+								:placeholder="$t('layout.apiKey.ipWhitelistPlaceholder')"
+							/>
+							<p class="input-hint">{{ $t('layout.apiKey.ipWhitelistHint') }}</p>
+						</div>
+					</n-form-item>
 			</n-form>
 		</div>
 
@@ -408,7 +410,7 @@ const isFormMode = computed(() => {
 					<Icon name="checkCircle" size="md" class="text-emerald-600" />
 				</div>
 				<div>
-					<p class="text-sm text-ink-3">请复制并妥善保存密钥，之后仍可在密钥列表中重新复制</p>
+					<p class="text-sm text-ink-3">{{ $t('layout.apiKey.saveKeyHint') }}</p>
 				</div>
 			</div>
 			<div class="p-3 bg-gray-900 rounded-xl">
@@ -416,30 +418,30 @@ const isFormMode = computed(() => {
 			</div>
 			<button @click="copyKey" class="btn btn-primary w-full">
 				<Icon name="copy" size="sm" />
-				复制密钥
+				{{ $t('layout.apiKey.copyKey') }}
 			</button>
 		</div>
 
-		<template #footer>
-			<template v-if="mode === 'create' && !createdKey">
-				<div class="flex items-center justify-end gap-2">
-					<button @click="handleClose" class="btn btn-secondary">取消</button>
-					<button @click="handleSubmit" :disabled="loading" class="btn btn-primary">
-						{{ loading ? '创建中...' : '创建' }}
-					</button>
-				</div>
+			<template #footer>
+				<template v-if="mode === 'create' && !createdKey">
+					<div class="flex items-center justify-end gap-2">
+						<button @click="handleClose" class="btn btn-secondary">{{ $t('common.action.cancel') }}</button>
+						<button @click="handleSubmit" :disabled="loading" class="btn btn-primary">
+							{{ loading ? $t('layout.apiKey.creating') : $t('layout.apiKey.create') }}
+						</button>
+					</div>
+				</template>
+				<template v-else-if="mode === 'create' && createdKey">
+					<button @click="handleClose" class="btn btn-secondary w-full">{{ $t('layout.apiKey.done') }}</button>
+				</template>
+				<template v-else>
+					<div class="flex items-center justify-end gap-2">
+						<button @click="handleClose" class="btn btn-secondary">{{ $t('common.action.cancel') }}</button>
+						<button @click="handleSubmit" :disabled="loading" class="btn btn-primary">
+							{{ loading ? $t('layout.apiKey.saving') : $t('layout.apiKey.save') }}
+						</button>
+					</div>
+				</template>
 			</template>
-			<template v-else-if="mode === 'create' && createdKey">
-				<button @click="handleClose" class="btn btn-secondary w-full">完成</button>
-			</template>
-			<template v-else>
-				<div class="flex items-center justify-end gap-2">
-					<button @click="handleClose" class="btn btn-secondary">取消</button>
-					<button @click="handleSubmit" :disabled="loading" class="btn btn-primary">
-						{{ loading ? '保存中...' : '保存' }}
-					</button>
-				</div>
-			</template>
-		</template>
 	</BaseModal>
 </template>

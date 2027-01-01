@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const messages = ref<any[]>([])
@@ -15,34 +16,34 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: 
 
 const typeFilter = ref<string | undefined>(undefined)
 const typeOptions = [
-  { label: '全部', value: '' },
-  { label: '系统', value: 'system' },
-  { label: '通知', value: 'notification' },
-  { label: '告警', value: 'alert' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.messages.type.system'), value: 'system' },
+  { label: tr('operation.messages.type.notification'), value: 'notification' },
+  { label: tr('operation.messages.type.alert'), value: 'alert' },
 ]
 
-const channelLabelMap: Record<string, string> = { email: '邮件', in_app: '站内信', sms: '短信', webhook: 'Webhook' }
+const channelLabelMap: Record<string, string> = { email: tr('operation.common.channel.email'), in_app: tr('operation.common.channel.in_app'), sms: tr('operation.common.channel.sms'), webhook: tr('operation.common.channel.webhook') }
 const typeColorMap: Record<string, string> = { system: 'arcoblue', notification: 'green', alert: 'orangered' }
-const typeLabelMap: Record<string, string> = { system: '系统', notification: '通知', alert: '告警' }
+const typeLabelMap: Record<string, string> = { system: tr('operation.messages.type.system'), notification: tr('operation.messages.type.notification'), alert: tr('operation.messages.type.alert') }
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '租户', dataIndex: 'tenant_name', width: 140, render({ record }) { return record.tenant_name || '-' } },
-  { title: '用户', dataIndex: 'user_name', width: 120, render({ record }) { return record.user_name || (record.user_id ? `用户#${record.user_id}` : '全部') } },
-  { title: '类型', dataIndex: 'type', width: 80, render({ record }) {
+  { title: tr('monitor.col.tenant'), dataIndex: 'tenant_name', width: 140, render({ record }) { return record.tenant_name || '-' } },
+  { title: tr('tenant.tx.colUser'), dataIndex: 'user_name', width: 120, render({ record }) { return record.user_name || (record.user_id ? tr('operation.messages.userFallback', { id: record.user_id }) : tr('operation.messages.allUsers')) } },
+  { title: tr('monitor.col.type'), dataIndex: 'type', width: 80, render({ record }) {
     return h(Tag, { color: typeColorMap[record.type] || undefined, size: 'small' }, () => typeLabelMap[record.type] || record.type)
   }},
-  { title: '标题', dataIndex: 'title', width: 180, ellipsis: true, tooltip: true },
-  { title: '渠道', dataIndex: 'channel', width: 90, render({ record }) {
+  { title: tr('operation.common.colTitle'), dataIndex: 'title', width: 180, ellipsis: true, tooltip: true },
+  { title: tr('operation.common.colChannel'), dataIndex: 'channel', width: 90, render({ record }) {
     return h(Tag, { size: 'small' }, () => channelLabelMap[record.channel] || record.channel)
   }},
-  { title: '已读', dataIndex: 'is_read', width: 70, render({ record }) {
-    return h(Tag, { color: record.is_read ? 'green' : undefined, size: 'small' }, () => record.is_read ? '已读' : '未读')
+  { title: tr('operation.messages.colRead'), dataIndex: 'is_read', width: 70, render({ record }) {
+    return h(Tag, { color: record.is_read ? 'green' : undefined, size: 'small' }, () => record.is_read ? tr('operation.messages.readYes') : tr('operation.messages.readNo'))
   }},
-  { title: '广播', dataIndex: 'is_broadcast', width: 70, render({ record }) {
-    return h(Tag, { color: record.is_broadcast ? 'orangered' : undefined, size: 'small' }, () => record.is_broadcast ? '广播' : '-')
+  { title: tr('operation.messages.colBroadcast'), dataIndex: 'is_broadcast', width: 70, render({ record }) {
+    return h(Tag, { color: record.is_broadcast ? 'orangered' : undefined, size: 'small' }, () => record.is_broadcast ? tr('operation.messages.broadcastTag') : '-')
   }},
-  { title: '创建时间', dataIndex: 'created_at', width: 170 },
+  { title: tr('operation.common.colCreatedAt'), dataIndex: 'created_at', width: 170 },
 ]
 
 async function fetchList() {
@@ -202,9 +203,9 @@ const sendForm = reactive({
 })
 
 const channelOptions = [
-  { label: '站内信', value: 'in_app' },
-  { label: '邮件', value: 'email' },
-  { label: '短信', value: 'sms' },
+  { label: tr('operation.common.channel.in_app'), value: 'in_app' },
+  { label: tr('operation.common.channel.email'), value: 'email' },
+  { label: tr('operation.common.channel.sms'), value: 'sms' },
 ]
 
 function openSendModal() {
@@ -220,15 +221,15 @@ function openSendModal() {
 
 async function handleSendSubmit(done: () => void) {
   if (!sendForm.tenant_id) {
-    Message.warning('请选择租户')
+    Message.warning(tr('operation.messages.tenantRequired'))
     return
   }
   if (!sendForm.title.trim()) {
-    Message.warning('请输入标题')
+    Message.warning(tr('operation.common.titleRequired'))
     return
   }
   if (!sendForm.content.trim()) {
-    Message.warning('请输入内容')
+    Message.warning(tr('operation.common.contentRequired'))
     return
   }
   sendLoading.value = true
@@ -241,7 +242,7 @@ async function handleSendSubmit(done: () => void) {
     }
     if (sendForm.user_id) payload.user_id = sendForm.user_id
     await request.post('/admin/notification/messages/send', payload)
-    Message.success('发送成功')
+    Message.success(tr('operation.messages.sentMsg'))
     done()
     fetchList()
   } catch {
@@ -262,9 +263,9 @@ const broadcastForm = reactive({
 })
 
 const targetRoleOptions = [
-  { label: 'Owner（所有者）', value: 'owner' },
-  { label: 'Admin（管理员）', value: 'admin' },
-  { label: 'Member（成员）', value: 'member' },
+  { label: tr('operation.messages.roleOwner'), value: 'owner' },
+  { label: tr('operation.messages.roleAdmin'), value: 'admin' },
+  { label: tr('operation.messages.roleMember'), value: 'member' },
 ]
 
 function openBroadcastModal() {
@@ -277,15 +278,15 @@ function openBroadcastModal() {
 
 async function handleBroadcastSubmit(done: () => void) {
   if (!broadcastForm.tenant_id) {
-    Message.warning('请选择租户')
+    Message.warning(tr('operation.messages.tenantRequired'))
     return
   }
   if (!broadcastForm.title.trim()) {
-    Message.warning('请输入标题')
+    Message.warning(tr('operation.common.titleRequired'))
     return
   }
   if (!broadcastForm.content.trim()) {
-    Message.warning('请输入内容')
+    Message.warning(tr('operation.common.contentRequired'))
     return
   }
   broadcastLoading.value = true
@@ -296,7 +297,7 @@ async function handleBroadcastSubmit(done: () => void) {
       content: broadcastForm.content,
       target_roles: broadcastForm.target_roles.length > 0 ? broadcastForm.target_roles.join(',') : '',
     })
-    Message.success('广播成功')
+    Message.success(tr('operation.messages.broadcastMsg'))
     done()
     fetchList()
   } catch {
@@ -325,11 +326,11 @@ onMounted(fetchList)
 
 <template>
   <div class="page-table">
-    <PageHeader title="消息管理" description="查看通知消息、发送定向消息和租户广播">
+    <PageHeader :title="$t('route.messages')" :description="$t('operation.messages.desc')">
       <template #actions>
         <Space>
-          <AButton @click="openSendModal">发送消息</AButton>
-          <AButton type="primary" @click="openBroadcastModal">广播消息</AButton>
+          <AButton @click="openSendModal">{{ $t('operation.messages.send') }}</AButton>
+          <AButton type="primary" @click="openBroadcastModal">{{ $t('operation.messages.broadcast') }}</AButton>
         </Space>
       </template>
     </PageHeader>
@@ -337,8 +338,8 @@ onMounted(fetchList)
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>消息列表</span>
-          <ASelect v-model="typeFilter" :options="typeOptions" style="width: 120px" allow-clear placeholder="类型筛选" @change="() => { pagination.current = 1; fetchList() }" />
+          <span>{{ $t('operation.messages.listTitle') }}</span>
+          <ASelect v-model="typeFilter" :options="typeOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.typeFilter')" @change="() => { pagination.current = 1; fetchList() }" />
         </div>
       </template>
       <ResponsiveTable
@@ -359,14 +360,14 @@ onMounted(fetchList)
     </ACard>
 
     <!-- Send Message Modal -->
-    <AModal v-model:visible="showSendModal" title="发送消息" :width="520" :mask-closable="false" :on-before-ok="handleSendSubmit" :ok-loading="sendLoading">
+    <AModal v-model:visible="showSendModal" :title="$t('operation.messages.send')" :width="520" :mask-closable="false" :on-before-ok="handleSendSubmit" :ok-loading="sendLoading">
       <AForm :model="sendForm" :auto-label-width="true" layout="vertical">
-        <AFormItem label="租户" required>
+        <AFormItem :label="$t('monitor.col.tenant')" required>
           <ASelect
             v-model="sendForm.tenant_id"
             :options="tenantOptions"
             :loading="tenantLoading"
-            placeholder="输入租户名称或代码搜索"
+            :placeholder="$t('operation.messages.tenantSearchPlaceholder')"
             allow-search
             allow-clear
             :filter-option="false"
@@ -377,13 +378,13 @@ onMounted(fetchList)
             @scroll-reach-edge="handleTenantScrollReachEdge"
           />
         </AFormItem>
-        <AFormItem label="用户" extra="不选则发送给租户所有人">
+        <AFormItem :label="$t('tenant.tx.colUser')" :extra="$t('operation.messages.userExtra')">
           <ASelect
             v-model="sendForm.user_id"
             :options="userOptions"
             :loading="userLoading"
             :disabled="!sendForm.tenant_id"
-            placeholder="请先选择租户"
+            :placeholder="$t('operation.messages.userPlaceholder')"
             allow-search
             allow-clear
             :filter-option="false"
@@ -393,27 +394,27 @@ onMounted(fetchList)
             @scroll-reach-edge="handleUserScrollReachEdge"
           />
         </AFormItem>
-        <AFormItem label="标题" required>
-          <AInput v-model="sendForm.title" placeholder="消息标题" />
+        <AFormItem :label="$t('operation.common.colTitle')" required>
+          <AInput v-model="sendForm.title" :placeholder="$t('operation.messages.titlePlaceholder')" />
         </AFormItem>
-        <AFormItem label="内容" required>
-          <ATextarea v-model="sendForm.content" :auto-size="{ minRows: 3, maxRows: 8 }" placeholder="消息正文" />
+        <AFormItem :label="$t('operation.common.colContent')" required>
+          <ATextarea v-model="sendForm.content" :auto-size="{ minRows: 3, maxRows: 8 }" :placeholder="$t('operation.messages.contentPlaceholder')" />
         </AFormItem>
-        <AFormItem label="渠道">
+        <AFormItem :label="$t('operation.common.colChannel')">
           <ASelect v-model="sendForm.channel" :options="channelOptions" />
         </AFormItem>
       </AForm>
     </AModal>
 
     <!-- Broadcast Modal -->
-    <AModal v-model:visible="showBroadcastModal" title="广播消息" :width="520" :mask-closable="false" :on-before-ok="handleBroadcastSubmit" :ok-loading="broadcastLoading">
+    <AModal v-model:visible="showBroadcastModal" :title="$t('operation.messages.broadcast')" :width="520" :mask-closable="false" :on-before-ok="handleBroadcastSubmit" :ok-loading="broadcastLoading">
       <AForm :model="broadcastForm" :auto-label-width="true" layout="vertical">
-        <AFormItem label="租户" required>
+        <AFormItem :label="$t('monitor.col.tenant')" required>
           <ASelect
             v-model="broadcastForm.tenant_id"
             :options="tenantOptions"
             :loading="tenantLoading"
-            placeholder="输入租户名称或代码搜索"
+            :placeholder="$t('operation.messages.tenantSearchPlaceholder')"
             allow-search
             allow-clear
             :filter-option="false"
@@ -423,14 +424,14 @@ onMounted(fetchList)
             @scroll-reach-edge="handleTenantScrollReachEdge"
           />
         </AFormItem>
-        <AFormItem label="标题" required>
-          <AInput v-model="broadcastForm.title" placeholder="广播标题" />
+        <AFormItem :label="$t('operation.common.colTitle')" required>
+          <AInput v-model="broadcastForm.title" :placeholder="$t('operation.messages.broadcastTitlePlaceholder')" />
         </AFormItem>
-        <AFormItem label="内容" required>
-          <ATextarea v-model="broadcastForm.content" :auto-size="{ minRows: 3, maxRows: 8 }" placeholder="广播正文" />
+        <AFormItem :label="$t('operation.common.colContent')" required>
+          <ATextarea v-model="broadcastForm.content" :auto-size="{ minRows: 3, maxRows: 8 }" :placeholder="$t('operation.messages.broadcastContentPlaceholder')" />
         </AFormItem>
-        <AFormItem label="目标角色" extra="不选则所有角色可见">
-          <ASelect v-model="broadcastForm.target_roles" :options="targetRoleOptions" multiple allow-clear placeholder="全部角色" />
+        <AFormItem :label="$t('operation.messages.targetRoles')" :extra="$t('operation.messages.targetRolesExtra')">
+          <ASelect v-model="broadcastForm.target_roles" :options="targetRoleOptions" multiple allow-clear :placeholder="$t('operation.messages.rolesPlaceholder')" />
         </AFormItem>
       </AForm>
     </AModal>

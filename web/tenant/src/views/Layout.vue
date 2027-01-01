@@ -9,8 +9,10 @@ import { usePublicSettings } from '@/composables/usePublicSettings'
 import { useWatermark } from '@/composables/useWatermark'
 import { createPoller } from '@/composables/usePolling'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 import { toast } from '@/utils/toast'
 import Icon from '@/components/common/Icon.vue'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import MaintenanceBanner from '@/components/common/MaintenanceBanner.vue'
 import RouteErrorBoundary from '@/components/common/RouteErrorBoundary.vue'
 import { marked } from 'marked'
@@ -24,9 +26,9 @@ const themeStore = useThemeStore()
 
 // --- 主题切换（点击循环：浅色 → 深色 → 跟随系统）---
 const themeOptions: Array<{ value: ThemeMode; label: string; icon: string }> = [
-	{ value: 'light', label: '浅色模式', icon: 'sun' },
-	{ value: 'dark', label: '深色模式', icon: 'moon' },
-	{ value: 'auto', label: '跟随系统', icon: 'desktop' },
+	{ value: 'light', label: tr('layout.theme.light'), icon: 'sun' },
+	{ value: 'dark', label: tr('layout.theme.dark'), icon: 'moon' },
+	{ value: 'auto', label: tr('layout.theme.system'), icon: 'desktop' },
 ]
 const currentThemeOption = computed(
 	() => themeOptions.find((o) => o.value === themeStore.mode) ?? themeOptions[0],
@@ -57,7 +59,7 @@ const { unreadCount, decrement: decrementNotificationUnread, reset: resetNotific
 const totalMessageUnread = computed(() => unreadCount.value + announceUnreadCount.value)
 setOnNewNotification((newCount: number) => {
 	if (newCount > 0) {
-		toast.info(newCount === 1 ? '收到 1 条新通知' : `收到 ${newCount} 条新通知`)
+		toast.info(tr('layout.notification.receivedNew', { n: newCount }))
 	}
 })
 
@@ -106,7 +108,7 @@ const activePath = computed(() => route.path)
 const pageTitle = computed(() => {
 		const matched = route.matched
 		const leaf = matched[matched.length - 1]
-		return (leaf?.meta?.title as string) || navItems.value.find((i) => isActive(i.path))?.label || '仪表盘'
+		return (leaf?.meta?.title as string) || navItems.value.find((i) => isActive(i.path))?.label || tr('route.dashboard.title')
 	})
 
 // 返回按钮注册机制（使用 provide/inject）
@@ -140,7 +142,13 @@ watch(() => route.path, () => {
 })
 
 const showBackButton = computed(() => backButtonConfig.value?.show ?? false)
-const backButtonTitle = computed(() => backButtonConfig.value?.title ?? '返回')
+const backButtonTitle = computed(() => backButtonConfig.value?.title ?? tr('layout.common.back'))
+// 消息按钮读屏文案：未读数>99 显示 99+
+const messagesAria = computed(() =>
+	totalMessageUnread.value > 0
+		? tr('layout.messages.ariaUnread', { n: totalMessageUnread.value > 99 ? '99+' : totalMessageUnread.value })
+		: tr('layout.messages.title'),
+)
 function handleBack() {
 	backButtonConfig.value?.handler()
 }
@@ -329,7 +337,7 @@ onMounted(async () => {
 		document.title = `${pageTitle.value} — ${publicSettings.site_name}`
 	}
 	if (publicSettings.demo_mode) {
-		demoMessage.value = publicSettings.demo_message || '演示环境，数据不可修改'
+		demoMessage.value = publicSettings.demo_message || tr('layout.demo.defaultMessage')
 		mountWatermark(document.body)
 	}
 })
@@ -346,7 +354,7 @@ onBeforeUnmount(() => {
 <template>
 	<div class="tenant-layout min-h-screen overflow-x-clip">
 	<!-- Skip Link：读屏/键盘用户按 Tab 的第一站，跳过侧栏直达主内容 -->
-		<a href="#main-content" class="skip-link" @click.prevent="skipToMain">跳到主内容</a>
+		<a href="#main-content" class="skip-link" @click.prevent="skipToMain">{{ $t('layout.a11y.skipToMain') }}</a>
 	<!-- Maintenance Banner -->
 		<MaintenanceBanner />
 
@@ -373,7 +381,7 @@ onBeforeUnmount(() => {
 			</div>
 
 			<!-- Navigation -->
-			<nav class="sidebar-nav scrollbar-hide" aria-label="主导航">
+			<nav class="sidebar-nav scrollbar-hide" :aria-label="$t('layout.nav.mainNavAria')">
 				<div class="sidebar-section">
 					<router-link
 						v-for="item in navItems"
@@ -411,13 +419,13 @@ onBeforeUnmount(() => {
 					@click="toggleSidebar"
 					class="sidebar-toggle"
 					:class="sidebarCollapsed ? 'justify-center px-0' : 'justify-start gap-3 px-3.5'"
-					:title="sidebarCollapsed ? '展开菜单' : '收起菜单'"
+					:title="sidebarCollapsed ? $t('layout.nav.expandMenu') : $t('layout.nav.collapseMenu')"
 					:aria-expanded="!sidebarCollapsed"
-					:aria-label="sidebarCollapsed ? '展开菜单' : '收起菜单'"
+					:aria-label="sidebarCollapsed ? $t('layout.nav.expandMenu') : $t('layout.nav.collapseMenu')"
 				>
 					<Icon :name="sidebarCollapsed ? 'chevronDoubleRight' : 'chevronDoubleLeft'" size="md" class="flex-shrink-0" />
 					<transition name="fade">
-						<span v-if="!sidebarCollapsed">收起菜单</span>
+						<span v-if="!sidebarCollapsed">{{ $t('layout.nav.collapseMenu') }}</span>
 					</transition>
 				</button>
 			</div>
@@ -457,7 +465,7 @@ onBeforeUnmount(() => {
 							@click="toggleMobile"
 							class="btn-ghost btn-icon lg:hidden"
 							:aria-expanded="mobileOpen"
-							:aria-label="mobileOpen ? '关闭菜单' : '打开菜单'"
+							:aria-label="mobileOpen ? $t('layout.nav.closeMenu') : $t('layout.nav.openMenu')"
 						>
 							<Icon name="menu" size="md" />
 						</button>
@@ -483,10 +491,10 @@ onBeforeUnmount(() => {
 							to="/tenant/docs"
 							class="docs-nav-entry"
 							:class="{ 'docs-nav-entry-active': isActive('/tenant/docs') }"
-							title="API 文档"
+							:title="$t('route.docs.title')"
 						>
 							<Icon name="bookOpen" size="md" />
-							<span class="hidden lg:inline">API 文档</span>
+							<span class="hidden lg:inline">{{ $t('route.docs.title') }}</span>
 							<span class="docs-nav-badge hidden xl:inline-flex">DOCS</span>
 						</router-link>
 
@@ -495,7 +503,7 @@ onBeforeUnmount(() => {
 							v-if="canViewWallet"
 							to="/tenant/wallet"
 							class="topbar-wallet flex h-10 items-center gap-1.5 rounded-full px-3"
-							title="钱包"
+							:title="$t('route.wallet.title')"
 						>
 							<Icon name="wallet" size="sm" />
 							<span class="text-xs font-semibold tracking-tight">{{ walletBalance || formatBilling(0, 2) }}</span>
@@ -505,7 +513,7 @@ onBeforeUnmount(() => {
 							v-if="!canViewWallet && memberQuota"
 							to="/tenant/personal-dashboard"
 							class="topbar-wallet flex h-9 items-center gap-1.5 rounded-full px-3"
-							title="额度"
+							:title="$t('layout.topbar.quota')"
 						>
 							<Icon name="chart" size="sm" />
 							<span class="text-xs font-semibold tracking-tight">${{ memberQuota.limit > 0 ? (memberQuota.used / memberQuota.limit * 100).toFixed(0) : 0 }}%</span>
@@ -516,9 +524,9 @@ onBeforeUnmount(() => {
 							<button
 								@click="toggleMessagePanel"
 								class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
-								title="消息与公告"
+								:title="$t('layout.messages.title')"
 								:aria-expanded="messagePanelOpen"
-								:aria-label="totalMessageUnread > 0 ? `消息与公告，${totalMessageUnread > 99 ? '99+' : totalMessageUnread} 条未读` : '消息与公告'"
+								:aria-label="messagesAria"
 							>
 								<Icon name="bell" size="md" :class="{ 'motion-safe:animate-swing': totalMessageUnread > 0 }" />
 								<span
@@ -546,7 +554,7 @@ onBeforeUnmount(() => {
 												class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
 												:class="messageTab === 'notifications' ? 'bg-surface text-ink shadow-xs' : 'text-ink-3 hover:text-ink-2'"
 											>
-												<span>通知</span>
+												<span>{{ $t('layout.messages.tabNotifications') }}</span>
 												<span
 													v-if="unreadCount > 0"
 													class="rounded-full bg-red-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-red-600"
@@ -562,7 +570,7 @@ onBeforeUnmount(() => {
 												class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
 												:class="messageTab === 'announcements' ? 'bg-surface text-ink shadow-xs' : 'text-ink-3 hover:text-ink-2'"
 											>
-												<span>平台公告</span>
+												<span>{{ $t('layout.messages.tabAnnouncements') }}</span>
 												<span
 													v-if="announceUnreadCount > 0"
 													class="rounded-full bg-red-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-red-600"
@@ -578,7 +586,7 @@ onBeforeUnmount(() => {
 											@click="markAllNotificationsRead"
 											class="text-xs text-primary-600 hover:text-primary-700 font-medium cursor-pointer"
 										>
-											全部已读
+											{{ $t('layout.messages.markAllRead') }}
 										</button>
 										<button
 											v-else-if="messageTab === 'announcements' && announceUnreadCount > 0"
@@ -586,17 +594,17 @@ onBeforeUnmount(() => {
 											@click="markAllAnnouncementsRead"
 											class="text-xs text-primary-600 hover:text-primary-700 font-medium cursor-pointer"
 										>
-											全部已读
+											{{ $t('layout.messages.markAllRead') }}
 										</button>
 									</div>
 
 									<!-- Notifications Tab Body -->
 									<div v-if="messageTab === 'notifications'" class="max-h-72 overflow-y-auto">
 										<div v-if="recentNotificationsLoading && recentNotifications.length === 0" class="px-4 py-8 text-center text-xs text-ink-3">
-											加载中...
+											{{ $t('layout.common.loading') }}
 										</div>
 										<div v-else-if="recentNotifications.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
-											暂无通知
+											{{ $t('layout.messages.emptyNotifications') }}
 										</div>
 										<button
 											v-for="item in recentNotifications"
@@ -625,7 +633,7 @@ onBeforeUnmount(() => {
 									<!-- Announcements Tab Body -->
 									<div v-else class="max-h-72 overflow-y-auto">
 										<div v-if="consoleAnnouncements.length === 0" class="px-4 py-8 text-center text-sm text-ink-3">
-											暂无公告
+											{{ $t('layout.messages.emptyAnnouncements') }}
 										</div>
 										<button
 											v-for="item in consoleAnnouncements"
@@ -658,20 +666,23 @@ onBeforeUnmount(() => {
 											class="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
 											@click="messagePanelOpen = false"
 										>
-											进入通知中心 →
+											{{ $t('layout.messages.goToCenter') }}
 										</router-link>
 									</div>
 								</div>
 							</transition>
 						</div>
 
+						<!-- 语言切换：放在主题切换旁 -->
+						<LanguageSwitcher confirm />
+
 						<!-- 皮肤切换：点击循环 浅色 → 深色 → 跟随系统 -->
-						<button
-							@click="cycleTheme"
-							class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
-							:title="`当前：${currentThemeOption.label}（点击切换）`"
-							:aria-label="`切换主题，当前为${currentThemeOption.label}`"
-						>
+							<button
+								@click="cycleTheme"
+								class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
+								:title="$t('layout.theme.currentTitle', { label: currentThemeOption.label })"
+								:aria-label="$t('layout.theme.switchAria', { label: currentThemeOption.label })"
+							>
 							<Icon :name="currentThemeOption.icon" size="md" />
 						</button>
 						<!-- User Menu -->
@@ -709,7 +720,7 @@ onBeforeUnmount(() => {
 											class="ml-2 rounded-lg border border-line px-2 py-1 text-xs text-ink-3 hover:border-primary-300 hover:text-primary-500 transition-colors"
 											@click.stop="closeUserMenu"
 										>
-											设置
+											{{ $t('layout.user.settings') }}
 										</router-link>
 									</div>
 									<router-link
@@ -718,14 +729,14 @@ onBeforeUnmount(() => {
 										@click="closeUserMenu"
 									>
 										<Icon name="user" size="sm" class="text-ink-3" />
-										个人设置
+										{{ $t('route.profile.title') }}
 									</router-link>
 									<button
 										@click="handleLogout"
 										class="dropdown-item w-full text-red-600 hover:bg-red-50"
 									>
 										<Icon name="logout" size="sm" class="text-red-400" />
-										退出登录
+										{{ $t('layout.user.signOut') }}
 									</button>
 								</div>
 							</transition>
@@ -761,7 +772,7 @@ onBeforeUnmount(() => {
 							<h3 class="text-lg font-semibold text-ink">{{ announceDetailItem.title }}</h3>
 							<p class="text-xs text-ink-3 mt-0.5">{{ announceDetailItem.created_at }}</p>
 						</div>
-						<button @click="closeAnnouncementDetail" class="flex-shrink-0 rounded-lg p-1 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" aria-label="关闭公告">
+						<button @click="closeAnnouncementDetail" class="flex-shrink-0 rounded-lg p-1 text-ink-3 hover:text-ink-2 hover:bg-surface-3 transition-colors" :aria-label="$t('layout.announcement.closeAria')">
 								<Icon name="x" size="md" />
 							</button>
 					</div>
@@ -770,7 +781,7 @@ onBeforeUnmount(() => {
 						<div class="announcement-content prose prose-sm max-w-none text-ink-2" v-html="renderMarkdown(announceDetailItem.content)"></div>
 					</div>
 					<div class="px-6 py-3 border-t border-line-soft flex justify-end">
-						<button @click="closeAnnouncementDetail" class="btn btn-secondary btn-sm">关闭</button>
+						<button @click="closeAnnouncementDetail" class="btn btn-secondary btn-sm">{{ $t('layout.common.close') }}</button>
 					</div>
 				</div>
 			</div>

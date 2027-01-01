@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import request from '@/utils/request'
 import { formatDateTime } from '@/utils/format'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -64,39 +65,39 @@ function resetFilter() {
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '分组名称', dataIndex: 'name', width: 160, ellipsis: true },
-  { title: '标识', dataIndex: 'code', width: 140, ellipsis: true },
-  { title: '描述', dataIndex: 'description', width: 200, ellipsis: true },
+  { title: tr('ai.groups.colName'), dataIndex: 'name', width: 160, ellipsis: true },
+  { title: tr('ai.groups.colCode'), dataIndex: 'code', width: 140, ellipsis: true },
+  { title: tr('ai.common.description'), dataIndex: 'description', width: 200, ellipsis: true },
   {
-    title: '状态', dataIndex: 'status', width: 80,
+    title: tr('monitor.col.status'), dataIndex: 'status', width: 80,
     render({ record }) {
       const color = record.status === 'active' ? 'green' : undefined
-      const label = record.status === 'active' ? '启用' : '禁用'
+      const label = record.status === 'active' ? tr('monitor.state.enabled') : tr('monitor.state.disabled')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '默认', dataIndex: 'is_default', width: 70,
+    title: tr('ai.groups.colDefault'), dataIndex: 'is_default', width: 70,
     render({ record }) {
-      return record.is_default ? h(Tag, { color: 'blue', size: 'small' }, () => '默认') : '-'
+      return record.is_default ? h(Tag, { color: 'blue', size: 'small' }, () => tr('ai.groups.colDefault')) : '-'
     },
   },
-  { title: '模型数', dataIndex: 'model_count', width: 68 },
-  { title: '租户数', dataIndex: 'tenant_count', width: 68 },
+  { title: tr('ai.groups.colModelCount'), dataIndex: 'model_count', width: 68 },
+  { title: tr('ai.groups.colTenantCount'), dataIndex: 'tenant_count', width: 68 },
   {
-    title: '创建时间', dataIndex: 'created_at', width: 176,
+    title: tr('ai.groups.colCreatedAt'), dataIndex: 'created_at', width: 176,
     render({ record }) {
       return h('span', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums' }, formatDateTime(record.created_at))
     },
   },
   {
-    title: '操作', dataIndex: 'actions', width: 220, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 220, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', onClick: () => openModelsModal(record) }, () => '管理模型'),
-        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => '编辑'),
-        h(Popconfirm, { content: '确定删除该分组？', onOk: () => handleDelete(record) }, () =>
-          h(Button, { size: 'small', status: 'danger' }, () => '删除')
+        h(Button, { size: 'small', onClick: () => openModelsModal(record) }, () => tr('ai.groups.manageModels')),
+        h(Button, { size: 'small', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
+        h(Popconfirm, { content: tr('ai.groups.confirmDelete'), onOk: () => handleDelete(record) }, () =>
+          h(Button, { size: 'small', status: 'danger' }, () => tr('monitor.action.del'))
         ),
       ])
     },
@@ -106,7 +107,7 @@ const columns: TableColumnData[] = [
 // ==================== 分组 CRUD ====================
 
 const showModal = ref(false)
-const modalTitle = ref('创建分组')
+const modalTitle = ref(tr('ai.groups.create'))
 const formLoading = ref(false)
 const editingId = ref<number | null>(null)
 
@@ -127,7 +128,7 @@ function resetForm() {
 function openCreate() {
   resetForm()
   editingId.value = null
-  modalTitle.value = '创建分组'
+  modalTitle.value = tr('ai.groups.create')
   showModal.value = true
 }
 
@@ -137,13 +138,13 @@ function openEdit(row: any) {
   form.description = row.description || ''
   form.is_default = !!row.is_default
   editingId.value = row.id
-  modalTitle.value = '编辑分组'
+  modalTitle.value = tr('ai.groups.edit')
   showModal.value = true
 }
 
 async function handleSubmit(done: () => void) {
   if (!form.name.trim()) {
-    Message.warning('请输入分组名称')
+    Message.warning(tr('ai.groups.nameRequired'))
     return
   }
   formLoading.value = true
@@ -151,16 +152,16 @@ async function handleSubmit(done: () => void) {
     const payload: any = { name: form.name, description: form.description, is_default: form.is_default }
     if (editingId.value) {
       await request.put(`/admin/model-groups/${editingId.value}`, payload)
-      Message.success('更新成功')
+      Message.success(tr('ai.common.updated'))
     } else {
       if (!form.code.trim()) {
-        Message.warning('请输入分组标识')
+        Message.warning(tr('ai.groups.codeRequired'))
         formLoading.value = false
         return
       }
       payload.code = form.code
       await request.post('/admin/model-groups', payload)
-      Message.success('创建成功')
+      Message.success(tr('ai.common.created'))
     }
     done()
     fetchData()
@@ -174,7 +175,7 @@ async function handleSubmit(done: () => void) {
 async function handleDelete(row: any) {
   try {
     await request.delete(`/admin/model-groups/${row.id}`)
-    Message.success('删除成功')
+    Message.success(tr('ai.common.deleted'))
     fetchData()
   } catch {
   }
@@ -230,7 +231,7 @@ async function handleSaveModels(done: () => void) {
   modelsLoading.value = true
   try {
     await request.put(`/admin/model-groups/${currentGroup.value.id}/models`, { model_ids: selectedModelIds.value })
-    Message.success('模型更新成功')
+    Message.success(tr('ai.groups.modelsSaved'))
     done()
     fetchData()
   } catch {
@@ -261,25 +262,25 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="模型分组" description="通过分组批量管理租户可用的模型，新增模型加入分组后自动对组内租户生效">
+    <PageHeader :title="$t('route.modelGroups')" :description="$t('ai.groups.description')">
       <template #actions>
-        <AButton type="primary" data-tour="groups-create" @click="openCreate">创建分组</AButton>
+        <AButton type="primary" data-tour="groups-create" @click="openCreate">{{ $t('ai.groups.create') }}</AButton>
       </template>
     </PageHeader>
 
     <AAlert v-if="!loading && !hasDefaultGroup" type="warning" class="mb-4" closable>
-      当前未设置默认模型组，新注册租户将无法使用任何模型。请创建一个分组并标记为「默认」。
+      {{ $t('ai.groups.noDefaultAlert') }}
     </AAlert>
 
     <ACard :bordered="false" class="mb-4">
       <div class="filter-bar">
-        <AInput v-model="filterSearch" placeholder="搜索分组名称或标识" allow-clear style="width: 220px" @clear="resetFilter" @press-enter="() => { pagination.current = 1; fetchData() }" />
-        <ASelect v-model="filterStatus" placeholder="全部状态" allow-clear style="width: 140px" @change="() => { pagination.current = 1; fetchData() }">
-          <AOption value="active">启用</AOption>
-          <AOption value="disabled">禁用</AOption>
+        <AInput v-model="filterSearch" :placeholder="$t('ai.groups.searchPlaceholder')" allow-clear style="width: 220px" @clear="resetFilter" @press-enter="() => { pagination.current = 1; fetchData() }" />
+        <ASelect v-model="filterStatus" :placeholder="$t('ai.groups.allStatus')" allow-clear style="width: 140px" @change="() => { pagination.current = 1; fetchData() }">
+          <AOption value="active">{{ $t('monitor.state.enabled') }}</AOption>
+          <AOption value="disabled">{{ $t('monitor.state.disabled') }}</AOption>
         </ASelect>
         <div class="filter-actions">
-          <AButton type="primary" @click="() => { pagination.current = 1; fetchData() }"><template #icon><IconSearch /></template>查询</AButton>
+          <AButton type="primary" @click="() => { pagination.current = 1; fetchData() }"><template #icon><IconSearch /></template>{{ $t('layout.filter.search') }}</AButton>
         </div>
       </div>
     </ACard>
@@ -319,18 +320,18 @@ onMounted(() => {
       :ok-loading="formLoading"
     >
       <AForm :model="form" layout="vertical">
-        <AFormItem label="分组名称" required>
-          <AInput v-model="form.name" placeholder="如：全量模型、基础对话" />
+        <AFormItem :label="$t('ai.groups.colName')" required>
+          <AInput v-model="form.name" :placeholder="$t('ai.groups.namePlaceholder')" />
         </AFormItem>
-        <AFormItem v-if="!editingId" label="分组标识" required>
-          <AInput v-model="form.code" placeholder="如：full_access、basic_chat" />
+        <AFormItem v-if="!editingId" :label="$t('ai.groups.formCode')" required>
+          <AInput v-model="form.code" :placeholder="$t('ai.groups.codePlaceholder')" />
         </AFormItem>
-        <AFormItem label="描述">
-          <ATextarea v-model="form.description" placeholder="可选，描述分组用途" :auto-size="{ minRows: 2, maxRows: 4 }" />
+        <AFormItem :label="$t('ai.common.description')">
+          <ATextarea v-model="form.description" :placeholder="$t('ai.groups.descPlaceholder')" :auto-size="{ minRows: 2, maxRows: 4 }" />
         </AFormItem>
-        <AFormItem label="设为新租户默认分组">
+        <AFormItem :label="$t('ai.groups.defaultSwitch')">
           <ASwitch v-model="form.is_default" />
-          <span style="margin-left: 8px; color: var(--color-text-3); font-size: 12px">开启后，新注册的租户将自动关联此分组</span>
+          <span style="margin-left: 8px; color: var(--color-text-3); font-size: 12px">{{ $t('ai.groups.defaultHint') }}</span>
         </AFormItem>
       </AForm>
     </AModal>
@@ -338,7 +339,7 @@ onMounted(() => {
     <!-- 模型管理弹窗 -->
     <AModal
       v-model:visible="showModelsModal"
-      :title="`管理模型 - ${currentGroup?.name || ''}`"
+      :title="$t('ai.groups.modelsTitle', { name: currentGroup?.name || '' })"
       :width="750"
       :on-before-ok="handleSaveModels"
       :ok-loading="modelsLoading"
@@ -347,7 +348,7 @@ onMounted(() => {
         <ATransfer
           v-model="selectedModelIds"
           :data="transferOptions"
-          :title="['可选模型', '已选模型']"
+          :title="[$t('ai.groups.availableModels'), $t('ai.groups.selectedModels')]"
           searchable
           class="models-transfer"
         />

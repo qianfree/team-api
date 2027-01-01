@@ -12,6 +12,7 @@
 import { computed } from 'vue'
 import Sparkline from './Sparkline.vue'
 import { TONE_COLORS, type Tone } from '@/utils/chartTheme'
+import { tr } from '@/i18n'
 
 const props = withDefaults(defineProps<{
   label: string
@@ -33,7 +34,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   tone: 'teal',
   deltaUnit: '%',
-  deltaLabel: '较昨日同期',
+  deltaLabel: tr('dashboard.stat.deltaLabel'),
 })
 
 const color = computed(() => TONE_COLORS[props.tone])
@@ -42,7 +43,7 @@ const deltaView = computed(() => {
   const d = props.delta
   if (d === null || d === undefined || !Number.isFinite(d)) return null
   const v = Math.round(d * 10) / 10
-  if (v === 0) return { cls: 'flat', arrow: '—', text: '持平' }
+  if (v === 0) return { cls: 'flat', arrow: '—', text: tr('dashboard.stat.flat') }
   const good = props.invert ? v < 0 : v > 0
   return {
     cls: good ? 'up' : 'down',

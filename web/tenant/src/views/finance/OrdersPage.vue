@@ -9,6 +9,7 @@ import { renderBadge, formatMoney, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { dispatchPayment } from '@/utils/payment'
 import { useExport } from '@/composables/useExport'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const orders = ref<any[]>([])
@@ -20,8 +21,8 @@ const statusFilter = ref('')
 // 导出格式下拉选项（NDropdown 默认 teleport 到 body，避免被 .card 的 backdrop-filter
 // stacking context 困住而被下方表格面板遮挡）
 const exportDropdownOptions = [
-	{ label: '导出 CSV', key: 'csv' },
-	{ label: '导出 Excel', key: 'xlsx' },
+  { label: tr('layout.export.csv'), key: 'csv' },
+  { label: tr('layout.export.excel'), key: 'xlsx' },
 ]
 
 function handleExport(format: string | number) {
@@ -34,24 +35,26 @@ const { exporting, exportFile } = useExport({
 	}),
 })
 
-const orderTypeLabel: Record<string, string> = {
-  new_plan: '新购套餐',
-  renew: '续费',
-  upgrade: '升级',
-  downgrade: '降级',
-  recharge: '充值',
-}
+// 订单类型枚举显示名：键保持原值，未知值回退原值（recharge 与交易类型共用词条）
+const orderTypeLabel = computed<Record<string, string>>(() => ({
+  new_plan: tr('finance.order.typeNewPlan'),
+  renew: tr('finance.order.typeRenew'),
+  upgrade: tr('finance.order.typeUpgrade'),
+  downgrade: tr('finance.order.typeDowngrade'),
+  recharge: tr('finance.tx.typeRecharge'),
+}))
 
-const statusLabel: Record<string, string> = {
-  pending: '待支付',
-  paid: '已支付',
-  fulfilled: '已履约',
-  expired: '已过期',
-  cancelled: '已取消',
-  refunding: '退款中',
-  refunded: '已退款',
-  refund_failed: '退款失败',
-}
+// 订单状态枚举显示名：键保持原值，未知值回退原值
+const statusLabel = computed<Record<string, string>>(() => ({
+  pending: tr('finance.order.statusPending'),
+  paid: tr('finance.order.statusPaid'),
+  fulfilled: tr('finance.order.statusFulfilled'),
+  expired: tr('finance.order.statusExpired'),
+  cancelled: tr('finance.order.statusCancelled'),
+  refunding: tr('finance.order.statusRefunding'),
+  refunded: tr('finance.order.statusRefunded'),
+  refund_failed: tr('finance.order.statusRefundFailed'),
+}))
 
 const statusBadgeClass: Record<string, string> = {
   pending: 'badge-warning',
@@ -64,12 +67,12 @@ const statusBadgeClass: Record<string, string> = {
   refund_failed: 'badge-danger',
 }
 
-const statusFilterOptions = [
-  { label: '全部', value: '' },
-  { label: '待支付', value: 'pending' },
-  { label: '已完成', value: 'fulfilled' },
-  { label: '已取消', value: 'cancelled' },
-]
+const statusFilterOptions = computed(() => [
+  { label: tr('finance.tx.all'), value: '' },
+  { label: tr('finance.order.statusPending'), value: 'pending' },
+  { label: tr('finance.order.filterFulfilled'), value: 'fulfilled' },
+  { label: tr('finance.order.statusCancelled'), value: 'cancelled' },
+])
 
 async function fetchOrders() {
   loading.value = true
@@ -118,19 +121,19 @@ async function handleCancel(order: any) {
 // NDataTable 列定义
 const columns = computed<DataTableColumns<any>>(() => [
   {
-    title: '订单号',
+    title: tr('finance.order.colOrderNo'),
     key: 'order_no',
     width: 180,
     render: (row) => h('span', { class: 'font-mono text-xs text-ink-2' }, row.order_no),
   },
   {
-    title: '类型',
+    title: tr('finance.tx.type'),
     key: 'order_type',
     width: 110,
-    render: (row) => h('span', { class: 'font-medium text-ink' }, orderTypeLabel[row.order_type] || row.order_type),
+    render: (row) => h('span', { class: 'font-medium text-ink' }, orderTypeLabel.value[row.order_type] || row.order_type),
   },
   {
-    title: '金额',
+    title: tr('finance.tx.amount'),
     key: 'final_amount',
     width: 150,
     // 有折扣时补充划线原价，说明实付为何低于面额（档位折扣 + 优惠码均计入 discount_amount）
@@ -144,29 +147,29 @@ const columns = computed<DataTableColumns<any>>(() => [
     },
   },
   {
-    title: '状态',
+    title: tr('finance.order.status'),
     key: 'status',
     width: 110,
-    render: (row) => renderBadge(row.status, statusLabel, statusBadgeClass),
+    render: (row) => renderBadge(row.status, statusLabel.value, statusBadgeClass),
   },
   {
-    title: '创建时间',
+    title: tr('finance.order.createdAt'),
     key: 'created_at',
     width: 170,
     render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at ? new Date(row.created_at).toLocaleString() : '-'),
   },
   {
-    title: '操作',
+    title: tr('finance.order.actions'),
     key: 'actions',
     width: 120,
     align: 'right',
     render: (row) =>
       h('div', { class: 'flex items-center justify-end gap-2' }, [
         row.status === 'pending'
-          ? h(NButton, { size: 'small', type: 'primary', onClick: () => handlePay(row) }, { default: () => '支付' })
+          ? h(NButton, { size: 'small', type: 'primary', onClick: () => handlePay(row) }, { default: () => tr('finance.order.pay') })
           : null,
         row.status === 'pending'
-          ? h(NButton, { size: 'small', onClick: () => handleCancel(row) }, { default: () => '取消' })
+          ? h(NButton, { size: 'small', onClick: () => handleCancel(row) }, { default: () => tr('common.action.cancel') })
           : null,
       ]),
   },
@@ -183,7 +186,7 @@ const unregisterBackButton = inject<() => void>('unregisterBackButton')
 
 onMounted(() => {
   registerBackButton?.({
-    title: '返回钱包',
+    title: tr('finance.common.backToWallet'),
     handler: () => router.push('/tenant/wallet'),
   })
   fetchOrders()
@@ -199,15 +202,15 @@ onBeforeUnmount(() => {
     <div class="page-header">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="page-title">订单记录</h2>
-          <p class="page-description">查看所有订阅和充值订单</p>
+          <h2 class="page-title">{{ $t('route.orders.title') }}</h2>
+          <p class="page-description">{{ $t('finance.order.description') }}</p>
         </div>
         <!-- Export dropdown -->
         <n-dropdown trigger="click" :options="exportDropdownOptions" @select="handleExport">
           <button type="button" class="btn btn-secondary btn-sm" :disabled="exporting">
             <Icon v-if="exporting" name="refresh" size="sm" class="animate-spin" />
             <Icon v-else name="download" size="sm" />
-            导出
+            {{ $t('layout.export.button') }}
             <Icon name="chevronDown" size="xs" />
           </button>
         </n-dropdown>
@@ -226,6 +229,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+
 
     <!-- Table -->
     <div class="viewport-table-panel p-0 overflow-hidden">
@@ -253,8 +257,8 @@ onBeforeUnmount(() => {
         <template #empty>
           <div class="empty-state">
             <Icon name="document" size="xl" class="empty-state-icon text-ink-weak" />
-            <p class="empty-state-title">暂无订单</p>
-            <p class="empty-state-description">您的订单记录将显示在这里</p>
+            <p class="empty-state-title">{{ $t('finance.order.emptyTitle') }}</p>
+            <p class="empty-state-description">{{ $t('finance.order.emptyDescription') }}</p>
           </div>
         </template>
       </ResponsiveDataTable>

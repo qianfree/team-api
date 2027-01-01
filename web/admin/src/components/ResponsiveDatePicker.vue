@@ -161,7 +161,7 @@ const mobileClass = computed(() => attrs.class)
       v-if="allowClear && nativeValue && !disabled"
       type="button"
       class="rdp-clear-btn"
-      aria-label="清空"
+      :aria-label="$t('layout.filter.clear')"
       @click="handleClear"
     >
       <IconCloseCircleFill />

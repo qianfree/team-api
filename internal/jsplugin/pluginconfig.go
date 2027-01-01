@@ -115,7 +115,7 @@ func GetConfigView(ctx context.Context, pluginKey string, m *contract.Manifest) 
 func validateEncryptedConfigTypes(m *contract.Manifest) error {
 	for _, f := range m.Config {
 		if f.Encrypted && f.Type != "string" && f.Type != "text" {
-			return gerror.NewCodef(pluginOpCode(), "配置项 %q 声明 encrypted，但加密仅支持 string/text 类型（当前 %q）", f.Key, f.Type)
+			return pluginOpError("配置项 %q 声明 encrypted，但加密仅支持 string/text 类型（当前 %q）", f.Key, f.Type)
 		}
 	}
 	return nil
@@ -163,7 +163,7 @@ func UpdateConfig(ctx context.Context, pluginKey string, m *contract.Manifest, v
 		str, err := configValueFromAny(ctx, field, v)
 		if err != nil {
 			// 类型校验失败（需要整数/不在选项内等）是提交值问题，带码透出文案
-			return gerror.WrapCode(pluginOpCode(), err, "配置项 "+strconv.Quote(field.Key))
+			return pluginWrapError(ctx, err, "配置项 %s", strconv.Quote(field.Key))
 		}
 		writes = append(writes, pendingWrite{key: configKey(pluginKey, field.Key), val: str})
 	}
@@ -200,7 +200,7 @@ func precheckModelsConfig(ctx context.Context, pluginKey string, m *contract.Man
 	}
 	if _, err := effectiveModelSet(m, merged); err != nil {
 		// 扩展模型值解析失败（填坏值）是提交值问题，带码透出文案
-		return gerror.WrapCode(pluginOpCode(), err, "扩展模型配置 "+strconv.Quote(m.ModelsFromConfig))
+		return pluginWrapError(ctx, err, "扩展模型配置 %s", strconv.Quote(m.ModelsFromConfig))
 	}
 	return nil
 }
@@ -265,7 +265,7 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 	case "string", "text":
 		s, ok := v.(string)
 		if !ok {
-			return "", gerror.New("需要字符串")
+			return "", contract.ValidationError("需要字符串")
 		}
 		if field.Encrypted {
 			return encryptConfigValue(ctx, s)
@@ -277,7 +277,7 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 			// GoFrame ghttp 解析 JSON 请求体时启用了 UseNumber，map[string]any 里的数字是 json.Number 而非 float64
 			i, err := n.Int64()
 			if err != nil {
-				return "", gerror.Newf("需要整数，得到 %q", n.String())
+				return "", contract.ValidationError("需要整数，得到 %q", n.String())
 			}
 			return strconv.FormatInt(i, 10), nil
 		case int:
@@ -292,17 +292,17 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 			return strconv.FormatInt(int64(n), 10), nil
 		case uint:
 			if uint64(n) > uint64(math.MaxInt) {
-				return "", gerror.Newf("整数超出范围，得到 %d", n)
+				return "", contract.ValidationError("整数超出范围，得到 %d", n)
 			}
 			return strconv.FormatUint(uint64(n), 10), nil
 		case uint64:
 			if n > uint64(math.MaxInt) {
-				return "", gerror.Newf("整数超出范围，得到 %d", n)
+				return "", contract.ValidationError("整数超出范围，得到 %d", n)
 			}
 			return strconv.FormatUint(n, 10), nil
 		case uint32:
 			if uint64(n) > uint64(math.MaxInt) {
-				return "", gerror.Newf("整数超出范围，得到 %d", n)
+				return "", contract.ValidationError("整数超出范围，得到 %d", n)
 			}
 			return strconv.FormatUint(uint64(n), 10), nil
 		case uint16:
@@ -311,20 +311,20 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 			return strconv.FormatUint(uint64(n), 10), nil
 		case float64:
 			if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n {
-				return "", gerror.Newf("需要整数，得到 %v", n)
+				return "", contract.ValidationError("需要整数，得到 %v", n)
 			}
 			// 强转越界会静默溢出（如 1e20、2^63 恰好等于 float64(MaxInt64) 向上取整值），必须在强转前拦截
 			if n < float64(math.MinInt64) || n >= float64(math.MaxInt64) {
-				return "", gerror.Newf("整数超出范围，得到 %v", n)
+				return "", contract.ValidationError("整数超出范围，得到 %v", n)
 			}
 			return strconv.FormatInt(int64(n), 10), nil
 		case float32:
 			f := float64(n)
 			if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f {
-				return "", gerror.Newf("需要整数，得到 %v", n)
+				return "", contract.ValidationError("需要整数，得到 %v", n)
 			}
 			if f < float64(math.MinInt64) || f >= float64(math.MaxInt64) {
-				return "", gerror.Newf("整数超出范围，得到 %v", n)
+				return "", contract.ValidationError("整数超出范围，得到 %v", n)
 			}
 			return strconv.FormatInt(int64(f), 10), nil
 		case string:
@@ -334,16 +334,16 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 			trimmed := strings.TrimSpace(n)
 			i, err := strconv.ParseInt(trimmed, 10, 64)
 			if err != nil {
-				return "", gerror.Newf("需要整数，得到 %q", n)
+				return "", contract.ValidationError("需要整数，得到 %q", n)
 			}
 			return strconv.FormatInt(i, 10), nil
 		default:
-			return "", gerror.New("需要整数")
+			return "", contract.ValidationError("需要整数")
 		}
 	case "bool":
 		b, ok := v.(bool)
 		if !ok {
-			return "", gerror.New("需要布尔值")
+			return "", contract.ValidationError("需要布尔值")
 		}
 		if b {
 			return "true", nil
@@ -352,14 +352,14 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 	case "select":
 		s, ok := v.(string)
 		if !ok {
-			return "", gerror.New("需要字符串")
+			return "", contract.ValidationError("需要字符串")
 		}
 		for _, opt := range field.Options {
 			if opt == s {
 				return s, nil
 			}
 		}
-		return "", gerror.Newf("值 %q 不在选项内", s)
+		return "", contract.ValidationError("值 %q 不在选项内", s)
 	case "json":
 		// 字符串形态（前端 textarea 提交的 JSON 文本）必须透传而非 Marshal：
 		// json.Marshal(string) 会把 `["m1"]` 二次编码成字符串字面量，读取侧
@@ -368,17 +368,17 @@ func configValueFromAny(ctx context.Context, field contract.ConfigField, v any) 
 		if s, ok := v.(string); ok {
 			trimmed := strings.TrimSpace(s)
 			if !json.Valid([]byte(trimmed)) {
-				return "", gerror.New("需要合法 JSON 文本")
+				return "", contract.ValidationError("需要合法 JSON 文本")
 			}
 			return trimmed, nil
 		}
 		b, err := json.Marshal(v)
 		if err != nil {
-			return "", gerror.New("需要 JSON 值")
+			return "", contract.ValidationError("需要 JSON 值")
 		}
 		return string(b), nil
 	default:
-		return "", gerror.Newf("类型 %q 不支持", field.Type)
+		return "", contract.ValidationError("类型 %q 不支持", field.Type)
 	}
 }
 

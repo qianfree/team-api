@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	v1 "github.com/qianfree/team-api/api/admin/v1"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
@@ -34,7 +36,10 @@ import (
 const (
 	// workbenchCacheKey 整份收集结果的缓存键。菜单红点轮询与页面刷新共用，
 	// 避免每个管理员每 30s 各打一遍库。
-	workbenchCacheKey = "workbench:summary:v1"
+	// v2：缓存内容从渲染后的成品文案改为「中文模板 + 已格式化参数」，
+	// 翻译挪到响应出口按请求语言渲染 —— 缓存是全管理员共享的，存成品会让
+	// 中文用户看到英文（谁先触发刷新就是谁的语言）。版本号隔离旧格式缓存。
+	workbenchCacheKey = "workbench:summary:v2"
 	// workbenchCacheTTL 新鲜期：结果超过这个年龄即视为陈旧，触发后台刷新。
 	workbenchCacheTTL = 30 * time.Second
 	// workbenchCacheHardTTL Redis 上的物理 TTL，纯兜底：即使进程在后台刷新途中挂掉，
@@ -68,20 +73,102 @@ var workbenchGroup singleflight.Group
 // 陈旧命中时每个请求都想刷新，用 CAS 保证全局同时只有一次刷新。
 var workbenchRefreshing atomic.Bool
 
-// wbItem 内部待办结构：比 API 的 v1.WorkbenchItem 多一个 perm 字段。
-// 工作台跨域聚合，必须按权限逐条过滤 —— 只有 support:view 的客服不该在工作台
-// 看到钱包偏差和订单金额，否则等于绕过 RBAC 泄露财务数据。
+// ============================================================
+// 缓存文案模型（国际化改造，见方案 5.5）
+//
+// 缓存是全管理员共享的，只存「中文模板 + 已格式化参数」，绝不存渲染后的
+// 成品文案 —— 否则第一个触发刷新的管理员的语言会被缓存放大给所有人。
+// 渲染统一发生在把 wbCollected 映射为 API 响应的出口，按请求 ctx 语言进行。
+// ============================================================
+
+// wbText 一段可缓存文案：中文 fmt 模板 + 参数。
+// Args 是收集端已格式化好的字符串（数字/金额先转字符串），模板只用 %s 占位：
+// 缓存要过 JSON 往返，原始数值会在反序列化后变 float64，%d 直接渲染异常。
+type wbText struct {
+	Template string   `json:"template"`
+	Args     []string `json:"args,omitempty"`
+}
+
+// wbT 构造一段文案模板。args 必须是格式化好的字符串。
+func wbT(tpl string, args ...string) wbText {
+	return wbText{Template: tpl, Args: args}
+}
+
+// wbD 构造多段描述。段渲染后按序拼接，用于「主干 + 条件后缀」类描述
+// （如 错误说明 + 「；最后错误：xxx」），避免模板按条件组合爆炸。
+func wbD(segs ...wbText) []wbText { return segs }
+
+// wbItem 内部待办结构：展示文案以模板形式存储，比 API 的 v1.WorkbenchItem
+// 多一个 perm 字段。工作台跨域聚合，必须按权限逐条过滤 —— 只有 support:view
+// 的客服不该在工作台看到钱包偏差和订单金额，否则等于绕过 RBAC 泄露财务数据。
 type wbItem struct {
-	v1.WorkbenchItem
-	Perm string `json:"perm"`
+	Perm        string            `json:"perm"`
+	Key         string            `json:"key"`
+	Severity    string            `json:"severity"`
+	Domain      string            `json:"domain"`
+	OccurredAt  string            `json:"occurred_at,omitempty"`
+	ActionRoute string            `json:"action_route,omitempty"`
+	ActionQuery map[string]string `json:"action_query,omitempty"`
+	// Title/Desc/ActionText 只存中文模板；ActionText 是固定短语（无参数）。
+	Title      wbText   `json:"title"`
+	Desc       []wbText `json:"desc"`
+	ActionText string   `json:"action_text"`
+}
+
+// render 把模板按请求语言渲染为 API 响应结构。
+// 中文直接 Sprintf 原文，与改造前逐字一致；英文先查 en-US 词典（未命中回落中文）。
+func (it *wbItem) render(ctx context.Context) v1.WorkbenchItem {
+	return v1.WorkbenchItem{
+		Key:         it.Key,
+		Severity:    it.Severity,
+		Domain:      it.Domain,
+		Title:       i18n.Render(ctx, it.Title.Template, it.Title.Args),
+		Desc:        wbRenderText(ctx, it.Desc),
+		OccurredAt:  it.OccurredAt,
+		ActionText:  i18n.Render(ctx, it.ActionText, nil),
+		ActionRoute: it.ActionRoute,
+		ActionQuery: it.ActionQuery,
+	}
+}
+
+// wbRenderText 渲染多段描述：逐段翻译后按序拼接（与收集端的字符串拼接顺序一致）。
+func wbRenderText(ctx context.Context, segs []wbText) string {
+	var b strings.Builder
+	for _, seg := range segs {
+		b.WriteString(i18n.Render(ctx, seg.Template, seg.Args))
+	}
+	return b.String()
+}
+
+// wbMetric 可缓存指标：Label/Sub 为固定文案模板，渲染时机同待办。
+type wbMetric struct {
+	Key    string   `json:"key"`
+	Label  wbText   `json:"label"`
+	Value  float64  `json:"value"`
+	Unit   string   `json:"unit"`
+	Growth *float64 `json:"growth"`
+	Sub    wbText   `json:"sub"`
+}
+
+// render 把指标按请求语言渲染为 API 响应结构。
+func (m wbMetric) render(ctx context.Context) v1.WorkbenchMetric {
+	return v1.WorkbenchMetric{
+		Key:    m.Key,
+		Label:  i18n.Render(ctx, m.Label.Template, m.Label.Args),
+		Value:  m.Value,
+		Unit:   m.Unit,
+		Growth: m.Growth,
+		Sub:    i18n.Render(ctx, m.Sub.Template, m.Sub.Args),
+	}
 }
 
 // wbCollected 一次收集的完整结果（进缓存的就是它）。
+// Models/Breakers 是纯数据（模型名/渠道名/数字，无固定中文），直接缓存。
 type wbCollected struct {
 	Items       []wbItem                 `json:"items"`
 	Models      []v1.WorkbenchModelAvail `json:"models"`
 	Breakers    []v1.WorkbenchBreaker    `json:"breakers"`
-	Metrics     []v1.WorkbenchMetric     `json:"metrics"`
+	Metrics     []wbMetric               `json:"metrics"`
 	GeneratedAt string                   `json:"generated_at"`
 	// GeneratedAtUnix 缓存新鲜度的判定依据（Unix 秒）。
 	// 刻意不复用 GeneratedAt：那个字符串由 gtime 格式化后对外展示，格式细节
@@ -119,21 +206,25 @@ func (s *sAdmin) GetWorkbenchSummary(ctx context.Context, _ *v1.AdminWorkbenchSu
 		domainStats = append(domainStats, st)
 	}
 
+	// 出口渲染：模板按当前请求语言翻译成成品文案。缓存里永远只有中文模板，
+	// 翻译结果不回写缓存（下一次请求会按它自己的语言重新渲染）。
 	out := make([]v1.WorkbenchItem, 0, len(items))
-	for _, it := range items {
-		out = append(out, it.WorkbenchItem)
+	for i := range items {
+		out = append(out, items[i].render(ctx))
+	}
+
+	metrics := make([]v1.WorkbenchMetric, 0, len(col.Metrics))
+	for i := range col.Metrics {
+		metrics = append(metrics, col.Metrics[i].render(ctx))
 	}
 
 	res := &v1.AdminWorkbenchSummaryRes{
-		Metrics:     col.Metrics,
+		Metrics:     metrics,
 		Items:       out,
 		Domains:     domainStats,
 		Models:      col.Models,
 		Breakers:    col.Breakers,
 		GeneratedAt: col.GeneratedAt,
-	}
-	if res.Metrics == nil {
-		res.Metrics = []v1.WorkbenchMetric{}
 	}
 	if res.Models == nil {
 		res.Models = []v1.WorkbenchModelAvail{}
@@ -349,7 +440,7 @@ func (s *sAdmin) collectWorkbench(ctx context.Context) *wbCollected {
 		moneyItems    []wbItem
 		customerItems []wbItem
 		systemItems   []wbItem
-		metrics       []v1.WorkbenchMetric
+		metrics       []wbMetric
 	)
 
 	var wg sync.WaitGroup
@@ -388,8 +479,9 @@ func wbSafe(ctx context.Context, wg *sync.WaitGroup, name string, fn func()) {
 	fn()
 }
 
-// wbNew 构造一条待办。
-func wbNew(key, sev, domain, perm, title, desc, actionText, route string, query map[string]string, at *gtime.Time) wbItem {
+// wbNew 构造一条待办。title/desc 为文案模板（desc 支持多段），actionText 为固定短语；
+// 文案的实际翻译发生在响应出口（wbItem.render），这里只负责搬运。
+func wbNew(key, sev, domain, perm string, title wbText, desc []wbText, actionText, route string, query map[string]string, at *gtime.Time) wbItem {
 	it := wbItem{Perm: perm}
 	it.Key = key
 	it.Severity = sev

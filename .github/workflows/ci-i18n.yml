@@ -1,0 +1,38 @@
+name: i18n
+
+# 国际化完整性检查：词典 key/占位符一致、引用存在、迁移文件无残留中文、
+# 后端固定文案译文覆盖（internal/i18n/coverage_test）。
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Frontend dictionary check
+        run: bun scripts/i18n/check.mjs
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Backend i18n tests (incl. coverage)
+        run: go test ./internal/i18n/... ./internal/response/...
+
+      - name: Build admin frontend
+        working-directory: web/admin
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Build tenant frontend
+        working-directory: web/tenant
+        run: |
+          bun install --frozen-lockfile
+          bun run build

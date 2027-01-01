@@ -1,0 +1,123 @@
+// dashboard 模块词条：运营总览（views/OverviewPage.vue）+ 看板子组件（components/dashboard）
+export default {
+	action: {
+		refresh: '刷新',
+	},
+	header: {
+		desc: '先看要处理的事，再看业务走势',
+		updated: '更新于 {time} · 每 60s',
+		onlyUrgent: '仅看紧急',
+	},
+	domain: {
+		availability: '服务可用性',
+		money: '资金安全',
+		customer: '客户运营',
+		system: '系统安全',
+	},
+	severity: {
+		p0: '紧急',
+		p1: '今日',
+		p2: '本周',
+	},
+	time: {
+		justNow: '刚刚',
+		minutesAgo: '{n} 分钟前',
+		hoursAgo: '{n} 小时前',
+		daysAgo: '{n} 天前',
+	},
+	tiles: {
+		revenue: '今日收入',
+		requests: '今日请求',
+		tokens: '今日 Token',
+		successRate: '成功率',
+		activeTenants: '活跃租户',
+		err5m: '5 分钟错误率',
+		errFootHigh: '近 5 分钟 · 偏高',
+		errFootNormal: '近 5 分钟 · 正常',
+	},
+	inbox: {
+		allDone: '全部处理完了',
+		allDoneHint: '工作台清空是正常状态，不代表没数据',
+	},
+	banner: {
+		urgentCount: '{count} 项紧急事项',
+		urgentDesc: '正在影响服务可用性或资金安全，建议立即处理',
+		viewOnly: '只看这些',
+	},
+	todo: {
+		title: '待办事项',
+		goHandle: '去处理',
+		emptyFiltered: '当前筛选下没有待办',
+	},
+	chart: {
+		modelCost: '模型费用',
+		modelCostScope: '按小时 · 堆叠',
+		day3: '3天',
+		noCostData: '该时段暂无费用',
+		revenueLegend: '收入 ({currency})',
+		requests: '请求数',
+		others: '其他',
+		last30Total: '近 30 天合计',
+	},
+	trend: {
+		title: '收入与请求趋势',
+		scope: '近 {days} 天',
+		d7: '7天',
+		d30: '30天',
+		d90: '90天',
+	},
+	share: {
+		title: '模型费用占比',
+		scope: '近 30 天 · TOP 8',
+	},
+	topTenants: {
+		title: 'TOP 10 租户',
+		scope: '按费用 · 近 30 天',
+		all: '全部',
+	},
+	channel: {
+		allModels: '全部模型',
+		channelLevel: '渠道级熔断',
+		modelLevel: '模型级熔断',
+		probing: '探测中',
+		breakerOpen: '熔断中',
+		availableChannels: '可用渠道 {available} / {total}',
+		noAvailable: '无可用',
+		degraded: '降级',
+		healthSub: '成功率 {rate} · {latency}',
+		scoreTag: '{score} 分',
+	},
+	channelCard: {
+		title: '渠道状况',
+		scope: '异常优先',
+		active: '活跃渠道',
+		degradedModels: '模型降级',
+		allNormal: '所有渠道运行正常',
+	},
+	alertLevel: {
+		critical: '严重',
+		warning: '警告',
+		info: '信息',
+	},
+	alerts: {
+		title: '最近告警',
+		firing: '触发中',
+		empty: '暂无告警',
+	},
+	ipbl: {
+		title: 'IP 黑名单拦截',
+		enabled: '已启用',
+		disabled: '未启用',
+		totalBlocked: '次累计拦截',
+		times: '{count} 次',
+		empty: '暂无拦截记录',
+	},
+	empty: {
+		noData: '暂无数据',
+	},
+	loadFailed: '加载总览失败',
+	stat: {
+		deltaLabel: '较昨日同期',
+		flat: '持平',
+	},
+}

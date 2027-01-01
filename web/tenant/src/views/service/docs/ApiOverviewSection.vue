@@ -27,10 +27,10 @@ const filteredEndpointCount = computed(() =>
 	<div class="docs-stack">
 		<p v-if="!query.trim() || filteredEndpointCount > 0" class="docs-intro">
 			<template v-if="query.trim()">
-				匹配 <strong>{{ filteredEndpointCount }}</strong> 个端点，共 {{ endpointCount }} 个。
+				{{ $t('docs.overview.matchedPrefix') }}<strong>{{ filteredEndpointCount }}</strong>{{ $t('docs.overview.matchedSuffix', { total: endpointCount }) }}
 			</template>
 			<template v-else>
-				共 <strong>{{ endpointCount }}</strong> 个端点。从左侧目录选择接口查看参数与示例，点击任意一行进入详情。
+				{{ $t('docs.overview.totalPrefix') }}<strong>{{ endpointCount }}</strong>{{ $t('docs.overview.totalSuffix') }}
 			</template>
 		</p>
 
@@ -60,8 +60,8 @@ const filteredEndpointCount = computed(() =>
 
 		<div v-if="categories.length === 0" class="docs-empty">
 			<Icon name="search" size="lg" />
-			<p>没有匹配「{{ query }}」的接口或路径</p>
-			<button class="btn btn-secondary btn-sm" @click="emit('clear-search')">清空搜索</button>
+			<p>{{ $t('docs.overview.empty', { query }) }}</p>
+			<button class="btn btn-secondary btn-sm" @click="emit('clear-search')">{{ $t('docs.overview.clearSearch') }}</button>
 		</div>
 	</div>
 </template>

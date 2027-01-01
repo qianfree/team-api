@@ -18,7 +18,7 @@ function toggleExample(idx: number) {
 <template>
 	<div class="docs-stack">
 		<p class="docs-intro">
-			Team API 兼容 OpenAI / Anthropic / Gemini SDK，只需修改 <code class="code">base_url</code> 即可无缝切换。代码块可直接复制使用。
+			{{ $t('docs.examples.introPrefix') }}<code class="code">base_url</code>{{ $t('docs.examples.introSuffix') }}
 		</p>
 		<div class="docs-examples">
 			<div v-for="(ex, idx) in codeExamples" :key="ex.title" class="card docs-example">
@@ -45,7 +45,7 @@ function toggleExample(idx: number) {
 						@keydown.enter.stop="copy(ex.code, String(idx))"
 					>
 						<Icon :name="copiedKey === String(idx) ? 'check' : 'copy'" size="xs" />
-						{{ copiedKey === String(idx) ? '已复制' : '复制' }}
+						{{ copiedKey === String(idx) ? $t('docs.common.copied') : $t('docs.common.copy') }}
 					</span>
 				</button>
 				<pre v-show="openExample === idx" class="code-block !rounded-none !rounded-b-xl"><code>{{ ex.code }}</code></pre>

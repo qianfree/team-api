@@ -80,7 +80,7 @@ func validatePromoCode(ctx context.Context, tenantID int64, code string, amount 
 		return nil, lcommon.NewBusinessError(404, "优惠码无效")
 	}
 	if promo.Status != "active" {
-		return nil, lcommon.NewBusinessError(422, fmt.Sprintf("优惠码状态异常: %s", promo.Status))
+		return nil, lcommon.NewBusinessErrorf(422, "优惠码状态异常: %s", promo.Status)
 	}
 
 	now := time.Now()
@@ -100,7 +100,7 @@ func validatePromoCode(ctx context.Context, tenantID int64, code string, amount 
 			return nil, fmt.Errorf("query user promo usage count: %w", err)
 		}
 		if userUsageCount >= promo.PerUserLimit {
-			return nil, lcommon.NewBusinessError(422, fmt.Sprintf("优惠码使用次数已达上限(%d次)", userUsageCount))
+			return nil, lcommon.NewBusinessErrorf(422, "优惠码使用次数已达上限(%d次)", userUsageCount)
 		}
 	}
 
@@ -134,7 +134,7 @@ func validatePromoCode(ctx context.Context, tenantID int64, code string, amount 
 	}
 
 	if amount.LessThan(promo.MinAmount) {
-		return nil, lcommon.NewBusinessError(422, fmt.Sprintf("订单金额不能低于 %.2f", billing.InexactFloat64(promo.MinAmount)))
+		return nil, lcommon.NewBusinessErrorf(422, "订单金额不能低于 %.2f", billing.InexactFloat64(promo.MinAmount))
 	}
 
 	var discount decimal.Decimal
@@ -155,7 +155,7 @@ func validatePromoCode(ctx context.Context, tenantID int64, code string, amount 
 			discount = amount
 		}
 	default:
-		return nil, lcommon.NewBusinessError(500, fmt.Sprintf("未知的优惠码类型: %s", promo.Type))
+		return nil, lcommon.NewBusinessErrorf(500, "未知的优惠码类型: %s", promo.Type)
 	}
 
 	finalAmount := billing.SubtractMoney(amount, discount)

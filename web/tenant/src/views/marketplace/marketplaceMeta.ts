@@ -1,5 +1,6 @@
 import type { MarketplaceModel, TimePriceItem } from '@/api/marketplace'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr, currentLocale } from '@/i18n'
 
 // 分类元数据：卡片磁贴渐变、筛选 pills 与各类徽章共用同一份配置
 export interface CategoryMeta {
@@ -21,20 +22,20 @@ export interface CategoryMeta {
 	glow: string
 }
 
-// 色值与全局 .icon-tile-* 系列保持一致，chat 占据主色 teal
+// 色值与全局 .icon-tile-* 系列保持一致，chat 占据主色 teal（label 走词典，模块级求值：切换语言整页刷新）
 export const categoryMetaList: CategoryMeta[] = [
-	{ key: 'all', value: null, label: '全部模型', shortLabel: '全部', description: '浏览完整模型目录', icon: 'grid', from: '#2dd4bf', to: '#0d9488', glow: '20, 184, 166' },
-	{ key: 'chat', value: 'chat', label: '对话与推理', shortLabel: '对话', description: '文本生成、推理与工具调用', icon: 'chat', from: '#2dd4bf', to: '#0d9488', glow: '20, 184, 166' },
-	{ key: 'embedding', value: 'embedding', label: '向量嵌入', shortLabel: '向量', description: '语义检索与知识库构建', icon: 'cube', from: '#a78bfa', to: '#8b5cf6', glow: '139, 92, 246' },
-	{ key: 'image', value: 'image', label: '图像生成', shortLabel: '图像', description: '文生图、图像理解与编辑', icon: 'eye', from: '#f472b6', to: '#ec4899', glow: '236, 72, 153' },
-	{ key: 'audio', value: 'audio', label: '音频处理', shortLabel: '音频', description: '语音识别、合成与音乐生成', icon: 'bell', from: '#fbbf24', to: '#f59e0b', glow: '245, 158, 11' },
-	{ key: 'video', value: 'video', label: '视频生成', shortLabel: '视频', description: '文生视频与视频处理', icon: 'film', from: '#fb7185', to: '#f43f5e', glow: '244, 63, 94' },
-	{ key: 'rerank', value: 'rerank', label: '重排序', shortLabel: '重排', description: '检索结果相关性排序', icon: 'trendingUp', from: '#22d3ee', to: '#06b6d4', glow: '6, 182, 212' },
+	{ key: 'all', value: null, label: tr('marketplace.category.all.label'), shortLabel: tr('marketplace.category.all.short'), description: tr('marketplace.category.all.desc'), icon: 'grid', from: '#2dd4bf', to: '#0d9488', glow: '20, 184, 166' },
+	{ key: 'chat', value: 'chat', label: tr('marketplace.category.chat.label'), shortLabel: tr('marketplace.category.chat.short'), description: tr('marketplace.category.chat.desc'), icon: 'chat', from: '#2dd4bf', to: '#0d9488', glow: '20, 184, 166' },
+	{ key: 'embedding', value: 'embedding', label: tr('marketplace.category.embedding.label'), shortLabel: tr('marketplace.category.embedding.short'), description: tr('marketplace.category.embedding.desc'), icon: 'cube', from: '#a78bfa', to: '#8b5cf6', glow: '139, 92, 246' },
+	{ key: 'image', value: 'image', label: tr('marketplace.category.image.label'), shortLabel: tr('marketplace.category.image.short'), description: tr('marketplace.category.image.desc'), icon: 'eye', from: '#f472b6', to: '#ec4899', glow: '236, 72, 153' },
+	{ key: 'audio', value: 'audio', label: tr('marketplace.category.audio.label'), shortLabel: tr('marketplace.category.audio.short'), description: tr('marketplace.category.audio.desc'), icon: 'bell', from: '#fbbf24', to: '#f59e0b', glow: '245, 158, 11' },
+	{ key: 'video', value: 'video', label: tr('marketplace.category.video.label'), shortLabel: tr('marketplace.category.video.short'), description: tr('marketplace.category.video.desc'), icon: 'film', from: '#fb7185', to: '#f43f5e', glow: '244, 63, 94' },
+	{ key: 'rerank', value: 'rerank', label: tr('marketplace.category.rerank.label'), shortLabel: tr('marketplace.category.rerank.short'), description: tr('marketplace.category.rerank.desc'), icon: 'trendingUp', from: '#22d3ee', to: '#06b6d4', glow: '6, 182, 212' },
 ]
 
 // 未知分类的渲染兜底：仅用于展示，绝不进入筛选 pills
 export const fallbackCategoryMeta: CategoryMeta = {
-	key: 'other', value: null, label: '其他模型', shortLabel: '其他', description: '其他模型能力', icon: 'bolt', from: '#d1d5db', to: '#9ca3af', glow: '156, 163, 175',
+	key: 'other', value: null, label: tr('marketplace.category.other.label'), shortLabel: tr('marketplace.category.other.short'), description: tr('marketplace.category.other.desc'), icon: 'bolt', from: '#d1d5db', to: '#9ca3af', glow: '156, 163, 175',
 }
 
 export function getCategoryMeta(category?: string | null): CategoryMeta {
@@ -42,27 +43,27 @@ export function getCategoryMeta(category?: string | null): CategoryMeta {
 	return categoryMetaList.find(item => item.value === category) || fallbackCategoryMeta
 }
 
-// 能力中文标签：合并控制台模型页的映射，缺失的 key 回退为可读文本
+// 能力标签：合并控制台模型页的映射（键保持后端 capabilities 枚举原值），缺失的 key 回退为可读文本
 const capabilityLabels: Record<string, string> = {
-	streaming: '流式输出',
-	function_calling: '工具调用',
-	tool_calling: '工具调用',
-	parallel_function_calling: '并行工具调用',
-	tool_choice: '工具选择',
-	vision: '视觉理解',
-	multimodal: '多模态',
-	json_mode: 'JSON 模式',
-	response_schema: '结构化输出',
-	system_messages: '系统消息',
-	reasoning: '深度思考',
-	web_search: '联网搜索',
-	image_generation: '图像生成',
-	prompt_caching: '提示词缓存',
-	audio: '音频能力',
-	audio_input: '音频输入',
-	audio_output: '音频输出',
-	pdf_input: 'PDF 输入',
-	embedding_image: '图像嵌入',
+	streaming: tr('marketplace.cap.streaming'),
+	function_calling: tr('marketplace.cap.functionCalling'),
+	tool_calling: tr('marketplace.cap.toolCalling'),
+	parallel_function_calling: tr('marketplace.cap.parallelFunctionCalling'),
+	tool_choice: tr('marketplace.cap.toolChoice'),
+	vision: tr('marketplace.cap.vision'),
+	multimodal: tr('marketplace.cap.multimodal'),
+	json_mode: tr('marketplace.cap.jsonMode'),
+	response_schema: tr('marketplace.cap.responseSchema'),
+	system_messages: tr('marketplace.cap.systemMessages'),
+	reasoning: tr('marketplace.cap.reasoning'),
+	web_search: tr('marketplace.cap.webSearch'),
+	image_generation: tr('marketplace.cap.imageGeneration'),
+	prompt_caching: tr('marketplace.cap.promptCaching'),
+	audio: tr('marketplace.cap.audio'),
+	audio_input: tr('marketplace.cap.audioInput'),
+	audio_output: tr('marketplace.cap.audioOutput'),
+	pdf_input: tr('marketplace.cap.pdfInput'),
+	embedding_image: tr('marketplace.cap.embeddingImage'),
 }
 
 // capabilities 是 { key: boolean } 形态，只取为真的项并转成中文标签
@@ -91,39 +92,52 @@ export function formatPrice(price?: number | null): string {
 }
 
 export function billingModeLabel(mode?: string | null): string {
-	if (mode === 'per_request') return '按次计费'
-	if (mode === 'tiered') return '阶梯计费'
-	if (mode === 'per_second') return '按秒计费'
-	if (mode === 'special') return '特殊计费'
-	return '按量计费'
+	if (mode === 'per_request') return tr('marketplace.billing.perRequest')
+	if (mode === 'tiered') return tr('marketplace.billing.tiered')
+	if (mode === 'per_second') return tr('marketplace.billing.perSecond')
+	if (mode === 'special') return tr('marketplace.billing.special')
+	return tr('marketplace.billing.token')
 }
 
 // ── 时段价目展示辅助（价格为后端换算好的展示价，前端直接渲染） ──
 
 function daysLabel(days?: number[] | null): string {
-	if (!days || days.length === 0) return '每天'
+	if (!days || days.length === 0) return tr('service.models.everyDay')
 	const sorted = [...days].sort((a, b) => a - b)
-	if (sorted.join(',') === '1,2,3,4,5') return '工作日'
-	if (sorted.join(',') === '6,7') return '周末'
-	const names = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+	if (sorted.join(',') === '1,2,3,4,5') return tr('service.models.weekday')
+	if (sorted.join(',') === '6,7') return tr('service.models.weekend')
+	const names = [
+		'',
+		tr('service.models.dayMon'),
+		tr('service.models.dayTue'),
+		tr('service.models.dayWed'),
+		tr('service.models.dayThu'),
+		tr('service.models.dayFri'),
+		tr('service.models.daySat'),
+		tr('service.models.daySun'),
+	]
 	return sorted.map((d) => names[d] || String(d)).join('、')
 }
 
 export function timeWindow(tp: TimePriceItem): string {
 	const parts: string[] = [daysLabel(tp.days)]
 	if (tp.start_time && tp.end_time) parts.push(`${tp.start_time}~${tp.end_time}`)
-	else parts.push('全天')
-	if (tp.valid_from) parts.push(tp.valid_to ? `${tp.valid_from}~${tp.valid_to}` : `${tp.valid_from} 起`)
+	else parts.push(tr('service.models.allDay'))
+	if (tp.valid_from) parts.push(tp.valid_to ? `${tp.valid_from}~${tp.valid_to}` : tr('service.models.validFromSuffix', { from: tp.valid_from }))
 	return parts.join(' · ')
 }
 
 export function timePriceText(model: MarketplaceModel, tp: TimePriceItem): string {
-	if (model.billing_mode === 'per_request') return `${formatPrice(tp.per_request_price)} /次`
+	if (model.billing_mode === 'per_request') return `${formatPrice(tp.per_request_price)}${tr('service.models.unitPerRequest')}`
 	// per_second / special：时段价后端按每秒基准价换算，per_second_price 字段下发
 	if (model.billing_mode === 'per_second' || model.billing_mode === 'special') {
-		return `${formatPrice(tp.per_second_price)} /秒`
+		return `${formatPrice(tp.per_second_price)}${tr('service.models.unitPerSecond')}`
 	}
-	return `输入 ${formatPrice(tp.input_price)} · 输出 ${formatPrice(tp.output_price)}${model.billing_mode === 'tiered' ? ' 起' : ''}`
+	const input = formatPrice(tp.input_price)
+	const output = formatPrice(tp.output_price)
+	return model.billing_mode === 'tiered'
+		? tr('service.models.tieredTimePrice', { input, output })
+		: tr('service.models.tokenTimePrice', { input, output })
 }
 
 // ── 模型卡片：按品类/计费模式自适应（价格锚是全卡唯一大号元素） ──
@@ -174,7 +188,7 @@ export function getCardView(model: MarketplaceModel): CardView {
 	if (mode === 'per_request') {
 		return {
 			price: {
-				slots: [{ label: '按次计费', value: formatPrice(model.per_request_price), unit: '/ 次', primary: true }],
+				slots: [{ label: tr('marketplace.billing.perRequest'), value: formatPrice(model.per_request_price), unit: tr('marketplace.card.unitPerRequest'), primary: true }],
 				fromNote: false,
 				hasTimePrices,
 			},
@@ -187,7 +201,7 @@ export function getCardView(model: MarketplaceModel): CardView {
 		const anchor = perSecondAnchor(model.per_second_prices)
 		return {
 			price: {
-				slots: [{ label: '按秒计费', value: formatPrice(anchor.value), unit: '/ 秒', primary: true }],
+				slots: [{ label: tr('marketplace.billing.perSecond'), value: formatPrice(anchor.value), unit: tr('marketplace.card.unitPerSecond'), primary: true }],
 				fromNote: anchor.from,
 				hasTimePrices,
 			},
@@ -198,16 +212,16 @@ export function getCardView(model: MarketplaceModel): CardView {
 	// token / tiered：输入+输出双价锚（向量/重排类只显示输入价）
 	const isEmbeddingLike = model.category === 'embedding' || model.category === 'rerank'
 	const slots: CardPriceSlot[] = [
-		{ label: '输入', value: formatPrice(model.input_price), unit: '/1M tokens', primary: true },
+		{ label: tr('service.common.input'), value: formatPrice(model.input_price), unit: tr('marketplace.card.unitPerMillion'), primary: true },
 	]
 	if (!isEmbeddingLike) {
-		slots.push({ label: '输出', value: formatPrice(model.output_price), unit: '/1M tokens', primary: false })
+		slots.push({ label: tr('service.common.output'), value: formatPrice(model.output_price), unit: tr('marketplace.card.unitPerMillion'), primary: false })
 	}
 
 	// 规格行：chat 类给上下文/输出硬参数；无硬参数时 tags 兜底
 	const specSegments: { label: string; value: string }[] = []
-	if (model.max_context_tokens) specSegments.push({ label: '上下文', value: formatTokens(model.max_context_tokens) })
-	if (model.max_output_tokens && !isEmbeddingLike) specSegments.push({ label: '输出', value: formatTokens(model.max_output_tokens) })
+	if (model.max_context_tokens) specSegments.push({ label: tr('marketplace.card.context'), value: formatTokens(model.max_context_tokens) })
+	if (model.max_output_tokens && !isEmbeddingLike) specSegments.push({ label: tr('service.common.output'), value: formatTokens(model.max_output_tokens) })
 	if (!specSegments.length) {
 		for (const tag of (model.tags || []).slice(0, 2)) specSegments.push({ label: tag, value: '' })
 	}
@@ -225,26 +239,26 @@ export type CardBadgeType = 'deal' | 'new' | 'rec'
 export function getCardBadge(model: MarketplaceModel): { type: CardBadgeType; text: string } | null {
 	if (model.discount_label) return { type: 'deal', text: model.discount_label }
 	if (model.is_new) return { type: 'new', text: 'NEW' }
-	if (model.is_recommended) return { type: 'rec', text: '推荐' }
+	if (model.is_recommended) return { type: 'rec', text: tr('marketplace.badge.recommended') }
 	return null
 }
 
 // ── 筛选/排序常量 ──
 
 export const marketplaceSortOptions = [
-	{ value: '', label: '默认排序' },
-	{ value: 'newest', label: '最新上架' },
-	{ value: 'price_asc', label: '价格低到高' },
-	{ value: 'price_desc', label: '价格高到低' },
-	{ value: 'context_desc', label: '上下文最长' },
+	{ value: '', label: tr('marketplace.sort.default') },
+	{ value: 'newest', label: tr('marketplace.sort.newest') },
+	{ value: 'price_asc', label: tr('marketplace.sort.priceAsc') },
+	{ value: 'price_desc', label: tr('marketplace.sort.priceDesc') },
+	{ value: 'context_desc', label: tr('marketplace.sort.contextDesc') },
 ]
 
 export const marketplaceBillingOptions = [
-	{ value: '', label: '全部' },
-	{ value: 'token', label: '按量计费' },
-	{ value: 'per_request', label: '按次计费' },
-	{ value: 'per_second', label: '按秒计费' },
-	{ value: 'tiered', label: '阶梯计费' },
+	{ value: '', label: tr('marketplace.billing.all') },
+	{ value: 'token', label: tr('marketplace.billing.token') },
+	{ value: 'per_request', label: tr('marketplace.billing.perRequest') },
+	{ value: 'per_second', label: tr('marketplace.billing.perSecond') },
+	{ value: 'tiered', label: tr('marketplace.billing.tiered') },
 ]
 
 /** 能力键 → 筛选选项标签（键即后端 capabilities JSONB 键） */
@@ -254,16 +268,16 @@ export function capabilityOptionLabel(key: string): string {
 
 // ── 上架时间展示 ──
 
-/** 相对时间：7 天内「N 天前」，更早显示日期（新上线条与详情用） */
+/** 相对时间：7 天内「N 天前」，更早显示日期（新上线条与详情用；日期按当前语言格式化） */
 export function relativeCreatedAt(dateStr?: string | null): string {
 	if (!dateStr) return ''
 	const date = new Date(`${dateStr}T00:00:00`)
 	if (Number.isNaN(date.getTime())) return dateStr
 	const days = Math.floor((Date.now() - date.getTime()) / 86_400_000)
-	if (days <= 0) return '今天'
-	if (days < 7) return `${days} 天前`
-	if (days < 30) return `${Math.floor(days / 7)} 周前`
-	return date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })
+	if (days <= 0) return tr('marketplace.time.today')
+	if (days < 7) return tr('marketplace.time.daysAgo', { n: days })
+	if (days < 30) return tr('marketplace.time.weeksAgo', { n: Math.floor(days / 7) })
+	return date.toLocaleDateString(currentLocale(), { month: 'long', day: 'numeric' })
 }
 
 // ── 快速接入代码块（详情抽屉） ──

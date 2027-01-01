@@ -2,7 +2,6 @@ package tenant
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -401,8 +400,8 @@ func (s *sTenant) Login(ctx context.Context, req *v1.TenantLoginReq) (*v1.Tenant
 			remaining := time.Until(user.LockedUntil.Time).Minutes()
 			_ = common.RecordLoginHistory(ctx, "tenant", user.Id, tenant.Id, "password", ipAddress, ua, deviceFP, false, "账号已锁定")
 			// 向上取整：剩余 0.9 分钟应显示「1 分钟」而非「0 分钟」，避免误导用户立即重试又失败
-			return nil, common.NewBusinessError(consts.CodeAccountLocked,
-				fmt.Sprintf("账号已被锁定，%d 分钟后重试", int(math.Ceil(remaining))))
+			return nil, common.NewBusinessErrorf(consts.CodeAccountLocked,
+				"账号已被锁定，%d 分钟后重试", int(math.Ceil(remaining)))
 		}
 		// 锁定已过期：重置失败计数，给用户重新 5 次机会（方案A）
 		_, err := dao.TntUsers.Ctx(ctx).
@@ -449,8 +448,8 @@ func (s *sTenant) Login(ctx context.Context, req *v1.TenantLoginReq) (*v1.Tenant
 			if err != nil {
 				g.Log().Errorf(ctx, "更新账号锁定状态失败: %v", err)
 			}
-			return nil, common.NewBusinessError(consts.CodeAccountLocked,
-				fmt.Sprintf("连续 %d 次密码错误，账号已锁定 %d 分钟", maxAttempts, lockoutMinutes))
+			return nil, common.NewBusinessErrorf(consts.CodeAccountLocked,
+				"连续 %d 次密码错误，账号已锁定 %d 分钟", maxAttempts, lockoutMinutes)
 		}
 
 		_, err := dao.TntUsers.Ctx(ctx).

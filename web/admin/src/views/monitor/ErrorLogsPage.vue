@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
@@ -43,8 +44,8 @@ const sourceColorMap: Record<string, string> = {
 const sourceLabelMap: Record<string, string> = {
   api: 'API',
   panic: 'Panic',
-  cron: '定时任务',
-  background: '后台任务',
+  cron: tr('monitor.errLogs.sourceCron'),
+  background: tr('monitor.errLogs.sourceBackground'),
 }
 
 const columns: TableColumnData[] = [
@@ -54,7 +55,7 @@ const columns: TableColumnData[] = [
     width: 60,
   },
   {
-    title: '来源',
+    title: tr('monitor.errLogs.colSource'),
     dataIndex: 'source',
     width: 100,
     render({ record }: { record: any }) {
@@ -62,7 +63,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '错误码',
+    title: tr('monitor.errLogs.colErrorCode'),
     dataIndex: 'error_code',
     width: 80,
     render({ record }: { record: any }) {
@@ -71,30 +72,30 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '错误消息',
+    title: tr('monitor.errLogs.colMessage'),
     dataIndex: 'error_message',
     ellipsis: true,
     width: 260,
   },
   {
-    title: '请求路径',
+    title: tr('monitor.col.path'),
     dataIndex: 'request_path',
     ellipsis: true,
     width: 180,
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'resolved',
     width: 80,
     render({ record }: { record: any }) {
       if (record.resolved) {
-        return h(Tag, { color: 'green', size: 'small' }, () => '已处理')
+        return h(Tag, { color: 'green', size: 'small' }, () => tr('monitor.errLogs.resolved'))
       }
-      return h(Tag, { color: 'red', size: 'small' }, () => '未处理')
+      return h(Tag, { color: 'red', size: 'small' }, () => tr('monitor.errLogs.unresolved'))
     },
   },
   {
-    title: '时间',
+    title: tr('monitor.col.time'),
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
@@ -102,14 +103,14 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     width: 120,
     fixed: 'right',
     render({ record }: { record: any }) {
       const buttons: any[] = []
-      buttons.push(h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record.id) }, () => '详情'))
+      buttons.push(h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record.id) }, () => tr('monitor.errLogs.detail')))
       if (!record.resolved) {
-        buttons.push(h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => resolveSingle(record.id) }, () => '处理'))
+        buttons.push(h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => resolveSingle(record.id) }, () => tr('monitor.errLogs.handle')))
       }
       return h(Space, { size: 4 }, () => buttons)
     },
@@ -169,7 +170,7 @@ async function openDetail(id: number) {
 async function resolveSingle(id: number) {
   try {
     await request.put(`/admin/error-logs/${id}/resolve`)
-    Message.success('已标记为已处理')
+    Message.success(tr('monitor.errLogs.markResolvedMsg'))
     fetchData()
     fetchStats()
   } catch {
@@ -179,12 +180,12 @@ async function resolveSingle(id: number) {
 
 async function batchResolve() {
   if (!selectedKeys.value.length) {
-    Message.warning('请先选择要处理的记录')
+    Message.warning(tr('monitor.errLogs.selectFirst'))
     return
   }
   try {
     await request.put('/admin/error-logs/batch-resolve', { ids: selectedKeys.value })
-    Message.success(`已处理 ${selectedKeys.value.length} 条记录`)
+    Message.success(tr('monitor.errLogs.batchResolvedMsg', { count: selectedKeys.value.length }))
     selectedKeys.value = []
     fetchData()
     fetchStats()
@@ -196,15 +197,15 @@ async function batchResolve() {
 // 清空全部错误日志（硬删除）：系统报错大量堆积时快速释放数据库空间，需二次确认。
 function clearLogs() {
   Modal.confirm({
-    title: '清空全部错误日志',
-    content: '将硬删除全部错误日志记录，此操作不可恢复。系统报错频繁时可使用该操作快速释放数据库空间，确定继续？',
-    okText: '清空',
+    title: tr('monitor.errLogs.clearTitle'),
+    content: tr('monitor.errLogs.clearContent'),
+    okText: tr('monitor.action.clear'),
     okButtonProps: { status: 'danger' },
-    cancelText: '取消',
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete('/admin/error-logs/clear')
-        Message.success('错误日志已清空')
+        Message.success(tr('monitor.errLogs.cleared'))
         selectedKeys.value = []
         fetchData()
         fetchStats()
@@ -262,7 +263,7 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="系统错误日志" description="查看和管理系统运行中的错误记录">
+    <PageHeader :title="$t('route.errorLogs')" :description="$t('monitor.errLogs.desc')">
       <template #actions>
         <a-button
           v-if="selectedKeys.length"
@@ -271,11 +272,11 @@ onMounted(() => {
           @click="batchResolve"
         >
           <template #icon><IconCheck /></template>
-          批量处理 ({{ selectedKeys.length }})
+          {{ $t('monitor.errLogs.batchBtn', { count: selectedKeys.length }) }}
         </a-button>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearLogs">
           <template #icon><IconDelete /></template>
-          清空日志
+          {{ $t('monitor.chErrors.clearBtn') }}
         </a-button>
       </template>
     </PageHeader>
@@ -283,27 +284,27 @@ onMounted(() => {
     <!-- Stats Cards -->
     <div v-if="stats" class="stats-row">
       <a-card :bordered="false" class="stat-card">
-        <a-statistic title="未处理错误" :value="stats.unresolved" :value-style="{ color: stats.unresolved > 0 ? '#f53f3f' : '#00b42a' }" />
+        <a-statistic :title="$t('monitor.errLogs.statUnresolved')" :value="stats.unresolved" :value-style="{ color: stats.unresolved > 0 ? '#f53f3f' : '#00b42a' }" />
       </a-card>
       <a-card :bordered="false" class="stat-card">
-        <a-statistic title="今日新增" :value="stats.today_count" />
+        <a-statistic :title="$t('monitor.errLogs.statToday')" :value="stats.today_count" />
       </a-card>
       <a-card :bordered="false" class="stat-card">
-        <div class="stat-title">来源分布（近7天）</div>
+        <div class="stat-title">{{ $t('monitor.errLogs.statBySource') }}</div>
         <div class="stat-tags">
           <Tag v-for="item in stats.by_source || []" :key="item.source" :color="sourceColorMap[item.source] || 'blue'" size="small">
             {{ sourceLabelMap[item.source] || item.source }}: {{ item.count }}
           </Tag>
-          <span v-if="!stats.by_source?.length" class="stat-empty">暂无数据</span>
+          <span v-if="!stats.by_source?.length" class="stat-empty">{{ $t('monitor.noData') }}</span>
         </div>
       </a-card>
       <a-card :bordered="false" class="stat-card">
-        <div class="stat-title">错误码 Top（近7天）</div>
+        <div class="stat-title">{{ $t('monitor.errLogs.statByCode') }}</div>
         <div class="stat-tags">
           <Tag v-for="item in stats.by_error_code || []" :key="item.error_code" color="orangered" size="small">
-            {{ item.error_code }}: {{ item.count }}次
+            {{ $t('monitor.errLogs.codeCount', { code: item.error_code, count: item.count }) }}
           </Tag>
-          <span v-if="!stats.by_error_code?.length" class="stat-empty">暂无数据</span>
+          <span v-if="!stats.by_error_code?.length" class="stat-empty">{{ $t('monitor.noData') }}</span>
         </div>
       </a-card>
     </div>
@@ -311,22 +312,22 @@ onMounted(() => {
     <!-- Filters -->
     <a-card :bordered="false" class="mb-4">
       <div class="filter-bar">
-        <a-select v-model="filterSource" placeholder="错误来源" allow-clear style="width: 130px">
+        <a-select v-model="filterSource" :placeholder="$t('monitor.errLogs.filterSource')" allow-clear style="width: 130px">
           <a-option value="api">API</a-option>
           <a-option value="panic">Panic</a-option>
-          <a-option value="cron">定时任务</a-option>
-          <a-option value="background">后台任务</a-option>
+          <a-option value="cron">{{ $t('monitor.errLogs.sourceCron') }}</a-option>
+          <a-option value="background">{{ $t('monitor.errLogs.sourceBackground') }}</a-option>
         </a-select>
-        <a-input-number v-model="filterErrorCode" placeholder="错误码" allow-clear style="width: 120px" :min="1" />
-        <a-select v-model="filterResolved" placeholder="处理状态" allow-clear style="width: 120px">
-          <a-option value="false">未处理</a-option>
-          <a-option value="true">已处理</a-option>
+        <a-input-number v-model="filterErrorCode" :placeholder="$t('monitor.errLogs.colErrorCode')" allow-clear style="width: 120px" :min="1" />
+        <a-select v-model="filterResolved" :placeholder="$t('monitor.errLogs.filterResolved')" allow-clear style="width: 120px">
+          <a-option value="false">{{ $t('monitor.errLogs.unresolved') }}</a-option>
+          <a-option value="true">{{ $t('monitor.errLogs.resolved') }}</a-option>
         </a-select>
         <ResponsiveRangePicker v-model="filterDateRange" style="width: 260px" />
-        <a-input v-model="filterKeyword" placeholder="搜索错误消息/路径" allow-clear style="width: 200px" />
+        <a-input v-model="filterKeyword" :placeholder="$t('monitor.errLogs.searchPlaceholder')" allow-clear style="width: 200px" />
         <div class="filter-actions">
-          <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>搜索</a-button>
-          <a-button @click="resetFilter"><template #icon><IconRefresh /></template>重置</a-button>
+          <a-button type="primary" @click="handleFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
+          <a-button @click="resetFilter"><template #icon><IconRefresh /></template>{{ $t('monitor.action.reset') }}</a-button>
         </div>
       </div>
     </a-card>
@@ -365,7 +366,7 @@ onMounted(() => {
     <!-- Detail Drawer -->
     <a-drawer
       v-model:visible="detailVisible"
-      title="错误详情"
+      :title="$t('monitor.errLogs.detailTitle')"
       :width="640"
       :footer="false"
     >
@@ -376,42 +377,42 @@ onMounted(() => {
             <a-descriptions-item label="Request ID">
               <a-typography-text copyable code style="font-size: 12px">{{ detailData.request_id || '-' }}</a-typography-text>
             </a-descriptions-item>
-            <a-descriptions-item label="来源">
+            <a-descriptions-item :label="$t('monitor.errLogs.colSource')">
               <Tag :color="sourceColorMap[detailData.source] || 'blue'" size="small">
                 {{ sourceLabelMap[detailData.source] || detailData.source }}
               </Tag>
             </a-descriptions-item>
-            <a-descriptions-item label="错误码">
+            <a-descriptions-item :label="$t('monitor.errLogs.colErrorCode')">
               <Tag :color="detailData.error_code >= 500 ? 'red' : 'orange'" size="small">
                 {{ detailData.error_code }}
               </Tag>
             </a-descriptions-item>
-            <a-descriptions-item label="请求方法">{{ detailData.http_method || '-' }}</a-descriptions-item>
-            <a-descriptions-item label="状态">
+            <a-descriptions-item :label="$t('monitor.col.method')">{{ detailData.http_method || '-' }}</a-descriptions-item>
+            <a-descriptions-item :label="$t('monitor.col.status')">
               <Tag :color="detailData.resolved ? 'green' : 'red'" size="small">
-                {{ detailData.resolved ? '已处理' : '未处理' }}
+                {{ detailData.resolved ? $t('monitor.errLogs.resolved') : $t('monitor.errLogs.unresolved') }}
               </Tag>
             </a-descriptions-item>
-            <a-descriptions-item label="请求路径" :span="2">{{ detailData.request_path || '-' }}</a-descriptions-item>
-            <a-descriptions-item label="错误消息" :span="2">
+            <a-descriptions-item :label="$t('monitor.col.path')" :span="2">{{ detailData.request_path || '-' }}</a-descriptions-item>
+            <a-descriptions-item :label="$t('monitor.errLogs.colMessage')" :span="2">
               <div style="color: #f53f3f; word-break: break-all">{{ detailData.error_message }}</div>
             </a-descriptions-item>
-            <a-descriptions-item label="请求体" :span="2">
+            <a-descriptions-item :label="$t('monitor.errLogs.requestBody')" :span="2">
               <pre v-if="detailData.request_body" class="stack-trace">{{ detailData.request_body }}</pre>
               <span v-else>-</span>
             </a-descriptions-item>
-            <a-descriptions-item label="堆栈跟踪" :span="2">
+            <a-descriptions-item :label="$t('monitor.errLogs.stackTrace')" :span="2">
               <pre v-if="detailData.stack_trace" class="stack-trace">{{ detailData.stack_trace }}</pre>
               <span v-else>-</span>
             </a-descriptions-item>
-            <a-descriptions-item label="发生时间">{{ formatDateTime(detailData.created_at) }}</a-descriptions-item>
-            <a-descriptions-item label="处理时间">{{ formatDateTime(detailData.resolved_at) }}</a-descriptions-item>
+            <a-descriptions-item :label="$t('monitor.errLogs.occurredAt')">{{ formatDateTime(detailData.created_at) }}</a-descriptions-item>
+            <a-descriptions-item :label="$t('monitor.errLogs.resolvedAt')">{{ formatDateTime(detailData.resolved_at) }}</a-descriptions-item>
           </a-descriptions>
 
           <div v-if="!detailData.resolved" style="margin-top: 16px; text-align: right">
             <a-button type="primary" status="success" @click="resolveSingle(detailData.id); detailVisible = false">
               <template #icon><IconCheckCircle /></template>
-              标记为已处理
+              {{ $t('monitor.errLogs.markResolved') }}
             </a-button>
           </div>
         </template>

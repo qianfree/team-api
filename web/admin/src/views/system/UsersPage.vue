@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { isSuperAdmin } from '@/utils/permission'
 import { useExport } from '@/composables/useExport'
 
@@ -23,7 +24,7 @@ const pagination = reactive({
 })
 
 const showModal = ref(false)
-const modalTitle = ref('创建用户')
+const modalTitle = ref(tr('system.users.create'))
 const formRef = ref<FormInstance | null>(null)
 const formLoading = ref(false)
 const editingId = ref<number | null>(null)
@@ -50,7 +51,7 @@ const canAssignRoles = computed(() => isSuperAdmin())
 const availableRoles = ref<any[]>([])
 const roleSelectOptions = computed(() =>
   availableRoles.value.map(r => ({
-    label: r.is_enabled ? r.name : `${r.name}（已禁用）`,
+    label: r.is_enabled ? r.name : `${r.name}${tr('system.users.disabledSuffix')}`,
     value: r.id,
   }))
 )
@@ -84,7 +85,7 @@ async function submitAssignRoles(done: (closed?: boolean) => void) {
     await request.put(`/admin/users/${roleTarget.value.id}/roles`, {
       role_ids: roleAssignIds.value,
     })
-    Message.success('角色已更新')
+    Message.success(tr('system.users.rolesUpdatedMsg'))
     done()
     fetchData()
   } catch {
@@ -95,70 +96,70 @@ async function submitAssignRoles(done: (closed?: boolean) => void) {
 }
 
 const roleOptions = [
-  { label: '超级管理员', value: 'super_admin' },
-  { label: '管理员', value: 'admin' },
+  { label: tr('system.users.typeSuper'), value: 'super_admin' },
+  { label: tr('system.users.typeAdmin'), value: 'admin' },
 ]
 
 const statusOptions = [
-  { label: '启用', value: 'active' },
-  { label: '禁用', value: 'disabled' },
+  { label: tr('monitor.state.enabled'), value: 'active' },
+  { label: tr('monitor.state.disabled'), value: 'disabled' },
 ]
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '用户名', dataIndex: 'username', width: 120 },
-  { title: '邮箱', dataIndex: 'email', width: 200, ellipsis: true, render({ record }) { return record.email || '-' } },
+  { title: tr('system.users.colUsername'), dataIndex: 'username', width: 120 },
+  { title: tr('system.users.colEmail'), dataIndex: 'email', width: 200, ellipsis: true, render({ record }) { return record.email || '-' } },
   {
     // 特权标记（sys_admin_users.role），不是业务角色 —— 业务角色在下一列。
     // 与编辑表单的 label 保持一致，避免表格里出现两个「角色」列。
-    title: '账号类型',
+    title: tr('system.users.colAccountType'),
     dataIndex: 'role',
     width: 110,
     render({ record }) {
       const color = record.role === 'super_admin' ? 'red' : 'arcoblue'
-      const label = record.role === 'super_admin' ? '超级管理员' : '普通账号'
+      const label = record.role === 'super_admin' ? tr('system.users.typeSuper') : tr('system.users.typeNormal')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '角色',
+    title: tr('system.users.colRoles'),
     dataIndex: 'roles',
     width: 200,
     render({ record }) {
       // 超管权限来自账号属性而非角色，不展示角色标签
       if (record.role === 'super_admin') {
-        return h(Tag, { color: 'red', size: 'small' }, () => '全部权限')
+        return h(Tag, { color: 'red', size: 'small' }, () => tr('system.users.allPerms'))
       }
       const list = record.roles || []
       // 未分配角色 = 零权限，只能访问自助接口。这是安全的默认值，但要让人一眼看见
       if (list.length === 0) {
-        return h(Tag, { color: 'orange', size: 'small' }, () => '未分配角色')
+        return h(Tag, { color: 'orange', size: 'small' }, () => tr('system.users.noRoles'))
       }
       return h(Space, { size: [4, 4], wrap: true }, () =>
         list.map((r: any) =>
           h(Tag, { size: 'small', color: r.is_enabled ? 'arcoblue' : 'gray' },
-            () => r.is_enabled ? r.name : `${r.name}（已禁用）`)
+            () => r.is_enabled ? r.name : `${r.name}${tr('system.users.disabledSuffix')}`)
         )
       )
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 80,
     render({ record }) {
       const locked = !!record.locked_until && new Date(record.locked_until) > new Date()
       if (locked) {
-        return h(Tag, { color: 'red', size: 'small' }, () => '锁定')
+        return h(Tag, { color: 'red', size: 'small' }, () => tr('system.users.locked'))
       }
       const color = record.status === 'active' ? 'green' : undefined
-      const label = record.status === 'active' ? '启用' : '禁用'
+      const label = record.status === 'active' ? tr('monitor.state.enabled') : tr('monitor.state.disabled')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
-  { title: '最后登录', dataIndex: 'last_login_at', width: 180 },
+  { title: tr('system.users.colLastLogin'), dataIndex: 'last_login_at', width: 180 },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 170,
     fixed: 'right',
@@ -169,29 +170,29 @@ const columns: TableColumnData[] = [
       // （编辑/分配角色/禁用/重置密码/解锁/删除），平铺必然换行、把行高撑成两倍。
       const items = []
       if (record.role !== 'super_admin' && canAssignRoles.value) {
-        items.push(h(Doption, { onClick: () => openAssignRoles(record) }, () => '分配角色'))
+        items.push(h(Doption, { onClick: () => openAssignRoles(record) }, () => tr('system.users.assignRoles')))
       }
       items.push(h(Doption, {
         onClick: () => confirmAction(
-          `确定${record.status === 'active' ? '禁用' : '启用'}该用户？`,
+          record.status === 'active' ? tr('system.users.confirmDisable') : tr('system.users.confirmEnable'),
           () => toggleStatus(record)),
-      }, () => record.status === 'active' ? '禁用' : '启用'))
-      items.push(h(Doption, { onClick: () => openResetPassword(record) }, () => '重置密码'))
+      }, () => record.status === 'active' ? tr('monitor.state.disabled') : tr('monitor.state.enabled')))
+      items.push(h(Doption, { onClick: () => openResetPassword(record) }, () => tr('system.users.resetPassword')))
       if (locked) {
         items.push(h(Doption, {
-          onClick: () => confirmAction('确定解除该用户的登录锁定？', () => handleUnlock(record)),
-        }, () => '解锁'))
+          onClick: () => confirmAction(tr('system.users.confirmUnlock'), () => handleUnlock(record)),
+        }, () => tr('system.users.unlock')))
       }
       // 删除不可逆，在下拉里标红，避免顺手点到
       items.push(h(Doption, {
         class: 'doption-danger',
-        onClick: () => confirmAction('确定删除该用户？此操作不可撤销。', () => deleteUser(record), true),
-      }, () => '删除'))
+        onClick: () => confirmAction(tr('system.users.confirmDelete'), () => deleteUser(record), true),
+      }, () => tr('monitor.action.del')))
 
       return h(Space, { size: 4 }, () => [
-        h(Button, { size: 'small', type: 'primary', onClick: () => openEdit(record) }, () => '编辑'),
+        h(Button, { size: 'small', type: 'primary', onClick: () => openEdit(record) }, () => tr('monitor.action.edit')),
         h(Dropdown, { trigger: 'click' }, {
-          default: () => h(Button, { size: 'small' }, () => '更多'),
+          default: () => h(Button, { size: 'small' }, () => tr('channel.action.more')),
           content: () => items,
         }),
       ])
@@ -207,10 +208,10 @@ const columns: TableColumnData[] = [
  */
 function confirmAction(content: string, onOk: () => void, danger = false) {
   Modal.confirm({
-    title: '确认操作',
+    title: tr('channel.list.confirmTitle'),
     content,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     okButtonProps: danger ? { status: 'danger' } : undefined,
     onOk,
   })
@@ -233,7 +234,7 @@ async function fetchData() {
 }
 
 function openCreate() {
-  modalTitle.value = '创建用户'
+  modalTitle.value = tr('system.users.create')
   editingId.value = null
   form.username = ''
   form.email = ''
@@ -245,7 +246,7 @@ function openCreate() {
 }
 
 function openEdit(row: any) {
-  modalTitle.value = '编辑用户'
+  modalTitle.value = tr('system.users.editTitle')
   editingId.value = row.id
   form.username = row.username
   form.email = row.email
@@ -273,11 +274,11 @@ async function handleSubmit(done: () => void) {
       if (form.role !== 'super_admin' && canAssignRoles.value) {
         await request.put(`/admin/users/${editingId.value}/roles`, { role_ids })
       }
-      Message.success('更新成功')
+      Message.success(tr('system.common.updated'))
     } else {
       // 创建时角色随账号一起写入，避免新账号短暂处于零权限状态
       await request.post('/admin/users', form)
-      Message.success('创建成功')
+      Message.success(tr('system.common.created'))
     }
     done()
     fetchData()
@@ -291,7 +292,7 @@ async function handleSubmit(done: () => void) {
 async function toggleStatus(row: any) {
   try {
     await request.put(`/admin/users/${row.id}/status`, { status: row.status === 'active' ? 'disabled' : 'active' })
-    Message.success('状态更新成功')
+    Message.success(tr('system.users.statusUpdatedMsg'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -301,7 +302,7 @@ async function toggleStatus(row: any) {
 async function handleUnlock(row: any) {
   try {
     await request.put(`/admin/users/${row.id}/unlock`)
-    Message.success('解锁成功')
+    Message.success(tr('system.users.unlockedMsg'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -329,7 +330,7 @@ function fillRandomPassword() {
 
 async function handleResetPassword(done: () => void) {
   if (!resetForm.new_password || resetForm.new_password.length < 8) {
-    Message.warning('请输入新密码（至少8位）')
+    Message.warning(tr('system.users.passwordTooShort'))
     return false
   }
   resetLoading.value = true
@@ -340,12 +341,12 @@ async function handleResetPassword(done: () => void) {
     const pwd = resetForm.new_password
     done()
     Modal.success({
-      title: '密码重置成功',
-      content: `用户 ${resetTarget.value.username} 的新密码：${pwd}`,
-      okText: '复制并关闭',
+      title: tr('system.users.resetSuccessTitle'),
+      content: tr('system.users.resetSuccessContent', { name: resetTarget.value.username, password: pwd }),
+      okText: tr('system.users.copyAndClose'),
       async onOk() {
         await navigator.clipboard.writeText(pwd)
-        Message.success('已复制到剪贴板')
+        Message.success(tr('system.users.copiedMsg'))
       },
     })
   } catch {
@@ -358,7 +359,7 @@ async function handleResetPassword(done: () => void) {
 async function deleteUser(row: any) {
   try {
     await request.delete(`/admin/users/${row.id}`)
-    Message.success('删除成功')
+    Message.success(tr('system.common.deleted'))
     fetchData()
   } catch {
     // error handled by interceptor
@@ -391,14 +392,14 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="用户管理" description="管理系统后台用户账号">
+    <PageHeader :title="$t('route.users')" :description="$t('system.users.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreate">创建用户</AButton>
+        <AButton type="primary" @click="openCreate">{{ $t('system.users.create') }}</AButton>
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('channel.action.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
       </template>
@@ -443,41 +444,41 @@ const { exporting, exportFile } = useExport({
       :ok-loading="formLoading"
     >
       <AForm ref="formRef" :model="form" :auto-label-width="true" layout="vertical">
-        <AFormItem field="username" label="用户名" :rules="[{ required: true, message: '请输入用户名' }]">
-          <AInput v-model="form.username" placeholder="请输入用户名" />
+        <AFormItem field="username" :label="$t('system.users.colUsername')" :rules="[{ required: true, message: $t('system.users.nameRequired') }]">
+          <AInput v-model="form.username" :placeholder="$t('system.users.nameRequired')" />
         </AFormItem>
-        <AFormItem field="email" label="邮箱" :rules="[
-          { required: true, message: '请输入邮箱' },
-          { type: 'email', message: '邮箱格式不正确' },
+        <AFormItem field="email" :label="$t('system.users.colEmail')" :rules="[
+          { required: true, message: $t('system.users.emailRequired') },
+          { type: 'email', message: $t('system.users.emailInvalid') },
         ]">
-          <AInput v-model="form.email" placeholder="请输入邮箱" />
+          <AInput v-model="form.email" :placeholder="$t('system.users.emailRequired')" />
         </AFormItem>
-        <AFormItem v-if="!editingId" field="password" label="密码">
-          <AInput v-model="form.password" type="password" placeholder="请输入密码" />
+        <AFormItem v-if="!editingId" field="password" :label="$t('system.users.labelPassword')">
+          <AInput v-model="form.password" type="password" :placeholder="$t('system.users.passwordPlaceholder')" />
         </AFormItem>
-        <AFormItem field="role" label="账号类型" :rules="[{ required: true, message: '请选择账号类型' }]">
-          <ASelect v-model="form.role" :options="roleOptions" placeholder="请选择账号类型" />
+        <AFormItem field="role" :label="$t('system.users.colAccountType')" :rules="[{ required: true, message: $t('system.users.accountTypeRequired') }]">
+          <ASelect v-model="form.role" :options="roleOptions" :placeholder="$t('system.users.accountTypeRequired')" />
           <template #extra>
-            <span v-if="form.role === 'super_admin'">超级管理员拥有全部权限，不需要也不使用角色</span>
+            <span v-if="form.role === 'super_admin'">{{ $t('system.users.superNoRolesHint') }}</span>
           </template>
         </AFormItem>
-        <AFormItem v-if="form.role !== 'super_admin' && canAssignRoles" field="role_ids" label="角色">
+        <AFormItem v-if="form.role !== 'super_admin' && canAssignRoles" field="role_ids" :label="$t('system.users.colRoles')">
           <ASelect
             v-model="form.role_ids"
             :options="roleSelectOptions"
             multiple
             allow-clear
-            placeholder="请选择角色（可多选）"
+            :placeholder="$t('system.users.rolesPlaceholder')"
           />
           <template #extra>
             <span v-if="form.role_ids.length === 0" class="role-empty-hint">
-              未分配角色的账号没有任何权限，登录后只能访问个人信息
+              {{ $t('system.users.noRolesHint') }}
             </span>
-            <span v-else>权限取所选角色的并集</span>
+            <span v-else>{{ $t('system.users.unionHint') }}</span>
           </template>
         </AFormItem>
-        <AFormItem label="状态">
-          <ASelect v-model="form.status" :options="statusOptions" placeholder="请选择状态" />
+        <AFormItem :label="$t('monitor.col.status')">
+          <ASelect v-model="form.status" :options="statusOptions" :placeholder="$t('monitor.col.status')" />
         </AFormItem>
       </AForm>
     </AModal>
@@ -485,29 +486,29 @@ const { exporting, exportFile } = useExport({
     <!-- 分配角色 -->
     <AModal
       v-model:visible="showRoleModal"
-      title="分配角色"
+      :title="$t('system.users.assignRoles')"
       :mask-closable="false"
       :width="460"
       :on-before-ok="submitAssignRoles"
       :ok-loading="roleAssignLoading"
     >
       <AForm :model="{}" layout="vertical">
-        <AFormItem label="账号">
+        <AFormItem :label="$t('system.users.labelAccount')">
           <span>{{ roleTarget?.username }}</span>
         </AFormItem>
-        <AFormItem label="角色">
+        <AFormItem :label="$t('system.users.colRoles')">
           <ASelect
             v-model="roleAssignIds"
             :options="roleSelectOptions"
             multiple
             allow-clear
-            placeholder="请选择角色（可多选）"
+            :placeholder="$t('system.users.rolesPlaceholder')"
           />
           <template #extra>
             <span v-if="roleAssignIds.length === 0" class="role-empty-hint">
-              清空角色后该账号将失去全部权限，登录后只能访问个人信息
+              {{ $t('system.users.emptyRolesHint') }}
             </span>
-            <span v-else>权限取所选角色的并集</span>
+            <span v-else>{{ $t('system.users.unionHint') }}</span>
           </template>
         </AFormItem>
       </AForm>
@@ -516,23 +517,23 @@ const { exporting, exportFile } = useExport({
     <!-- Reset Password Modal -->
     <AModal
       v-model:visible="showResetModal"
-      title="重置密码"
+      :title="$t('system.users.resetPassword')"
       :mask-closable="false"
       :width="460"
       :on-before-ok="handleResetPassword"
       :ok-loading="resetLoading"
-      ok-text="确认重置"
+      :ok-text="$t('system.users.resetOk')"
     >
       <AForm :model="resetForm" :auto-label-width="true" layout="vertical">
-        <AFormItem field="new_password" label="新密码">
+        <AFormItem field="new_password" :label="$t('system.users.labelNewPassword')">
           <AInput
             v-model="resetForm.new_password"
-            placeholder="请输入新密码（至少8位），或点击随机生成"
+            :placeholder="$t('system.users.newPasswordPlaceholder')"
           >
             <template #append>
               <AButton type="text" @click="fillRandomPassword">
                 <template #icon><IconSync /></template>
-                随机
+                {{ $t('system.users.random') }}
               </AButton>
             </template>
           </AInput>

@@ -10,6 +10,7 @@ import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const { confirm } = useConfirm()
 
@@ -21,7 +22,7 @@ const pageSize = ref(20)
 const total = ref(0)
 
 const statusLabels: Record<string, string> = {
-	active: '活跃', archived: '已归档', budget_exhausted: '预算耗尽',
+	active: tr('team.projectStatus.active'), archived: tr('team.projectStatus.archived'), budget_exhausted: tr('team.projectStatus.budget_exhausted'),
 }
 const statusBadgeClasses: Record<string, string> = {
 	active: 'badge-success', archived: 'badge-gray', budget_exhausted: 'badge-danger',
@@ -69,7 +70,7 @@ async function handleSubmit() {
 }
 
 async function handleArchive(item: any) {
-	if (!await confirm({ message: `确定归档项目「${item.name}」？归档后所有 API Key 将失效。`, confirmText: '确认归档', danger: true })) return
+	if (!await confirm({ message: tr('team.projects.archiveConfirm', { name: item.name }), confirmText: tr('team.projects.archiveConfirmText'), danger: true })) return
 	try {
 		await request.post(`/tenant/projects/${item.id}/archive`)
 		await fetchProjects()
@@ -109,35 +110,35 @@ function goToDetail(item: any) {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<any>>(() => [
-	{ title: '项目名称', key: 'name', width: 160, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
+	{ title: tr('team.projects.colName'), key: 'name', width: 160, render: (row) => h('span', { class: 'font-medium text-ink' }, row.name) },
 	{
-		title: '描述',
+		title: tr('team.projects.colDescription'),
 		key: 'description',
 		width: 240,
 		render: (row) =>
 			h('span', { class: 'text-ink-3 max-w-[200px] truncate block' }, row.description || '-'),
 	},
 	{
-		title: '状态',
+		title: tr('team.projects.colStatus'),
 		key: 'status',
 		width: 100,
 		render: (row) => renderBadge(row.status, statusLabels, statusBadgeClasses),
 	},
 	{
-		title: '预算上限',
+		title: tr('team.projects.colBudget'),
 		key: 'budget',
 		width: 140,
 		render: (row) =>
-			h('span', { class: 'font-mono' }, row.budget ? formatBilling(row.budget, 2) : '不限'),
+			h('span', { class: 'font-mono' }, row.budget ? formatBilling(row.budget, 2) : tr('team.projects.budgetUnlimited')),
 	},
 	{
-		title: '创建时间',
+		title: tr('team.projects.colCreatedAt'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, row.created_at?.substring(0, 16)),
 	},
 	{
-		title: '操作',
+		title: tr('team.projects.colActions'),
 		key: 'actions',
 		width: 120,
 		align: 'right',
@@ -145,27 +146,27 @@ const columns = computed<DataTableColumns<any>>(() => [
 			h('div', { class: 'flex items-center gap-1 justify-end' }, [
 				h(
 					NButton,
-					{ quaternary: true, size: 'small', title: '详情', onClick: (e: MouseEvent) => { e.stopPropagation(); goToDetail(row) } },
+					{ quaternary: true, size: 'small', title: tr('team.projects.titleDetail'), onClick: (e: MouseEvent) => { e.stopPropagation(); goToDetail(row) } },
 					{ icon: () => h(Icon, { name: 'eye', size: 'sm' }) }
 				),
 				row.status === 'active'
 					? h(
 							NButton,
-							{ quaternary: true, size: 'small', title: '编辑', onClick: (e: MouseEvent) => { e.stopPropagation(); openEdit(row) } },
+							{ quaternary: true, size: 'small', title: tr('team.common.edit'), onClick: (e: MouseEvent) => { e.stopPropagation(); openEdit(row) } },
 							{ icon: () => h(Icon, { name: 'edit', size: 'sm' }) }
 						)
 					: null,
 				row.status === 'active'
 					? h(
 							NButton,
-							{ quaternary: true, size: 'small', title: '归档', onClick: (e: MouseEvent) => { e.stopPropagation(); handleArchive(row) } },
+							{ quaternary: true, size: 'small', title: tr('team.projects.archive'), onClick: (e: MouseEvent) => { e.stopPropagation(); handleArchive(row) } },
 							{ icon: () => h(Icon, { name: 'x', size: 'sm' }) }
 						)
 					: null,
 				row.status === 'archived'
 					? h(
 							NButton,
-							{ quaternary: true, size: 'small', title: '取消归档', onClick: (e: MouseEvent) => { e.stopPropagation(); handleUnarchive(row) } },
+							{ quaternary: true, size: 'small', title: tr('team.projects.unarchive'), onClick: (e: MouseEvent) => { e.stopPropagation(); handleUnarchive(row) } },
 							{ icon: () => h(Icon, { name: 'refresh', size: 'sm' }) }
 						)
 					: null,
@@ -183,12 +184,12 @@ function handlePageSizeChange() {
 	<div class="viewport-table-page">
 		<div class="page-header flex items-center justify-between">
 			<div>
-				<h1 class="page-title">项目管理</h1>
-				<p class="page-description">创建和管理项目，设置预算上限</p>
+				<h1 class="page-title">{{ $t('route.projects.title') }}</h1>
+				<p class="page-description">{{ $t('team.projects.description') }}</p>
 			</div>
 			<button class="btn btn-primary" @click="openCreate">
 				<Icon name="plus" size="sm" />
-				创建项目
+				{{ $t('team.projects.create') }}
 			</button>
 		</div>
 
@@ -218,40 +219,40 @@ function handlePageSizeChange() {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="project" size="xl" class="empty-state-icon" />
-						<h3 class="empty-state-title">暂无项目</h3>
-						<p class="empty-state-description">创建项目来组织你的 API Key 和资源</p>
+						<h3 class="empty-state-title">{{ $t('team.projects.emptyTitle') }}</h3>
+						<p class="empty-state-description">{{ $t('team.projects.emptyDesc') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>
 		</div>
 
 		<!-- Create/Edit Modal -->
-		<BaseModal :show="showModal" :title="editingId ? '编辑项目' : '创建项目'" width="normal" @close="showModal = false">
+		<BaseModal :show="showModal" :title="editingId ? $t('team.projects.editTitle') : $t('team.projects.create')" width="normal" @close="showModal = false">
 			<div class="space-y-4">
 				<div>
-					<label class="input-label">项目名称 <span class="text-red-500">*</span></label>
-					<n-input v-model:value="form.name" type="text" placeholder="输入项目名称" />
+					<label class="input-label">{{ $t('team.projects.colName') }} <span class="text-red-500">*</span></label>
+					<n-input v-model:value="form.name" type="text" :placeholder="$t('team.projects.namePlaceholder')" />
 				</div>
 				<div>
-					<label class="input-label">描述</label>
+					<label class="input-label">{{ $t('team.projects.descriptionLabel') }}</label>
 					<n-input
 						v-model:value="form.description"
 						type="textarea"
 						:rows="2"
-						placeholder="项目描述（选填）"
+						:placeholder="$t('team.projects.descriptionPlaceholder')"
 					/>
 				</div>
 				<div>
-					<label class="input-label">预算上限</label>
-					<n-input-number v-model:value="form.budget" :min="0" :step="0.01" placeholder="0 = 不限制" style="width: 100%" />
-					<p class="input-hint">设为 0 表示不限制。达到预算上限后，项目下所有 Key 将停止服务。</p>
+					<label class="input-label">{{ $t('team.projects.budgetLabel') }}</label>
+					<n-input-number v-model:value="form.budget" :min="0" :step="0.01" :placeholder="$t('team.projects.budgetPlaceholder')" style="width: 100%" />
+					<p class="input-hint">{{ $t('team.projects.budgetHint') }}</p>
 				</div>
 			</div>
 			<template #footer>
 				<div class="flex justify-end gap-3">
-					<button class="btn btn-secondary" @click="showModal = false">取消</button>
+					<button class="btn btn-secondary" @click="showModal = false">{{ $t('common.action.cancel') }}</button>
 					<button class="btn btn-primary" :disabled="formLoading || !form.name.trim()" @click="handleSubmit">
-						{{ formLoading ? '保存中...' : (editingId ? '保存' : '创建') }}
+						{{ formLoading ? $t('team.common.saving') : (editingId ? $t('team.common.save') : $t('team.projects.create')) }}
 					</button>
 				</div>
 			</template>

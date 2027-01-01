@@ -10,6 +10,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { useExport } from '@/composables/useExport'
 
@@ -37,26 +38,26 @@ const opFilter = reactive({
 
 // 操作日志 action 英文编码 → 中文可读文案映射
 const ACTION_LABELS: Record<string, string> = {
-  login_auth: '登录后台',
-  logout_auth: '退出登录',
-  test_channel: '测试渠道',
-  create_channel: '创建渠道',
-  update_channel: '更新渠道',
-  delete_channel: '删除渠道',
-  create_model: '创建模型',
-  update_model: '更新模型',
-  delete_model: '删除模型',
-  create_user: '创建用户',
-  update_user: '更新用户',
-  delete_user: '删除用户',
-  create_tenant: '创建租户',
-  update_tenant: '更新租户',
-  delete_tenant: '删除租户',
-  create_role: '创建角色',
-  update_role: '更新角色',
-  delete_role: '删除角色',
-  update_settings: '更新系统设置',
-  update_setting: '更新系统设置',
+  login_auth: tr('security.audit.actions.login_auth'),
+  logout_auth: tr('security.audit.actions.logout_auth'),
+  test_channel: tr('security.audit.actions.test_channel'),
+  create_channel: tr('security.audit.actions.create_channel'),
+  update_channel: tr('security.audit.actions.update_channel'),
+  delete_channel: tr('security.audit.actions.delete_channel'),
+  create_model: tr('security.audit.actions.create_model'),
+  update_model: tr('security.audit.actions.update_model'),
+  delete_model: tr('security.audit.actions.delete_model'),
+  create_user: tr('security.audit.actions.create_user'),
+  update_user: tr('security.audit.actions.update_user'),
+  delete_user: tr('security.audit.actions.delete_user'),
+  create_tenant: tr('security.audit.actions.create_tenant'),
+  update_tenant: tr('security.audit.actions.update_tenant'),
+  delete_tenant: tr('security.audit.actions.delete_tenant'),
+  create_role: tr('security.audit.actions.create_role'),
+  update_role: tr('security.audit.actions.update_role'),
+  delete_role: tr('security.audit.actions.delete_role'),
+  update_settings: tr('security.audit.actions.update_settings'),
+  update_setting: tr('security.audit.actions.update_setting'),
 }
 
 function formatActionLabel(action: string): string {
@@ -66,21 +67,21 @@ function formatActionLabel(action: string): string {
 
 const opColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 70 },
-  { title: '用户ID', dataIndex: 'user_id', width: 80 },
+  { title: tr('security.audit.colUserId'), dataIndex: 'user_id', width: 80 },
   {
-    title: '类型', dataIndex: 'user_type', width: 70,
+    title: tr('monitor.col.type'), dataIndex: 'user_type', width: 70,
     render({ record }) {
       const color = record.user_type === 'admin' ? 'arcoblue' : 'green'
-      const label = record.user_type === 'admin' ? '管理员' : '租户'
+      const label = record.user_type === 'admin' ? tr('security.audit.userTypeAdmin') : tr('security.audit.userTypeTenant')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '动作', dataIndex: 'action', width: 140, ellipsis: true, tooltip: true,
+    title: tr('security.audit.colAction'), dataIndex: 'action', width: 140, ellipsis: true, tooltip: true,
     render({ record }) { return formatActionLabel(record.action) },
   },
   {
-    title: '资源', dataIndex: 'resource_type', width: 100,
+    title: tr('security.audit.colResource'), dataIndex: 'resource_type', width: 100,
     render({ record }) {
       if (!record.resource_type) return h('span', { style: 'color:var(--color-text-4)' }, '-')
       const label = record.resource_type
@@ -89,7 +90,7 @@ const opColumns: TableColumnData[] = [
     },
   },
   {
-    title: '路径', dataIndex: 'detail', width: 220, ellipsis: true,
+    title: tr('security.common.colPath'), dataIndex: 'detail', width: 220, ellipsis: true,
     render({ record }) {
       const d = parseDetail(record)
       return h('span', {}, d.path || '-')
@@ -97,16 +98,16 @@ const opColumns: TableColumnData[] = [
   },
   { title: 'IP', dataIndex: 'ip_address', width: 130 },
   {
-    title: '时间', dataIndex: 'created_at', width: 170,
+    title: tr('monitor.col.time'), dataIndex: 'created_at', width: 170,
     render({ record }) { return formatDateTime(record.created_at) },
   },
   {
-    title: '操作', dataIndex: 'actions', width: 64, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 64, fixed: 'right',
     render({ record }) {
       return h(Button, {
         size: 'mini', type: 'text',
         onClick: () => { opDetailRecord.value = record; showOpDetail.value = true },
-      }, () => '详情')
+      }, () => tr('security.common.detail'))
     },
   },
 ]
@@ -160,20 +161,20 @@ const sensFilter = reactive({
 
 const sensColumns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 100 },
-  { title: '用户ID', dataIndex: 'user_id', width: 90 },
+  { title: tr('security.audit.colUserId'), dataIndex: 'user_id', width: 90 },
   {
-    title: '用户类型', dataIndex: 'user_type', width: 100,
+    title: tr('security.audit.colUserType'), dataIndex: 'user_type', width: 100,
     render({ record }) {
       const color = record.user_type === 'admin' ? 'arcoblue' : 'green'
-      const label = record.user_type === 'admin' ? '管理员' : '租户'
+      const label = record.user_type === 'admin' ? tr('security.audit.userTypeAdmin') : tr('security.audit.userTypeTenant')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
-  { title: '资源类型', dataIndex: 'resource_type', width: 120 },
-  { title: '操作', dataIndex: 'action', width: 140, ellipsis: true },
-  { title: '访问原因', dataIndex: 'reason', width: 180, ellipsis: true },
-  { title: 'IP 地址', dataIndex: 'ip_address', width: 140 },
-  { title: '创建时间', dataIndex: 'created_at', width: 180 },
+  { title: tr('security.audit.colResourceType'), dataIndex: 'resource_type', width: 120 },
+  { title: tr('security.audit.colActionData'), dataIndex: 'action', width: 140, ellipsis: true },
+  { title: tr('security.audit.colReason'), dataIndex: 'reason', width: 180, ellipsis: true },
+  { title: tr('security.loginCommon.colIp'), dataIndex: 'ip_address', width: 140 },
+  { title: tr('security.common.colCreatedAt'), dataIndex: 'created_at', width: 180 },
 ]
 
 async function fetchSensitiveLogs() {
@@ -255,13 +256,13 @@ const { exporting, exportFile } = useExport({
 
 <template>
   <div class="page-table">
-    <PageHeader title="操作日志" description="查看操作日志和敏感访问日志">
+    <PageHeader :title="$t('route.audit')" :description="$t('security.audit.desc')">
       <template #actions>
         <ADropdown trigger="hover">
-          <AButton :loading="exporting">导出</AButton>
+          <AButton :loading="exporting">{{ $t('channel.action.export') }}</AButton>
           <template #content>
-            <ADoption @click="exportFile('csv')">导出 CSV</ADoption>
-            <ADoption @click="exportFile('xlsx')">导出 Excel</ADoption>
+            <ADoption @click="exportFile('csv')">{{ $t('channel.list.exportCsv') }}</ADoption>
+            <ADoption @click="exportFile('xlsx')">{{ $t('channel.list.exportExcel') }}</ADoption>
           </template>
         </ADropdown>
       </template>
@@ -269,19 +270,19 @@ const { exporting, exportFile } = useExport({
 
     <ATabs v-model:active-key="activeTab" type="line" @change="onTabChange">
       <!-- Tab 1: Operation Logs -->
-      <ATabPane key="logs" title="操作日志">
+      <ATabPane key="logs" :title="$t('route.audit')">
         <ACard :bordered="false" class="mt-4">
           <div class="mb-4">
             <div class="filter-bar">
               <AInput
                 v-model="opFilter.user_id"
-                placeholder="用户ID"
+                :placeholder="$t('security.audit.colUserId')"
                 allow-clear
                 style="width: 120px"
               />
               <AInput
                 v-model="opFilter.action"
-                placeholder="操作类型"
+                :placeholder="$t('security.audit.actionTypePlaceholder')"
                 allow-clear
                 style="width: 140px"
               />
@@ -291,8 +292,8 @@ const { exporting, exportFile } = useExport({
                 format="YYYY-MM-DD"
               />
               <div class="filter-actions">
-                <AButton type="primary" @click="() => { opPagination.current = 1; fetchOperationLogs() }"><template #icon><IconSearch /></template>搜索</AButton>
-                <AButton @click="resetOpFilter">重置</AButton>
+                <AButton type="primary" @click="() => { opPagination.current = 1; fetchOperationLogs() }"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+                <AButton @click="resetOpFilter">{{ $t('monitor.action.reset') }}</AButton>
               </div>
             </div>
           </div>
@@ -327,19 +328,19 @@ const { exporting, exportFile } = useExport({
       </ATabPane>
 
       <!-- Tab 2: Sensitive Access Logs -->
-      <ATabPane key="sensitive" title="敏感访问日志">
+      <ATabPane key="sensitive" :title="$t('security.audit.tabSensitive')">
         <ACard :bordered="false" class="mt-4">
           <div class="mb-4">
             <div class="filter-bar">
               <AInput
                 v-model="sensFilter.user_id"
-                placeholder="用户ID"
+                :placeholder="$t('security.audit.colUserId')"
                 allow-clear
                 style="width: 120px"
               />
               <AInput
                 v-model="sensFilter.resource_type"
-                placeholder="资源类型"
+                :placeholder="$t('security.audit.colResourceType')"
                 allow-clear
                 style="width: 140px"
               />
@@ -349,8 +350,8 @@ const { exporting, exportFile } = useExport({
                 format="YYYY-MM-DD"
               />
               <div class="filter-actions">
-                <AButton type="primary" @click="() => { sensPagination.current = 1; fetchSensitiveLogs() }"><template #icon><IconSearch /></template>搜索</AButton>
-                <AButton @click="resetSensFilter">重置</AButton>
+                <AButton type="primary" @click="() => { sensPagination.current = 1; fetchSensitiveLogs() }"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</AButton>
+                <AButton @click="resetSensFilter">{{ $t('monitor.action.reset') }}</AButton>
               </div>
             </div>
           </div>
@@ -386,31 +387,31 @@ const { exporting, exportFile } = useExport({
     </ATabs>
 
     <!-- Operation Log Detail Drawer -->
-    <ADrawer v-model:visible="showOpDetail" :width="500" title="操作详情">
+    <ADrawer v-model:visible="showOpDetail" :width="500" :title="$t('security.audit.detailTitle')">
       <template v-if="opDetailRecord">
         <ADescriptions :column="1" bordered size="medium">
-          <ADescriptionsItem label="操作">{{ opDetailRecord.action }}</ADescriptionsItem>
-          <ADescriptionsItem label="资源">{{ opDetailRecord.resource_type || '-' }} {{ opDetailRecord.resource_id ? '#' + opDetailRecord.resource_id : '' }}</ADescriptionsItem>
-          <ADescriptionsItem label="用户">{{ opDetailRecord.user_type }} #{{ opDetailRecord.user_id }}</ADescriptionsItem>
-          <ADescriptionsItem label="IP">{{ opDetailRecord.ip_address }}</ADescriptionsItem>
-          <ADescriptionsItem label="时间">{{ opDetailRecord.created_at }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('security.audit.labelAction')">{{ opDetailRecord.action }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('security.audit.labelResource')">{{ opDetailRecord.resource_type || '-' }} {{ opDetailRecord.resource_id ? '#' + opDetailRecord.resource_id : '' }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('tenant.tx.colUser')">{{ opDetailRecord.user_type }} #{{ opDetailRecord.user_id }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('security.audit.labelIp')">{{ opDetailRecord.ip_address }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('monitor.col.time')">{{ opDetailRecord.created_at }}</ADescriptionsItem>
         </ADescriptions>
         <div v-if="parseDetail(opDetailRecord).path" class="mt-4">
-          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求信息</h4>
+          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.audit.requestInfo') }}</h4>
           <ADescriptions :column="1" bordered size="small">
-            <ADescriptionsItem label="路径">{{ parseDetail(opDetailRecord).path }}</ADescriptionsItem>
-            <ADescriptionsItem label="方法">{{ parseDetail(opDetailRecord).method }}</ADescriptionsItem>
-            <ADescriptionsItem label="状态码">{{ parseDetail(opDetailRecord).status_code }}</ADescriptionsItem>
+            <ADescriptionsItem :label="$t('security.common.colPath')">{{ parseDetail(opDetailRecord).path }}</ADescriptionsItem>
+            <ADescriptionsItem :label="$t('security.common.labelMethod')">{{ parseDetail(opDetailRecord).method }}</ADescriptionsItem>
+            <ADescriptionsItem :label="$t('security.common.labelStatusCode')">{{ parseDetail(opDetailRecord).status_code }}</ADescriptionsItem>
             <ADescriptionsItem label="User-Agent">{{ parseDetail(opDetailRecord).user_agent }}</ADescriptionsItem>
             <ADescriptionsItem v-if="parseDetail(opDetailRecord).request_id" label="Request ID">{{ parseDetail(opDetailRecord).request_id }}</ADescriptionsItem>
           </ADescriptions>
         </div>
         <div v-if="opDetailRecord.changes_json" class="mt-4">
-          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">变更内容</h4>
+          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.audit.labelChanges') }}</h4>
           <pre style="background:var(--color-fill-2);padding:12px;border-radius:6px;font-size:12px;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all">{{ typeof opDetailRecord.changes_json === 'string' ? opDetailRecord.changes_json : JSON.stringify(opDetailRecord.changes_json, null, 2) }}</pre>
         </div>
         <div v-else-if="parseDetail(opDetailRecord).request_body" class="mt-4">
-          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">请求体</h4>
+          <h4 style="margin-bottom:8px;color:var(--ta-text-primary)">{{ $t('security.common.labelRequestBody') }}</h4>
           <pre style="background:var(--color-fill-2);padding:12px;border-radius:6px;font-size:12px;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all">{{ parseDetail(opDetailRecord).request_body }}</pre>
         </div>
       </template>

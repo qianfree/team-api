@@ -7,6 +7,7 @@ import BaseModal from '@/components/common/BaseModal.vue'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const authStore = useTenantAuthStore()
 
@@ -46,18 +47,18 @@ const auditSaving = ref(false)
 // 本身就是错的；② 在「审计设置」页选了「完整记录」后回到本页点一次「保存配置」，
 // 会把租户的审计级别静默降级为 full_text。选项与 AuditConfigPage.vue 保持一致。
 const auditLevelOptions = [
-	{ label: '完整记录', value: 'full', desc: '记录所有请求的完整内容（含请求体和响应体）' },
-	{ label: '全量文本', value: 'full_text', desc: '记录思考过程和回答内容，不含原始 SSE 数据' },
-	{ label: '脱敏记录', value: 'masked', desc: '记录请求和响应，但敏感字段会脱敏处理' },
-	{ label: '仅记录提问', value: 'question_only', desc: '仅记录用户提问内容，不记录模型回复' },
-	{ label: '仅留痕', value: 'meta_only', desc: '只记录请求元数据（路径、状态码、耗时等），不记录请求和响应内容，出错时保留错误原因' },
-	{ label: '关闭', value: 'none', desc: '不记录任何审计日志' },
+	{ label: tr('settings.audit.full'), value: 'full', desc: tr('settings.audit.fullDesc') },
+	{ label: tr('settings.audit.fullText'), value: 'full_text', desc: tr('settings.audit.fullTextDesc') },
+	{ label: tr('settings.audit.masked'), value: 'masked', desc: tr('settings.audit.maskedDesc') },
+	{ label: tr('settings.audit.questionOnly'), value: 'question_only', desc: tr('settings.audit.questionOnlyDesc') },
+	{ label: tr('settings.audit.metaOnly'), value: 'meta_only', desc: tr('settings.audit.metaOnlyDesc') },
+	{ label: tr('settings.audit.none'), value: 'none', desc: tr('settings.audit.noneDesc') },
 ]
 
 const statusLabel: Record<string, string> = {
-	active: '正常',
-	suspended: '已暂停',
-	trial: '试用',
+	active: tr('settings.organization.statusActive'),
+	suspended: tr('settings.organization.statusSuspended'),
+	trial: tr('settings.organization.statusTrial'),
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -88,7 +89,7 @@ async function saveName() {
 	const name = nameForm.name.trim()
 	if (!name) return
 	if (calcOrgNameWidth(name) > ORG_NAME_MAX_WIDTH) {
-		toast.error('组织名称长度超出限制（汉字最多 8 个，字母最多 16 个）')
+		toast.error(tr('settings.organization.errNameLimit'))
 		return
 	}
 
@@ -117,7 +118,8 @@ const ORG_NAME_MAX_WIDTH = 16
 function calcOrgNameWidth(val: string): number {
 	let w = 0
 	for (const ch of val) {
-		w += /[一-鿿]/.test(ch) ? 2 : 1
+		// 汉字宽度判定正则（非界面文案）
+		w += /[一-鿿]/.test(ch) ? 2 : 1 // i18n-ignore: 汉字宽度正则
 	}
 	return w
 }
@@ -125,11 +127,11 @@ function calcOrgNameWidth(val: string): number {
 // 组织代码格式校验：3-30 位，小写字母/数字/连字符，字母数字开头结尾
 function validateTeamCode(val: string): boolean {
 	if (!val.trim()) {
-		codeError.value = '请输入组织代码'
+		codeError.value = tr('settings.organization.errCodeRequired')
 		return false
 	}
 	if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(val) || val.length < 3 || val.length > 30) {
-		codeError.value = '3-30 位，小写字母、数字、连字符，字母数字开头结尾'
+		codeError.value = tr('settings.organization.codeHint')
 		return false
 	}
 	codeError.value = ''
@@ -140,11 +142,11 @@ function validateTeamCode(val: string): boolean {
 async function enableTeam() {
 	const name = teamForm.name.trim()
 	if (!name) {
-		toast.error('请输入组织名称')
+		toast.error(tr('settings.organization.errNameRequired'))
 		return
 	}
 	if (calcOrgNameWidth(name) > ORG_NAME_MAX_WIDTH) {
-		teamNameError.value = '汉字最多 8 个，字母最多 16 个'
+		teamNameError.value = tr('settings.organization.nameHint')
 		return
 	}
 	teamNameError.value = ''
@@ -152,7 +154,7 @@ async function enableTeam() {
 	teamSaving.value = true
 	try {
 		await request.put('/tenant/organization', { name: teamForm.name, code: teamForm.code })
-		toast.success('团队功能已启用')
+		toast.success(tr('settings.organization.enabledToast'))
 		await fetchOrgInfo()
 		await authStore.refreshOrgInfo()
 	} catch {
@@ -197,7 +199,7 @@ async function saveAuditConfig() {
 	auditSaving.value = true
 	try {
 		await request.put('/tenant/audit/config', { audit_level: auditLevel.value })
-		toast.success('审计设置已保存')
+		toast.success(tr('settings.organization.auditSaved'))
 	} catch {
 	} finally {
 		auditSaving.value = false
@@ -209,17 +211,17 @@ const levelBenefitsLoading = ref(false)
 const levelBenefits = ref<any>(null)
 
 function formatMembers(val: number) {
-	return val === 0 ? '无限制' : String(val)
+	return val === 0 ? tr('settings.organization.unlimited') : String(val)
 }
 
 function formatConcurrency(val: number) {
-	return val === 0 ? '无限制' : String(val)
+	return val === 0 ? tr('settings.organization.unlimited') : String(val)
 }
 
 function formatDiscount(multiplier: number) {
-	if (multiplier >= 1) return '无折扣'
+	if (multiplier >= 1) return tr('settings.organization.noDiscount')
 	const discount = Math.round((1 - multiplier) * 100)
-	return `${discount === 0 ? '无折扣' : discount + '% 折扣'}`
+	return discount === 0 ? tr('settings.organization.noDiscount') : tr('settings.organization.discountPercent', { n: discount })
 }
 
 // 升级门槛属 bil 层（本位币），直显 + 本位币符号
@@ -271,8 +273,8 @@ onMounted(() => {
 	<div class="space-y-6">
 		<!-- Page Header -->
 		<div class="page-header">
-			<h1 class="page-title">组织设置</h1>
-			<p class="page-description">管理组织设置和信息</p>
+			<h1 class="page-title">{{ $t('route.organization.title') }}</h1>
+			<p class="page-description">{{ $t('settings.organization.description') }}</p>
 		</div>
 
 		<!-- Skeleton -->
@@ -291,11 +293,11 @@ onMounted(() => {
 			<div class="card-header">
 				<div class="flex items-center justify-between">
 					<div>
-						<h2 class="font-semibold text-ink">团队功能</h2>
-						<p class="text-sm text-ink-3 mt-0.5">启用后可邀请成员、创建 RAM 账号、分配成员额度</p>
+						<h2 class="font-semibold text-ink">{{ $t('settings.organization.teamTitle') }}</h2>
+						<p class="text-sm text-ink-3 mt-0.5">{{ $t('settings.organization.teamDesc') }}</p>
 					</div>
 					<span class="badge" :class="orgInfo.team_enabled ? 'badge-success' : 'badge-gray'">
-						{{ orgInfo.team_enabled ? '已启用' : '未启用' }}
+						{{ orgInfo.team_enabled ? $t('settings.organization.teamEnabled') : $t('settings.organization.teamNotEnabled') }}
 					</span>
 				</div>
 			</div>
@@ -305,18 +307,19 @@ onMounted(() => {
 					<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-3">
 						<Icon name="exclamationTriangle" size="md" class="text-amber-600 flex-shrink-0 mt-0.5" />
 						<div class="text-sm text-amber-800">
-							当前为个人模式。设置组织名称和组织代码后即可启用团队功能，成员可通过
-							<code class="code">用户名@组织代码</code> 登录。
+							{{ $t('settings.organization.personalModeNotice') }}
+							<code class="code">{{ $t('settings.organization.loginFormat') }}</code>
+							{{ $t('settings.organization.enabledNoticeSuffix') }}
 						</div>
 					</div>
 
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div>
-							<label class="input-label">组织名称</label>
+							<label class="input-label">{{ $t('settings.organization.nameLabel') }}</label>
 							<n-input
 								v-model:value="teamForm.name"
 								type="text"
-								placeholder="例如：某某科技"
+								:placeholder="$t('settings.organization.namePlaceholder')"
 								:status="teamNameError ? 'error' : undefined"
 								@update:value="teamNameError = ''"
 							/>
@@ -326,26 +329,26 @@ onMounted(() => {
 							     故提示改为输入框的兄弟节点。有错误时用错误文案顶替常规提示，
 							     避免上下两条提示同时出现。 -->
 							<p v-if="teamNameError" class="input-error-text">{{ teamNameError }}</p>
-							<p v-else class="input-hint">汉字最多 8 个，字母最多 16 个</p>
+							<p v-else class="input-hint">{{ $t('settings.organization.nameHint') }}</p>
 						</div>
 						<div>
-							<label class="input-label">组织代码</label>
+							<label class="input-label">{{ $t('settings.organization.codeLabel') }}</label>
 							<n-input
 								v-model:value="teamForm.code"
 								type="text"
-								placeholder="例如：my-team"
+								:placeholder="$t('settings.organization.codePlaceholder')"
 								:status="codeError ? 'error' : undefined"
 								@update:value="codeError = ''"
 							/>
 							<!-- 同组织名称：提示挂兄弟节点，错误时顶替常规提示 -->
 							<p v-if="codeError" class="input-error-text">{{ codeError }}</p>
-							<p v-else class="input-hint">3-30 位，小写字母、数字、连字符，字母数字开头结尾</p>
+							<p v-else class="input-hint">{{ $t('settings.organization.codeHint') }}</p>
 						</div>
 					</div>
 
 					<div class="flex justify-end">
 						<button class="btn btn-primary" :disabled="teamSaving" @click="enableTeam">
-							{{ teamSaving ? '启用中...' : '启用团队功能' }}
+							{{ teamSaving ? $t('settings.organization.ening') : $t('settings.organization.enable') }}
 						</button>
 					</div>
 				</template>
@@ -355,15 +358,17 @@ onMounted(() => {
 					<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-start gap-3">
 						<Icon name="checkCircle" size="md" class="text-emerald-600 flex-shrink-0 mt-0.5" />
 						<div class="text-sm text-emerald-800">
-							团队功能已启用。成员通过 <code class="code">用户名@{{ orgInfo.code }}</code> 登录。
+							{{ $t('settings.organization.enabledNoticePrefix') }}
+							<code class="code">{{ $t('settings.organization.loginAccount', { code: orgInfo.code }) }}</code>
+							{{ $t('settings.organization.enabledNoticeSuffix') }}
 						</div>
 					</div>
 
 					<div>
-						<p class="input-label">组织代码</p>
+						<p class="input-label">{{ $t('settings.organization.codeLabel') }}</p>
 						<div class="flex items-center gap-2">
 							<span class="badge badge-gray font-mono">{{ orgInfo.code }}</span>
-							<span class="input-hint">启用后不可修改</span>
+							<span class="input-hint">{{ $t('settings.organization.codeLockedHint') }}</span>
 						</div>
 					</div>
 				</template>
@@ -373,19 +378,19 @@ onMounted(() => {
 		<!-- Organization Info Card -->
 		<div v-if="orgInfo" class="card">
 			<div class="card-header">
-				<h2 class="font-semibold text-ink">组织详情</h2>
+				<h2 class="font-semibold text-ink">{{ $t('settings.organization.detailsTitle') }}</h2>
 			</div>
 			<div class="card-body">
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-y-5 gap-x-8">
 					<!-- Name -->
 					<div>
-						<p class="input-label">组织名称</p>
+						<p class="input-label">{{ $t('settings.organization.nameLabel') }}</p>
 						<div v-if="!editingName" class="flex items-center gap-2">
 							<span class="text-ink font-medium">{{ orgInfo.name }}</span>
 							<button
 								@click="editingName = true"
 								class="text-primary-600 hover:text-primary-500 transition-colors"
-								aria-label="编辑组织名称"
+								:aria-label="$t('settings.organization.editNameAria')"
 							>
 								<Icon name="edit" size="sm" />
 							</button>
@@ -402,32 +407,32 @@ onMounted(() => {
 								:disabled="nameSaving"
 								class="btn btn-primary btn-sm"
 							>
-								保存
+								{{ $t('settings.common.save') }}
 							</button>
 							<button
 								@click="cancelEditName"
 								class="btn btn-secondary btn-sm"
 							>
-								取消
+								{{ $t('common.action.cancel') }}
 							</button>
 						</div>
 					</div>
 
 					<!-- Code -->
 					<div>
-						<p class="input-label">组织代码</p>
+						<p class="input-label">{{ $t('settings.organization.codeLabel') }}</p>
 						<div class="flex items-center gap-2">
 							<span v-if="orgInfo.team_enabled" class="badge badge-gray font-mono">{{ orgInfo.code }}</span>
 							<template v-else>
-								<span class="badge badge-gray">未设置</span>
-								<span class="input-hint">个人模式</span>
+								<span class="badge badge-gray">{{ $t('settings.organization.notSet') }}</span>
+								<span class="input-hint">{{ $t('settings.organization.personalMode') }}</span>
 							</template>
 						</div>
 					</div>
 
 					<!-- Status -->
 					<div>
-						<p class="input-label">状态</p>
+						<p class="input-label">{{ $t('settings.organization.labelStatus') }}</p>
 						<span
 							class="badge"
 							:class="statusBadgeClass[orgInfo.status] || 'badge-gray'"
@@ -438,7 +443,7 @@ onMounted(() => {
 
 					<!-- Level -->
 					<div>
-						<p class="input-label">等级</p>
+						<p class="input-label">{{ $t('settings.organization.labelLevel') }}</p>
 						<span class="badge badge-primary">
 							{{ orgInfo.level_name || 'LV' + orgInfo.level }}
 						</span>
@@ -446,14 +451,14 @@ onMounted(() => {
 
 					<!-- Member Count -->
 					<div>
-						<p class="input-label">成员数</p>
+						<p class="input-label">{{ $t('settings.organization.labelMemberCount') }}</p>
 						<span class="text-ink font-medium">{{ orgInfo.member_count || 0 }}</span>
 						<span class="text-ink-3 text-sm">/ {{ orgInfo.max_members || '--' }}</span>
 					</div>
 
 					<!-- Created At -->
 					<div>
-						<p class="input-label">创建时间</p>
+						<p class="input-label">{{ $t('settings.organization.labelCreatedAt') }}</p>
 						<span class="text-ink font-medium">{{ orgInfo.created_at || '--' }}</span>
 					</div>
 				</div>
@@ -463,8 +468,8 @@ onMounted(() => {
 		<!-- Level Benefits -->
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-ink">等级权益</h2>
-				<p class="text-sm text-ink-3 mt-0.5">各等级权益对比与升级进度</p>
+				<h2 class="text-lg font-semibold text-ink">{{ $t('settings.organization.levelBenefitsTitle') }}</h2>
+				<p class="text-sm text-ink-3 mt-0.5">{{ $t('settings.organization.levelBenefitsDesc') }}</p>
 			</div>
 			<div class="card-body space-y-5">
 				<!-- Loading -->
@@ -486,11 +491,11 @@ onMounted(() => {
 						</div>
 						<div class="flex items-center gap-2 text-sm text-ink-2">
 							<Icon name="currencyDollar" size="sm" class="text-ink-3" />
-							<span>累计充值 <strong class="text-ink">{{ formatBilling(levelBenefits.cumulative_recharge, 2) }}</strong></span>
+							<span>{{ $t('settings.organization.cumulativeRecharge') }} <strong class="text-ink">{{ formatBilling(levelBenefits.cumulative_recharge, 2) }}</strong></span>
 						</div>
 						<div v-if="getNextLevelThreshold() !== null" class="flex-1 w-full sm:w-auto">
 							<div class="flex items-center justify-between text-xs text-ink-3 mb-1">
-								<span>升级进度</span>
+								<span>{{ $t('settings.organization.upgradeProgress') }}</span>
 								<span>{{ getUpgradePercent() }}%</span>
 							</div>
 							<div class="h-2 bg-primary-100 rounded-full overflow-hidden">
@@ -500,11 +505,11 @@ onMounted(() => {
 								></div>
 							</div>
 							<p class="text-xs text-ink-3 mt-1">
-								再充值 {{ formatBilling(getNextLevelThreshold()! - levelBenefits.cumulative_recharge, 2) }} 即可升级
+								{{ $t('settings.organization.upgradeMore', { amount: formatBilling(getNextLevelThreshold()! - levelBenefits.cumulative_recharge, 2) }) }}
 							</p>
 						</div>
 						<div v-else class="text-xs text-primary-600 font-medium">
-							已达最高等级
+							{{ $t('settings.organization.maxLevelReached') }}
 						</div>
 					</div>
 
@@ -529,7 +534,7 @@ onMounted(() => {
 									v-if="item.level === levelBenefits.current_level"
 									class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-primary-500 text-white"
 								>
-									当前
+									{{ $t('settings.organization.currentLevel') }}
 								</span>
 							</div>
 
@@ -538,28 +543,28 @@ onMounted(() => {
 								<div class="flex items-center gap-2">
 									<Icon name="currencyDollar" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-ink-3">升级门槛</p>
+										<p class="text-[10px] text-ink-3">{{ $t('settings.organization.thresholdLabel') }}</p>
 										<p class="text-xs font-medium text-ink-2">{{ formatThreshold(item.cumulative_recharge_threshold) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
 									<Icon name="users" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-ink-3">成员上限</p>
+										<p class="text-[10px] text-ink-3">{{ $t('settings.organization.membersLimit') }}</p>
 										<p class="text-xs font-medium text-ink-2">{{ formatMembers(item.max_members) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
 									<Icon name="bolt" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-ink-3">并发上限</p>
+										<p class="text-[10px] text-ink-3">{{ $t('settings.organization.concurrencyLimit') }}</p>
 										<p class="text-xs font-medium text-ink-2">{{ formatConcurrency(item.max_concurrency) }}</p>
 									</div>
 								</div>
 								<div class="flex items-center gap-2">
 									<Icon name="shield" size="xs" class="text-ink-3 flex-shrink-0" />
 									<div>
-										<p class="text-[10px] text-ink-3">价格折扣</p>
+										<p class="text-[10px] text-ink-3">{{ $t('settings.organization.priceDiscount') }}</p>
 										<p class="text-xs font-medium text-ink-2">{{ formatDiscount(item.price_multiplier) }}</p>
 									</div>
 								</div>
@@ -573,8 +578,8 @@ onMounted(() => {
 		<!-- Audit Config -->
 		<div class="card">
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-ink">审计设置</h2>
-				<p class="text-sm text-ink-3 mt-0.5">配置组织的审计日志记录级别</p>
+				<h2 class="text-lg font-semibold text-ink">{{ $t('settings.organization.auditTitle') }}</h2>
+				<p class="text-sm text-ink-3 mt-0.5">{{ $t('settings.organization.auditDesc') }}</p>
 			</div>
 			<div class="card-body space-y-4">
 				<div v-if="auditLoading" class="space-y-3">
@@ -617,7 +622,7 @@ onMounted(() => {
 							:disabled="auditSaving"
 							@click="saveAuditConfig"
 						>
-							{{ auditSaving ? '保存中...' : '保存配置' }}
+							{{ auditSaving ? $t('settings.common.saving') : $t('settings.common.saveConfig') }}
 						</button>
 					</div>
 				</template>
@@ -627,23 +632,23 @@ onMounted(() => {
 		<!-- Danger Zone -->
 		<div v-if="authStore.isOwner" class="card border-red-200">
 			<div class="card-header bg-red-50/50 border-red-100">
-				<h2 class="font-semibold text-red-800">危险操作</h2>
-				<p class="text-sm text-red-600/70 mt-0.5">不可逆的敏感操作</p>
+				<h2 class="font-semibold text-red-800">{{ $t('settings.organization.dangerTitle') }}</h2>
+				<p class="text-sm text-red-600/70 mt-0.5">{{ $t('settings.organization.dangerDesc') }}</p>
 			</div>
 			<div class="card-body">
 				<!-- Transfer Ownership -->
 				<div class="flex items-center justify-between">
 					<div>
-						<p class="text-sm font-medium text-ink">转让所有权</p>
+						<p class="text-sm font-medium text-ink">{{ $t('settings.organization.transferTitle') }}</p>
 						<p class="text-sm text-ink-3 mt-0.5">
-							将组织转让给其他成员，您将被降级为管理员。
+							{{ $t('settings.organization.transferDesc') }}
 						</p>
 					</div>
 					<button
 						@click="showTransferModal = true"
 						class="btn btn-sm text-red-600 border border-red-300 hover:bg-red-50"
 					>
-						转让
+						{{ $t('settings.organization.transfer') }}
 					</button>
 				</div>
 			</div>
@@ -652,7 +657,7 @@ onMounted(() => {
 		<!-- Transfer Modal -->
 		<BaseModal
 			:show="showTransferModal"
-			title="转让所有权"
+			:title="$t('settings.organization.transferTitle')"
 			width="narrow"
 			@close="showTransferModal = false"
 		>
@@ -662,26 +667,26 @@ onMounted(() => {
 						<Icon name="exclamationTriangle" size="md" class="text-red-600" />
 					</div>
 					<div>
-						<p class="text-sm text-ink-3">此操作不可撤销</p>
+						<p class="text-sm text-ink-3">{{ $t('settings.organization.transferIrreversible') }}</p>
 					</div>
 				</div>
 
 				<div>
-					<label class="input-label">新所有者用户 ID</label>
+					<label class="input-label">{{ $t('settings.organization.newOwnerLabel') }}</label>
 					<n-input
 						v-model:value="transferForm.new_owner_id"
 						type="number"
-						placeholder="请输入成员的用户 ID"
+						:placeholder="$t('settings.organization.newOwnerPlaceholder')"
 					/>
 				</div>
 
 				<div>
-					<label class="input-label">确认您的密码</label>
+					<label class="input-label">{{ $t('settings.organization.confirmPasswordLabel') }}</label>
 					<n-input
 						v-model:value="transferForm.password"
 						type="password"
 						show-password-on="click"
-						placeholder="请输入密码以确认操作"
+						:placeholder="$t('settings.organization.confirmPasswordPlaceholder')"
 					/>
 				</div>
 			</div>
@@ -691,14 +696,14 @@ onMounted(() => {
 					@click="showTransferModal = false"
 					class="btn btn-secondary"
 				>
-					取消
+					{{ $t('common.action.cancel') }}
 				</button>
 				<button
 					@click="handleTransferOwnership"
 					:disabled="transferLoading"
 					class="btn btn-danger"
 				>
-					{{ transferLoading ? '转让中...' : '确认转让' }}
+					{{ transferLoading ? $t('settings.organization.transferring') : $t('settings.organization.transferConfirm') }}
 				</button>
 			</template>
 		</BaseModal>

@@ -10,6 +10,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { hasPermission } from '@/utils/permission'
 import { useTenantOptions } from '@/composables/useTenantOptions'
 import AnalyzeModal from './AnalyzeModal.vue'
@@ -27,14 +28,14 @@ const canConfig = computed(() => hasPermission('ai_analysis:config'))
 // ── 标签映射 ────────────────────────────────────────────────────────────────
 
 const riskLabel: Record<string, string> = {
-  high: '高风险', medium: '中风险', low: '低风险', clean: '未发现风险', unknown: '未知',
+  high: tr('security.aiAnalysis.risk.high'), medium: tr('security.aiAnalysis.risk.medium'), low: tr('security.aiAnalysis.risk.low'), clean: tr('security.aiAnalysis.risk.clean'), unknown: tr('security.aiAnalysis.risk.unknown'),
 }
 const riskColor: Record<string, string> = {
   high: 'red', medium: 'orange', low: 'arcoblue', clean: 'green', unknown: 'gray',
 }
-const sourceLabel: Record<string, string> = { manual: '手动分析', patrol: '定时巡查' }
+const sourceLabel: Record<string, string> = { manual: tr('security.aiAnalysis.source.manual'), patrol: tr('security.aiAnalysis.source.patrol') }
 const jobStatusLabel: Record<string, string> = {
-  pending: '排队中', running: '执行中', completed: '已完成', failed: '失败',
+  pending: tr('security.aiAnalysis.jobStatus.pending'), running: tr('security.aiAnalysis.jobStatus.running'), completed: tr('security.aiAnalysis.jobStatus.completed'), failed: tr('security.aiAnalysis.jobStatus.failed'),
 }
 const jobStatusColor: Record<string, string> = {
   pending: 'arcoblue', running: 'orange', completed: 'green', failed: 'red',
@@ -78,16 +79,16 @@ const reportFilter = ref({
 })
 
 const riskOptions = [
-  { label: '全部风险', value: '' },
-  { label: '高风险', value: 'high' },
-  { label: '中风险', value: 'medium' },
-  { label: '低风险', value: 'low' },
-  { label: '未发现风险', value: 'clean' },
+  { label: tr('security.aiAnalysis.allRisk'), value: '' },
+  { label: tr('security.aiAnalysis.risk.high'), value: 'high' },
+  { label: tr('security.aiAnalysis.risk.medium'), value: 'medium' },
+  { label: tr('security.aiAnalysis.risk.low'), value: 'low' },
+  { label: tr('security.aiAnalysis.risk.clean'), value: 'clean' },
 ]
 const sourceOptions = [
-  { label: '全部来源', value: '' },
-  { label: '手动分析', value: 'manual' },
-  { label: '定时巡查', value: 'patrol' },
+  { label: tr('security.aiAnalysis.allSource'), value: '' },
+  { label: tr('security.aiAnalysis.source.manual'), value: 'manual' },
+  { label: tr('security.aiAnalysis.source.patrol'), value: 'patrol' },
 ]
 
 async function fetchReports() {
@@ -132,7 +133,7 @@ async function deleteReport(id: number) {
 
 const reportColumns: TableColumnData[] = [
   {
-    title: '风险等级',
+    title: tr('security.aiAnalysis.labelRiskLevel'),
     dataIndex: 'risk_level',
     width: 110,
     render: ({ record }) =>
@@ -140,60 +141,60 @@ const reportColumns: TableColumnData[] = [
         () => riskLabel[record.risk_level] || record.risk_level),
   },
   {
-    title: '租户',
+    title: tr('monitor.col.tenant'),
     dataIndex: 'tenant_name',
     width: 140,
     render: ({ record }) => h('span', {}, record.tenant_name || `#${record.tenant_id}`),
   },
   {
-    title: '分析对象',
+    title: tr('security.aiAnalysis.colTarget'),
     dataIndex: 'target_username',
     width: 110,
-    render: ({ record }) => h('span', {}, record.target_username || '全员'),
+    render: ({ record }) => h('span', {}, record.target_username || tr('security.aiAnalysis.allMembers')),
   },
   {
-    title: '来源',
+    title: tr('security.aiAnalysis.labelSource'),
     dataIndex: 'source',
     width: 90,
     render: ({ record }) => h(Tag, { size: 'small' }, () => sourceLabel[record.source] || record.source),
   },
   {
-    title: '分析窗口',
+    title: tr('security.aiAnalysis.colWindow'),
     dataIndex: 'time_start',
     width: 280,
     render: ({ record }) => h('span', { style: 'font-size:12px;white-space:nowrap;' },
       `${fmtTime(record.time_start)} ~ ${fmtTime(record.time_end)}`),
   },
   {
-    title: '发现',
+    title: tr('security.aiAnalysis.colFindings'),
     dataIndex: 'finding_count',
     width: 80,
     render: ({ record }) => {
       if (!record.finding_count) return h('span', { style: 'color: var(--color-text-3);' }, '0')
-      return h(Tooltip, { content: '点击查看详情' }, () =>
+      return h(Tooltip, { content: tr('security.aiAnalysis.clickDetail') }, () =>
         h(Tag, { color: record.risk_level === 'high' ? 'red' : 'orange', size: 'small' },
-          () => `${record.finding_count} 项`))
+          () => tr('security.aiAnalysis.findingsCount', { count: record.finding_count })))
     },
   },
   {
-    title: '创建时间',
+    title: tr('security.common.colCreatedAt'),
     dataIndex: 'created_at',
     width: 160,
     render: ({ record }) => h('span', { style: 'font-size:12px;' }, fmtTime(record.created_at)),
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     dataIndex: 'actions',
     width: 140,
     fixed: 'right',
     render: ({ record }) => {
       const btns: any[] = [
-        h(Button, { size: 'small', type: 'primary', onClick: () => openDetail(record.id) }, () => '详情'),
+        h(Button, { size: 'small', type: 'primary', onClick: () => openDetail(record.id) }, () => tr('security.common.detail')),
       ]
       if (canAnalyze.value) {
         btns.push(
-          h(Popconfirm, { content: '删除后报告与发现明细不可恢复，确定删除？', onOk: () => deleteReport(record.id) },
-            () => h(Button, { size: 'small', status: 'danger' }, () => '删除')),
+          h(Popconfirm, { content: tr('security.report.deleteConfirm'), onOk: () => deleteReport(record.id) },
+            () => h(Button, { size: 'small', status: 'danger' }, () => tr('monitor.action.del'))),
         )
       }
       return h(Space, { size: 4 }, () => btns)
@@ -210,11 +211,11 @@ const jobPageSize = ref(20)
 const jobTotal = ref(0)
 
 const jobStatusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '排队中', value: 'pending' },
-  { label: '执行中', value: 'running' },
-  { label: '已完成', value: 'completed' },
-  { label: '失败', value: 'failed' },
+  { label: tr('security.aiAnalysis.allJobStatus'), value: '' },
+  { label: tr('security.aiAnalysis.jobStatus.pending'), value: 'pending' },
+  { label: tr('security.aiAnalysis.jobStatus.running'), value: 'running' },
+  { label: tr('security.aiAnalysis.jobStatus.completed'), value: 'completed' },
+  { label: tr('security.aiAnalysis.jobStatus.failed'), value: 'failed' },
 ]
 const jobFilterStatus = ref('')
 
@@ -243,7 +244,7 @@ function hasActiveJob(): boolean {
 
 const jobColumns: TableColumnData[] = [
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 100,
     render: ({ record }) =>
@@ -251,34 +252,34 @@ const jobColumns: TableColumnData[] = [
         () => jobStatusLabel[record.status] || record.status),
   },
   {
-    title: '租户',
+    title: tr('monitor.col.tenant'),
     dataIndex: 'tenant_id',
     width: 100,
     render: ({ record }) => h('span', {}, `#${record.tenant_id}`),
   },
   {
-    title: '来源',
+    title: tr('security.aiAnalysis.labelSource'),
     dataIndex: 'source',
     width: 90,
     render: ({ record }) => h(Tag, { size: 'small' }, () => sourceLabel[record.source] || record.source),
   },
   {
-    title: '分析窗口',
+    title: tr('security.aiAnalysis.colWindow'),
     dataIndex: 'time_start',
     width: 270,
     render: ({ record }) => h('span', { style: 'font-size:12px;white-space:nowrap;' },
       `${fmtTime(record.time_start)} ~ ${fmtTime(record.time_end)}`),
   },
   {
-    title: '进度',
+    title: tr('security.aiAnalysis.colProgress'),
     dataIndex: 'progress',
     width: 160,
     render: ({ record }) => {
       if (record.status === 'failed') {
         // 长错误信息（含内容审查拦截明细）完整展示：限宽换行，不截断
         return h(Tooltip, {
-          content: () => h('div', { class: 'err-detail' }, record.error_msg || '未知原因'),
-        }, () => h(Tag, { color: 'red', size: 'small' }, () => '失败原因'))
+          content: () => h('div', { class: 'err-detail' }, record.error_msg || tr('security.common.unknownReason')),
+        }, () => h(Tag, { color: 'red', size: 'small' }, () => tr('security.loginCommon.colFailReason')))
       }
       const pct = record.status === 'completed' ? 100 : (record.progress || 0)
       return h(Progress, {
@@ -288,7 +289,7 @@ const jobColumns: TableColumnData[] = [
     },
   },
   {
-    title: '创建时间',
+    title: tr('security.common.colCreatedAt'),
     dataIndex: 'created_at',
     width: 160,
     render: ({ record }) => h('span', { style: 'font-size:12px;' }, fmtTime(record.created_at)),
@@ -319,13 +320,13 @@ function onAnalyzeSubmitted() {
 
 <template>
   <div class="page-table">
-    <PageHeader title="AI请求分析" description="基于会话关联的 AI 使用行为分析：合规风险与数据泄露双维度报告">
+    <PageHeader :title="$t('route.aiAnalysis')" :description="$t('security.aiAnalysis.desc')">
       <template #actions>
         <AButton v-if="canConfig" @click="configVisible = true">
           <template #icon><IconSettings /></template>
-          分析配置
+          {{ $t('security.aiAnalysis.configBtn') }}
         </AButton>
-        <AButton v-if="canAnalyze" type="primary" @click="analyzeVisible = true">发起分析</AButton>
+        <AButton v-if="canAnalyze" type="primary" @click="analyzeVisible = true">{{ $t('security.aiAnalysis.analyzeBtn') }}</AButton>
       </template>
     </PageHeader>
 
@@ -335,7 +336,7 @@ function onAnalyzeSubmitted() {
         <ASelect
           v-model="reportFilter.tenant_id"
           :options="tenantOptions"
-          placeholder="租户"
+          :placeholder="$t('monitor.col.tenant')"
           allow-search allow-clear
           :filter-option="false"
           style="width: 200px"
@@ -343,9 +344,9 @@ function onAnalyzeSubmitted() {
           @change="handleReportFilter"
           @clear="handleReportFilter"
         />
-        <ASelect v-model="reportFilter.source" :options="sourceOptions" placeholder="来源"
+        <ASelect v-model="reportFilter.source" :options="sourceOptions" :placeholder="$t('security.aiAnalysis.labelSource')"
           allow-clear style="width: 120px" @change="handleReportFilter" @clear="handleReportFilter" />
-        <ASelect v-model="reportFilter.risk_level" :options="riskOptions" placeholder="风险等级"
+        <ASelect v-model="reportFilter.risk_level" :options="riskOptions" :placeholder="$t('security.aiAnalysis.labelRiskLevel')"
           allow-clear style="width: 130px" @change="handleReportFilter" @clear="handleReportFilter" />
         <ResponsiveRangePicker
           v-model="reportFilter.range"
@@ -358,14 +359,14 @@ function onAnalyzeSubmitted() {
           }"
         />
         <div class="filter-actions">
-          <AButton @click="fetchReports">刷新</AButton>
+          <AButton @click="fetchReports">{{ $t('security.common.refresh') }}</AButton>
         </div>
       </div>
     </ACard>
 
     <ACard :bordered="false">
       <ATabs v-model:active-key="activeTab" @change="(key: any) => key === 'jobs' && fetchJobs()">
-        <ATabPane key="reports" title="分析报告">
+        <ATabPane key="reports" :title="$t('security.aiAnalysis.tabReports')">
           <ResponsiveTable
             :columns="reportColumns"
             :data="reports"
@@ -380,7 +381,7 @@ function onAnalyzeSubmitted() {
           />
           <AEmpty v-if="!reportLoading && reports.length === 0" style="margin-top: 40px">
             <template #description>
-              暂无分析报告{{ canConfig ? '；首次使用请先通过右上角「分析配置」完成分析 AI 连接' : '' }}
+              {{ $t('security.aiAnalysis.emptyReports') }}{{ canConfig ? $t('security.aiAnalysis.configHint') : '' }}
             </template>
           </AEmpty>
           <div class="table-footer">
@@ -396,7 +397,7 @@ function onAnalyzeSubmitted() {
           </div>
         </ATabPane>
 
-        <ATabPane key="jobs" title="任务列表">
+        <ATabPane key="jobs" :title="$t('security.aiAnalysis.tabJobs')">
           <ResponsiveTable
             :columns="jobColumns"
             :data="jobs"
@@ -409,14 +410,14 @@ function onAnalyzeSubmitted() {
             :card-fields="['source', 'progress', 'time_start', 'created_at']"
           />
           <AEmpty v-if="!jobLoading && jobs.length === 0" style="margin-top: 40px">
-            <template #description>暂无分析任务</template>
+            <template #description>{{ $t('security.aiAnalysis.emptyJobs') }}</template>
           </AEmpty>
           <div class="table-footer">
             <div class="job-filter">
-              <ASelect v-model="jobFilterStatus" :options="jobStatusOptions" placeholder="任务状态"
+              <ASelect v-model="jobFilterStatus" :options="jobStatusOptions" :placeholder="$t('security.aiAnalysis.labelJobStatus')"
                 allow-clear style="width: 120px"
                 @change="() => { jobPage = 1; fetchJobs() }" @clear="() => { jobPage = 1; fetchJobs() }" />
-              <AButton size="small" @click="fetchJobs">刷新</AButton>
+              <AButton size="small" @click="fetchJobs">{{ $t('security.common.refresh') }}</AButton>
             </div>
             <APagination
               v-model:current="jobPage"

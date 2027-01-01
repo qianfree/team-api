@@ -2,6 +2,7 @@ import { ref, reactive, computed } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request, { getAccessToken, shouldRefresh } from '@/utils/request'
 import { useAuthStore } from '@/stores/auth'
+import { currentLocale, tr } from '@/i18n'
 import {
   flattenForApi,
   parsePlan,
@@ -127,9 +128,10 @@ export interface PendingAttachment {
 }
 
 /** 技能清单（与后端 internal/logic/aiassistant/skills 注册表对齐）
- *  js_plugin 已迁到「插件功能」页的生成工作台，全局助手不再提供该入口 */
+ *  js_plugin 已迁到「插件功能」页的生成工作台，全局助手不再提供该入口。
+ *  可读名不在此维护：界面经 skillLabel()（AiAssistantWindow）按 key 词条化 */
 export const SKILL_OPTIONS = [
-  { key: 'billing_formula', label: '计费表达式' },
+  { key: 'billing_formula' },
 ] as const
 
 export interface ChatOptions {
@@ -235,7 +237,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         ...m,
         thinking:
           m.thinking && m.thinking.length > PERSIST_THINKING_KEEP && !m.toolCalls?.length
-            ? m.thinking.slice(0, PERSIST_THINKING_KEEP) + '\n…（思考过程已截断）'
+            ? m.thinking.slice(0, PERSIST_THINKING_KEEP) + '\n' + tr('aiassistant.runner.thinkingTruncated')
             : m.thinking,
         parts: m.parts.map((p) =>
           p.type === 'file' && p.content.length > PERSIST_FILE_KEEP
@@ -315,15 +317,15 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
   async function addFiles(files: File[] | FileList) {
     for (const f of Array.from(files)) {
       if (pendingFiles.value.length >= MAX_ATTACH_COUNT) {
-        Message.warning(`单条消息最多携带 ${MAX_ATTACH_COUNT} 个附件`)
+        Message.warning(tr('aiassistant.runner.attachLimit', { count: MAX_ATTACH_COUNT }))
         return
       }
       if (!ATTACH_EXTS.test(f.name)) {
-        Message.warning(`「${f.name}」不是支持的文本类文件（md / txt / json / yaml / csv / js 等）`)
+        Message.warning(tr('aiassistant.runner.attachUnsupported', { name: f.name }))
         continue
       }
       if (f.size === 0) {
-        Message.warning(`「${f.name}」是空文件`)
+        Message.warning(tr('aiassistant.runner.attachEmpty', { name: f.name }))
         continue
       }
       try {
@@ -332,16 +334,16 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         if (f.size > MAX_ATTACH_BYTES) {
           blob = f.slice(0, MAX_ATTACH_BYTES)
           truncated = true
-          Message.warning(`「${f.name}」较大，仅注入前 200KB`)
+          Message.warning(tr('aiassistant.runner.attachTruncated', { name: f.name }))
         }
         const text = await blob.text()
         if (!text.trim()) {
-          Message.warning(`「${f.name}」没有可读文本内容`)
+          Message.warning(tr('aiassistant.runner.attachNoText', { name: f.name }))
           continue
         }
         pendingFiles.value.push({ name: f.name, size: f.size, text, truncated })
       } catch {
-        Message.error(`「${f.name}」读取失败`)
+        Message.error(tr('aiassistant.runner.attachReadFailed', { name: f.name }))
       }
     }
   }
@@ -446,6 +448,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Accept-Language': currentLocale(),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
@@ -460,7 +463,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
 
       // 流开始前的失败：统一 JSON 错误体（未启用/未配置/限流/参数错误）
       if (!resp.ok || !resp.body) {
-        let message = `请求失败（${resp.status}）`
+        let message = tr('aiassistant.runner.requestFailed', { status: resp.status })
         try {
           const data = await resp.json()
           if (data?.message) message = data.message
@@ -493,9 +496,9 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     } catch (err) {
       interrupted = true
       if ((err as Error)?.name === 'AbortError') {
-        appendTextDelta(assistantMsg, '\n\n（已停止生成）')
+        appendTextDelta(assistantMsg, '\n\n' + tr('aiassistant.runner.stopped'))
       } else {
-        assistantMsg.error = (err as Error)?.message || '网络异常'
+        assistantMsg.error = (err as Error)?.message || tr('aiassistant.runner.networkError')
         Message.error(assistantMsg.error)
       }
     } finally {
@@ -596,13 +599,13 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     }
     const saved = salvageTruncatedArgs(tc)
     if (saved === null) {
-      return { text: '（输出中断，本次工具调用未执行。）', outcome: 'noop', summary: '已中断' }
+      return { text: '（输出中断，本次工具调用未执行。）', outcome: 'noop', summary: tr('aiassistant.runner.summaryInterrupted') }
     }
     const part = commitSalvaged(tc, saved, hostMsg)
     return {
       text: `输出中断，已保存前 ${lineCount(saved)} 行（末尾为：\n${tailLines(saved)}\n）。请直接调用 append_code 从末尾无缝继续写剩余代码，不要重复已有内容，不要调用 write_code 重写。当前共 ${lineCount(part.content)} 行。`,
       outcome: 'mutated',
-      summary: `写入 ${lineCount(saved)} 行（中断，待续写）`,
+      summary: tr('aiassistant.runner.summaryWriteInterrupted', { count: lineCount(saved) }),
     }
   }
 
@@ -622,14 +625,14 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
     )
     if (part.report.ok) {
       if (!actionableWarns.length) {
-        return { text: '\n自动校验通过（与插件上传自检同口径），无需再调用 validate_code。', tag: ' · 校验通过' }
+        return { text: '\n自动校验通过（与插件上传自检同口径），无需再调用 validate_code。', tag: tr('aiassistant.runner.tagOk') }
       }
       const lines = [
         '',
         '自动校验通过，但有以下声明/静态警告建议顺手处理（需求明确要求如此可忽略并直接收尾）：',
       ]
       for (const c of actionableWarns) lines.push(`- [warn] ${c.name}: ${c.detail}`)
-      return { text: lines.join('\n'), tag: ` · 校验通过（${actionableWarns.length} 提示）` }
+      return { text: lines.join('\n'), tag: tr('aiassistant.runner.tagOkWarns', { count: actionableWarns.length }) }
     }
     // 分段未写完时（首段只有 meta+辅助函数）缺钩子/样例类 fail 属预期，写完自然消失——
     // 提示这一点，避免模型中断写入去"修"还没写的部分
@@ -638,7 +641,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       '自动校验未通过（分段尚未写完时，缺钩子/样例执行类 fail 属预期，写完自然消失；其余 fail 按行号用 edit_code / replace_lines 修复，多处修改放同一条回复一起发）：',
     ]
     for (const c of fails) lines.push(`- [fail] ${c.name}${c.line ? `（第 ${c.line} 行）` : ''}: ${c.detail}`)
-    return { text: lines.join('\n'), tag: ` · 校验未通过（${fails.length} 项）` }
+    return { text: lines.join('\n'), tag: tr('aiassistant.runner.tagFail', { count: fails.length }) }
   }
 
   /** 执行一次工具调用，返回回传给模型的结果文本 + 效果分类。
@@ -659,7 +662,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           return {
             text: `输出达到单次长度上限被截断，已保存前 ${lineCount(saved)} 行（末尾为：\n${tailLines(saved)}\n）。请直接调用 append_code 从末尾无缝继续写剩余代码，不要重复已有内容，不要调用 write_code 重写。截断通常意味着思考占用了大部分输出预算——续写时把思考压到几句以内，直接给出工具调用。当前共 ${lineCount(part.content)} 行。`,
             outcome: 'mutated',
-            summary: `写入 ${lineCount(saved)} 行（截断，待续写）`,
+            summary: tr('aiassistant.runner.summaryWriteTruncated', { count: lineCount(saved) }),
           }
         }
         if (tc.name === 'edit_code') {
@@ -667,14 +670,14 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
             text: '参数被截断，未修改源码。请缩小修改范围（减小 old_text / new_text 的长度）后重试。',
             outcome: 'noop',
             malformed: true,
-            summary: '参数截断',
+            summary: tr('aiassistant.runner.summaryArgsTruncated'),
           }
         }
         return {
           text: '工具参数不是合法 JSON（可能因输出达到上限被截断，本次调用未执行）。请把分段改小后重新调用本工具。',
           outcome: 'noop',
           malformed: true,
-          summary: '参数无效',
+          summary: tr('aiassistant.runner.summaryArgsInvalid'),
         }
       }
     }
@@ -697,7 +700,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         return {
           text: `已写入 ${lineCount(code)} 行（产生新版本）。${v.text}`,
           outcome: 'mutated',
-          summary: `写入 ${lineCount(code)} 行${v.tag}`,
+          summary: tr('aiassistant.runner.summaryWrite', { count: lineCount(code) }) + v.tag,
         }
       }
       case 'append_code': {
@@ -716,7 +719,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
             done ? `文件已完整。${v.text}` : '等待后续段（最后一段记得 done=true，宿主会自动校验）。'
           }`,
           outcome: 'mutated',
-          summary: `追加 ${lineCount(code)} 行${v.tag}`,
+          summary: tr('aiassistant.runner.summaryAppend', { count: lineCount(code) }) + v.tag,
         }
       }
       case 'edit_code': {
@@ -730,14 +733,14 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           return {
             text: `old_text 未在当前源码中找到（当前共 ${lineCount(part.content)} 行）。请先 read_file("plugin.js") 读取要改的片段，再逐字引用（注意空白与缩进）；长片段或含引号时改用 replace_lines 按行号替换。`,
             outcome: 'noop',
-            summary: '未匹配到修改点',
+            summary: tr('aiassistant.runner.summaryNoMatch'),
           }
         }
         if (count > 1) {
           return {
             text: `old_text 在当前源码中匹配 ${count} 处，必须唯一。请扩大引用范围使其唯一，或改用 replace_lines 按行号替换。`,
             outcome: 'noop',
-            summary: `匹配 ${count} 处（不唯一）`,
+            summary: tr('aiassistant.runner.summaryMatchMulti', { count }),
           }
         }
         part.content = part.content.replace(oldText, newText)
@@ -745,7 +748,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         return {
           text: `已替换 1 处，当前共 ${lineCount(part.content)} 行。${v.text}`,
           outcome: 'mutated',
-          summary: `替换 1 处${v.tag}`,
+          summary: tr('aiassistant.runner.summaryReplace') + v.tag,
         }
       }
       case 'replace_lines': {
@@ -754,13 +757,13 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         const start = intArg('start_line') ?? Number.NaN
         const end = intArg('end_line') ?? Number.NaN
         const r = replaceLines(part.content, start, end, strArg('new_text'))
-        if (!r.ok) return { text: `${r.error}`, outcome: 'noop', summary: '行号区间无效' }
+        if (!r.ok) return { text: `${r.error}`, outcome: 'noop', summary: tr('aiassistant.runner.summaryBadRange') }
         part.content = r.content
         const v = await autoValidateSuffix(part)
         return {
           text: `已替换第 ${start}-${end} 行（原 ${r.replaced} 行），当前共 ${lineCount(part.content)} 行。行号已变化，再次修改前先 read_file 确认。${v.text}`,
           outcome: 'mutated',
-          summary: `按行替换 ${r.replaced} 行${v.tag}`,
+          summary: tr('aiassistant.runner.summaryReplaceLines', { count: r.replaced }) + v.tag,
         }
       }
       case 'list_files': {
@@ -782,7 +785,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       case 'outline_code': {
         const path = strArg('path').trim().replace(/^\.?\//, '')
         const file = (await virtualFiles()).get(path)
-        if (!file) return { text: `文件不存在：${strArg('path')}。可先调用 list_files 查看可用文件。`, outcome: 'noop', summary: '文件不存在' }
+        if (!file) return { text: `文件不存在：${strArg('path')}。可先调用 list_files 查看可用文件。`, outcome: 'noop', summary: tr('jsplugin.workspace.summaryFileMissing') }
         const res = formatOutline(file)
         return { text: res.text, outcome: 'read', summary: res.summary }
       }
@@ -793,14 +796,14 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
         return {
           text: `已更新计划（${steps.length} 步）：${steps.map((s) => `[${s.status}] ${s.title}`).join('；')}。继续执行 in_progress 的步骤，完成一步更新一步。`,
           outcome: 'plan',
-          summary: `更新计划 ${steps.length} 步`,
+          summary: tr('aiassistant.runner.summaryPlanUpdated', { count: steps.length }),
         }
       }
       case 'validate_code': {
         const part = activePart()
         if (!part) return { text: '当前没有源码可校验。', outcome: 'noop' }
         await revalidateMerged(part)
-        if (!part.report) return { text: '校验服务暂不可用，请稍后重试。', outcome: 'validated', summary: '校验服务不可用' }
+        if (!part.report) return { text: '校验服务暂不可用，请稍后重试。', outcome: 'validated', summary: tr('aiassistant.runner.summaryValidateUnavailable') }
         const checks = part.report.checks || []
         const fmtCheck = (c: ValidateCheck) => `- [${c.status}] ${c.name}${c.line ? `（第 ${c.line} 行）` : ''}: ${c.detail}`
         const failCount = checks.filter((c) => c.status === 'fail').length
@@ -813,18 +816,18 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
               (c.name === 'models-extension' || c.name === 'standard-endpoint' || c.name === 'lint-module-state'),
           )
           if (!actionableWarns.length) {
-            return { text: '校验通过（与插件上传自检同口径），可以收尾。', outcome: 'validated', summary: '校验通过' }
+            return { text: '校验通过（与插件上传自检同口径），可以收尾。', outcome: 'validated', summary: tr('aiassistant.runner.summaryValidateOk') }
           }
           const lines: string[] = [
             '校验通过（与插件上传自检同口径），但有以下声明/静态警告建议顺手处理（如需求明确要求如此可忽略并直接收尾）：',
           ]
           for (const c of actionableWarns) lines.push(fmtCheck(c))
-          return { text: lines.join('\n'), outcome: 'validated', summary: `校验通过（${warnCount} 提示）` }
+          return { text: lines.join('\n'), outcome: 'validated', summary: tr('aiassistant.runner.summaryValidateOkWarns', { count: warnCount }) }
         }
         const lines: string[] = ['校验未通过（与插件上传自检同口径）：']
         for (const c of checks) lines.push(fmtCheck(c))
         lines.push('按行号 read_file 附近代码，用 edit_code / replace_lines 定点修复后再校验。')
-        return { text: lines.join('\n'), outcome: 'validated', summary: `校验未通过（${failCount} 项失败）` }
+        return { text: lines.join('\n'), outcome: 'validated', summary: tr('aiassistant.runner.summaryValidateFail', { count: failCount }) }
       }
       default:
         return {
@@ -852,7 +855,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           if (!map.size) referenceCache = null
         } catch {
           referenceCache = null
-          Message.error('参考文件加载失败，本轮只能读取工作区与附件')
+          Message.error(tr('aiassistant.runner.refLoadFailed'))
         }
         return map
       })()
@@ -1003,12 +1006,12 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       if (msg.error) {
         if (!lastRoundCut) {
           if (agentRounds > 0) {
-            Message.warning('本轮请求失败，已停止自动续轮；稍后发送「继续」可从中断处接着做')
+            Message.warning(tr('aiassistant.runner.roundFailed'))
           }
           return
         }
         if (++errorStreak >= MAX_CONSECUTIVE_ERROR_ROUNDS) {
-          Message.warning('连续多轮请求出错，已停止自动续轮；稍后发送「继续」可从中断处接着做')
+          Message.warning(tr('aiassistant.runner.roundsFailed'))
           return
         }
       } else {
@@ -1033,19 +1036,19 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           stallRounds = 0
         }
         if (agentRounds >= MAX_AGENT_ROUNDS) {
-          Message.warning(`已达单次生成的 ${MAX_AGENT_ROUNDS} 轮工具调用上限，已停止自动续轮；可继续对话让它接着改`)
+          Message.warning(tr('aiassistant.runner.agentRoundLimit', { count: MAX_AGENT_ROUNDS }))
           return
         }
         if (chainTokens >= MAX_AGENT_COMPLETION_TOKENS) {
-          Message.warning(`本次生成已消耗约 ${Math.round(chainTokens / 1000)}k 输出 token，为控制成本已停止自动续轮；可继续对话接着改，或换用思考更短的模型`)
+          Message.warning(tr('aiassistant.runner.tokenBudget', { count: Math.round(chainTokens / 1000) }))
           return
         }
         if (toolFailStreak >= MAX_AGENT_TOOL_FAILURES) {
-          Message.error('模型工具调用的参数连续解析失败，端点对流式 tool_calls 的支持可能不完整，已停止。建议在「AI 助手」设置中换用对 function calling 支持完整的模型/端点')
+          Message.error(tr('aiassistant.runner.toolParseFailed'))
           return
         }
         if (stallRounds >= MAX_AGENT_STALL_ROUNDS) {
-          Message.warning('模型连续多轮的工具调用都没有产生效果（可能陷入反复思考），已停止自动续轮；可重新生成，或在「AI 助手」设置中换用思考更短的模型')
+          Message.warning(tr('aiassistant.runner.stallStop'))
           return
         }
         agentRounds++
@@ -1067,12 +1070,12 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       if (!part) {
         if (msg.truncated && isPluginSkill && continuations < MAX_AUTO_CONTINUATIONS) {
           continuations++
-          Message.warning('输出在生成代码前被截断，已要求直接输出代码，正在重试…')
+          Message.warning(tr('aiassistant.runner.bootstrapRetry'))
           await sendCore(BOOTSTRAP_CODE_PROMPT, { hidden: true })
           continue
         }
         if (msg.truncated) {
-          Message.warning('输出被长度上限截断且尚未产生代码，请重试，或在「AI 助手」设置中调高输出上限')
+          Message.warning(tr('aiassistant.runner.truncatedNoCode'))
         }
         return
       }
@@ -1081,11 +1084,11 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
       if (part.truncated || marker === 'section') {
         if (continuations >= MAX_AUTO_CONTINUATIONS) {
           part.pendingMore = true
-          Message.warning(`已自动续写 ${MAX_AUTO_CONTINUATIONS} 次仍未完成，可点击「续写剩余部分」手动继续`)
+          Message.warning(tr('aiassistant.runner.autoContinueLimit', { count: MAX_AUTO_CONTINUATIONS }))
           return
         }
         continuations++
-        if (continuations === 1) Message.info('输出较长，正在自动分段续写…')
+        if (continuations === 1) Message.info(tr('aiassistant.runner.autoContinuing'))
         const prompt = marker === 'section' && !part.truncated ? SECTION_CONTINUE_PROMPT : CONTINUE_PROMPT
         await sendCore(prompt, { hidden: true, continuation: part })
         continue
@@ -1233,7 +1236,7 @@ export function useAiAssistantChat(opts: ChatOptions = {}) {
           msg.usage = payload as unknown as UsageInfo
           break
         case 'error': {
-          const message = String(payload.message ?? '生成失败')
+          const message = String(payload.message ?? tr('aiassistant.runner.generateFailed'))
           msg.error = message
           Message.error(message)
           break

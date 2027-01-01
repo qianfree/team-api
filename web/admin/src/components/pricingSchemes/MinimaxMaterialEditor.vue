@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import request from '@/utils/request'
 import { currencySymbol } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 // MiniMax 素材计费方案编辑器（scheme = custom:minimax-material，契约见 pricingSchemeEditors.ts）：
 //   费用 = 输出生成（per_second 矩阵，存 pricing JSONB prices）
@@ -51,18 +52,18 @@ function buildMatrix(rows: PriceRow[], requirePositive: boolean): Record<string,
 		const spec = row.spec.trim()
 		if (!spec) continue
 		if (map[spec] !== undefined) {
-			Message.warning(`规格「${spec}」重复`)
+			Message.warning(tr('ai.scheme.errDuplicate', { spec }))
 			return null
 		}
 		if (row.price < 0) {
-			Message.warning(`规格「${spec}」单价不能为负`)
+			Message.warning(tr('ai.scheme.errNegative', { spec }))
 			return null
 		}
 		map[spec] = row.price
 		if (row.price > 0) hasPositive = true
 	}
 	if (requirePositive && !hasPositive) {
-		Message.warning('输出生成至少配置一档正价（建议额外配置 * 兜底价）')
+		Message.warning(tr('ai.scheme.errNoPositive'))
 		return null
 	}
 	return map
@@ -97,11 +98,11 @@ async function save(): Promise<boolean> {
 	if (!outputMap) return false
 	// 图片参数
 	if (imageFreeCount.value < 0) {
-		Message.warning('输入图片免费张数不能为负')
+		Message.warning(tr('ai.scheme.errImageFreeNegative'))
 		return false
 	}
 	if (imagePrice.value < 0) {
-		Message.warning('输入图片单价不能为负')
+		Message.warning(tr('ai.scheme.errImagePriceNegative'))
 		return false
 	}
 	// 时段 / 参数倍率不适用于素材计费，恒传空数组清除（全量替换语义）
@@ -147,16 +148,16 @@ defineExpose({ save })
 	<div class="mm-pricing-editor">
 		<div class="editor-section">
 			<div class="section-header">
-				<h3>输出生成计费</h3>
-				<span class="section-hint">生成时长 × 生成分辨率每秒单价（音频输入免费，输入图片/视频见下方素材计费）</span>
+				<h3>{{ $t('ai.scheme.outputTitle') }}</h3>
+				<span class="section-hint">{{ $t('ai.scheme.outputHint') }}</span>
 			</div>
 			<div class="matrix-rows">
 				<div v-for="(row, i) in outputRows" :key="i" class="matrix-row">
-					<AInput v-model="row.spec" placeholder="规格（如 768P / 2K / *）" size="small" class="spec-input" />
+					<AInput v-model="row.spec" :placeholder="$t('ai.scheme.specPlaceholder')" size="small" class="spec-input" />
 					<AInputNumber v-model="row.price" :min="0" :step="0.01" size="small" class="price-input">
-						<template #suffix>{{ currencySymbol }} / 秒</template>
+						<template #suffix>{{ $t('ai.perSecond.suffixPrice', { symbol: currencySymbol }) }}</template>
 					</AInputNumber>
-					<AButton size="small" status="danger" type="text" @click="removeRow(outputRows, i)">删除</AButton>
+					<AButton size="small" status="danger" type="text" @click="removeRow(outputRows, i)">{{ $t('monitor.action.del') }}</AButton>
 				</div>
 			</div>
 			<div class="preset-row">
@@ -173,20 +174,20 @@ defineExpose({ save })
 
 		<div class="editor-section">
 			<div class="section-header">
-				<h3>输入素材计费</h3>
-				<span class="section-hint">音频免费；图片按张（含免费额度）；输入视频自动按输出生成矩阵单价 × 输入时长计费（结算以官方 usage 为准，无需单独配置）</span>
+				<h3>{{ $t('ai.scheme.inputTitle') }}</h3>
+				<span class="section-hint">{{ $t('ai.scheme.inputHint') }}</span>
 			</div>
 			<div class="image-config">
 				<div class="field-item">
-					<span class="field-label">图片免费张数（每次请求）</span>
+					<span class="field-label">{{ $t('ai.scheme.imageFreeLabel') }}</span>
 					<AInputNumber v-model="imageFreeCount" :min="0" :precision="0" size="small" class="field-input">
-						<template #suffix>张</template>
+						<template #suffix>{{ $t('ai.scheme.unitCount') }}</template>
 					</AInputNumber>
 				</div>
 				<div class="field-item">
-					<span class="field-label">超出部分单价</span>
+					<span class="field-label">{{ $t('ai.scheme.imagePriceLabel') }}</span>
 					<AInputNumber v-model="imagePrice" :min="0" :step="0.01" size="small" class="field-input">
-						<template #suffix>{{ currencySymbol }} / 张</template>
+						<template #suffix>{{ $t('ai.scheme.suffixPerImage', { symbol: currencySymbol }) }}</template>
 					</AInputNumber>
 				</div>
 			</div>
@@ -194,25 +195,25 @@ defineExpose({ save })
 
 		<div class="editor-section">
 			<div class="section-header">
-				<h3>展示信息</h3>
-				<span class="section-hint">折扣标签与调整说明会展示给租户；价格说明仅管理后台可见</span>
+				<h3>{{ $t('ai.pricing.sectionDisplay') }}</h3>
+				<span class="section-hint">{{ $t('ai.pricing.displayHint') }}</span>
 			</div>
 			<div class="display-config">
 				<div class="field-item">
-					<span class="field-label">折扣标签（对外展示）</span>
-					<AInput v-model="discountLabel" :maxlength="50" placeholder="如：7折起、限时5折" allow-clear size="small" class="field-input-flex" />
+					<span class="field-label">{{ $t('ai.pricing.labelDiscountLabel') }}</span>
+					<AInput v-model="discountLabel" :maxlength="50" :placeholder="$t('ai.pricing.discountLabelPlaceholder')" allow-clear size="small" class="field-input-flex" />
 				</div>
 				<div class="field-item">
-					<span class="field-label">价格调整说明（对外展示）</span>
-					<AInput v-model="priceChangeNote" :maxlength="200" placeholder="如：9月1日起价格下调 20%" allow-clear size="small" class="field-input-flex" />
+					<span class="field-label">{{ $t('ai.pricing.labelPriceChangeNote') }}</span>
+					<AInput v-model="priceChangeNote" :maxlength="200" :placeholder="$t('ai.scheme.priceChangePlaceholder')" allow-clear size="small" class="field-input-flex" />
 				</div>
 				<div class="field-item field-item-top">
-					<span class="field-label">价格说明（仅内部可见）</span>
+					<span class="field-label">{{ $t('ai.pricing.labelPriceNote') }}</span>
 					<ATextarea
 						v-model="priceNote"
 						:max-length="500"
 						:auto-size="{ minRows: 2, maxRows: 4 }"
-						placeholder="调价背景、渠道成本等内部备注，不对外展示"
+						:placeholder="$t('ai.pricing.priceNotePlaceholder')"
 						class="field-input-flex"
 					/>
 				</div>

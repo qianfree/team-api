@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const activeTab = ref<'send-logs' | 'verify-codes'>('send-logs')
 
@@ -25,31 +26,31 @@ const sendFilter = reactive({
 })
 
 const statusColor: Record<string, string> = { sent: 'green', failed: 'red', pending: 'orange' }
-const statusLabel: Record<string, string> = { sent: '已发送', failed: '发送失败', pending: '待发送' }
+const statusLabel: Record<string, string> = { sent: tr('operation.emailLogs.status.sent'), failed: tr('operation.emailLogs.status.failed'), pending: tr('operation.emailLogs.status.pending') }
 
 const sendColumns: TableColumnData[] = [
 	{ title: 'ID', dataIndex: 'id', width: 80 },
-	{ title: '收件人', dataIndex: 'recipient', width: 200, ellipsis: true },
-	{ title: '主题', dataIndex: 'subject', width: 200, ellipsis: true },
-	{ title: '模板', dataIndex: 'template_code', width: 120, ellipsis: true, render({ record }) { return record.template_code || '-' } },
+	{ title: tr('operation.emailLogs.colRecipient'), dataIndex: 'recipient', width: 200, ellipsis: true },
+	{ title: tr('operation.common.colSubject'), dataIndex: 'subject', width: 200, ellipsis: true },
+	{ title: tr('operation.emailLogs.colTemplate'), dataIndex: 'template_code', width: 120, ellipsis: true, render({ record }) { return record.template_code || '-' } },
 	{
-		title: '状态', dataIndex: 'status', width: 90,
+		title: tr('monitor.col.status'), dataIndex: 'status', width: 90,
 		render({ record }) {
 			return h(Tag, { color: statusColor[record.status] || 'gray', size: 'small' }, () => statusLabel[record.status] || record.status)
 		},
 	},
-	{ title: '重试', dataIndex: 'retry_count', width: 60 },
+	{ title: tr('operation.emailLogs.colRetry'), dataIndex: 'retry_count', width: 60 },
 	{
-		title: '错误信息', dataIndex: 'error_message', width: 220, ellipsis: true,
+		title: tr('operation.emailLogs.colError'), dataIndex: 'error_message', width: 220, ellipsis: true,
 		render({ record }) {
 			return record.error_message ? h('span', { style: 'color:#f53f3f' }, record.error_message) : '-'
 		},
 	},
-	{ title: '发送时间', dataIndex: 'sent_at', width: 170, render({ record }) { return record.sent_at || record.created_at } },
+	{ title: tr('operation.emailLogs.colSentAt'), dataIndex: 'sent_at', width: 170, render({ record }) { return record.sent_at || record.created_at } },
 	{
-		title: '操作', dataIndex: 'actions', width: 70, fixed: 'right',
+		title: tr('monitor.col.actions'), dataIndex: 'actions', width: 70, fixed: 'right',
 		render({ record }) {
-			return h(Button, { size: 'mini', type: 'text', onClick: () => fetchSendDetail(record.id) }, () => '详情')
+			return h(Button, { size: 'mini', type: 'text', onClick: () => fetchSendDetail(record.id) }, () => tr('operation.common.detail'))
 		},
 	},
 ]
@@ -112,31 +113,31 @@ const codePagination = reactive({
 const codeFilter = reactive({ email: '', purpose: '', used: '' })
 
 const purposeColor: Record<string, string> = { register: 'arcoblue', reset_password: 'orange', change_email: 'cyan' }
-const purposeLabel: Record<string, string> = { register: '注册', reset_password: '重置密码', change_email: '更换邮箱' }
+const purposeLabel: Record<string, string> = { register: tr('operation.emailLogs.purpose.register'), reset_password: tr('operation.emailLogs.purpose.reset_password'), change_email: tr('operation.emailLogs.purpose.change_email') }
 
 const codeColumns: TableColumnData[] = [
 	{ title: 'ID', dataIndex: 'id', width: 80 },
-	{ title: '邮箱', dataIndex: 'email', width: 220, ellipsis: true },
+	{ title: tr('operation.emailLogs.colEmail'), dataIndex: 'email', width: 220, ellipsis: true },
 	{
-		title: '验证码', dataIndex: 'code', width: 110,
+		title: tr('operation.emailLogs.colCode'), dataIndex: 'code', width: 110,
 		render({ record }) {
 			return h('span', { style: 'font-family:monospace;letter-spacing:2px;font-weight:600;color:#165dff' }, record.code)
 		},
 	},
 	{
-		title: '用途', dataIndex: 'purpose', width: 100,
+		title: tr('operation.emailLogs.colPurpose'), dataIndex: 'purpose', width: 100,
 		render({ record }) {
 			return h(Tag, { color: purposeColor[record.purpose] || 'gray', size: 'small' }, () => purposeLabel[record.purpose] || record.purpose)
 		},
 	},
-	{ title: '有效期至', dataIndex: 'expires_at', width: 170 },
+	{ title: tr('operation.emailLogs.colValidUntil'), dataIndex: 'expires_at', width: 170 },
 	{
-		title: '是否已用', dataIndex: 'used_at', width: 100,
+		title: tr('operation.emailLogs.colUsed'), dataIndex: 'used_at', width: 100,
 		render({ record }) {
-			return h(Tag, { color: record.used_at ? 'green' : 'gray', size: 'small' }, () => record.used_at ? '已使用' : '未使用')
+			return h(Tag, { color: record.used_at ? 'green' : 'gray', size: 'small' }, () => record.used_at ? tr('operation.emailLogs.usedYes') : tr('operation.emailLogs.usedNo'))
 		},
 	},
-	{ title: '申请时间', dataIndex: 'created_at', width: 170 },
+	{ title: tr('operation.emailLogs.colRequestedAt'), dataIndex: 'created_at', width: 170 },
 ]
 
 async function fetchCodeData() {
@@ -198,22 +199,22 @@ onMounted(() => {
 
 <template>
 	<div class="page-table">
-		<PageHeader title="邮件发送记录" description="查看邮件实际发送记录与验证码申请记录，排查邮件是否成功发出" />
+		<PageHeader :title="$t('route.emailLogs')" :description="$t('operation.emailLogs.desc')" />
 
 		<a-tabs v-model:active-key="activeTab">
 			<!-- 邮件发送记录 -->
-			<a-tab-pane key="send-logs" title="邮件发送记录">
+			<a-tab-pane key="send-logs" :title="$t('route.emailLogs')">
 				<a-card :bordered="false" class="mb-4">
 					<div class="filter-bar">
-						<a-select v-model="sendFilter.status" placeholder="状态" allow-clear style="width: 140px" @change="handleSendFilter">
-							<a-option value="sent">已发送</a-option>
-							<a-option value="failed">发送失败</a-option>
+						<a-select v-model="sendFilter.status" :placeholder="$t('monitor.col.status')" allow-clear style="width: 140px" @change="handleSendFilter">
+							<a-option value="sent">{{ $t('operation.emailLogs.status.sent') }}</a-option>
+							<a-option value="failed">{{ $t('operation.emailLogs.status.failed') }}</a-option>
 						</a-select>
-						<a-input v-model="sendFilter.recipient" placeholder="收件人" allow-clear style="width: 220px" @keydown.enter="handleSendFilter" />
+						<a-input v-model="sendFilter.recipient" :placeholder="$t('operation.emailLogs.colRecipient')" allow-clear style="width: 220px" @keydown.enter="handleSendFilter" />
 						<ResponsiveRangePicker v-model="sendFilter.date_range" style="width: 260px" format="YYYY-MM-DD" />
 						<div class="filter-actions">
-							<a-button type="primary" @click="handleSendFilter"><template #icon><IconSearch /></template>搜索</a-button>
-							<a-button @click="handleSendReset"><template #icon><IconRefresh /></template>重置</a-button>
+							<a-button type="primary" @click="handleSendFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
+							<a-button @click="handleSendReset"><template #icon><IconRefresh /></template>{{ $t('monitor.action.reset') }}</a-button>
 						</div>
 					</div>
 				</a-card>
@@ -249,22 +250,22 @@ onMounted(() => {
 			</a-tab-pane>
 
 			<!-- 验证码记录 -->
-				<a-tab-pane key="verify-codes" title="验证码记录">
+				<a-tab-pane key="verify-codes" :title="$t('operation.emailLogs.tabCodes')">
 					<a-card :bordered="false" class="mb-4">
 						<div class="filter-bar">
-							<a-input v-model="codeFilter.email" placeholder="邮箱" allow-clear style="width: 220px" @keydown.enter="handleCodeFilter" />
-							<a-select v-model="codeFilter.purpose" placeholder="用途" allow-clear style="width: 140px" @change="handleCodeFilter">
-								<a-option value="register">注册</a-option>
-								<a-option value="reset_password">重置密码</a-option>
-								<a-option value="change_email">更换邮箱</a-option>
+							<a-input v-model="codeFilter.email" :placeholder="$t('operation.emailLogs.colEmail')" allow-clear style="width: 220px" @keydown.enter="handleCodeFilter" />
+							<a-select v-model="codeFilter.purpose" :placeholder="$t('operation.emailLogs.colPurpose')" allow-clear style="width: 140px" @change="handleCodeFilter">
+								<a-option value="register">{{ $t('operation.emailLogs.purpose.register') }}</a-option>
+								<a-option value="reset_password">{{ $t('operation.emailLogs.purpose.reset_password') }}</a-option>
+								<a-option value="change_email">{{ $t('operation.emailLogs.purpose.change_email') }}</a-option>
 							</a-select>
-							<a-select v-model="codeFilter.used" placeholder="是否已用" allow-clear style="width: 140px" @change="handleCodeFilter">
-								<a-option value="true">已使用</a-option>
-								<a-option value="false">未使用</a-option>
+							<a-select v-model="codeFilter.used" :placeholder="$t('operation.emailLogs.colUsed')" allow-clear style="width: 140px" @change="handleCodeFilter">
+								<a-option value="true">{{ $t('operation.emailLogs.usedYes') }}</a-option>
+								<a-option value="false">{{ $t('operation.emailLogs.usedNo') }}</a-option>
 							</a-select>
 							<div class="filter-actions">
-								<a-button type="primary" @click="handleCodeFilter"><template #icon><IconSearch /></template>搜索</a-button>
-								<a-button @click="handleCodeReset"><template #icon><IconRefresh /></template>重置</a-button>
+								<a-button type="primary" @click="handleCodeFilter"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</a-button>
+								<a-button @click="handleCodeReset"><template #icon><IconRefresh /></template>{{ $t('monitor.action.reset') }}</a-button>
 							</div>
 						</div>
 					</a-card>
@@ -301,25 +302,25 @@ onMounted(() => {
 		</a-tabs>
 
 		<!-- 详情抽屉 -->
-		<a-drawer v-model:visible="showDetail" :width="560" title="邮件发送详情">
+		<a-drawer v-model:visible="showDetail" :width="560" :title="$t('operation.emailLogs.detailTitle')">
 			<a-spin :loading="detailLoading" class="w-full">
 				<template v-if="detailRecord">
 					<a-descriptions :column="1" bordered size="medium">
-						<a-descriptions-item label="收件人">{{ detailRecord.recipient }}</a-descriptions-item>
-						<a-descriptions-item label="主题">{{ detailRecord.subject }}</a-descriptions-item>
-						<a-descriptions-item label="模板">{{ detailRecord.template_code || '-' }}</a-descriptions-item>
-						<a-descriptions-item label="状态">
+						<a-descriptions-item :label="$t('operation.emailLogs.colRecipient')">{{ detailRecord.recipient }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('operation.common.colSubject')">{{ detailRecord.subject }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('operation.emailLogs.colTemplate')">{{ detailRecord.template_code || '-' }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('monitor.col.status')">
 							<Tag :color="statusColor[detailRecord.status] || 'gray'" size="small">{{ statusLabel[detailRecord.status] || detailRecord.status }}</Tag>
 						</a-descriptions-item>
-						<a-descriptions-item label="重试次数">{{ detailRecord.retry_count }}</a-descriptions-item>
-						<a-descriptions-item label="发送时间">{{ detailRecord.sent_at || '-' }}</a-descriptions-item>
-						<a-descriptions-item label="租户 / 用户">{{ detailRecord.tenant_id || '-' }} / {{ detailRecord.user_id || '-' }}</a-descriptions-item>
-						<a-descriptions-item v-if="detailRecord.error_message" label="错误信息">
+						<a-descriptions-item :label="$t('operation.emailLogs.labelRetryCount')">{{ detailRecord.retry_count }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('operation.emailLogs.colSentAt')">{{ detailRecord.sent_at || '-' }}</a-descriptions-item>
+						<a-descriptions-item :label="$t('operation.emailLogs.labelTenantUser')">{{ detailRecord.tenant_id || '-' }} / {{ detailRecord.user_id || '-' }}</a-descriptions-item>
+						<a-descriptions-item v-if="detailRecord.error_message" :label="$t('operation.emailLogs.colError')">
 							<span style="color: #f53f3f">{{ detailRecord.error_message }}</span>
 						</a-descriptions-item>
 					</a-descriptions>
 					<div v-if="detailRecord.body" class="mt-4">
-						<h4 style="margin-bottom: 8px; color: var(--ta-text-primary)">邮件正文</h4>
+						<h4 style="margin-bottom: 8px; color: var(--ta-text-primary)">{{ $t('operation.emailLogs.bodyTitle') }}</h4>
 						<pre class="email-body">{{ detailRecord.body }}</pre>
 					</div>
 				</template>

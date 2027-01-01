@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
@@ -89,7 +90,8 @@ func HandleFileServe(r *ghttp.Request) {
 // 写进响应体，污染后续 WriteJson 的 JSON。
 func writeServeError(r *ghttp.Request, status int, msg string) {
 	r.Response.WriteHeader(status)
-	r.Response.WriteJson(g.Map{"code": status, "message": msg})
+	// 统一在此翻译，覆盖全部调用点的固定文案（英文请求按词典翻译，中文请求原样返回）
+	r.Response.WriteJson(g.Map{"code": status, "message": i18n.T(r.Context(), msg)})
 }
 
 // isInlineSafeContentType 判断该 MIME 类型是否允许浏览器内联渲染。

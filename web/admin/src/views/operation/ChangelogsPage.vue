@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 const loading = ref(false)
 const data = ref<any[]>([])
@@ -17,45 +18,45 @@ const statusFilter = ref<string | undefined>(undefined)
 const typeFilter = ref<string | undefined>(undefined)
 
 const typeColorMap: Record<string, string> = { feature: 'arcoblue', fix: 'orangered', improvement: 'green', breaking: 'red' }
-const typeLabelMap: Record<string, string> = { feature: '新功能', fix: '修复', improvement: '优化', breaking: '重大变更' }
+const typeLabelMap: Record<string, string> = { feature: tr('operation.changelogs.type.feature'), fix: tr('operation.changelogs.type.fix'), improvement: tr('operation.changelogs.type.improvement'), breaking: tr('operation.changelogs.type.breaking') }
 const statusColorMap: Record<string, string> = { draft: undefined, published: 'green' }
-const statusLabelMap: Record<string, string> = { draft: '草稿', published: '已发布' }
+const statusLabelMap: Record<string, string> = { draft: tr('operation.common.status.draft'), published: tr('operation.common.status.published') }
 
 const typeOptions = [
-  { label: '新功能', value: 'feature' },
-  { label: '修复', value: 'fix' },
-  { label: '优化', value: 'improvement' },
-  { label: '重大变更', value: 'breaking' },
+  { label: tr('operation.changelogs.type.feature'), value: 'feature' },
+  { label: tr('operation.changelogs.type.fix'), value: 'fix' },
+  { label: tr('operation.changelogs.type.improvement'), value: 'improvement' },
+  { label: tr('operation.changelogs.type.breaking'), value: 'breaking' },
 ]
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.common.status.draft'), value: 'draft' },
+  { label: tr('operation.common.status.published'), value: 'published' },
 ]
 const typeFilterOptions = [
-  { label: '全部', value: '' },
+  { label: tr('channel.status.all'), value: '' },
   ...typeOptions,
 ]
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '版本', dataIndex: 'version', width: 100 },
-  { title: '标题', dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
-  { title: '类型', dataIndex: 'type', width: 100, render({ record }) {
+  { title: tr('operation.agreements.colVersion'), dataIndex: 'version', width: 100 },
+  { title: tr('operation.common.colTitle'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.type'), dataIndex: 'type', width: 100, render({ record }) {
     return h(Tag, { color: typeColorMap[record.type] || undefined, size: 'small' }, () => typeLabelMap[record.type] || record.type)
   }},
-  { title: '状态', dataIndex: 'status', width: 90, render({ record }) {
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 90, render({ record }) {
     return h(Tag, { color: statusColorMap[record.status] || undefined, size: 'small' }, () => statusLabelMap[record.status] || record.status)
   }},
-  { title: '发布时间', dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' } },
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('operation.common.colPublishedAt'), dataIndex: 'published_at', width: 160, render({ record }) { return record.published_at || '-' } },
+  { title: tr('operation.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => '编辑'),
-        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishChangelog(record) }, () => '发布') : null,
-        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteChangelog(record) }, () => '删除'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openEditModal(record) }, () => tr('monitor.action.edit')),
+        record.status === 'draft' ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => publishChangelog(record) }, () => tr('operation.common.publish')) : null,
+        h(Button, { size: 'small', type: 'text', status: 'danger', onClick: () => deleteChangelog(record) }, () => tr('monitor.action.del')),
       ])
     },
   },
@@ -110,17 +111,17 @@ function openEditModal(row: any) {
 }
 
 async function handleSubmit() {
-  if (!form.version.trim()) { Message.warning('请输入版本号'); return }
-  if (!form.title.trim()) { Message.warning('请输入标题'); return }
-  if (!form.content.trim()) { Message.warning('请输入内容'); return }
+  if (!form.version.trim()) { Message.warning(tr('operation.common.versionRequired')); return }
+  if (!form.title.trim()) { Message.warning(tr('operation.common.titleRequired')); return }
+  if (!form.content.trim()) { Message.warning(tr('operation.common.contentRequired')); return }
   formLoading.value = true
   try {
     if (editingId.value) {
       await request.put(`/admin/changelogs/${editingId.value}`, form)
-      Message.success('更新成功')
+      Message.success(tr('operation.common.updated'))
     } else {
       await request.post('/admin/changelogs', form)
-      Message.success('创建成功')
+      Message.success(tr('operation.common.created'))
     }
     showModal.value = false
     fetchList()
@@ -133,14 +134,14 @@ async function handleSubmit() {
 
 function publishChangelog(row: any) {
   Modal.confirm({
-    title: '确认发布',
-    content: `确定要发布版本「${row.version}」的更新日志吗？发布后用户将可以看到。`,
-    okText: '确认发布',
-    cancelText: '取消',
+    title: tr('operation.common.publishConfirmTitle'),
+    content: tr('operation.changelogs.publishConfirm', { version: row.version }),
+    okText: tr('operation.common.publishConfirmOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.post(`/admin/changelogs/${row.id}/publish`)
-        Message.success('发布成功')
+        Message.success(tr('operation.common.publishedMsg'))
         fetchList()
       } catch { /* auto-displayed */ }
     },
@@ -149,14 +150,14 @@ function publishChangelog(row: any) {
 
 function deleteChangelog(row: any) {
   Modal.confirm({
-    title: '确认删除',
-    content: `确定要删除版本「${row.version}」的更新日志吗？此操作不可恢复。`,
-    okText: '确认删除',
-    cancelText: '取消',
+    title: tr('operation.common.confirmDeleteTitle'),
+    content: tr('operation.changelogs.deleteConfirm', { version: row.version }),
+    okText: tr('operation.common.deleteOk'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete(`/admin/changelogs/${row.id}`)
-        Message.success('已删除')
+        Message.success(tr('operation.common.deletedMsg'))
         fetchList()
       } catch { /* auto-displayed */ }
     },
@@ -182,19 +183,19 @@ onMounted(fetchList)
 
 <template>
   <div class="page-table">
-    <PageHeader title="更新日志" description="管理系统版本更新日志">
+    <PageHeader :title="$t('route.changelogs')" :description="$t('operation.changelogs.desc')">
       <template #actions>
-        <AButton type="primary" @click="openCreateModal">创建日志</AButton>
+        <AButton type="primary" @click="openCreateModal">{{ $t('operation.changelogs.create') }}</AButton>
       </template>
     </PageHeader>
 
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>日志列表</span>
+          <span>{{ $t('operation.changelogs.listTitle') }}</span>
           <div class="flex gap-2">
-            <ASelect v-model="typeFilter" :options="typeFilterOptions" style="width: 120px" allow-clear placeholder="类型筛选" @change="() => { pagination.current = 1; fetchList() }" />
-            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear placeholder="状态筛选" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="typeFilter" :options="typeFilterOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.typeFilter')" @change="() => { pagination.current = 1; fetchList() }" />
+            <ASelect v-model="statusFilter" :options="statusOptions" style="width: 120px" allow-clear :placeholder="$t('operation.common.statusFilter')" @change="() => { pagination.current = 1; fetchList() }" />
           </div>
         </div>
       </template>
@@ -215,25 +216,25 @@ onMounted(fetchList)
       </div>
     </ACard>
 
-    <ADrawer v-model:visible="showModal" :title="editingId ? '编辑更新日志' : '创建更新日志'" :width="560" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showModal" :title="editingId ? $t('operation.changelogs.editTitle') : $t('operation.changelogs.createTitle')" :width="560" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm :model="form" :auto-label-width="true" layout="vertical">
-        <AFormItem label="版本号" required>
-          <AInput v-model="form.version" placeholder="例如: v1.2.0" />
+        <AFormItem :label="$t('operation.agreements.labelVersion')" required>
+          <AInput v-model="form.version" :placeholder="$t('operation.changelogs.versionPlaceholder')" />
         </AFormItem>
-        <AFormItem label="标题" required>
-          <AInput v-model="form.title" placeholder="请输入更新标题" />
+        <AFormItem :label="$t('operation.common.colTitle')" required>
+          <AInput v-model="form.title" :placeholder="$t('operation.changelogs.titlePlaceholder')" />
         </AFormItem>
-        <AFormItem label="类型">
+        <AFormItem :label="$t('monitor.col.type')">
           <ASelect v-model="form.type" :options="typeOptions" />
         </AFormItem>
-        <AFormItem label="内容" required>
-          <ATextarea v-model="form.content" :auto-size="{ minRows: 6, maxRows: 20 }" placeholder="Markdown 格式的更新内容" />
+        <AFormItem :label="$t('operation.common.colContent')" required>
+          <ATextarea v-model="form.content" :auto-size="{ minRows: 6, maxRows: 20 }" :placeholder="$t('operation.changelogs.contentPlaceholder')" />
         </AFormItem>
       </AForm>
       <template #footer>
         <Space>
-          <AButton @click="showModal = false">取消</AButton>
-          <AButton type="primary" :loading="formLoading" @click="handleSubmit">确认</AButton>
+          <AButton @click="showModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="formLoading" @click="handleSubmit">{{ $t('common.action.confirm') }}</AButton>
         </Space>
       </template>
     </ADrawer>

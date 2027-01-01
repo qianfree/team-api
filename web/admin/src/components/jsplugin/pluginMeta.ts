@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import { tr } from '@/i18n'
 import {
   IconApps, IconVideoCamera, IconMusic, IconImage, IconRobot, IconCode,
   IconThunderbolt, IconFire, IconCloud, IconTool, IconBulb, IconPalette,
@@ -113,7 +114,7 @@ export interface ResolvedIcon {
 
 export function initialOf(p: Pick<JSPlugin, 'key' | 'name'>): string {
   const name = p.name || p.key || '?'
-  return name.replace(/[^a-zA-Z一-龥]/g, '').slice(0, 1).toUpperCase() || '?'
+  return name.replace(/[^a-zA-Z一-龥]/g, '').slice(0, 1).toUpperCase() || '?' // i18n-ignore: 中文名取首字符的功能正则
 }
 
 export function resolvePluginIcon(p: JSPlugin): ResolvedIcon {
@@ -141,24 +142,24 @@ export function pluginStatus(
   p: Pick<JSPlugin, 'in_service' | 'enabled' | 'active_version'>,
 ): PluginStatusMeta {
   if (p.in_service) {
-    return { key: 'live', label: '服务中', hint: '路由已挂载，客户端可直接调用', tagColor: 'green' }
+    return { key: 'live', label: tr('jsplugin.meta.statusLive'), hint: tr('jsplugin.meta.statusLiveHint'), tagColor: 'green' }
   }
   if (p.enabled) {
     return {
       key: 'pending',
-      label: '待生效',
+      label: tr('jsplugin.meta.statusPending'),
       hint: p.active_version
-        ? '已启用但 generation 尚未重载，稍候会自动生效'
-        : '已启用但没有激活版本，无法生成路由',
+        ? tr('jsplugin.meta.statusPendingHintActive')
+        : tr('jsplugin.meta.statusPendingHintNoActive'),
       tagColor: 'orange',
     }
   }
-  return { key: 'off', label: '未启用', hint: '未加入 generation，/pjs 下无对应路由', tagColor: undefined }
+  return { key: 'off', label: tr('jsplugin.meta.statusOff'), hint: tr('jsplugin.meta.statusOffHint'), tagColor: undefined }
 }
 
 export function fetchModeLabel(mode?: string): string {
-  if (mode === 'batch') return '批量轮询'
-  if (mode === 'per_task' || !mode) return '逐任务轮询'
+  if (mode === 'batch') return tr('jsplugin.meta.fetchBatch')
+  if (mode === 'per_task' || !mode) return tr('jsplugin.meta.fetchPerTask')
   // 未知值显示原文：后端新增枚举时前端静默映射成「逐任务」会掩盖契约漂移
   return mode
 }

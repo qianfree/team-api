@@ -17,6 +17,7 @@ import (
 	v1 "github.com/qianfree/team-api/api/admin/v1"
 	"github.com/qianfree/team-api/internal/dao"
 	"github.com/qianfree/team-api/internal/dispatchadapter"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/common"
 )
 
@@ -24,13 +25,14 @@ import (
 const emailTestTemplateCode = "_test"
 
 // GetSettingsCategories returns all available setting categories.
+// 分类名/Label/Description 属接口固定文案：全局注册表保持中文原值，仅在组装响应的副本上做出口翻译。
 func (s *sAdmin) GetSettingsCategories(ctx context.Context, _ *v1.AdminSettingsCategoriesReq) (*v1.AdminSettingsCategoriesRes, error) {
 	categories := common.Categories
 	list := make([]v1.SettingCategoryItem, len(categories))
 	for i, c := range categories {
 		list[i] = v1.SettingCategoryItem{
 			Key:   c.Key,
-			Label: c.Label,
+			Label: i18n.T(ctx, c.Label),
 			Icon:  c.Icon,
 			Order: c.Order,
 		}
@@ -39,6 +41,7 @@ func (s *sAdmin) GetSettingsCategories(ctx context.Context, _ *v1.AdminSettingsC
 }
 
 // GetSettings retrieves settings with schema for a given category.
+// Value 是管理员配置的业务数据，绝不翻译；只翻译 schema 固定文案（Label/Description）。
 func (s *sAdmin) GetSettings(ctx context.Context, req *v1.AdminSettingsGetReq) (*v1.AdminSettingsGetRes, error) {
 	if !isValidCategory(req.Category) {
 		return nil, common.NewBadRequestError("无效的设置分类")
@@ -51,8 +54,8 @@ func (s *sAdmin) GetSettings(ctx context.Context, req *v1.AdminSettingsGetReq) (
 			Key:         item.Key,
 			Value:       common.TypedValue(item.Type, item.Value, item.Default),
 			Type:        string(item.Type),
-			Label:       item.Label,
-			Description: item.Description,
+			Label:       i18n.T(ctx, item.Label),
+			Description: i18n.T(ctx, item.Description),
 			Sensitive:   item.Sensitive,
 			Validation:  item.Validation,
 			Default:     common.TypedValue(item.Type, "", item.Default),
@@ -150,7 +153,7 @@ func (s *sAdmin) validateChannelSettings(ctx context.Context, values map[string]
 	//（调度侧加载时仍会二次校验并沿用上一份，此处是给运营的即时反馈）。
 	if raw, ok := values["channel_routing_policy"]; ok && raw != "" {
 		if err := dispatchadapter.ValidateRoutingPolicyJSON(raw); err != nil {
-			return common.NewBadRequestError(fmt.Sprintf("路由策略配置非法：%v", err))
+			return common.NewBadRequestErrorf("路由策略配置非法：%v", err)
 		}
 	}
 
@@ -210,7 +213,7 @@ func (s *sAdmin) TestStorageConfig(ctx context.Context, req *v1.AdminStorageTest
 
 	provider, err := common.NewStorageProvider(cfg)
 	if err != nil {
-		return nil, common.NewBadRequestError("创建存储客户端失败：" + err.Error())
+		return nil, common.NewBadRequestErrorf("创建存储客户端失败：%v", err)
 	}
 
 	// 生成一张 1x1 PNG 作为测试图片（真实图片字节，验证二进制内容往返无损）
@@ -218,7 +221,7 @@ func (s *sAdmin) TestStorageConfig(ctx context.Context, req *v1.AdminStorageTest
 	img.Set(0, 0, color.RGBA{R: 0x33, G: 0x99, B: 0xff, A: 0xff})
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
-		return nil, common.NewBadRequestError("生成测试图片失败：" + err.Error())
+		return nil, common.NewBadRequestErrorf("生成测试图片失败：%v", err)
 	}
 	payload := buf.Bytes()
 
@@ -234,7 +237,7 @@ func (s *sAdmin) TestStorageConfig(ctx context.Context, req *v1.AdminStorageTest
 
 	// 1. 上传
 	if _, err := provider.Upload(testCtx, bytes.NewReader(payload), key, "image/png"); err != nil {
-		return nil, common.NewBadRequestError("上传测试图片失败：" + err.Error())
+		return nil, common.NewBadRequestErrorf("上传测试图片失败：%v", err)
 	}
 	res.Uploaded = true
 	// 兜底清理：覆盖下载失败等提前返回路径，避免遗留测试对象（Delete 幂等，成功路径重复删除无副作用）
@@ -247,12 +250,12 @@ func (s *sAdmin) TestStorageConfig(ctx context.Context, req *v1.AdminStorageTest
 	// 2. 下载并校验内容一致
 	rc, err := provider.Download(testCtx, key)
 	if err != nil {
-		return nil, common.NewBadRequestError("下载测试图片失败：" + err.Error())
+		return nil, common.NewBadRequestErrorf("下载测试图片失败：%v", err)
 	}
 	got, readErr := io.ReadAll(rc)
 	_ = rc.Close()
 	if readErr != nil {
-		return nil, common.NewBadRequestError("读取测试图片失败：" + readErr.Error())
+		return nil, common.NewBadRequestErrorf("读取测试图片失败：%v", readErr)
 	}
 	if !bytes.Equal(got, payload) {
 		return nil, common.NewBadRequestError("下载内容与上传不一致，存储未正确保存对象")
@@ -333,13 +336,7 @@ func (s *sAdmin) TestEmailConfig(ctx context.Context, req *v1.AdminEmailTestReq)
 
 	siteName := common.Config().GetString(ctx, "site_name")
 	now := time.Now().Format("2006-01-02 15:04:05")
-	body := fmt.Sprintf(`
-		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-			<h2>邮件配置测试</h2>
-			<p>这是一封来自 <strong>%s</strong> 的测试邮件，收到即表示 SMTP 配置可用。</p>
-			<p style="color: #666;">发件人：%s<br/>发送时间：%s</p>
-		</div>
-	`, siteName, cfg.From, now)
+	subject, body := emailTestText(ctx, siteName, cfg.From, now)
 
 	// 单次投递 + 20s 上限：Send/SendOnce 内的等待可被 ctx 打断，超时能真正生效
 	testCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -348,22 +345,44 @@ func (s *sAdmin) TestEmailConfig(ctx context.Context, req *v1.AdminEmailTestReq)
 	start := time.Now()
 	sendErr := common.NewEmailSender(cfg).SendOnce(testCtx, &common.EmailMessage{
 		To:           recipient,
-		Subject:      fmt.Sprintf("[%s] 邮件配置测试", siteName),
+		Subject:      subject,
 		BodyHTML:     body,
 		TemplateCode: emailTestTemplateCode,
 	})
 	elapsed := time.Since(start).Milliseconds()
 	if sendErr != nil {
 		g.Log().Warningf(ctx, "email config test: send to %s failed: %v", recipient, sendErr)
-		return nil, common.NewBadRequestError("测试邮件发送失败：" + sendErr.Error())
+		return nil, common.NewBadRequestErrorf("测试邮件发送失败：%v", sendErr)
 	}
 
 	return &v1.AdminEmailTestRes{
 		Sent:      true,
 		Recipient: recipient,
 		ElapsedMs: elapsed,
-		Message:   "测试邮件已发送至 " + recipient + "，请查收（含垃圾邮件箱）",
+		Message:   i18n.Render(ctx, "测试邮件已发送至 %s，请查收（含垃圾邮件箱）", []string{recipient}),
 	}, nil
+}
+
+// emailTestText 按请求语言返回测试邮件的主题与正文。与 verifyCodeEmailText 同构：
+// 邮件是服务端直出文本（不走响应出口翻译），故在构造点按 ctx 语言分支返回；
+// 中文渲染与改造前的 Sprintf 拼接逐字一致。
+func emailTestText(ctx context.Context, siteName, from, sentAt string) (subject, body string) {
+	if i18n.FromCtx(ctx) != i18n.EnUS {
+		return fmt.Sprintf("[%s] 邮件配置测试", siteName), fmt.Sprintf(`
+		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+			<h2>邮件配置测试</h2>
+			<p>这是一封来自 <strong>%s</strong> 的测试邮件，收到即表示 SMTP 配置可用。</p>
+			<p style="color: #666;">发件人：%s<br/>发送时间：%s</p>
+		</div>
+	`, siteName, from, sentAt)
+	}
+	return fmt.Sprintf("[%s] Email Configuration Test", siteName), fmt.Sprintf(`
+		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+			<h2>Email Configuration Test</h2>
+			<p>This is a test email from <strong>%s</strong>. Receiving it means the SMTP configuration works.</p>
+			<p style="color: #666;">From: %s<br/>Sent at: %s</p>
+		</div>
+	`, siteName, from, sentAt)
 }
 
 // resolveTestEmailRecipient 解析测试邮件收件人：显式传入优先，留空则取当前登录管理员的邮箱。

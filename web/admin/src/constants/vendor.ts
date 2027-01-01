@@ -4,6 +4,7 @@
 // 新增厂商时需同步：后端枚举校验、租户端 web/tenant/src/constants/vendor.ts、本文件。
 // 注意与渠道供应商类型（constants/channel.ts，chn_channels.type）是两个维度：厂商 = 模型的研发公司，
 // 例如 Bedrock 上的 Claude 厂商仍是 anthropic。
+import { tr } from '@/i18n'
 
 export const vendorOptions: { label: string; value: string }[] = [
   { label: 'OpenAI', value: 'openai' },
@@ -13,16 +14,16 @@ export const vendorOptions: { label: string; value: string }[] = [
   { label: 'Mistral', value: 'mistral' },
   { label: 'Cohere', value: 'cohere' },
   { label: 'Meta', value: 'meta' },
-  { label: '阿里巴巴', value: 'alibaba' },
-  { label: '字节跳动', value: 'bytedance' },
-  { label: '深度求索', value: 'deepseek' },
-  { label: '智谱AI', value: 'zhipu' },
-  { label: '月之暗面', value: 'moonshot' },
+  { label: tr('layout.vendor.alibaba'), value: 'alibaba' },
+  { label: tr('layout.vendor.bytedance'), value: 'bytedance' },
+  { label: tr('layout.vendor.deepseek'), value: 'deepseek' },
+  { label: tr('layout.vendor.zhipu'), value: 'zhipu' },
+  { label: tr('layout.vendor.moonshot'), value: 'moonshot' },
   { label: 'MiniMax', value: 'minimax' },
-  { label: '百度', value: 'baidu' },
-  { label: '腾讯', value: 'tencent' },
-  { label: '科大讯飞', value: 'xunfei' },
-  { label: '快手', value: 'kuaishou' },
+  { label: tr('layout.vendor.baidu'), value: 'baidu' },
+  { label: tr('layout.vendor.tencent'), value: 'tencent' },
+  { label: tr('layout.vendor.xunfei'), value: 'xunfei' },
+  { label: tr('layout.vendor.kuaishou'), value: 'kuaishou' },
   { label: 'Midjourney', value: 'midjourney' },
   { label: 'Suno', value: 'suno' },
 ]

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
+import { tr } from '@/i18n'
 import { toast } from '@/utils/toast'
 
 interface TokenPair {
@@ -127,7 +128,7 @@ function handleAuthExpired(): void {
   authExpiredCallback?.()
   // 兜底清除 token storage
   clearTokens()
-  toast.warning('登录状态已失效，请重新登录')
+  toast.warning(tr('common.request.authExpired'))
   window.location.hash = `#/tenant/login?redirect=${encodeURIComponent(getLoginRedirectPath())}`
 }
 
@@ -240,18 +241,18 @@ function showRequestError(error: unknown, config?: InternalAxiosRequestConfig | 
   ;(error as any)._errorToastShown = true
   const responseData = error.response?.data
   if (responseData && typeof responseData === 'object' && 'message' in responseData) {
-    toast.error(String(responseData.message || '请求失败'))
+    toast.error(String(responseData.message || tr('common.request.failed')))
     return
   }
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-    toast.error('请求超时，请稍后重试')
+    toast.error(tr('common.request.timeout'))
     return
   }
   if (!error.response) {
-    toast.error('网络连接异常，请检查后端服务是否正常')
+    toast.error(tr('common.request.network'))
     return
   }
-  toast.error(`服务器请求失败（${error.response.status}）`)
+  toast.error(tr('common.request.serverFailed', { status: error.response.status }))
 }
 
 request.interceptors.response.use(
@@ -259,7 +260,7 @@ request.interceptors.response.use(
     const data = response.data
     // Unified response: code === 0 means success
     if (data && typeof data === 'object' && data.code !== undefined && data.code !== 0) {
-      const msg = data.message || '请求失败'
+      const msg = data.message || tr('common.request.failed')
       if (data.code === DEMO_MODE_CODE) {
         toast.warning(msg, 3000)
       } else {
@@ -286,7 +287,7 @@ request.interceptors.response.use(
     if (error.response?.status !== 401 || originalRequest._retry) {
       // Extract unified error from response body
       if (error.response?.data && typeof error.response.data === 'object' && 'code' in error.response.data) {
-        const msg = error.response.data.message || '请求失败'
+        const msg = error.response.data.message || tr('common.request.failed')
         if (error.response.data.code === DEMO_MODE_CODE) {
           toast.warning(msg, 3000)
         } else {

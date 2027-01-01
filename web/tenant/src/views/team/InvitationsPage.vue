@@ -10,6 +10,7 @@ import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
 import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import request from '@/utils/request'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 const router = useRouter()
 const authStore = useTenantAuthStore()
@@ -41,9 +42,9 @@ const roleBadgeClass: Record<string, string> = {
 }
 
 const roleLabel: Record<string, string> = {
-	owner: '所有者',
-	admin: '管理员',
-	member: '成员',
+	owner: tr('team.role.owner'),
+	admin: tr('team.role.admin'),
+	member: tr('team.role.member'),
 }
 
 const statusBadgeMap: Record<string, string> = {
@@ -55,12 +56,12 @@ const statusBadgeMap: Record<string, string> = {
 	revoked: 'badge-danger',
 }
 const statusLabelMap: Record<string, string> = {
-	active: '使用中',
-	pending: '待使用',
-	exhausted: '已用完',
-	used: '已使用',
-	expired: '已过期',
-	revoked: '已撤销',
+	active: tr('team.inviteStatus.active'),
+	pending: tr('team.inviteStatus.pending'),
+	exhausted: tr('team.inviteStatus.exhausted'),
+	used: tr('team.inviteStatus.used'),
+	expired: tr('team.inviteStatus.expired'),
+	revoked: tr('team.inviteStatus.revoked'),
 }
 
 async function fetchInvitations() {
@@ -81,13 +82,13 @@ async function fetchInvitations() {
 
 function copyInvitationLink(url: string) {
 	navigator.clipboard.writeText(url)
-	toast.success('链接已复制到剪贴板')
+	toast.success(tr('team.invitations.copied'))
 }
 
 async function revokeInvitation(id: number) {
 	try {
 		await request.delete(`/tenant/members/invitations/${id}`)
-		toast.success('邀请已撤销')
+		toast.success(tr('team.invitations.revoked'))
 		fetchInvitations()
 	} catch {
 	}
@@ -95,20 +96,20 @@ async function revokeInvitation(id: number) {
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<InvitationItem>>(() => [
-	{ title: '邀请码', key: 'code', width: 160, render: (row) => h('span', { class: 'font-mono text-xs' }, row.code) },
-	{ title: '角色', key: 'role', width: 110, render: (row) => renderBadge(row.role, roleLabel, roleBadgeClass) },
-	{ title: '状态', key: 'status', width: 110, render: (row) => renderBadge(row.status, statusLabelMap, statusBadgeMap) },
+	{ title: tr('team.invitations.colCode'), key: 'code', width: 160, render: (row) => h('span', { class: 'font-mono text-xs' }, row.code) },
+	{ title: tr('team.invitations.colRole'), key: 'role', width: 110, render: (row) => renderBadge(row.role, roleLabel, roleBadgeClass) },
+	{ title: tr('team.invitations.colStatus'), key: 'status', width: 110, render: (row) => renderBadge(row.status, statusLabelMap, statusBadgeMap) },
 	{
-		title: '已使用',
+		title: tr('team.invitations.colUsed'),
 		key: 'use_count',
 		width: 100,
 		render: (row) => h('span', { class: 'text-ink-2 text-sm' }, `${row.use_count} / ${row.max_uses === 0 ? '∞' : row.max_uses}`),
 	},
-	{ title: '创建者', key: 'creator_name', width: 130, render: (row) => h('span', { class: 'text-ink-3' }, row.creator_name || '--') },
-	{ title: '过期时间', key: 'expires_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.expires_at || '永不过期') },
-	{ title: '创建时间', key: 'created_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at) },
+	{ title: tr('team.invitations.colCreator'), key: 'creator_name', width: 130, render: (row) => h('span', { class: 'text-ink-3' }, row.creator_name || '--') },
+	{ title: tr('team.invitations.colExpiresAt'), key: 'expires_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.expires_at || tr('team.invitations.neverExpires')) },
+	{ title: tr('team.invitations.colCreatedAt'), key: 'created_at', width: 170, render: (row) => h('span', { class: 'text-ink-3 text-xs' }, row.created_at) },
 	{
-		title: '操作',
+		title: tr('team.invitations.colActions'),
 		key: 'actions',
 		width: 120,
 		align: 'right',
@@ -118,14 +119,14 @@ const columns = computed<DataTableColumns<InvitationItem>>(() => [
 					? h(
 							NButton,
 							{ text: true, size: 'small', type: 'primary', onClick: () => copyInvitationLink(row.invite_url) },
-							{ default: () => '复制' }
+							{ default: () => tr('team.invitations.copy') }
 						)
 					: null,
 				row.status === 'active'
 					? h(
 							NButton,
 							{ text: true, size: 'small', type: 'error', onClick: () => revokeInvitation(row.id) },
-							{ default: () => '撤销' }
+							{ default: () => tr('team.invitations.revoke') }
 						)
 					: null,
 			]),
@@ -154,11 +155,11 @@ onMounted(() => {
 						class="btn btn-ghost btn-sm text-ink-3 hover:text-ink-2 -ml-2"
 					>
 						<Icon name="chevronLeft" size="sm" />
-						成员管理
+						{{ $t('route.members.title') }}
 					</button>
 				</div>
-				<h1 class="page-title">邀请记录</h1>
-				<p class="page-description">查看和管理邀请链接</p>
+				<h1 class="page-title">{{ $t('route.invitations.title') }}</h1>
+				<p class="page-description">{{ $t('team.invitations.description') }}</p>
 			</div>
 		</div>
 
@@ -188,8 +189,8 @@ onMounted(() => {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="document" size="xl" class="empty-state-icon" />
-						<p class="empty-state-title">暂无邀请记录</p>
-						<p class="empty-state-description">生成邀请链接后，记录会显示在这里</p>
+						<p class="empty-state-title">{{ $t('team.invitations.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('team.invitations.emptyDesc') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>

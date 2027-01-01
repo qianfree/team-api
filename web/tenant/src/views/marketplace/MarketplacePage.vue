@@ -14,13 +14,14 @@ import {
 	type MarketplaceFacets,
 	type MarketplaceModel,
 } from '@/api/marketplace'
-import { categoryMetaList, marketplaceSortOptions, capabilityOptionLabel } from './marketplaceMeta'
+import { categoryMetaList, marketplaceSortOptions, capabilityOptionLabel, billingModeLabel } from './marketplaceMeta'
 import { vendorLabel } from '@/constants/vendor'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { usePublicSettings } from '@/composables/usePublicSettings'
 import { useSeo } from '@/composables/useSeo'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
 import { toast } from '@/utils/toast'
+import { tr } from '@/i18n'
 
 const authStore = useTenantAuthStore()
 const { settings: publicSettings, fetchSettings } = usePublicSettings()
@@ -58,8 +59,8 @@ const primaryActionRoute = computed(() => {
 	return publicSettings.value.register_enabled === false ? { name: 'TenantLogin' } : { name: 'TenantRegister' }
 })
 const primaryActionLabel = computed(() => {
-	if (isLoggedIn.value) return '进入控制台'
-	return publicSettings.value.register_enabled === false ? '登录使用' : '免费开始'
+	if (isLoggedIn.value) return tr('marketplace.cta.loggedIn')
+	return publicSettings.value.register_enabled === false ? tr('marketplace.cta.loginOnly') : tr('marketplace.cta.freeStart')
 })
 
 const currentYear = new Date().getFullYear()
@@ -123,7 +124,7 @@ const activeChips = computed<ActiveChip[]>(() => {
 	if (vendor.value) {
 		chips.push({
 			key: `vendor-${vendor.value}`,
-			label: vendor.value === 'uncategorized' ? '未分类' : vendorLabel(vendor.value),
+			label: vendor.value === 'uncategorized' ? tr('layout.vendor.uncategorized') : vendorLabel(vendor.value),
 			remove: () => setVendor(null),
 		})
 	}
@@ -131,21 +132,11 @@ const activeChips = computed<ActiveChip[]>(() => {
 		chips.push({ key: `cap-${cap}`, label: capabilityOptionLabel(cap), remove: () => toggleCapability(cap) })
 	}
 	if (billingMode.value) {
-		const label = marketplaceBillingLabel(billingMode.value)
+		const label = billingModeLabel(billingMode.value)
 		chips.push({ key: 'billing', label, remove: () => (billingMode.value = '') })
 	}
 	return chips
 })
-
-function marketplaceBillingLabel(mode: string): string {
-	const found = [
-		{ value: 'token', label: '按量计费' },
-		{ value: 'per_request', label: '按次计费' },
-		{ value: 'per_second', label: '按秒计费' },
-		{ value: 'tiered', label: '阶梯计费' },
-	].find(m => m.value === mode)
-	return found?.label ?? mode
-}
 
 async function loadModels(): Promise<void> {
 	const requestId = ++listRequestId
@@ -285,7 +276,7 @@ async function copyText(text: string, successMessage: string): Promise<void> {
 		}
 		toast.success(successMessage)
 	} catch {
-		toast.warning('复制失败，请手动复制')
+		toast.warning(tr('marketplace.toast.copyFailed'))
 	}
 }
 
@@ -315,9 +306,9 @@ onBeforeUnmount(() => {
 })
 
 useSeo({
-	title: '模型广场 - Team-API',
-	description: '浏览主流 AI 模型，比较模型能力、上下文窗口与 Token 价格，通过统一 OpenAI 兼容接口快速接入。',
-	keywords: '大模型,AI 模型,模型价格,OpenAI,Claude,Gemini,DeepSeek,模型 API',
+	title: tr('marketplace.seo.title'),
+	description: tr('marketplace.seo.description'),
+	keywords: tr('marketplace.seo.keywords'),
 })
 </script>
 
@@ -334,22 +325,22 @@ useSeo({
 			<!-- 顶栏 -->
 			<header class="mp-header">
 				<div class="mx-auto flex h-16 w-full max-w-[100rem] items-center justify-between px-4 sm:px-6 lg:px-8">
-					<router-link :to="{ name: 'TenantHome' }" class="flex items-center gap-2.5" aria-label="返回首页">
+					<router-link :to="{ name: 'TenantHome' }" class="flex items-center gap-2.5" :aria-label="$t('marketplace.nav.backHomeAria')">
 						<img src="/logo.svg" :alt="siteName" class="h-8 w-8 rounded-lg" />
 						<span class="text-lg font-bold tracking-tight">{{ siteName }}</span>
-						<span class="mp-header-tag">模型广场</span>
+						<span class="mp-header-tag">{{ $t('marketplace.nav.tag') }}</span>
 					</router-link>
 					<div class="flex items-center gap-2">
 						<button
 							type="button"
 							class="mp-theme-toggle"
-							:aria-label="isDark ? '切换到明亮模式' : '切换到暗色模式'"
-							:title="isDark ? '切换到明亮模式' : '切换到暗色模式'"
+							:aria-label="isDark ? $t('marketplace.nav.themeToLight') : $t('marketplace.nav.themeToDark')"
+							:title="isDark ? $t('marketplace.nav.themeToLight') : $t('marketplace.nav.themeToDark')"
 							@click="toggleTheme"
 						>
 							<Icon :name="isDark ? 'sun' : 'moon'" size="sm" />
 						</button>
-						<router-link v-if="!isLoggedIn" :to="{ name: 'TenantLogin' }" class="mp-btn mp-btn-ghost mp-btn-sm">登录</router-link>
+						<router-link v-if="!isLoggedIn" :to="{ name: 'TenantLogin' }" class="mp-btn mp-btn-ghost mp-btn-sm">{{ $t('marketplace.nav.login') }}</router-link>
 						<router-link :to="primaryActionRoute" class="mp-btn mp-btn-primary mp-btn-sm">
 							{{ primaryActionLabel }}
 							<Icon name="arrowRight" size="sm" />
@@ -363,13 +354,13 @@ useSeo({
 				<section class="pb-5 pt-6 sm:pt-7">
 					<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5">
 						<div class="flex flex-wrap items-baseline gap-x-3">
-							<h1 class="text-[22px] font-bold tracking-tight sm:text-2xl">模型广场</h1>
-							<p class="text-[13px] text-[var(--mp-text-dim)]">统一 API 调用主流大模型，按量透明计费</p>
+							<h1 class="text-[22px] font-bold tracking-tight sm:text-2xl">{{ $t('marketplace.header.title') }}</h1>
+							<p class="text-[13px] text-[var(--mp-text-dim)]">{{ $t('marketplace.header.subtitle') }}</p>
 						</div>
 						<p v-if="total > 0 || vendorCount > 0" class="mp-stats">
-							<strong class="font-mono tabular-nums">{{ total }}</strong> 个模型
+							<strong class="font-mono tabular-nums">{{ total }}</strong> {{ $t('marketplace.header.statsModels') }}
 							<span class="mp-stats-dot">·</span>
-							<strong class="font-mono tabular-nums">{{ vendorCount }}</strong> 家厂商
+							<strong class="font-mono tabular-nums">{{ vendorCount }}</strong> {{ $t('marketplace.header.statsVendors') }}
 						</p>
 					</div>
 
@@ -378,13 +369,13 @@ useSeo({
 						<input
 							v-model="keyword"
 							type="search"
-							aria-label="搜索模型"
-							placeholder="搜索模型名称、ID 或描述"
+							:aria-label="$t('marketplace.search.aria')"
+							:placeholder="$t('marketplace.search.placeholder')"
 							class="h-full min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--mp-text)] outline-none placeholder:text-[var(--mp-text-mute)]"
 							@input="scheduleSearch"
 							@keydown.enter.prevent="runSearchNow"
 						/>
-						<button v-if="keyword" type="button" aria-label="清除搜索" class="mp-search-clear" @click="clearSearch">
+						<button v-if="keyword" type="button" :aria-label="$t('marketplace.search.clearAria')" class="mp-search-clear" @click="clearSearch">
 							<Icon name="x" size="xs" />
 						</button>
 					</div>
@@ -393,7 +384,7 @@ useSeo({
 				<!-- 工作区：左筛选面板 + 右结果区（展示带收进内容区顶部，不再整宽压场） -->
 				<div class="mp-workspace">
 					<!-- PC 左栏（<1024 隐藏，进底部 sheet） -->
-					<aside class="mp-aside" aria-label="模型筛选">
+					<aside class="mp-aside" :aria-label="$t('marketplace.filter.asideAria')">
 						<FilterPanel
 							:facets="facets"
 							:category="category"
@@ -430,7 +421,7 @@ useSeo({
 
 						<!-- 窄屏：品类 chips 横滑 + 筛选入口 -->
 						<div class="mp-narrow-bar">
-							<nav class="mp-cat-chips" aria-label="按模型类别筛选">
+							<nav class="mp-cat-chips" :aria-label="$t('marketplace.filter.catChipsAria')">
 								<button
 									v-for="cat in categoryMetaList"
 									:key="cat.key"
@@ -446,7 +437,7 @@ useSeo({
 							</nav>
 							<button type="button" class="mp-filter-btn" :class="{ 'is-active': hasActiveFilters }" @click="sheetVisible = true">
 								<Icon name="cog" size="sm" />
-								筛选
+								{{ $t('layout.filter.button') }}
 								<span v-if="activeChips.length" class="mp-filter-count">{{ activeChips.length }}</span>
 							</button>
 						</div>
@@ -455,23 +446,23 @@ useSeo({
 						<div class="mp-toolbar">
 							<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
 								<p class="text-sm text-[var(--mp-text-dim)]">
-									共 <strong class="font-mono font-semibold tabular-nums text-[var(--mp-text)]">{{ total }}</strong> 个模型
+									{{ $t('marketplace.toolbar.totalPrefix') }} <strong class="font-mono font-semibold tabular-nums text-[var(--mp-text)]">{{ total }}</strong> {{ $t('marketplace.toolbar.modelsUnit') }}
 									<template v-if="keyword.trim()"> · “{{ keyword.trim() }}”</template>
 								</p>
 								<span v-for="chip in activeChips" :key="chip.key" class="mp-chip">
 									{{ chip.label }}
-									<button type="button" :aria-label="`移除筛选 ${chip.label}`" @click="chip.remove()">
+									<button type="button" :aria-label="$t('marketplace.chips.removeAria', { label: chip.label })" @click="chip.remove()">
 										<Icon name="x" size="xs" />
 									</button>
 								</span>
 								<button v-if="hasActiveFilters" type="button" class="mp-reset" @click="resetFilters">
-									<Icon name="refresh" size="xs" />重置
+									<Icon name="refresh" size="xs" />{{ $t('layout.filter.reset') }}
 								</button>
 							</div>
 							<label class="mp-sort">
-								<span class="sr-only">排序方式</span>
+								<span class="sr-only">{{ $t('marketplace.toolbar.sort') }}</span>
 								<Icon name="chart" size="xs" class="shrink-0 text-[var(--mp-text-mute)]" />
-								<select v-model="sort" aria-label="排序方式" @change="onSortChange">
+								<select v-model="sort" :aria-label="$t('marketplace.toolbar.sort')" @change="onSortChange">
 									<option v-for="opt in marketplaceSortOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
 								</select>
 							</label>
@@ -480,7 +471,7 @@ useSeo({
 						<!-- 目录 -->
 						<section id="mp-catalog" class="scroll-mt-24">
 							<!-- 加载骨架（与真实网格同 class，防加载态跳列） -->
-							<div v-if="loading" class="mp-grid" aria-label="正在加载模型">
+							<div v-if="loading" class="mp-grid" :aria-label="$t('marketplace.skeleton.aria')">
 								<div v-for="i in 6" :key="i" class="mp-skeleton-card">
 									<div class="mp-skeleton h-7 w-7 rounded-lg"></div>
 									<div class="mp-skeleton mt-2 h-4 w-3/5 rounded"></div>
@@ -495,26 +486,26 @@ useSeo({
 							<!-- 错误态 -->
 							<div v-else-if="loadError" class="mp-empty">
 								<Icon name="exclamationTriangle" size="xl" class="text-[var(--mp-text-mute)]" />
-								<p class="text-base font-medium text-[var(--mp-text)]">模型列表加载失败</p>
-								<p class="text-sm text-[var(--mp-text-dim)]">网络可能暂时不可用，请稍后重试。</p>
+								<p class="text-base font-medium text-[var(--mp-text)]">{{ $t('marketplace.error.title') }}</p>
+								<p class="text-sm text-[var(--mp-text-dim)]">{{ $t('marketplace.error.desc') }}</p>
 								<button type="button" class="mp-btn mp-btn-secondary mp-btn-sm mt-4" @click="loadModels">
-									<Icon name="refresh" size="sm" />重新加载
+									<Icon name="refresh" size="sm" />{{ $t('marketplace.error.reload') }}
 								</button>
 							</div>
 
 							<!-- 空态 -->
 							<div v-else-if="modelList.length === 0" class="mp-empty">
 								<Icon name="search" size="xl" class="text-[var(--mp-text-mute)]" />
-								<p class="text-base font-medium text-[var(--mp-text)]">没有找到匹配的模型</p>
-								<p class="text-sm text-[var(--mp-text-dim)]">换一个关键词，或者清除当前筛选条件后再试。</p>
+								<p class="text-base font-medium text-[var(--mp-text)]">{{ $t('marketplace.empty.title') }}</p>
+								<p class="text-sm text-[var(--mp-text-dim)]">{{ $t('marketplace.empty.desc') }}</p>
 								<button type="button" class="mp-btn mp-btn-secondary mp-btn-sm mt-4" @click="resetFilters">
-									<Icon name="refresh" size="sm" />重置筛选
+									<Icon name="refresh" size="sm" />{{ $t('marketplace.empty.resetFilters') }}
 								</button>
 							</div>
 
 							<!-- 卡片网格：key 携带筛选与页码，切换时整块淡入 -->
 							<div v-else :key="`${category ?? 'all'}-${vendor ?? 'all'}-${capabilities.join(',')}-${billingMode}-${sort}-${currentPage}`" class="mp-grid mp-grid-in">
-								<ModelCard v-for="model in modelList" :key="model.model_id" :model="model" @open="openDetail" @copy="id => copyText(id, '模型 ID 已复制')" />
+								<ModelCard v-for="model in modelList" :key="model.model_id" :model="model" @open="openDetail" @copy="id => copyText(id, $t('marketplace.toast.modelIdCopied'))" />
 							</div>
 
 							<!-- 分页 -->
@@ -538,7 +529,7 @@ useSeo({
 						<img src="/logo.svg" :alt="siteName" class="h-5 w-5 rounded" />
 						<span class="text-sm font-semibold text-[var(--mp-text-dim)]">{{ siteName }}</span>
 					</div>
-					<p class="text-xs text-[var(--mp-text-mute)]">统一的大模型 API 接入与管理平台</p>
+					<p class="text-xs text-[var(--mp-text-mute)]">{{ $t('marketplace.footer.desc') }}</p>
 					<span class="text-xs text-[var(--mp-text-mute)]">© {{ currentYear }} qianfree · AGPL-3.0</span>
 				</div>
 			</footer>
@@ -550,13 +541,13 @@ useSeo({
 				:loading="detailLoading"
 				:is-logged-in="isLoggedIn"
 				:primary-action-route="primaryActionRoute"
-				@copy="id => copyText(id, '模型 ID 已复制')"
-				@copy-snippet="code => copyText(code, '代码已复制')"
+				@copy="id => copyText(id, $t('marketplace.toast.modelIdCopied'))"
+				@copy-snippet="code => copyText(code, $t('marketplace.toast.codeCopied'))"
 			/>
 
 			<!-- 窄屏筛选：底部 sheet（拇指热区 + 不与系统返回手势冲突） -->
 			<n-drawer v-model:show="sheetVisible" placement="bottom" :height="'80dvh'" :auto-focus="false">
-				<n-drawer-content title="筛选" closable>
+				<n-drawer-content :title="$t('marketplace.sheet.title')" closable>
 					<div class="pb-4">
 						<FilterPanel
 							:facets="facets"
@@ -571,7 +562,7 @@ useSeo({
 							@reset="resetFilters"
 						/>
 						<button type="button" class="mp-btn mp-btn-primary mp-btn-sm mt-6 w-full" @click="sheetVisible = false">
-							查看 {{ total }} 个结果
+							{{ $t('marketplace.sheet.viewResults', { n: total }) }}
 						</button>
 					</div>
 				</n-drawer-content>

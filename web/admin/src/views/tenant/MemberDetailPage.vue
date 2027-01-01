@@ -7,6 +7,7 @@ import request from '@/utils/request'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { formatBilling } from '@/composables/useCurrency'
 import { hasPermission } from '@/utils/permission'
+import { tr } from '@/i18n'
 import OverviewTab from './member-detail/OverviewTab.vue'
 import ApiKeysTab from './member-detail/ApiKeysTab.vue'
 import RecentUsageTab from './member-detail/RecentUsageTab.vue'
@@ -42,9 +43,9 @@ const roleTagColor: Record<string, string> = {
   member: 'gray',
 }
 const roleTagLabel: Record<string, string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
+  owner: tr('tenant.enum.roleOwner'),
+  admin: tr('tenant.enum.roleAdmin'),
+  member: tr('tenant.enum.roleMember'),
 }
 
 const statusTagColor: Record<string, string> = {
@@ -53,9 +54,9 @@ const statusTagColor: Record<string, string> = {
   locked: 'red',
 }
 const statusTagLabel: Record<string, string> = {
-  active: '正常',
-  disabled: '禁用',
-  locked: '锁定',
+  active: tr('tenant.enum.memberStatusActive'),
+  disabled: tr('tenant.enum.memberStatusDisabled'),
+  locked: tr('tenant.enum.memberStatusLocked'),
 }
 
 const isLocked = computed(() => {
@@ -125,22 +126,21 @@ async function fetchUsageKpi() {
 function handleToggleStatus() {
   if (!detail.value) return
   const isDisabled = detail.value.status === 'disabled'
-  const action = isDisabled ? '启用' : '禁用'
   Modal.warning({
-    title: `确认${action}`,
+    title: isDisabled ? tr('tenant.members.confirmEnableTitle') : tr('tenant.members.confirmDisableTitle'),
     content: isDisabled
-      ? `确定要启用成员「${detail.value.username}」吗？`
-      : `确定要禁用成员「${detail.value.username}」吗？禁用后其所有活跃 API Key 也将同步禁用。`,
+      ? tr('tenant.members.confirmEnable', { username: detail.value.username })
+      : tr('tenant.member.confirmDisable', { username: detail.value.username }),
     hideCancel: false,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         const endpoint = isDisabled
           ? `/admin/members/${detail.value.id}/enable`
           : `/admin/members/${detail.value.id}/disable`
         await request.put(endpoint)
-        Message.success(`${action}成功`)
+        Message.success(isDisabled ? tr('tenant.members.enableSuccess') : tr('tenant.members.disableSuccess'))
         fetchDetail()
       } catch { /* interceptor */ }
     },
@@ -150,15 +150,15 @@ function handleToggleStatus() {
 function handleUnlock() {
   if (!detail.value) return
   Modal.warning({
-    title: '确认解锁',
-    content: `确定要解除成员「${detail.value.username}」的登录锁定吗？`,
+    title: tr('tenant.members.confirmUnlockTitle'),
+    content: tr('tenant.members.confirmUnlock', { username: detail.value.username }),
     hideCancel: false,
-    okText: '确定',
-    cancelText: '取消',
+    okText: tr('common.action.confirm'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.put(`/admin/members/${detail.value.id}/unlock`)
-        Message.success('解锁成功')
+        Message.success(tr('tenant.members.unlockSuccess'))
         fetchDetail()
       } catch { /* interceptor */ }
     },
@@ -168,23 +168,23 @@ function handleUnlock() {
 function handleResetPassword() {
   if (!detail.value) return
   Modal.warning({
-    title: '确认重置密码',
-    content: `确定要重置成员「${detail.value.username}」的密码吗？系统将生成新的随机密码。`,
+    title: tr('tenant.members.confirmResetTitle'),
+    content: tr('tenant.members.confirmReset', { username: detail.value.username }),
     hideCancel: false,
-    okText: '确定重置',
-    cancelText: '取消',
+    okText: tr('tenant.members.okReset'),
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         const res: any = await request.put(`/admin/members/${detail.value.id}/reset-password`)
         const newPassword = res.data?.data?.new_password
         if (newPassword) {
           Modal.success({
-            title: '密码已重置',
-            content: `成员「${detail.value.username}」的新密码为：${newPassword}\n\n请妥善保管，关闭后无法再次查看。`,
-            okText: '我知道了',
+            title: tr('tenant.members.resetDoneTitle'),
+            content: tr('tenant.members.resetDone', { username: detail.value.username, password: newPassword }),
+            okText: tr('tenant.members.okGotIt'),
           })
         } else {
-          Message.success('密码重置成功')
+          Message.success(tr('tenant.members.resetSuccess'))
         }
       } catch { /* interceptor */ }
     },
@@ -209,23 +209,23 @@ onMounted(() => {
 <template>
   <div class="member-detail-page">
     <PageHeader
-      :title="detail ? (detail.display_name || detail.username) : '成员详情'"
-      :subtitle="detail ? `${detail.username} · ${detail.email || '未设置邮箱'}` : ''"
+      :title="detail ? (detail.display_name || detail.username) : $t('route.memberDetail')"
+      :description="detail ? `${detail.username} · ${detail.email || $t('tenant.member.noEmail')}` : ''"
     >
       <template #actions>
         <ASpace :wrap="isMobile" :size="isMobile ? 'small' : 'medium'">
-          <AButton @click="goBack">返回列表</AButton>
+          <AButton @click="goBack">{{ $t('channel.detail.backToList') }}</AButton>
           <template v-if="detail && canManage">
             <AButton
               :status="detail.status === 'disabled' ? 'success' : 'warning'"
               @click="handleToggleStatus"
             >
-              {{ detail.status === 'disabled' ? '启用' : '禁用' }}
+              {{ detail.status === 'disabled' ? $t('tenant.enum.memberActionEnable') : $t('tenant.enum.memberActionDisable') }}
             </AButton>
             <AButton v-if="isLocked" status="success" @click="handleUnlock">
-              解锁
+              {{ $t('tenant.members.unlock') }}
             </AButton>
-            <AButton @click="handleResetPassword">重置密码</AButton>
+            <AButton @click="handleResetPassword">{{ $t('tenant.members.resetPassword') }}</AButton>
           </template>
         </ASpace>
       </template>
@@ -244,24 +244,24 @@ onMounted(() => {
                 {{ statusTagLabel[effectiveStatusKey] || detail.status }}
               </ATag>
               <ATag :color="detail.totp_enabled ? 'green' : 'gray'" size="medium">
-                2FA {{ detail.totp_enabled ? '已开启' : '未开启' }}
+                2FA {{ detail.totp_enabled ? $t('channel.status.opened') : $t('channel.status.closed') }}
               </ATag>
               <span class="text-sm text-[var(--color-text-2)]">
-                所属租户：
+                {{ $t('tenant.member.tenantLabel') }}
                 <ALink v-if="hasPermission('tenant:view')" @click="goTenant">
                   {{ detail.tenant_name }} ({{ detail.tenant_code }})
                 </ALink>
                 <span v-else>{{ detail.tenant_name }} ({{ detail.tenant_code }})</span>
               </span>
               <ATag v-if="detail.tenant_status && detail.tenant_status !== 'active'" color="red" size="small">
-                租户{{ detail.tenant_status === 'suspended' ? '已暂停' : '已关闭' }}
+                {{ detail.tenant_status === 'suspended' ? $t('tenant.member.tenantSuspendedTag') : $t('tenant.member.tenantClosedTag') }}
               </ATag>
               <ATag v-if="Number(detail.tenant_wallet_balance ?? 0) <= 0" color="orangered" size="small">
-                租户余额 {{ formatBilling(detail.tenant_wallet_balance, 2) }}
+                {{ $t('tenant.member.tenantBalanceTag', { amount: formatBilling(detail.tenant_wallet_balance, 2) }) }}
               </ATag>
             </ASpace>
             <span class="text-xs text-[var(--color-text-3)]">
-              最后登录：{{ detail.last_login_at || '从未登录' }}
+              {{ $t('tenant.member.lastLoginLabel') }}{{ detail.last_login_at || $t('tenant.member.neverLoggedIn') }}
               <template v-if="detail.last_login_ip"> ({{ detail.last_login_ip }})</template>
             </span>
           </div>
@@ -270,74 +270,74 @@ onMounted(() => {
         <!-- KPI 指标卡 -->
         <div class="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">今日请求数</div>
+            <div class="kpi-label">{{ $t('tenant.member.kpiTodayRequests') }}</div>
             <div class="kpi-value">
               {{ usageKpi.todayRequests != null ? usageKpi.todayRequests.toLocaleString() : '—' }}
             </div>
-            <div class="kpi-sub">次</div>
+            <div class="kpi-sub">{{ $t('tenant.member.unitTimes') }}</div>
           </ACard>
 
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">本月请求数</div>
+            <div class="kpi-label">{{ $t('tenant.member.kpiMonthRequests') }}</div>
             <div class="kpi-value">
               {{ usageKpi.monthRequests != null ? usageKpi.monthRequests.toLocaleString() : '—' }}
             </div>
             <div class="kpi-sub">
-              输出 Token {{ usageKpi.monthOutputTokens != null ? usageKpi.monthOutputTokens.toLocaleString() : '—' }}
+              {{ $t('tenant.member.outputTokensLabel') }} {{ usageKpi.monthOutputTokens != null ? usageKpi.monthOutputTokens.toLocaleString() : '—' }}
             </div>
           </ACard>
 
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">本月消费</div>
+            <div class="kpi-label">{{ $t('tenant.member.kpiMonthCost') }}</div>
             <div class="kpi-value money">
               {{ usageKpi.monthCost != null ? formatBilling(usageKpi.monthCost, 4) : '—' }}
             </div>
-            <div class="kpi-sub">本月累计</div>
+            <div class="kpi-sub">{{ $t('tenant.member.kpiMonthCostSub') }}</div>
           </ACard>
 
           <ACard :bordered="false" class="kpi-card">
-            <div class="kpi-label">成员额度进度</div>
+            <div class="kpi-label">{{ $t('tenant.member.kpiQuotaProgress') }}</div>
             <div class="kpi-value">
-              {{ quotaPercent != null ? `${quotaPercent.toFixed(1)}%` : '不限' }}
+              {{ quotaPercent != null ? `${quotaPercent.toFixed(1)}%` : $t('tenant.common.unlimited') }}
             </div>
             <div class="kpi-sub">
               <template v-if="quotaPercent != null">
                 {{ formatBilling(detail.quota_used, 2) }} / {{ formatBilling(detail.quota_limit, 2) }}
               </template>
-              <template v-else>未配置成员上限</template>
+              <template v-else>{{ $t('tenant.member.quotaNotSet') }}</template>
             </div>
           </ACard>
 
           <ACard :bordered="false" class="kpi-card col-span-2 lg:col-span-1">
-            <div class="kpi-label">有效 Key / 活跃会话</div>
+            <div class="kpi-label">{{ $t('tenant.member.kpiKeysSessions') }}</div>
             <div class="kpi-value">
               {{ detail.active_api_key_count }} / {{ detail.active_session_count }}
             </div>
             <div class="kpi-sub">
-              共 {{ detail.total_api_key_count }} 个 API Key
+              {{ $t('tenant.member.kpiKeysSub', { count: detail.total_api_key_count }) }}
             </div>
           </ACard>
         </div>
 
         <!-- Tabs 懒加载 -->
         <ATabs v-model:active-key="activeTab" lazy-load>
-          <ATabPane key="overview" title="概览">
+          <ATabPane key="overview" :title="$t('tenant.member.tabOverview')">
             <OverviewTab :detail="detail" />
           </ATabPane>
-          <ATabPane key="api-keys" :title="`API Keys (${detail.total_api_key_count})`">
+          <ATabPane key="api-keys" :title="$t('tenant.member.tabApiKeys', { count: detail.total_api_key_count })">
             <ApiKeysTab
               :member-id="memberId"
               :active="activeTab === 'api-keys'"
               @refresh-detail="fetchDetail"
             />
           </ATabPane>
-          <ATabPane key="usage" title="最近调用">
+          <ATabPane key="usage" :title="$t('tenant.member.tabUsage')">
             <RecentUsageTab
               :member-id="memberId"
               :active="activeTab === 'usage'"
             />
           </ATabPane>
-          <ATabPane key="security" :title="`登录与会话 (${detail.active_session_count})`">
+          <ATabPane key="security" :title="$t('tenant.member.tabSecurity', { count: detail.active_session_count })">
             <SecurityTab
               :member-id="memberId"
               :active="activeTab === 'security'"
@@ -347,7 +347,7 @@ onMounted(() => {
         </ATabs>
       </template>
 
-      <AEmpty v-else-if="!loading" description="成员不存在或已被移除" class="py-16" />
+      <AEmpty v-else-if="!loading" :description="$t('tenant.member.notFound')" class="py-16" />
     </ASpin>
   </div>
 </template>

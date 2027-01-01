@@ -13,6 +13,7 @@ import request from '@/utils/request'
 import { toast } from '@/utils/toast'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatBilling } from '@/composables/useCurrency'
+import { tr } from '@/i18n'
 
 const { confirm } = useConfirm()
 
@@ -80,12 +81,12 @@ const keysTotal = ref(0)
 // 密钥有效性筛选：默认仅展示可用密钥（与个人 API 密钥页同口径）
 const validityFilter = ref('valid')
 const validityOptions = [
-	{ label: '仅可用', key: 'valid' },
-	{ label: '所有', key: 'all' },
-	{ label: '仅失效', key: 'invalid' },
+	{ label: tr('team.projectDetail.validOnly'), key: 'valid' },
+	{ label: tr('team.projectDetail.validAll'), key: 'all' },
+	{ label: tr('team.projectDetail.validInvalidOnly'), key: 'invalid' },
 ]
 const currentValidityLabel = computed(
-	() => validityOptions.find((o) => o.key === validityFilter.value)?.label ?? '仅可用',
+	() => validityOptions.find((o) => o.key === validityFilter.value)?.label ?? tr('team.projectDetail.validOnly'),
 )
 
 function handleValiditySelect(key: string | number) {
@@ -106,7 +107,7 @@ const scopeModalModels = ref<string[]>([])
 const scopeModalLoading = ref(false)
 
 async function openScopeModal(keyId: number, keyName: string) {
-	scopeModalTitle.value = keyName + ' — 可用模型'
+	scopeModalTitle.value = tr('team.projectDetail.scopeTitle', { name: keyName })
 	scopeModalModels.value = []
 	scopeModalLoading.value = true
 	showScopeModal.value = true
@@ -124,7 +125,7 @@ onMounted(() => {
 	// 注册返回按钮
 	if (registerBackButton) {
 		registerBackButton({
-			title: '返回项目列表',
+			title: tr('team.projectDetail.backToList'),
 			handler: () => router.push('/tenant/projects'),
 		})
 	}
@@ -156,9 +157,9 @@ const statusBadgeClasses: Record<string, string> = {
 	budget_exhausted: 'badge-danger',
 }
 const statusLabels: Record<string, string> = {
-	active: '活跃',
-	archived: '已归档',
-	budget_exhausted: '预算耗尽',
+	active: tr('team.projectStatus.active'),
+	archived: tr('team.projectStatus.archived'),
+	budget_exhausted: tr('team.projectStatus.budget_exhausted'),
 }
 const keyStatusBadgeClass: Record<string, string> = {
 	active: 'badge-success',
@@ -167,10 +168,10 @@ const keyStatusBadgeClass: Record<string, string> = {
 	expired: 'badge-warning',
 }
 const keyStatusLabel: Record<string, string> = {
-	active: '活跃',
-	disabled: '已禁用',
-	revoked: '已吊销',
-	expired: '已过期',
+	active: tr('team.keyStatus.active'),
+	disabled: tr('team.keyStatus.disabled'),
+	revoked: tr('team.keyStatus.revoked'),
+	expired: tr('team.keyStatus.expired'),
 }
 
 // 已过期的密钥 status 仍为 active，展示时按 expires_at 归一为"已过期"
@@ -181,12 +182,12 @@ function displayStatus(key: ApiKey): string {
 	return key.status
 }
 const relayModeLabel: Record<string, string> = {
-	'chat': '对话',
-	'embedding': '嵌入',
-	'image': '图像',
-	'audio-speech': '语音合成',
-	'audio-transcription': '语音识别',
-	'rerank': '重排',
+	'chat': tr('team.relayMode.chat'),
+	'embedding': tr('team.relayMode.embedding'),
+	'image': tr('team.relayMode.image'),
+	'audio-speech': tr('team.relayMode.audio-speech'),
+	'audio-transcription': tr('team.relayMode.audio-transcription'),
+	'rerank': tr('team.relayMode.rerank'),
 }
 
 const budgetUsage = computed(() => {
@@ -236,7 +237,7 @@ async function handleSave() {
 			data.budget = 0
 		}
 		await request.put(`/tenant/projects/${projectId.value}`, data)
-		toast.success('保存成功')
+		toast.success(tr('team.projectDetail.saveSuccess'))
 		fetchProject()
 	} catch {
 	} finally {
@@ -276,8 +277,8 @@ function openEditModal(key: ApiKey) {
 }
 
 function formatKeyLimit(value: number | null | undefined): string {
-	if (value === null || value === undefined) return '默认'
-	if (value <= 0) return '不限'
+	if (value === null || value === undefined) return tr('team.projectDetail.limitDefault')
+	if (value <= 0) return tr('team.projectDetail.limitUnlimited')
 	return String(value)
 }
 
@@ -292,15 +293,15 @@ async function copyKey(keyId: number) {
 		const res: any = await request.get(`/tenant/api-keys/${keyId}/value`)
 		const plainKey = res.data?.data?.key
 		if (typeof plainKey !== 'string' || plainKey.length === 0) {
-			toast.error('未获取到 API Key')
+			toast.error(tr('team.projectDetail.keyFetchFailed'))
 			return
 		}
 
 		try {
 			await navigator.clipboard.writeText(plainKey)
-			toast.success('API Key 已复制到剪贴板')
+			toast.success(tr('team.projectDetail.keyCopied'))
 		} catch {
-			toast.error('复制失败，请检查浏览器剪贴板权限')
+			toast.error(tr('team.projectDetail.keyCopyFailed'))
 		}
 	} catch {
 		// 请求错误由统一拦截器提示。
@@ -312,12 +313,12 @@ async function copyKey(keyId: number) {
 // Key 额度展示（bil 层，本位币直显）
 function formatKeyQuota(key: ApiKey): string {
 	const used = key.used_quota || 0
-	if (!key.total_quota || key.total_quota <= 0) return `${formatBilling(used, 2)} / 不限`
+	if (!key.total_quota || key.total_quota <= 0) return `${formatBilling(used, 2)} / ${tr('team.projectDetail.limitUnlimited')}`
 	return `${formatBilling(used, 2)} / ${formatBilling(key.total_quota, 2)}`
 }
 
 async function deleteKey(keyId: number) {
-	if (!await confirm({ message: '确定禁用该密钥？', confirmText: '确认禁用', danger: true })) return
+	if (!await confirm({ message: tr('team.projectDetail.disableConfirm'), confirmText: tr('team.projectDetail.disableConfirmText'), danger: true })) return
 	try {
 		await request.delete(`/tenant/projects/${projectId.value}/api-keys/${keyId}`)
 		fetchKeys()
@@ -383,13 +384,13 @@ function handleUsageLogsPageSizeChange() {
 // API 密钥表列定义
 const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 	{
-		title: '名称',
+		title: tr('team.projectDetail.colName'),
 		key: 'name',
 		width: 140,
 		render: (row) => h('span', { class: 'font-medium text-ink' }, row.name),
 	},
 	{
-		title: 'API Key',
+		title: tr('team.projectDetail.colApiKey'),
 		key: 'key_masked',
 		width: 170,
 		render: (row) =>
@@ -402,7 +403,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 						class:
 							'inline-flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
 						disabled: copyingKeyId.value !== null,
-						title: copyingKeyId.value === row.id ? '正在复制' : '复制 API Key',
+						title: copyingKeyId.value === row.id ? tr('team.projectDetail.copyCopying') : tr('team.projectDetail.copyKeyTitle'),
 						onClick: () => copyKey(row.id),
 					},
 					copyingKeyId.value === row.id
@@ -412,7 +413,7 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 			]),
 	},
 	{
-		title: '权限',
+		title: tr('team.projectDetail.colScope'),
 		key: 'scope',
 		width: 160,
 		render: (row) =>
@@ -420,50 +421,50 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 				? h(
 						NButton,
 						{ text: true, type: 'primary', size: 'small', onClick: () => openScopeModal(row.id, row.name) },
-						{ default: () => `${row.model_count} 个模型` }
+						{ default: () => tr('team.projectDetail.modelCount', { n: row.model_count }) }
 				  )
-				: h('span', { class: 'badge badge-gray' }, '不限模型'),
+				: h('span', { class: 'badge badge-gray' }, tr('team.projectDetail.modelsUnlimited')),
 	},
 	{
-		title: '限制',
+		title: tr('team.projectDetail.colLimits'),
 		key: 'limit',
 		width: 200,
 		render: (row) =>
 			h('div', { class: 'space-y-1 text-xs text-ink-3' }, [
 				h('div', { class: 'flex items-center gap-3 whitespace-nowrap' }, [
-					h('span', {}, `QPS：${formatKeyLimit(row.rate_limit_qps)}`),
-					h('span', {}, `并发：${formatKeyLimit(row.rate_limit_concurrency)}`),
+					h('span', {}, tr('team.projectDetail.qpsLabel', { value: formatKeyLimit(row.rate_limit_qps) })),
+					h('span', {}, tr('team.projectDetail.concurrencyLabel', { value: formatKeyLimit(row.rate_limit_concurrency) })),
 				]),
-				h('div', {}, `额度：${formatKeyQuota(row)}`),
+				h('div', {}, tr('team.projectDetail.quotaLabel', { value: formatKeyQuota(row) })),
 				// 仅配置了 IP 白名单时才显示该行
-				...(row.ip_whitelist?.length ? [h('div', {}, `IP：${row.ip_whitelist.length} 条`)] : []),
+				...(row.ip_whitelist?.length ? [h('div', {}, tr('team.projectDetail.ipCountLabel', { n: row.ip_whitelist.length }))] : []),
 			]),
 	},
 	{
-		title: '状态',
+		title: tr('team.projectDetail.colStatus'),
 		key: 'status',
 		width: 90,
 		render: (row) => renderBadge(displayStatus(row), keyStatusLabel, keyStatusBadgeClass),
 	},
 	{
-		title: '过期时间',
+		title: tr('team.projectDetail.colExpiresAt'),
 		key: 'expires_at',
 		width: 160,
 		render: (row) =>
 			h(
 				'span',
 				{ class: 'text-xs text-ink-3' },
-				row.expires_at ? String(row.expires_at).replace('T', ' ').substring(0, 16) : '永不过期'
+				row.expires_at ? String(row.expires_at).replace('T', ' ').substring(0, 16) : tr('team.projectDetail.neverExpires')
 			),
 	},
 	{
-		title: '创建时间',
+		title: tr('team.projectDetail.colCreatedAt'),
 		key: 'created_at',
 		width: 160,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatDate(row.created_at)),
 	},
 	{
-		title: '操作',
+		title: tr('team.projectDetail.colActions'),
 		key: 'actions',
 		width: 120,
 		align: 'right',
@@ -473,16 +474,16 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 					h(
 						NButton,
 						{ text: true, size: 'small', onClick: () => openEditModal(row) },
-						{ default: () => [h(Icon, { name: 'edit', size: 'xs' }), ' 编辑'] }
+						{ default: () => [h(Icon, { name: 'edit', size: 'xs' }), ` ${tr('team.common.edit')}`] }
 					),
 					h(
 						NButton,
 						{ text: true, size: 'small', type: 'error', onClick: () => deleteKey(row.id) },
-						{ default: () => [h(Icon, { name: 'trash', size: 'xs' }), ' 禁用'] }
+						{ default: () => [h(Icon, { name: 'trash', size: 'xs' }), ` ${tr('team.projectDetail.disable')}`] }
 					),
 				])
 			}
-			return h('span', { class: 'text-xs text-ink-3' }, keyStatusLabel[row.status] || '已禁用')
+			return h('span', { class: 'text-xs text-ink-3' }, keyStatusLabel[row.status] || tr('team.keyStatus.disabled'))
 		},
 	},
 ])
@@ -490,54 +491,54 @@ const keysColumns = computed<DataTableColumns<ApiKey>>(() => [
 // 用量日志表列定义
 const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 	{
-		title: '模型',
+		title: tr('team.projectDetail.colModel'),
 		key: 'model_name',
 		width: 160,
 		render: (row) => h('span', { class: 'code text-xs' }, row.model_name),
 	},
 	{
-		title: '类型',
+		title: tr('team.projectDetail.colType'),
 		key: 'relay_mode',
 		width: 120,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, relayModeLabel[row.relay_mode] || row.relay_mode),
 	},
 	{
-		title: '输入',
+		title: tr('team.projectDetail.colInput'),
 		key: 'input_tokens',
 		width: 120,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTokens(row.input_tokens || 0)),
 	},
 	{
-		title: '输出',
+		title: tr('team.projectDetail.colOutput'),
 		key: 'output_tokens',
 		width: 120,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatTokens(row.output_tokens || 0)),
 	},
 	{
-		title: '费用',
+		title: tr('team.projectDetail.colCost'),
 		key: 'total_cost',
 		width: 120,
 		render: (row) => h('span', { class: 'text-xs font-medium' }, formatCost(row.total_cost || 0)),
 	},
 	{
-		title: '延迟',
+		title: tr('team.projectDetail.colLatency'),
 		key: 'latency_ms',
 		width: 110,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatMs(row.latency_ms)),
 	},
 	{
-		title: '状态',
+		title: tr('team.projectDetail.colStatus'),
 		key: 'status',
 		width: 100,
 		render: (row) =>
 			h(
 				NTag,
 				{ size: 'small', type: row.status === 'success' ? 'success' : 'error' },
-				{ default: () => (row.status === 'success' ? '成功' : '失败') }
+				{ default: () => (row.status === 'success' ? tr('team.projectDetail.statusSuccess') : tr('team.projectDetail.statusFail')) }
 			),
 	},
 	{
-		title: '时间',
+		title: tr('team.projectDetail.colTime'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'text-xs text-ink-3' }, formatDate(row.created_at)),
@@ -550,10 +551,10 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 		<!-- Breadcrumb -->
 		<div class="flex items-center gap-2 text-sm text-ink-3">
 			<button class="hover:text-primary-600 transition-colors" @click="router.push('/tenant/projects')">
-				项目管理
+				{{ $t('route.projects.title') }}
 			</button>
 			<Icon name="chevronRight" size="xs" />
-			<span class="text-ink font-medium">{{ project.name || '加载中...' }}</span>
+			<span class="text-ink font-medium">{{ project.name || $t('layout.common.loading') }}</span>
 		</div>
 
 		<div v-if="loading" class="flex justify-center py-12">
@@ -572,36 +573,36 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 									{{ statusLabels[project.status || ''] || project.status }}
 								</span>
 							</div>
-							<p class="text-sm text-ink-3">{{ project.description || '暂无描述' }}</p>
+							<p class="text-sm text-ink-3">{{ project.description || $t('team.projectDetail.descriptionEmpty') }}</p>
 						</div>
 						<div class="flex items-center gap-2 flex-shrink-0">
 							<button v-if="project.status === 'active'" class="btn btn-secondary btn-sm" @click="showCreateModal = true">
 								<Icon name="plus" size="xs" />
-								创建密钥
+								{{ $t('team.projectDetail.createKey') }}
 							</button>
 						</div>
 					</div>
 
 					<!-- Stats Row -->
-					<div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-						<div class="stat-card-mini">
-							<span class="stat-card-mini-label">活跃密钥</span>
-							<span class="stat-card-mini-value">{{ project.active_keys || 0 }} <span class="text-ink-3 text-xs font-normal">/ {{ project.total_keys || 0 }}</span></span>
-						</div>
-						<div class="stat-card-mini">
-							<span class="stat-card-mini-label">本月请求</span>
-							<span class="stat-card-mini-value">{{ (project.month_requests || 0).toLocaleString() }}</span>
-						</div>
-						<div class="stat-card-mini">
-							<span class="stat-card-mini-label">本月消费</span>
-							<span class="stat-card-mini-value">{{ formatCost(project.month_cost || 0) }}</span>
-						</div>
-						<div class="stat-card-mini">
-							<span class="stat-card-mini-label">预算使用</span>
-							<div class="flex items-center gap-2">
-								<span class="stat-card-mini-value" :class="budgetColor">
-									{{ project.budget && Number(project.budget) > 0 ? budgetUsage + '%' : '不限' }}
-								</span>
+						<div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+							<div class="stat-card-mini">
+								<span class="stat-card-mini-label">{{ $t('team.projectDetail.statActiveKeys') }}</span>
+								<span class="stat-card-mini-value">{{ project.active_keys || 0 }} <span class="text-ink-3 text-xs font-normal">/ {{ project.total_keys || 0 }}</span></span>
+							</div>
+							<div class="stat-card-mini">
+								<span class="stat-card-mini-label">{{ $t('team.projectDetail.statMonthRequests') }}</span>
+								<span class="stat-card-mini-value">{{ (project.month_requests || 0).toLocaleString() }}</span>
+							</div>
+							<div class="stat-card-mini">
+								<span class="stat-card-mini-label">{{ $t('team.projectDetail.statMonthCost') }}</span>
+								<span class="stat-card-mini-value">{{ formatCost(project.month_cost || 0) }}</span>
+							</div>
+							<div class="stat-card-mini">
+								<span class="stat-card-mini-label">{{ $t('team.projectDetail.statBudgetUsage') }}</span>
+								<div class="flex items-center gap-2">
+									<span class="stat-card-mini-value" :class="budgetColor">
+										{{ project.budget && Number(project.budget) > 0 ? budgetUsage + '%' : $t('team.projectDetail.budgetUnlimited') }}
+									</span>
 								<div v-if="project.budget && Number(project.budget) > 0" class="flex-1 h-1.5 bg-surface-3 rounded-full overflow-hidden max-w-[80px]">
 									<div class="h-full rounded-full transition-all duration-500"
 										:class="budgetUsage >= 90 ? 'bg-red-500' : budgetUsage >= 70 ? 'bg-amber-500' : 'bg-emerald-500'"
@@ -617,38 +618,38 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 			<!-- Tabs -->
 			<div class="tabs">
 				<button class="tab" :class="{ 'tab-active': activeTab === 'overview' }" @click="switchTab('overview')">
-					基本信息
+					{{ $t('team.projectDetail.tabOverview') }}
 				</button>
 				<button class="tab" :class="{ 'tab-active': activeTab === 'keys' }" @click="switchTab('keys')">
-					API 密钥
+					{{ $t('team.projectDetail.tabKeys') }}
 				</button>
 				<button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="switchTab('usage')">
-					用量统计
+					{{ $t('team.projectDetail.tabUsage') }}
 				</button>
 			</div>
 
 			<!-- Overview Tab -->
 			<div v-if="activeTab === 'overview'" class="card">
 				<div class="card-header">
-					<h2 class="text-base font-semibold text-ink">项目设置</h2>
+					<h2 class="text-base font-semibold text-ink">{{ $t('team.projectDetail.settingsTitle') }}</h2>
 				</div>
 				<div class="card-body space-y-4">
 					<div>
-						<label class="input-label">项目名称 <span class="text-red-500">*</span></label>
-						<input v-model="editForm.name" type="text" class="input" placeholder="输入项目名称" />
+						<label class="input-label">{{ $t('team.projects.colName') }} <span class="text-red-500">*</span></label>
+						<input v-model="editForm.name" type="text" class="input" :placeholder="$t('team.projects.namePlaceholder')" />
 					</div>
 					<div>
-						<label class="input-label">描述</label>
-						<textarea v-model="editForm.description" class="input" rows="3" placeholder="项目描述（选填）"></textarea>
+						<label class="input-label">{{ $t('team.projects.descriptionLabel') }}</label>
+						<textarea v-model="editForm.description" class="input" rows="3" :placeholder="$t('team.projects.descriptionPlaceholder')"></textarea>
 					</div>
 					<div>
-						<label class="input-label">预算上限</label>
-						<input v-model="editForm.budget" type="number" step="0.01" min="0" class="input" placeholder="0 = 不限制" />
-						<p class="input-hint">设为 0 表示不限制。达到预算上限后，项目下所有 Key 将停止服务。</p>
+						<label class="input-label">{{ $t('team.projects.budgetLabel') }}</label>
+						<input v-model="editForm.budget" type="number" step="0.01" min="0" class="input" :placeholder="$t('team.projects.budgetPlaceholder')" />
+						<p class="input-hint">{{ $t('team.projects.budgetHint') }}</p>
 					</div>
 					<div class="flex justify-end">
 						<button class="btn btn-primary" :disabled="editLoading || !editForm.name.trim()" @click="handleSave">
-							{{ editLoading ? '保存中...' : '保存修改' }}
+							{{ editLoading ? $t('team.common.saving') : $t('team.projectDetail.saveChanges') }}
 						</button>
 					</div>
 				</div>
@@ -690,10 +691,10 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 							<div class="empty-state">
 								<Icon name="key" size="xl" class="empty-state-icon" />
 								<p class="empty-state-title">
-									{{ validityFilter === 'valid' ? '暂无可用密钥' : validityFilter === 'invalid' ? '暂无失效密钥' : '暂无项目密钥' }}
+									{{ validityFilter === 'valid' ? $t('team.projectDetail.emptyValidTitle') : validityFilter === 'invalid' ? $t('team.projectDetail.emptyInvalidTitle') : $t('team.projectDetail.emptyAllTitle') }}
 								</p>
 								<p class="empty-state-description">
-									{{ validityFilter === 'valid' ? '所有密钥均已失效或尚未创建' : validityFilter === 'invalid' ? '所有密钥均正常可用' : '创建密钥以为此项目提供 AI 能力' }}
+									{{ validityFilter === 'valid' ? $t('team.projectDetail.emptyValidDesc') : validityFilter === 'invalid' ? $t('team.projectDetail.emptyInvalidDesc') : $t('team.projectDetail.emptyAllDesc') }}
 								</p>
 							</div>
 						</template>
@@ -708,30 +709,30 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					<div class="spinner h-6 w-6 text-primary-500"></div>
 				</div>
 				<template v-else-if="usageStats">
-					<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-						<div class="card p-4">
-							<p class="text-xs text-ink-3 mb-1">总消费</p>
-							<p class="text-lg font-bold text-ink">{{ formatCost(usageStats.total_cost || 0) }}</p>
+						<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+							<div class="card p-4">
+								<p class="text-xs text-ink-3 mb-1">{{ $t('team.projectDetail.totalCost') }}</p>
+								<p class="text-lg font-bold text-ink">{{ formatCost(usageStats.total_cost || 0) }}</p>
+							</div>
+							<div class="card p-4">
+								<p class="text-xs text-ink-3 mb-1">{{ $t('team.projectDetail.totalRequests') }}</p>
+								<p class="text-lg font-bold text-ink">{{ (usageStats.total_requests || 0).toLocaleString() }}</p>
+							</div>
+							<div class="card p-4">
+								<p class="text-xs text-ink-3 mb-1">{{ $t('team.projectDetail.inputTokens') }}</p>
+								<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_input_tokens || 0) }}</p>
+							</div>
+							<div class="card p-4">
+								<p class="text-xs text-ink-3 mb-1">{{ $t('team.projectDetail.outputTokens') }}</p>
+								<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_output_tokens || 0) }}</p>
+							</div>
 						</div>
-						<div class="card p-4">
-							<p class="text-xs text-ink-3 mb-1">总请求数</p>
-							<p class="text-lg font-bold text-ink">{{ (usageStats.total_requests || 0).toLocaleString() }}</p>
-						</div>
-						<div class="card p-4">
-							<p class="text-xs text-ink-3 mb-1">输入 Token</p>
-							<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_input_tokens || 0) }}</p>
-						</div>
-						<div class="card p-4">
-							<p class="text-xs text-ink-3 mb-1">输出 Token</p>
-							<p class="text-lg font-bold text-ink">{{ formatTokens(usageStats.total_output_tokens || 0) }}</p>
-						</div>
-					</div>
 
-					<!-- Model Distribution -->
-					<div v-if="usageStats.models && usageStats.models.length > 0" class="card">
-						<div class="card-header">
-							<h3 class="text-base font-semibold text-ink">模型用量分布</h3>
-						</div>
+						<!-- Model Distribution -->
+						<div v-if="usageStats.models && usageStats.models.length > 0" class="card">
+							<div class="card-header">
+								<h3 class="text-base font-semibold text-ink">{{ $t('team.projectDetail.modelDistTitle') }}</h3>
+							</div>
 						<div class="card-body">
 							<div class="space-y-3">
 								<div v-for="m in usageStats.models" :key="m.model_name" class="flex items-center gap-3">
@@ -741,7 +742,7 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 											:style="{ width: ((m.request_count / usageStats.total_requests) * 100) + '%' }">
 										</div>
 									</div>
-									<span class="text-xs text-ink-3 w-16 text-right">{{ m.request_count }} 次</span>
+									<span class="text-xs text-ink-3 w-16 text-right">{{ $t('team.projectDetail.requestCount', { n: m.request_count }) }}</span>
 									<span class="text-xs font-medium text-ink-2 w-20 text-right">{{ formatCost(m.total_cost || 0) }}</span>
 								</div>
 							</div>
@@ -749,10 +750,10 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 					</div>
 
 					<!-- Usage Logs -->
-					<div class="space-y-3">
-						<div class="card-header">
-							<h3 class="text-base font-semibold text-ink">用量日志</h3>
-						</div>
+						<div class="space-y-3">
+							<div class="card-header">
+								<h3 class="text-base font-semibold text-ink">{{ $t('team.projectDetail.usageLogsTitle') }}</h3>
+							</div>
 						<ResponsiveDataTable
 							remote
 							v-model:page="usageLogsPage"
@@ -772,13 +773,13 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 							@update:page="fetchUsageLogs"
 							@update:page-size="handleUsageLogsPageSizeChange"
 						>
-							<template #empty>
-								<div class="empty-state">
-									<Icon name="chart" size="xl" class="empty-state-icon" />
-									<p class="empty-state-title">暂无用量记录</p>
-									<p class="empty-state-description">项目密钥调用后将在此显示用量数据</p>
-								</div>
-							</template>
+								<template #empty>
+									<div class="empty-state">
+										<Icon name="chart" size="xl" class="empty-state-icon" />
+										<p class="empty-state-title">{{ $t('team.projectDetail.usageEmptyTitle') }}</p>
+										<p class="empty-state-description">{{ $t('team.projectDetail.usageEmptyDesc') }}</p>
+									</div>
+								</template>
 						</ResponsiveDataTable>
 					</div>
 				</template>
@@ -816,11 +817,11 @@ const usageLogsColumns = computed<DataTableColumns<any>>(() => [
 				<div v-for="name in scopeModalModels" :key="name" class="px-3 py-2 border-b border-line-soft last:border-b-0">
 					<p class="text-sm font-mono text-ink-2">{{ name }}</p>
 				</div>
-				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">无模型</div>
+				<div v-if="scopeModalModels.length === 0" class="py-8 text-center text-sm text-ink-3">{{ $t('team.projectDetail.scopeEmpty') }}</div>
 			</div>
 			<template #footer>
 				<div class="text-xs text-ink-3">
-					共 {{ scopeModalModels.length }} 个模型
+					{{ $t('team.projectDetail.scopeTotal', { n: scopeModalModels.length }) }}
 				</div>
 			</template>
 		</BaseModal>

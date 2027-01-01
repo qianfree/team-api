@@ -7,6 +7,7 @@ import ResponsiveDataTable from '@/components/common/ResponsiveDataTable.vue'
 import request from '@/utils/request'
 import { renderBadge, tableScrollX } from '@/utils/renderUtils'
 import BaseSelect from '../../components/common/BaseSelect.vue'
+import { tr } from '@/i18n'
 
 const list = ref<any[]>([])
 const loading = ref(false)
@@ -73,21 +74,21 @@ const methodBadge: Record<string, string> = {
 }
 
 const methodLabel: Record<string, string> = {
-	password: '密码',
-	totp: '双因素',
-	sso: '单点登录',
+	password: tr('settings.loginHistory.methodPassword'),
+	totp: tr('settings.loginHistory.methodTotp'),
+	sso: tr('settings.loginHistory.methodSso'),
 }
 
 // NDataTable 列定义
 const columns = computed<DataTableColumns<any>>(() => [
 	{
-		title: '时间',
+		title: tr('settings.loginHistory.colTime'),
 		key: 'created_at',
 		width: 170,
 		render: (row) => h('span', { class: 'whitespace-nowrap' }, row.created_at),
 	},
 	{
-		title: '用户',
+		title: tr('settings.loginHistory.colUser'),
 		key: 'user',
 		width: 140,
 		render: (row) =>
@@ -97,35 +98,35 @@ const columns = computed<DataTableColumns<any>>(() => [
 			]),
 	},
 	{
-		title: '登录方式',
+		title: tr('settings.loginHistory.colMethod'),
 		key: 'login_method',
 		width: 120,
 		render: (row) => renderBadge(row.login_method, methodLabel, methodBadge),
 	},
 	{
-		title: 'IP 地址',
+		title: tr('settings.loginHistory.colIp'),
 		key: 'ip_address',
 		width: 150,
 		render: (row) => h('span', { class: 'font-mono text-sm' }, row.ip_address),
 	},
 	{
-		title: '设备',
+		title: tr('settings.loginHistory.colDevice'),
 		key: 'user_agent',
 		width: 240,
 		render: (row) =>
 			h('span', { class: 'max-w-[200px] truncate block text-ink-3', title: row.user_agent }, row.user_agent),
 	},
 	{
-		title: '状态',
+		title: tr('settings.loginHistory.colStatus'),
 		key: 'success',
 		width: 100,
 		render: (row) =>
 			row.success
-				? renderBadge('ok', { ok: '成功' }, { ok: 'badge-success' })
-				: renderBadge('fail', { fail: '失败' }, { fail: 'badge-danger' }),
+				? renderBadge('ok', { ok: tr('settings.loginHistory.statusSuccess') }, { ok: 'badge-success' })
+				: renderBadge('fail', { fail: tr('settings.loginHistory.statusFail') }, { fail: 'badge-danger' }),
 	},
 	{
-		title: '失败原因',
+		title: tr('settings.loginHistory.colFailReason'),
 		key: 'fail_reason',
 		width: 180,
 		render: (row) => h('span', { class: 'text-ink-3' }, row.fail_reason || '-'),
@@ -141,8 +142,8 @@ function handlePageSizeChange() {
 <template>
 	<div class="viewport-table-page">
 		<div class="page-header">
-			<h1 class="page-title">登录历史</h1>
-			<p class="page-description">查看组织成员的登录记录，包括成功和失败的登录尝试</p>
+			<h1 class="page-title">{{ $t('route.loginHistory.title') }}</h1>
+			<p class="page-description">{{ $t('settings.loginHistory.description') }}</p>
 		</div>
 
 		<!-- Filters -->
@@ -151,46 +152,46 @@ function handlePageSizeChange() {
 				<div class="flex flex-wrap items-end justify-between gap-4">
 					<div class="flex flex-1 flex-wrap items-end gap-4">
 						<div class="w-full sm:w-auto sm:min-w-[120px]">
-							<label class="input-label">用户名</label>
+							<label class="input-label">{{ $t('settings.loginHistory.filterUsername') }}</label>
 							<n-input
 								v-model:value="filterUsername"
 								type="text"
-								placeholder="搜索用户名"
+								:placeholder="$t('settings.loginHistory.usernamePlaceholder')"
 								@keyup.enter="applyFilters"
 							/>
 						</div>
 						<div class="w-full sm:w-auto sm:min-w-[140px]">
-							<label class="input-label">IP 地址</label>
+							<label class="input-label">{{ $t('settings.loginHistory.filterIp') }}</label>
 							<n-input
 								v-model:value="filterIpAddress"
 								type="text"
-								placeholder="搜索 IP"
+								:placeholder="$t('settings.loginHistory.ipPlaceholder')"
 								@keyup.enter="applyFilters"
 							/>
 						</div>
 						<div class="w-full sm:w-auto sm:min-w-[100px]">
-							<label class="input-label">状态</label>
-							<BaseSelect v-model="filterSuccess" :options="[{value:'',label:'全部'},{value:'true',label:'成功'},{value:'false',label:'失败'}]" />
+							<label class="input-label">{{ $t('settings.loginHistory.filterStatus') }}</label>
+							<BaseSelect v-model="filterSuccess" :options="[{value:'',label:$t('settings.loginHistory.all')},{value:'true',label:$t('settings.loginHistory.statusSuccess')},{value:'false',label:$t('settings.loginHistory.statusFail')}]" />
 						</div>
 						<div class="w-full sm:w-auto sm:min-w-[100px]">
-							<label class="input-label">登录方式</label>
-							<BaseSelect v-model="filterMethod" :options="[{value:'',label:'全部'},{value:'password',label:'密码'},{value:'totp',label:'双因素'},{value:'sso',label:'单点登录'}]" />
+							<label class="input-label">{{ $t('settings.loginHistory.colMethod') }}</label>
+							<BaseSelect v-model="filterMethod" :options="[{value:'',label:$t('settings.loginHistory.all')},{value:'password',label:$t('settings.loginHistory.methodPassword')},{value:'totp',label:$t('settings.loginHistory.methodTotp')},{value:'sso',label:$t('settings.loginHistory.methodSso')}]" />
 						</div>
 						<div class="w-full sm:w-auto sm:min-w-[140px]">
-							<label class="input-label">开始日期</label>
+							<label class="input-label">{{ $t('settings.loginHistory.startDate') }}</label>
 							<input v-model="filterStartDate" type="date" class="input" />
 						</div>
 						<div class="w-full sm:w-auto sm:min-w-[140px]">
-							<label class="input-label">结束日期</label>
+							<label class="input-label">{{ $t('settings.loginHistory.endDate') }}</label>
 							<input v-model="filterEndDate" type="date" class="input" />
 						</div>
 					</div>
 					<div class="flex items-center gap-2">
 						<button class="btn btn-secondary" @click="applyFilters">
 							<Icon name="search" size="sm" />
-							搜索
+							{{ $t('layout.filter.search') }}
 						</button>
-						<button class="btn btn-ghost" @click="resetFilters">重置</button>
+						<button class="btn btn-ghost" @click="resetFilters">{{ $t('layout.filter.reset') }}</button>
 					</div>
 				</div>
 			</div>
@@ -221,8 +222,8 @@ function handlePageSizeChange() {
 				<template #empty>
 					<div class="empty-state">
 						<Icon name="shield" size="xl" class="empty-state-icon" />
-						<p class="empty-state-title">暂无登录记录</p>
-						<p class="empty-state-description">当前没有任何登录历史记录</p>
+						<p class="empty-state-title">{{ $t('settings.loginHistory.emptyTitle') }}</p>
+						<p class="empty-state-description">{{ $t('settings.loginHistory.emptyDesc') }}</p>
 					</div>
 				</template>
 			</ResponsiveDataTable>

@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/aiassistant"
 	"github.com/qianfree/team-api/internal/logic/aiassistant/skills"
 	"github.com/qianfree/team-api/internal/logic/common"
@@ -200,9 +201,10 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 	// 重试（保留工具模式）。前置条件是还没写出任何增量，否则重试会把内容重复推给前端。
 	if err != nil && maxTokens != cfg.MaxTokens && !wroteAny && aiassistant.IsMaxTokensRejected(err) {
 		g.Log().Warningf(ctx, "[AiAssistant] max_tokens %d rejected, fallback to %d: %v", maxTokens, cfg.MaxTokens, err)
+		// 固定 notice 文案按请求语言翻译（模板整句查词典），参数值原样填充
 		writeSSE(r, map[string]any{
 			"type":    "notice",
-			"message": fmt.Sprintf("上游不接受 %d 的输出上限，已回退到 %d 重试", maxTokens, cfg.MaxTokens),
+			"message": fmt.Sprintf(i18n.T(ctx, "上游不接受 %d 的输出上限，已回退到 %d 重试"), maxTokens, cfg.MaxTokens),
 		})
 		maxTokens = cfg.MaxTokens
 		res, err = runStream(cfg.MaxTokens, temperature, tools)
@@ -214,7 +216,7 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 		g.Log().Warningf(ctx, "[AiAssistant] reasoning_content rejected by endpoint, retry without it: %v", err)
 		writeSSE(r, map[string]any{
 			"type":    "notice",
-			"message": "上游不接受思考内容回传，本轮已剥离 reasoning_content 重试",
+			"message": i18n.T(ctx, "上游不接受思考内容回传，本轮已剥离 reasoning_content 重试"),
 		})
 		msgs = aiassistant.StripReasoningContent(msgs)
 		res, err = runStream(maxTokens, temperature, tools)
@@ -229,7 +231,7 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 		g.Log().Warningf(ctx, "[AiAssistant] tools rejected by endpoint, fallback to fence protocol: %v", err)
 		writeSSE(r, map[string]any{
 			"type":    "notice",
-			"message": "端点不接受工具调用，本轮已回退为文本协议模式",
+			"message": i18n.T(ctx, "端点不接受工具调用，本轮已回退为文本协议模式"),
 		})
 		res, err = runStream(maxTokens, temperature, nil)
 	}
@@ -270,7 +272,8 @@ func HandleAiAssistantChat(r *ghttp.Request) {
 				report.Checks = append([]skills.Check{{
 					Name:   "completion",
 					Status: "fail",
-					Detail: fmt.Sprintf("输出达到 max_tokens 上限（%d），代码被截断，需续写后重新校验", maxTokens),
+					// 服务端固定校验文案按请求语言翻译；maxTokens 数值原样填充
+					Detail: fmt.Sprintf(i18n.T(ctx, "输出达到 max_tokens 上限（%d），代码被截断，需续写后重新校验"), maxTokens),
 				}}, report.Checks...)
 			}
 			writeSSE(r, aiassistant.NewValidateEvent(report))

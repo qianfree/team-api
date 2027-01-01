@@ -24,6 +24,7 @@
 import { computed, Fragment, provide, ref, useSlots, watch, watchEffect, type VNode } from 'vue'
 import { IconClose, IconDown, IconFilter, IconRefresh, IconSearch } from '@arco-design/web-vue/es/icon'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { tr } from '@/i18n'
 import { FILTER_GRID_CTX, type FilterItemMeta } from './filter-grid'
 
 export interface FilterChip {
@@ -65,7 +66,7 @@ const props = withDefaults(
     storageKey: undefined,
     moreMinWidth: 176,
     moreFit: false,
-    drawerTitle: '筛选条件',
+    drawerTitle: tr('layout.filter.drawerTitle'),
     chips: () => [],
     hasActiveFilters: false,
     loading: false,
@@ -335,7 +336,7 @@ function apply() {
             @click="emit('reset')"
           >
             <template #icon><IconRefresh /></template>
-            重置
+            {{ $t('layout.filter.reset') }}
           </a-button>
 
           <a-button
@@ -345,7 +346,7 @@ function apply() {
             @click="emit('search')"
           >
             <template #icon><IconSearch /></template>
-            查询
+            {{ $t('layout.filter.search') }}
           </a-button>
 
           <a-button
@@ -355,7 +356,7 @@ function apply() {
             :class="{ 'fb-icon-btn--active': expanded || moreActiveCount > 0 }"
             @click="toggleExpanded"
           >
-            {{ expanded ? '收起' : '展开' }}
+            {{ expanded ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}
             <IconDown class="fb-expand-arrow" :class="{ 'fb-expand-arrow--up': expanded }" />
             <span v-if="!expanded && moreActiveCount > 0" class="fb-inline-badge">
               {{ moreActiveCount }}
@@ -378,7 +379,7 @@ function apply() {
               @click="emit('search')"
             >
               <template #icon><IconSearch /></template>
-              查询
+              {{ $t('layout.filter.search') }}
             </a-button>
 
             <a-button
@@ -387,7 +388,7 @@ function apply() {
               @click="emit('reset')"
             >
               <template #icon><IconRefresh /></template>
-              重置
+              {{ $t('layout.filter.reset') }}
             </a-button>
 
             <a-button
@@ -399,7 +400,7 @@ function apply() {
               <template #icon>
                 <IconDown class="fb-expand-arrow" :class="{ 'fb-expand-arrow--up': expanded }" />
               </template>
-              {{ expanded ? '收起' : '展开' }}
+              {{ expanded ? $t('layout.filter.collapse') : $t('layout.filter.expand') }}
               <span v-if="!expanded && moreActiveCount > 0" class="fb-corner-badge">
                 {{ moreActiveCount }}
               </span>
@@ -431,7 +432,7 @@ function apply() {
           'fb-icon-btn--active': mobileBadgeCount > 0,
           'fb-mobile-trigger--icon-only': mobileBadgeCount === 0,
         }"
-        aria-label="筛选条件"
+        :aria-label="$t('layout.filter.drawerTitle')"
         @click="openDrawer"
       >
         <IconFilter />
@@ -459,8 +460,8 @@ function apply() {
         </div>
         <template #footer>
           <div class="fb-drawer-footer">
-            <a-button long @click="resetFromDrawer">重置</a-button>
-            <a-button type="primary" long @click="confirmDrawer">应用筛选</a-button>
+            <a-button long @click="resetFromDrawer">{{ $t('layout.filter.reset') }}</a-button>
+            <a-button type="primary" long @click="confirmDrawer">{{ $t('layout.filter.applyFilters') }}</a-button>
           </div>
         </template>
       </a-drawer>
@@ -468,7 +469,7 @@ function apply() {
 
     <!-- ========== 已选筛选胶囊条（桌面收起态有隐藏条件 / 移动端有抽屉条件时出现） ========== -->
     <div v-if="displayedChips.length > 0" class="fb-chips">
-      <span v-if="!isMobile" class="fb-chips__prefix">已选</span>
+      <span v-if="!isMobile" class="fb-chips__prefix">{{ $t('layout.filter.selected') }}</span>
       <div class="fb-chips__list">
         <span v-for="chip in displayedChips" :key="chip.key" class="fb-chip">
           <span class="fb-chip__label">{{ chip.label }}</span>
@@ -477,7 +478,7 @@ function apply() {
           <button
             type="button"
             class="fb-chip__remove"
-            :aria-label="`移除${chip.label}`"
+            :aria-label="$t('layout.filter.removeChip', { label: chip.label })"
             @click="chip.onRemove"
           >
             <IconClose :size="11" />
@@ -485,7 +486,7 @@ function apply() {
         </span>
       </div>
       <button type="button" class="fb-chips__clear" @click="emit('reset')">
-        清空
+        {{ $t('layout.filter.clear') }}
       </button>
     </div>
   </div>

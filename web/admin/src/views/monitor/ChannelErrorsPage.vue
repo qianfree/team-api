@@ -8,6 +8,7 @@ import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveRangePicker from '@/components/ResponsiveRangePicker.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 import { hasPermission } from '@/utils/permission'
 
@@ -42,18 +43,18 @@ const categoryColorMap: Record<string, string> = {
   unknown: 'gray',
 }
 const categoryLabelMap: Record<string, string> = {
-  rate_limit: '频率限制',
-  auth_error: '认证错误',
-  timeout: '超时',
-  upstream_error: '上游错误',
-  server_error: '服务端错误',
-  network_error: '网络错误',
-  unknown: '未知',
+  rate_limit: tr('monitor.chErrors.cat.rate_limit'),
+  auth_error: tr('monitor.chErrors.cat.auth_error'),
+  timeout: tr('monitor.chErrors.cat.timeout'),
+  upstream_error: tr('monitor.chErrors.cat.upstream_error'),
+  server_error: tr('monitor.chErrors.cat.server_error'),
+  network_error: tr('monitor.chErrors.cat.network_error'),
+  unknown: tr('monitor.chErrors.cat.unknown'),
 }
 
 const columns: TableColumnData[] = [
   {
-    title: '时间',
+    title: tr('monitor.col.time'),
     dataIndex: 'created_at',
     width: 160,
     render({ record }: { record: any }) {
@@ -61,24 +62,24 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '渠道',
+    title: tr('monitor.col.channel'),
     dataIndex: 'channel_name',
     width: 120,
     ellipsis: true,
   },
   {
-    title: '供应商',
+    title: tr('monitor.col.provider'),
     dataIndex: 'provider',
     width: 90,
   },
   {
-    title: '模型',
+    title: tr('monitor.col.model'),
     dataIndex: 'model_name',
     width: 140,
     ellipsis: true,
   },
   {
-    title: '分类',
+    title: tr('monitor.chErrors.colCategory'),
     dataIndex: 'error_category',
     width: 100,
     render({ record }: { record: any }) {
@@ -90,15 +91,15 @@ const columns: TableColumnData[] = [
           h(Tag, {
             color: 'orange',
             size: 'small',
-            title: '疑似渠道能力缺失：请求规格超出该渠道实际支持范围，建议在渠道详情「模型能力 → 规格限制」补配 capabilities 声明',
-          }, () => '疑似能力缺失'),
+            title: tr('monitor.chErrors.capMismatchTip'),
+          }, () => tr('monitor.chErrors.capMismatch')),
         ])
       }
       return tag
     },
   },
   {
-    title: '状态码',
+    title: tr('monitor.chErrors.colStatusCode'),
     dataIndex: 'status_code',
     width: 80,
     render({ record }: { record: any }) {
@@ -107,7 +108,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '耗时',
+    title: tr('monitor.chErrors.colLatency'),
     dataIndex: 'latency_ms',
     width: 80,
     render({ record }: { record: any }) {
@@ -116,23 +117,23 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '错误信息',
+    title: tr('monitor.chErrors.colMessage'),
     dataIndex: 'error_message',
     ellipsis: true,
     tooltip: true,
   },
   {
-    title: '重试',
+    title: tr('monitor.chErrors.colRetry'),
     dataIndex: 'attempt',
     width: 80,
     render({ record }: { record: any }) {
-      const text = record.is_final ? `第${record.attempt + 1}次(终)` : `第${record.attempt + 1}次`
+      const text = record.is_final ? tr('monitor.chErrors.attemptFinal', { n: record.attempt + 1 }) : tr('monitor.chErrors.attempt', { n: record.attempt + 1 })
       const color = record.is_final ? 'red' : 'orange'
       return h(Tag, { color, size: 'small' }, () => text)
     },
   },
   {
-    title: '请求ID',
+    title: tr('monitor.chErrors.colRequestId'),
     dataIndex: 'request_id',
     width: 140,
     ellipsis: true,
@@ -221,15 +222,15 @@ function handlePageSizeChange(pageSize: number) {
 // 清空全部渠道错误事件（硬删除）：错误风暴时事件表堆积很快，需二次确认。
 function clearErrors() {
   Modal.confirm({
-    title: '清空全部渠道错误事件',
-    content: '将硬删除全部渠道错误事件记录（含全部统计依据的历史数据），此操作不可恢复，确定继续？',
-    okText: '清空',
+    title: tr('monitor.chErrors.clearTitle'),
+    content: tr('monitor.chErrors.clearContent'),
+    okText: tr('monitor.action.clear'),
     okButtonProps: { status: 'danger' },
-    cancelText: '取消',
+    cancelText: tr('common.action.cancel'),
     onOk: async () => {
       try {
         await request.delete('/admin/monitor/channel-errors/clear')
-        Message.success('渠道错误事件已清空')
+        Message.success(tr('monitor.chErrors.cleared'))
         pagination.current = 1
         fetchData()
         fetchStats()
@@ -246,10 +247,10 @@ const statsCards = computed(() => {
   const serverErrorCount = stats.value.by_category?.find((c: any) => c.error_category === 'server_error')?.count || 0
   const topChannel = stats.value.top_channels?.[0]?.channel_name || '-'
   return [
-    { label: `近${hoursRange.value}h错误总数`, value: stats.value.total || 0, color: '#f53f3f' },
-    { label: '频率限制', value: rateLimitCount, color: '#ff7d00' },
-    { label: '服务端错误', value: serverErrorCount, color: '#f53f3f' },
-    { label: '最严重渠道', value: topChannel, color: '#722ed1' },
+    { label: tr('monitor.chErrors.statTotal', { hours: hoursRange.value }), value: stats.value.total || 0, color: '#f53f3f' },
+    { label: tr('monitor.chErrors.cat.rate_limit'), value: rateLimitCount, color: '#ff7d00' },
+    { label: tr('monitor.chErrors.cat.server_error'), value: serverErrorCount, color: '#f53f3f' },
+    { label: tr('monitor.chErrors.statTopChannel'), value: topChannel, color: '#722ed1' },
   ]
 })
 
@@ -277,11 +278,11 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="渠道错误监控" description="上游渠道错误事件记录与趋势分析">
+    <PageHeader :title="$t('route.channelErrors')" :description="$t('monitor.chErrors.desc')">
       <template #actions>
         <a-button v-if="hasPermission('monitor:edit')" status="danger" @click="clearErrors">
           <template #icon><IconDelete /></template>
-          清空日志
+          {{ $t('monitor.chErrors.clearBtn') }}
         </a-button>
       </template>
     </PageHeader>
@@ -293,12 +294,12 @@ onMounted(() => {
         <div class="stat-label">{{ card.label }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">时间范围</div>
+        <div class="stat-label">{{ $t('monitor.chErrors.timeRange') }}</div>
         <Select v-model="hoursRange" size="small" style="width: 100px" @change="fetchStats">
-          <Select.Option :value="1">1小时</Select.Option>
-          <Select.Option :value="6">6小时</Select.Option>
-          <Select.Option :value="24">24小时</Select.Option>
-          <Select.Option :value="168">7天</Select.Option>
+          <Select.Option :value="1">{{ $t('monitor.chErrors.h1') }}</Select.Option>
+          <Select.Option :value="6">{{ $t('monitor.chErrors.h6') }}</Select.Option>
+          <Select.Option :value="24">{{ $t('monitor.chErrors.h24') }}</Select.Option>
+          <Select.Option :value="168">{{ $t('monitor.chErrors.h7d') }}</Select.Option>
         </Select>
       </div>
     </div>
@@ -308,14 +309,14 @@ onMounted(() => {
       <div class="filter-bar">
         <Input
           v-model="filterKeyword"
-          placeholder="搜索渠道/模型/错误信息"
+          :placeholder="$t('monitor.chErrors.searchPlaceholder')"
           style="width: 220px"
           allow-clear
           @press-enter="handleSearch"
         />
         <Select
           v-model="filterCategory"
-          placeholder="错误分类"
+          :placeholder="$t('monitor.chErrors.filterCategory')"
           allow-clear
           style="width: 140px"
         >
@@ -325,7 +326,7 @@ onMounted(() => {
         </Select>
         <Input
           :model-value="filterStatusCode != null ? String(filterStatusCode) : undefined"
-          placeholder="状态码"
+          :placeholder="$t('monitor.chErrors.colStatusCode')"
           style="width: 100px"
           allow-clear
           @input="(val: string) => filterStatusCode = val ? Number(val) : undefined"
@@ -336,8 +337,8 @@ onMounted(() => {
           format="YYYY-MM-DD"
         />
         <div class="filter-actions">
-          <Button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>搜索</Button>
-          <Button @click="handleReset">重置</Button>
+          <Button type="primary" @click="handleSearch"><template #icon><IconSearch /></template>{{ $t('monitor.action.search') }}</Button>
+          <Button @click="handleReset">{{ $t('monitor.action.reset') }}</Button>
         </div>
       </div>
     </ACard>

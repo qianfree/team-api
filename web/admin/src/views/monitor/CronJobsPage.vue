@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
@@ -25,7 +26,7 @@ function formatDuration(ms: number): string {
 
 const columns: TableColumnData[] = [
   {
-    title: '任务名称',
+    title: tr('monitor.cron.colName'),
     dataIndex: 'name',
     width: 200,
     render({ record }: { record: any }) {
@@ -33,7 +34,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: 'Cron 表达式',
+    title: tr('monitor.cron.colSchedule'),
     dataIndex: 'schedule',
     width: 140,
     render({ record }: { record: any }) {
@@ -41,29 +42,29 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'is_running',
     width: 100,
     render({ record }: { record: any }) {
       if (record.is_running) {
-        return h(Tag, { color: 'blue', size: 'small' }, () => '运行中')
+        return h(Tag, { color: 'blue', size: 'small' }, () => tr('monitor.cron.running'))
       }
-      return h(Tag, { color: 'gray', size: 'small' }, () => '空闲')
+      return h(Tag, { color: 'gray', size: 'small' }, () => tr('monitor.cron.idle'))
     },
   },
   {
-    title: '上次执行',
+    title: tr('monitor.cron.colLastStatus'),
     dataIndex: 'last_status',
     width: 100,
     render({ record }: { record: any }) {
       if (!record.last_status) return h('span', { style: 'color: var(--color-text-4)' }, '-')
       const color = record.last_status === 'succeeded' ? 'green' : 'red'
-      const label = record.last_status === 'succeeded' ? '成功' : '失败'
+      const label = record.last_status === 'succeeded' ? tr('monitor.rt.succeeded') : tr('monitor.rt.failed')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '上次耗时',
+    title: tr('monitor.cron.colLastDuration'),
     dataIndex: 'last_duration_ms',
     width: 100,
     render({ record }: { record: any }) {
@@ -72,7 +73,7 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '上次执行时间',
+    title: tr('monitor.cron.colLastStarted'),
     dataIndex: 'last_started_at',
     width: 180,
     render({ record }: { record: any }) {
@@ -81,20 +82,20 @@ const columns: TableColumnData[] = [
     },
   },
   {
-    title: '统计',
+    title: tr('monitor.cron.colStats'),
     dataIndex: 'stats',
     width: 160,
     render({ record }: { record: any }) {
       if (!record.total_executions) return '-'
       const failColor = record.total_failures > 0 ? '#f53f3f' : 'var(--color-text-2)'
       return h('span', [
-        `${record.total_executions} 次`,
-        h('span', { style: `color: ${failColor}; margin-left: 8px` }, `失败 ${record.total_failures}`),
+        tr('monitor.cron.execCount', { count: record.total_executions }),
+        h('span', { style: `color: ${failColor}; margin-left: 8px` }, tr('monitor.cron.failCount', { count: record.total_failures })),
       ])
     },
   },
   {
-    title: '操作',
+    title: tr('monitor.col.actions'),
     width: 100,
     fixed: 'right',
     render({ record }: { record: any }) {
@@ -105,7 +106,7 @@ const columns: TableColumnData[] = [
           type: 'text',
           onClick: () => triggerJob(record.name),
         },
-        () => '手动触发',
+        () => tr('monitor.cron.trigger'),
       )
     },
   },
@@ -113,17 +114,17 @@ const columns: TableColumnData[] = [
 
 const execColumns: TableColumnData[] = [
   {
-    title: '状态',
+    title: tr('monitor.col.status'),
     dataIndex: 'status',
     width: 80,
     render({ record }: { record: any }) {
       const color = record.status === 'succeeded' ? 'green' : 'red'
-      const label = record.status === 'succeeded' ? '成功' : '失败'
+      const label = record.status === 'succeeded' ? tr('monitor.rt.succeeded') : tr('monitor.rt.failed')
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '耗时',
+    title: tr('monitor.cron.colDuration'),
     dataIndex: 'duration_ms',
     width: 100,
     render({ record }: { record: any }) {
@@ -131,22 +132,22 @@ const execColumns: TableColumnData[] = [
     },
   },
   {
-    title: '触发方式',
+    title: tr('monitor.cron.colTriggerBy'),
     dataIndex: 'triggered_by',
     width: 100,
     render({ record }: { record: any }) {
-      const label = record.triggered_by === 'manual' ? '手动' : '自动'
+      const label = record.triggered_by === 'manual' ? tr('monitor.cron.manual') : tr('monitor.cron.auto')
       const color = record.triggered_by === 'manual' ? 'arcoblue' : 'gray'
       return h(Tag, { color, size: 'small' }, () => label)
     },
   },
   {
-    title: '错误消息',
+    title: tr('monitor.cron.colError'),
     dataIndex: 'error_message',
     ellipsis: true,
   },
   {
-    title: '执行时间',
+    title: tr('monitor.cron.colExecAt'),
     dataIndex: 'started_at',
     width: 180,
     render({ record }: { record: any }) {
@@ -191,7 +192,7 @@ async function fetchExecutions(jobName: string) {
 async function triggerJob(name: string) {
   try {
     await request.post(`/admin/cron-jobs/${name}/trigger`)
-    Message.success('任务已触发')
+    Message.success(tr('monitor.cron.triggeredMsg'))
     // Refresh after a short delay to pick up the running status
     setTimeout(() => fetchJobs(), 1000)
   } catch {
@@ -239,9 +240,9 @@ onMounted(() => {
 
 <template>
   <div class="page-table">
-    <PageHeader title="定时任务" description="查看系统定时任务运行状态和执行历史">
+    <PageHeader :title="$t('route.cronJobs')" :description="$t('monitor.cron.desc')">
       <template #actions>
-        <a-button @click="fetchJobs"><template #icon><IconRefresh /></template>刷新</a-button>
+        <a-button @click="fetchJobs"><template #icon><IconRefresh /></template>{{ $t('monitor.cron.refresh') }}</a-button>
       </template>
     </PageHeader>
 

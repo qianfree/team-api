@@ -5,6 +5,7 @@ import type { DataTableColumn, DataTableColumns, PaginationProps } from 'naive-u
 import BasePagination from '@/components/common/BasePagination.vue'
 import Icon from '@/components/common/Icon.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { tr } from '@/i18n'
 
 /**
  * 响应式数据列表：桌面端（≥ breakpoint）渲染 NDataTable，移动端渲染卡片列表。
@@ -109,7 +110,7 @@ const paginationProp = computed<false | PaginationProps>(() => {
 		itemCount: props.itemCount,
 		pageSizes: props.pageSizes,
 		showSizePicker: props.showSizePicker,
-		prefix: ({ itemCount }) => `共 ${itemCount ?? 0} 条`,
+		prefix: ({ itemCount }) => tr('layout.table.totalItems', { n: itemCount ?? 0 }),
 	}
 })
 
@@ -196,14 +197,14 @@ function renderCell(row: any, col: DataTableColumn<any> | null): VNodeChild {
 		<!-- 加载中：aria-live 让读屏在结果到达/为空时自动播报 -->
 		<div v-if="loading" class="flex justify-center py-6" role="status" aria-live="polite">
 			<div class="spinner h-5 w-5 text-primary-500"></div>
-			<span class="sr-only">加载中</span>
+			<span class="sr-only">{{ $t('layout.common.loadingPlain') }}</span>
 		</div>
 
 		<!-- 空状态 -->
 		<div v-else-if="data.length === 0" role="status">
 			<slot name="empty">
 				<div class="empty-state">
-					<p class="empty-state-title">暂无数据</p>
+					<p class="empty-state-title">{{ $t('layout.table.empty') }}</p>
 				</div>
 			</slot>
 		</div>

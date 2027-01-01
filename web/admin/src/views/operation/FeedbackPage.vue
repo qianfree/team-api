@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TableStats from '@/components/TableStats.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import request from '@/utils/request'
+import { tr } from '@/i18n'
 
 // ============================================================
 // Stats
@@ -32,11 +33,11 @@ async function fetchStats() {
 }
 
 const statCards = [
-  { key: 'total', label: '总计', color: '' },
-  { key: 'pending', label: '待处理', color: 'arcoblue' },
-  { key: 'in_progress', label: '处理中', color: 'orangered' },
-  { key: 'resolved', label: '已解决', color: 'green' },
-  { key: 'closed', label: '已关闭', color: '' },
+  { key: 'total', label: tr('operation.feedback.statTotal'), color: '' },
+  { key: 'pending', label: tr('operation.feedback.status.pending'), color: 'arcoblue' },
+  { key: 'in_progress', label: tr('operation.feedback.status.in_progress'), color: 'orangered' },
+  { key: 'resolved', label: tr('operation.feedback.status.resolved'), color: 'green' },
+  { key: 'closed', label: tr('operation.feedback.status.closed'), color: '' },
 ]
 
 // ============================================================
@@ -48,66 +49,66 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showPageSize: 
 
 const filters = reactive({ status: '' as string, category: '' as string, priority: '' as string })
 
-const categoryLabelMap: Record<string, string> = { bug_report: 'Bug报告', feature_request: '功能请求', suggestion: '建议', complaint: '投诉' }
+const categoryLabelMap: Record<string, string> = { bug_report: tr('operation.feedback.category.bug_report'), feature_request: tr('operation.feedback.category.feature_request'), suggestion: tr('operation.feedback.category.suggestion'), complaint: tr('operation.feedback.category.complaint') }
 const categoryColorMap: Record<string, string> = { bug_report: 'orangered', feature_request: 'arcoblue', suggestion: 'green', complaint: 'red' }
-const statusLabelMap: Record<string, string> = { pending: '待处理', acknowledged: '已确认', in_progress: '处理中', resolved: '已解决', closed: '已关闭' }
+const statusLabelMap: Record<string, string> = { pending: tr('operation.feedback.status.pending'), acknowledged: tr('operation.feedback.status.acknowledged'), in_progress: tr('operation.feedback.status.in_progress'), resolved: tr('operation.feedback.status.resolved'), closed: tr('operation.feedback.status.closed') }
 const statusColorMap: Record<string, string> = { pending: 'arcoblue', acknowledged: 'cyan', in_progress: 'orangered', resolved: 'green', closed: undefined }
-const priorityLabelMap: Record<string, string> = { low: '低', normal: '普通', high: '高', critical: '紧急' }
+const priorityLabelMap: Record<string, string> = { low: tr('operation.feedback.priority.low'), normal: tr('operation.feedback.priority.normal'), high: tr('operation.feedback.priority.high'), critical: tr('operation.feedback.priority.critical') }
 const priorityColorMap: Record<string, string> = { low: undefined, normal: 'arcoblue', high: 'orangered', critical: 'red' }
 
 const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '待处理', value: 'pending' },
-  { label: '已确认', value: 'acknowledged' },
-  { label: '处理中', value: 'in_progress' },
-  { label: '已解决', value: 'resolved' },
-  { label: '已关闭', value: 'closed' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.feedback.status.pending'), value: 'pending' },
+  { label: tr('operation.feedback.status.acknowledged'), value: 'acknowledged' },
+  { label: tr('operation.feedback.status.in_progress'), value: 'in_progress' },
+  { label: tr('operation.feedback.status.resolved'), value: 'resolved' },
+  { label: tr('operation.feedback.status.closed'), value: 'closed' },
 ]
 const categoryOptions = [
-  { label: '全部', value: '' },
-  { label: 'Bug报告', value: 'bug_report' },
-  { label: '功能请求', value: 'feature_request' },
-  { label: '建议', value: 'suggestion' },
-  { label: '投诉', value: 'complaint' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.feedback.category.bug_report'), value: 'bug_report' },
+  { label: tr('operation.feedback.category.feature_request'), value: 'feature_request' },
+  { label: tr('operation.feedback.category.suggestion'), value: 'suggestion' },
+  { label: tr('operation.feedback.category.complaint'), value: 'complaint' },
 ]
 const priorityOptions = [
-  { label: '全部', value: '' },
-  { label: '低', value: 'low' },
-  { label: '普通', value: 'normal' },
-  { label: '高', value: 'high' },
-  { label: '紧急', value: 'critical' },
+  { label: tr('channel.status.all'), value: '' },
+  { label: tr('operation.feedback.priority.low'), value: 'low' },
+  { label: tr('operation.feedback.priority.normal'), value: 'normal' },
+  { label: tr('operation.feedback.priority.high'), value: 'high' },
+  { label: tr('operation.feedback.priority.critical'), value: 'critical' },
 ]
 const replyStatusOptions = [
-  { label: '已确认', value: 'acknowledged' },
-  { label: '处理中', value: 'in_progress' },
-  { label: '已解决', value: 'resolved' },
-  { label: '已关闭', value: 'closed' },
+  { label: tr('operation.feedback.status.acknowledged'), value: 'acknowledged' },
+  { label: tr('operation.feedback.status.in_progress'), value: 'in_progress' },
+  { label: tr('operation.feedback.status.resolved'), value: 'resolved' },
+  { label: tr('operation.feedback.status.closed'), value: 'closed' },
 ]
 
 const columns: TableColumnData[] = [
   { title: 'ID', dataIndex: 'id', width: 60 },
-  { title: '租户', dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
-  { title: '用户', dataIndex: 'user_display_name', width: 100, ellipsis: true, tooltip: true },
-  { title: '类别', dataIndex: 'category', width: 90, render({ record }) {
+  { title: tr('monitor.col.tenant'), dataIndex: 'tenant_name', width: 120, ellipsis: true, tooltip: true },
+  { title: tr('tenant.tx.colUser'), dataIndex: 'user_display_name', width: 100, ellipsis: true, tooltip: true },
+  { title: tr('operation.feedback.colCategory'), dataIndex: 'category', width: 90, render({ record }) {
     return h(Tag, { color: categoryColorMap[record.category] || undefined, size: 'small' }, () => categoryLabelMap[record.category] || record.category)
   }},
-  { title: '优先级', dataIndex: 'priority', width: 80, render({ record }) {
+  { title: tr('operation.feedback.colPriority'), dataIndex: 'priority', width: 80, render({ record }) {
     return h(Tag, { color: priorityColorMap[record.priority] || undefined, size: 'small' }, () => priorityLabelMap[record.priority] || record.priority)
   }},
-  { title: '标题', dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
-  { title: '状态', dataIndex: 'status', width: 90, render({ record }) {
+  { title: tr('operation.common.colTitle'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
+  { title: tr('monitor.col.status'), dataIndex: 'status', width: 90, render({ record }) {
     return h(Tag, { color: statusColorMap[record.status] || undefined, size: 'small' }, () => statusLabelMap[record.status] || record.status)
   }},
-  { title: '创建时间', dataIndex: 'created_at', width: 160 },
+  { title: tr('operation.common.colCreatedAt'), dataIndex: 'created_at', width: 160 },
   {
-    title: '操作', dataIndex: 'actions', width: 200, fixed: 'right',
+    title: tr('monitor.col.actions'), dataIndex: 'actions', width: 200, fixed: 'right',
     render({ record }) {
       return h(Space, { size: 'small' }, () => [
-        h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => '查看'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openDetail(record) }, () => tr('operation.common.view')),
         record.status !== 'closed' && record.status !== 'resolved'
-          ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => openReplyModal(record) }, () => '回复')
+          ? h(Button, { size: 'small', type: 'text', status: 'success', onClick: () => openReplyModal(record) }, () => tr('operation.common.reply'))
           : null,
-        h(Button, { size: 'small', type: 'text', onClick: () => openStatusModal(record) }, () => '状态'),
+        h(Button, { size: 'small', type: 'text', onClick: () => openStatusModal(record) }, () => tr('monitor.col.status')),
       ])
     },
   },
@@ -160,11 +161,11 @@ function openReplyModal(row: any) {
 }
 
 async function handleReply() {
-  if (!replyForm.reply.trim()) { Message.warning('请输入回复内容'); return }
+  if (!replyForm.reply.trim()) { Message.warning(tr('operation.common.replyRequired')); return }
   replyLoading.value = true
   try {
     await request.post(`/admin/feedbacks/${replyingId.value}/reply`, replyForm)
-    Message.success('回复成功')
+    Message.success(tr('operation.common.repliedMsg'))
     showReplyModal.value = false
     fetchList()
     fetchStats()
@@ -188,11 +189,11 @@ function openStatusModal(row: any) {
 }
 
 async function handleStatusUpdate() {
-  if (!statusForm.status) { Message.warning('请选择状态'); return }
+  if (!statusForm.status) { Message.warning(tr('operation.feedback.statusRequired')); return }
   statusLoading.value = true
   try {
     await request.put(`/admin/feedbacks/${statusId.value}/status`, statusForm)
-    Message.success('状态已更新')
+    Message.success(tr('operation.common.statusUpdatedMsg'))
     showStatusModal.value = false
     fetchList()
     fetchStats()
@@ -221,7 +222,7 @@ onMounted(() => { fetchStats(); fetchList() })
 
 <template>
   <div class="page-table">
-    <PageHeader title="反馈管理" description="查看和管理租户用户提交的反馈" />
+    <PageHeader :title="$t('route.feedback')" :description="$t('operation.feedback.desc')" />
 
     <!-- Stats Cards -->
     <div class="grid grid-cols-5 gap-4 mb-4 max-md:grid-cols-3 max-md:gap-3">
@@ -236,11 +237,11 @@ onMounted(() => { fetchStats(); fetchList() })
     <ACard :bordered="false">
       <template #title>
         <div class="flex items-center justify-between w-full">
-          <span>反馈列表</span>
+          <span>{{ $t('operation.feedback.listTitle') }}</span>
           <div class="flex gap-2">
-            <ASelect v-model="filters.status" :options="statusOptions" style="width: 110px" allow-clear placeholder="状态" @change="onFilterChange" />
-            <ASelect v-model="filters.category" :options="categoryOptions" style="width: 110px" allow-clear placeholder="类别" @change="onFilterChange" />
-            <ASelect v-model="filters.priority" :options="priorityOptions" style="width: 100px" allow-clear placeholder="优先级" @change="onFilterChange" />
+            <ASelect v-model="filters.status" :options="statusOptions" style="width: 110px" allow-clear :placeholder="$t('monitor.col.status')" @change="onFilterChange" />
+            <ASelect v-model="filters.category" :options="categoryOptions" style="width: 110px" allow-clear :placeholder="$t('operation.feedback.colCategory')" @change="onFilterChange" />
+            <ASelect v-model="filters.priority" :options="priorityOptions" style="width: 100px" allow-clear :placeholder="$t('operation.feedback.colPriority')" @change="onFilterChange" />
           </div>
         </div>
       </template>
@@ -280,59 +281,59 @@ onMounted(() => { fetchStats(); fetchList() })
     </ACard>
 
     <!-- Detail Modal -->
-    <AModal v-model:visible="showDetailModal" title="反馈详情" :width="680" :footer="false">
+    <AModal v-model:visible="showDetailModal" :title="$t('operation.feedback.detailTitle')" :width="680" :footer="false">
       <template v-if="detailRecord">
         <ADescriptions :column="2" bordered>
           <ADescriptionsItem label="ID">{{ detailRecord.id }}</ADescriptionsItem>
-          <ADescriptionsItem label="租户">{{ detailRecord.tenant_name }}</ADescriptionsItem>
-          <ADescriptionsItem label="用户">{{ detailRecord.user_display_name }}</ADescriptionsItem>
-          <ADescriptionsItem label="类别">{{ categoryLabelMap[detailRecord.category] || detailRecord.category }}</ADescriptionsItem>
-          <ADescriptionsItem label="优先级">{{ priorityLabelMap[detailRecord.priority] || detailRecord.priority }}</ADescriptionsItem>
-          <ADescriptionsItem label="状态">{{ statusLabelMap[detailRecord.status] || detailRecord.status }}</ADescriptionsItem>
-          <ADescriptionsItem label="标题" :span="2">{{ detailRecord.title }}</ADescriptionsItem>
-          <ADescriptionsItem label="描述" :span="2">
+          <ADescriptionsItem :label="$t('monitor.col.tenant')">{{ detailRecord.tenant_name }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('tenant.tx.colUser')">{{ detailRecord.user_display_name }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('operation.feedback.colCategory')">{{ categoryLabelMap[detailRecord.category] || detailRecord.category }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('operation.feedback.colPriority')">{{ priorityLabelMap[detailRecord.priority] || detailRecord.priority }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('monitor.col.status')">{{ statusLabelMap[detailRecord.status] || detailRecord.status }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('operation.common.colTitle')" :span="2">{{ detailRecord.title }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('tenant.tx.colDescription')" :span="2">
             <div class="whitespace-pre-wrap">{{ detailRecord.description }}</div>
           </ADescriptionsItem>
-          <ADescriptionsItem v-if="detailRecord.admin_reply" label="管理员回复" :span="2">
+          <ADescriptionsItem v-if="detailRecord.admin_reply" :label="$t('operation.feedback.adminReply')" :span="2">
             <div class="whitespace-pre-wrap">{{ detailRecord.admin_reply }}</div>
           </ADescriptionsItem>
-          <ADescriptionsItem v-if="detailRecord.resolution" label="解决方案" :span="2">
+          <ADescriptionsItem v-if="detailRecord.resolution" :label="$t('operation.feedback.resolution')" :span="2">
             {{ detailRecord.resolution }}
           </ADescriptionsItem>
-          <ADescriptionsItem label="创建时间">{{ detailRecord.created_at }}</ADescriptionsItem>
-          <ADescriptionsItem label="更新时间">{{ detailRecord.updated_at }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('operation.common.colCreatedAt')">{{ detailRecord.created_at }}</ADescriptionsItem>
+          <ADescriptionsItem :label="$t('operation.common.colUpdatedAt')">{{ detailRecord.updated_at }}</ADescriptionsItem>
         </ADescriptions>
       </template>
     </AModal>
 
     <!-- Reply Drawer -->
-    <ADrawer v-model:visible="showReplyModal" title="回复反馈" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
+    <ADrawer v-model:visible="showReplyModal" :title="$t('operation.feedback.replyTitle')" :width="520" :mask-closable="false" :footer="true" unmount-on-close>
       <AForm :model="replyForm" layout="vertical">
-        <AFormItem label="回复内容" required>
-          <ATextarea v-model="replyForm.reply" :auto-size="{ minRows: 4, maxRows: 10 }" placeholder="请输入回复内容" />
+        <AFormItem :label="$t('operation.common.replyContent')" required>
+          <ATextarea v-model="replyForm.reply" :auto-size="{ minRows: 4, maxRows: 10 }" :placeholder="$t('operation.common.replyRequired')" />
         </AFormItem>
-        <AFormItem label="更新状态">
+        <AFormItem :label="$t('operation.feedback.updateStatus')">
           <ASelect v-model="replyForm.status" :options="replyStatusOptions" />
         </AFormItem>
-        <AFormItem label="解决方案">
-          <ATextarea v-model="replyForm.resolution" :auto-size="{ minRows: 2, maxRows: 6 }" placeholder="可选，解决方案摘要" />
+        <AFormItem :label="$t('operation.feedback.resolution')">
+          <ATextarea v-model="replyForm.resolution" :auto-size="{ minRows: 2, maxRows: 6 }" :placeholder="$t('operation.feedback.resolutionPlaceholder')" />
         </AFormItem>
       </AForm>
       <template #footer>
         <Space>
-          <AButton @click="showReplyModal = false">取消</AButton>
-          <AButton type="primary" :loading="replyLoading" @click="handleReply">提交回复</AButton>
+          <AButton @click="showReplyModal = false">{{ $t('common.action.cancel') }}</AButton>
+          <AButton type="primary" :loading="replyLoading" @click="handleReply">{{ $t('operation.feedback.submitReply') }}</AButton>
         </Space>
       </template>
     </ADrawer>
 
     <!-- Update Status Modal -->
-    <AModal v-model:visible="showStatusModal" title="更新状态" @ok="handleStatusUpdate" :ok-loading="statusLoading">
+    <AModal v-model:visible="showStatusModal" :title="$t('operation.feedback.updateStatus')" @ok="handleStatusUpdate" :ok-loading="statusLoading">
       <AForm :model="statusForm" layout="vertical">
-        <AFormItem label="状态" required>
+        <AFormItem :label="$t('monitor.col.status')" required>
           <ASelect v-model="statusForm.status" :options="statusOptions.filter(o => o.value)" />
         </AFormItem>
-        <AFormItem label="优先级">
+        <AFormItem :label="$t('operation.feedback.colPriority')">
           <ASelect v-model="statusForm.priority" :options="priorityOptions.filter(o => o.value)" allow-clear />
         </AFormItem>
       </AForm>

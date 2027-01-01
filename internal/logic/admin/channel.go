@@ -380,7 +380,7 @@ func (s *sAdmin) CreateChannel(ctx context.Context, req *v1.ChannelCreateReq) (*
 			return nil, common.NewBadRequestError("JS 任务插件渠道必须绑定插件（plugin_key）")
 		}
 		if !jsplugin.PluginActive(req.PluginKey) {
-			return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + req.PluginKey + "，请先在插件管理中启用后再绑定")
+			return nil, common.NewBadRequestErrorf("绑定的插件不存在或未启用：%s，请先在插件管理中启用后再绑定", req.PluginKey)
 		}
 	}
 
@@ -585,7 +585,7 @@ func (s *sAdmin) UpdateChannel(ctx context.Context, req *v1.ChannelUpdateReq) (*
 					return nil, common.NewBadRequestError("仅 JS 任务插件渠道（type=43）可绑定插件")
 				}
 				if settings.PluginKey != *req.PluginKey && !jsplugin.PluginActive(*req.PluginKey) {
-					return nil, common.NewBadRequestError("绑定的插件不存在或未启用：" + *req.PluginKey + "，请先在插件管理中启用后再绑定")
+					return nil, common.NewBadRequestErrorf("绑定的插件不存在或未启用：%s，请先在插件管理中启用后再绑定", *req.PluginKey)
 				}
 				settings.PluginKey = *req.PluginKey
 			}
@@ -997,9 +997,9 @@ func validateJSPluginAbilities(plugin *jsplugin.ActivePlugin, abilities []v1.Abi
 	if len(bad) == 0 {
 		return nil
 	}
-	return common.NewBadRequestError(fmt.Sprintf(
+	return common.NewBadRequestErrorf(
 		"上游模型 %s 不在插件 %q 的支持清单中（支持：%s）；请修改该能力行的上游模型名，或先在插件配置中扩展模型清单",
-		strings.Join(bad, "、"), plugin.Key, summarizeSupportedModels(plugin.Manifest.Models)))
+		strings.Join(bad, "、"), plugin.Key, summarizeSupportedModels(plugin.Manifest.Models))
 }
 
 // summarizeSupportedModels 支持清单摘要：最多展示前 5 个，超出部分折叠为「等 N 个」。
@@ -1318,7 +1318,7 @@ func (s *sAdmin) ResetChannelHealth(ctx context.Context, req *v1.ChannelResetHea
 			return nil, err
 		}
 		if abilityCount == 0 {
-			return nil, common.NewBusinessError(404, fmt.Sprintf("模型 %s 不存在于该渠道", req.ModelName))
+			return nil, common.NewBusinessErrorf(404, "模型 %s 不存在于该渠道", req.ModelName)
 		}
 
 		// 调度层：只复位指定模型的熔断 + 成功率恢复

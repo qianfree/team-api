@@ -1,31 +1,32 @@
 <script setup lang="ts">
 import { Message } from '@arco-design/web-vue'
 import { IconCopy, IconDownload } from '@arco-design/web-vue/es/icon'
+import { tr } from '@/i18n'
 import { announce } from '@/utils/announce'
 
 const props = defineProps<{ codes: string[] }>()
 
 // 项目惯例：各页面局部 copyText（navigator.clipboard + Message 反馈）
-async function copyText(text: string, label = '已复制') {
+async function copyText(text: string, label = tr('system.twofactor.copied')) {
 	try {
 		await navigator.clipboard.writeText(text)
 		Message.success(label)
 		announce(label)
 	} catch {
-		Message.error('复制失败，请手动选择复制')
-		announce('复制失败，请手动选择复制')
+		Message.error(tr('system.twofactor.copyFailed'))
+		announce(tr('system.twofactor.copyFailed'))
 	}
 }
 
 // 格子是 div 模拟的按钮，键盘 Enter/Space 必须与 click 等价，否则键盘/读屏用户无法复制单个恢复码
 function copyCode(codeItem: string) {
-	copyText(codeItem, '恢复码已复制')
+	copyText(codeItem, tr('system.twofactor.copiedBackup'))
 }
 
 function downloadCodes() {
 	const content = [
-		'Team-API 管理后台 · 两步验证恢复码',
-		'每个恢复码只能使用一次，请妥善保存',
+		tr('system.twofactor.downloadTitle'),
+		tr('system.twofactor.downloadHint'),
 		'',
 		...props.codes,
 		'',
@@ -49,7 +50,7 @@ function downloadCodes() {
 				class="code-item"
 				role="button"
 				tabindex="0"
-				:aria-label="`复制恢复码 ${codeItem}`"
+				:aria-label="$t('system.twofactor.ariaCopyCode', { code: codeItem })"
 				@keydown.enter.prevent="copyCode(codeItem)"
 				@keydown.space.prevent="copyCode(codeItem)"
 				@click="copyCode(codeItem)"
@@ -58,11 +59,11 @@ function downloadCodes() {
 			</div>
 		</div>
 		<div class="panel-actions">
-			<a-button size="small" @click="copyText(props.codes.join('\n'), '全部恢复码已复制')"><template #icon><IconCopy /></template>复制全部</a-button>
-			<a-button size="small" @click="downloadCodes"><template #icon><IconDownload /></template>下载 .txt</a-button>
+			<a-button size="small" @click="copyText(props.codes.join('\n'), tr('system.twofactor.copiedAll'))"><template #icon><IconCopy /></template>{{ $t('system.twofactor.copyAll') }}</a-button>
+			<a-button size="small" @click="downloadCodes"><template #icon><IconDownload /></template>{{ $t('system.twofactor.downloadTxt') }}</a-button>
 		</div>
 		<div class="warn-tip">
-			恢复码仅显示这一次，关闭后无法再次查看；每个恢复码只能使用一次。全部丢失后，仍可用验证器中的动态码重新生成。
+			{{ $t('system.twofactor.warnTip') }}
 		</div>
 	</div>
 </template>

@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/qianfree/team-api/api/tenant/v1"
 	"github.com/qianfree/team-api/internal/dao"
+	"github.com/qianfree/team-api/internal/i18n"
 	"github.com/qianfree/team-api/internal/logic/billing"
 	"github.com/qianfree/team-api/internal/logic/common"
 	"github.com/qianfree/team-api/internal/middleware"
@@ -88,14 +89,16 @@ func (s *sTenant) TenantTaskList(ctx context.Context, req *v1.TenantTaskListReq)
 	list := make([]v1.TenantTaskItem, 0, len(tasks))
 	for _, t := range tasks {
 		item := v1.TenantTaskItem{
-			ID:              t.Id,
-			PublicTaskID:    t.PublicTaskId,
-			Platform:        t.Platform,
-			Action:          t.Action,
-			Status:          t.Status,
-			Progress:        t.Progress,
-			ModelName:       t.ModelName,
-			FailReason:      t.FailReason,
+			ID:           t.Id,
+			PublicTaskID: t.PublicTaskId,
+			Platform:     t.Platform,
+			Action:       t.Action,
+			Status:       t.Status,
+			Progress:     t.Progress,
+			ModelName:    t.ModelName,
+			// fail_reason 混有系统写入的中文固定值与上游原文：固定值按请求语言翻译，
+			// 上游原文匹配不到词典时原样回落
+			FailReason:      i18n.T(ctx, t.FailReason),
 			PreDeductAmount: t.PreDeductAmount,
 			ActualCost:      t.ActualCost,
 			BillingSettled:  t.BillingSettled,
@@ -165,14 +168,15 @@ func (s *sTenant) TenantTaskDetail(ctx context.Context, req *v1.TenantTaskDetail
 	}
 
 	item := v1.TenantTaskItem{
-		ID:              task.Id,
-		PublicTaskID:    task.PublicTaskId,
-		Platform:        task.Platform,
-		Action:          task.Action,
-		Status:          task.Status,
-		Progress:        task.Progress,
-		ModelName:       task.ModelName,
-		FailReason:      task.FailReason,
+		ID:           task.Id,
+		PublicTaskID: task.PublicTaskId,
+		Platform:     task.Platform,
+		Action:       task.Action,
+		Status:       task.Status,
+		Progress:     task.Progress,
+		ModelName:    task.ModelName,
+		// 同 TenantTaskList：fail_reason 固定值出口翻译
+		FailReason:      i18n.T(ctx, task.FailReason),
 		PreDeductAmount: task.PreDeductAmount,
 		ActualCost:      task.ActualCost,
 		BillingSettled:  task.BillingSettled,
@@ -247,8 +251,8 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 		{Field: "model_name", Header: "模型"},
 		{Field: "progress", Header: "进度"},
 		{Field: "username", Header: "用户"},
-		{Field: "pre_deduct_amount", Header: "预扣金额(" + moneyCurrency + ")"},
-		{Field: "actual_cost", Header: "实际费用(" + moneyCurrency + ")"},
+		{Field: "pre_deduct_amount", Header: fmt.Sprintf(i18n.T(ctx, "预扣金额(%s)"), moneyCurrency)},
+		{Field: "actual_cost", Header: fmt.Sprintf(i18n.T(ctx, "实际费用(%s)"), moneyCurrency)},
 		{Field: "billing_settled", Header: "是否已结算"},
 		{Field: "fail_reason", Header: "失败原因"},
 		{Field: "submit_time", Header: "提交时间"},
@@ -338,17 +342,17 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 						m[k] = raw
 					}
 				}
-				// 翻译平台和状态为中文
+				// 翻译平台和状态为展示文本（中文请求原样，英文请求查词典）
 				if platform, ok := m["platform"].(string); ok {
 					if label, exists := platformLabel[platform]; exists {
-						m["platform_name"] = label
+						m["platform_name"] = i18n.T(ctx, label)
 					} else {
 						m["platform_name"] = platform
 					}
 				}
 				if status, ok := m["status"].(string); ok {
 					if label, exists := statusLabel[status]; exists {
-						m["status_name"] = label
+						m["status_name"] = i18n.T(ctx, label)
 					} else {
 						m["status_name"] = status
 					}

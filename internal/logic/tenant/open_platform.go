@@ -56,7 +56,7 @@ func sanitizeOpenAppPermissions(perms []string) ([]string, error) {
 			continue
 		}
 		if !openAppPermissionPoints[p] {
-			return nil, common.NewBadRequestError("无效的权限点：" + p)
+			return nil, common.NewBadRequestErrorf("无效的权限点：%s", p)
 		}
 		seen[p] = true
 		out = append(out, p)

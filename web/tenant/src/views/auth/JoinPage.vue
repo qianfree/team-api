@@ -10,33 +10,33 @@
 			<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
 				<Icon name="xCircle" size="xl" class="text-red-600" />
 			</div>
-			<h3 class="text-lg font-semibold text-ink">邀请链接无效</h3>
-			<p class="mt-1 text-sm text-ink-3">该链接已过期、已被使用或已撤销</p>
+			<h3 class="text-lg font-semibold text-ink">{{ $t('auth.join.invalidTitle') }}</h3>
+			<p class="mt-1 text-sm text-ink-3">{{ $t('auth.join.invalidDesc') }}</p>
 			<router-link to="/tenant/login" class="btn btn-primary mt-6 inline-flex">
-				前往登录
+				{{ $t('auth.join.goLogin') }}
 			</router-link>
 		</div>
 
 		<!-- Join form -->
 		<template v-else-if="!joined">
 			<div class="mb-6 text-center">
-				<h2 class="text-xl font-bold text-ink">加入组织</h2>
+				<h2 class="text-xl font-bold text-ink">{{ $t('auth.join.title') }}</h2>
 				<p v-if="tenantName" class="mt-1 text-sm text-ink-3">
-					您正在加入 <span class="font-medium text-ink-2">{{ tenantName }}</span>
+					{{ $t('auth.join.joiningTenant', { name: tenantName }) }}
 				</p>
-				<p v-else class="mt-1 text-sm text-ink-3">通过邀请链接加入</p>
+				<p v-else class="mt-1 text-sm text-ink-3">{{ $t('auth.join.viaLink') }}</p>
 				<div v-if="inviteRole" class="mt-2">
-					<span class="badge badge-primary">角色：{{ inviteRole === 'admin' ? '管理员' : '成员' }}</span>
+					<span class="badge badge-primary">{{ $t('auth.join.roleLabel', { role: inviteRole === 'admin' ? $t('auth.join.roleAdmin') : $t('auth.join.roleMember') }) }}</span>
 				</div>
 			</div>
 
 			<form class="space-y-5" @submit.prevent="handleJoin">
 				<div>
-					<label class="input-label">用户名 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('auth.join.usernameLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="form.username"
 						type="text"
-						placeholder="仅支持英文字母和数字，不能为纯数字"
+						:placeholder="$t('auth.join.usernamePlaceholder')"
 						:status="usernameError ? 'error' : undefined"
 						@update:value="validateUsername"
 					>
@@ -47,23 +47,23 @@
 				</div>
 
 				<div>
-					<label class="input-label">显示名称</label>
+					<label class="input-label">{{ $t('auth.join.displayNameLabel') }}</label>
 					<n-input
 						v-model:value="form.display_name"
 						type="text"
-						placeholder="选填，如：张三"
+						:placeholder="$t('auth.join.displayNamePlaceholder')"
 					>
 						<template #prefix><Icon name="user" size="sm" class="text-ink-3" /></template>
 					</n-input>
 				</div>
 
 				<div>
-					<label class="input-label">密码 <span class="text-red-500">*</span></label>
+					<label class="input-label">{{ $t('auth.join.passwordLabel') }} <span class="text-red-500">*</span></label>
 					<n-input
 						v-model:value="form.password"
 						type="password"
 						show-password-on="click"
-						placeholder="至少 8 位，含字母和数字"
+						:placeholder="$t('auth.join.passwordPlaceholder')"
 					>
 						<template #prefix><Icon name="lock" size="sm" class="text-ink-3" /></template>
 					</n-input>
@@ -75,7 +75,7 @@
 					class="btn btn-primary btn-lg w-full"
 				>
 					<div v-if="loading" class="spinner h-4 w-4 border-white"></div>
-					{{ loading ? '加入中...' : '加入组织' }}
+					{{ loading ? $t('auth.join.submitting') : $t('auth.join.submit') }}
 				</button>
 			</form>
 		</template>
@@ -86,49 +86,49 @@
 				<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
 					<Icon name="checkCircle" size="xl" class="text-emerald-600" />
 				</div>
-				<h3 class="text-lg font-semibold text-ink">加入成功！</h3>
-				<p class="mt-1 text-sm text-ink-3">您已成功加入组织，请记住以下登录信息</p>
+				<h3 class="text-lg font-semibold text-ink">{{ $t('auth.join.successTitle') }}</h3>
+				<p class="mt-1 text-sm text-ink-3">{{ $t('auth.join.successDesc') }}</p>
 			</div>
 
 			<div class="mt-6 rounded-xl border border-line bg-surface-2 divide-y divide-line">
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-ink-3">组织名称</span>
+					<span class="text-sm text-ink-3">{{ $t('auth.join.tenantNameLabel') }}</span>
 					<span class="text-sm font-medium text-ink">{{ joinResult.tenant_name }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-ink-3">组织代码</span>
+					<span class="text-sm text-ink-3">{{ $t('auth.join.tenantCodeLabel') }}</span>
 					<span class="font-mono text-sm font-medium text-primary-600">{{ joinResult.tenant_code }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-ink-3">用户名</span>
+					<span class="text-sm text-ink-3">{{ $t('auth.join.usernameResultLabel') }}</span>
 					<span class="text-sm font-medium text-ink">{{ joinResult.username }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-ink-3">角色</span>
-					<span class="badge badge-primary">{{ joinResult.role === 'admin' ? '管理员' : '成员' }}</span>
+					<span class="text-sm text-ink-3">{{ $t('auth.join.roleResultLabel') }}</span>
+					<span class="badge badge-primary">{{ joinResult.role === 'admin' ? $t('auth.join.roleAdmin') : $t('auth.join.roleMember') }}</span>
 				</div>
 				<div class="flex items-center justify-between px-4 py-3">
-					<span class="text-sm text-ink-3">RAM 登录账号</span>
+					<span class="text-sm text-ink-3">{{ $t('auth.join.ramAccountLabel') }}</span>
 					<span class="font-mono text-sm font-medium text-ink">{{ joinResult.username }}@{{ joinResult.tenant_code }}</span>
 				</div>
 			</div>
 
 			<div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
 				<p class="text-xs text-amber-700">
-					请牢记您的 RAM 登录账号 <strong>{{ joinResult.username }}@{{ joinResult.tenant_code }}</strong>，下次登录时选择「RAM 账号登录」并使用此账号。
+					{{ $t('auth.join.rememberTip', { account: `${joinResult.username}@${joinResult.tenant_code}` }) }}
 				</p>
 			</div>
 
 			<button class="btn btn-primary btn-lg w-full mt-6" @click="router.push('/tenant')">
-				进入控制台
+				{{ $t('auth.join.goConsole') }}
 			</button>
 		</div>
 
 		<template #footer>
 			<p v-if="!joined && inviteValid && !checking" class="text-ink-3">
-				已有账号？
+				{{ $t('auth.join.hasAccount') }}
 				<router-link to="/tenant/login" class="text-primary-600 font-medium hover:text-primary-700 transition-colors">
-					登录
+					{{ $t('auth.join.signIn') }}
 				</router-link>
 			</p>
 		</template>
@@ -142,6 +142,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import Icon from '@/components/common/Icon.vue'
 import { toast } from '@/utils/toast'
+import { currentLocale, tr } from '@/i18n'
 import { useTenantAuthStore } from '@/stores/tenant-auth'
 
 const route = useRoute()
@@ -177,11 +178,11 @@ function validateUsername() {
 		return
 	}
 	if (/[^a-zA-Z0-9]/.test(val)) {
-		usernameError.value = '用户名仅支持英文字母和数字'
+		usernameError.value = tr('auth.join.errUsernameChars')
 	} else if (/^\d+$/.test(val)) {
-		usernameError.value = '用户名不能为纯数字'
+		usernameError.value = tr('auth.join.errUsernameDigits')
 	} else if (val.length < 3) {
-		usernameError.value = '用户名长度至少 3 位'
+		usernameError.value = tr('auth.join.errUsernameLength')
 	} else {
 		usernameError.value = ''
 	}
@@ -195,7 +196,9 @@ onMounted(async () => {
 		return
 	}
 	try {
-		const res = await fetch(`/api/tenant/members/invite-info?code=${encodeURIComponent(code)}`)
+		const res = await fetch(`/api/tenant/members/invite-info?code=${encodeURIComponent(code)}`, {
+			headers: { 'Accept-Language': currentLocale() },
+		})
 		const data = await res.json()
 		if (data?.data?.valid) {
 			inviteValid.value = true
@@ -219,7 +222,7 @@ async function handleJoin() {
 	try {
 		const res = await fetch('/api/tenant/members/join', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json', 'Accept-Language': currentLocale() },
 			body: JSON.stringify({
 				code: route.query.code as string,
 				username: form.value.username,
@@ -229,7 +232,7 @@ async function handleJoin() {
 		})
 		if (!res.ok) {
 			const data = await res.json()
-			toast.error(data?.error?.message || data?.message || '加入失败')
+			toast.error(data?.error?.message || data?.message || tr('auth.join.errFailed'))
 			return
 		}
 		const data = await res.json()
@@ -256,7 +259,7 @@ async function handleJoin() {
 		}
 		joined.value = true
 	} catch {
-		toast.error('网络错误')
+		toast.error(tr('auth.join.errNetwork'))
 	} finally {
 		loading.value = false
 	}

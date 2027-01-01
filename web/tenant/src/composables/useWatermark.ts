@@ -1,4 +1,5 @@
 import { watch, onUnmounted, type Ref } from 'vue'
+import { tr } from '@/i18n'
 
 interface WatermarkOptions {
   text: string
@@ -54,7 +55,7 @@ export function useWatermark(text: Ref<string>) {
     })
 
     const apply = () => {
-      const t = text.value || '演示环境'
+      const t = text.value || tr('layout.demo.fallbackText')
       overlay.style.backgroundImage = `url("${generateWatermarkSvg({ text: t })}")`
     }
     apply()

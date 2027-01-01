@@ -4,8 +4,9 @@ import Icon from '@/components/common/Icon.vue'
 import VendorLogo from '@/components/common/VendorLogo.vue'
 import type { MarketplaceFacets } from '@/api/marketplace'
 import { capabilityOptionLabel } from '../marketplaceMeta'
-import { categoryMetaList } from '../marketplaceMeta'
+import { categoryMetaList, marketplaceBillingOptions } from '../marketplaceMeta'
 import { vendorMetaList } from '@/constants/vendor'
+import { tr } from '@/i18n'
 
 /** 未分类厂商的 facet 键（后端空 vendor 归并键） */
 const UNCATEGORIZED = 'uncategorized'
@@ -67,7 +68,7 @@ const vendorOptions = computed(() => {
 		.map(k => ({ value: k, label: k, count: counts?.[k] ?? null }))
 	const options = [...known, ...unknown]
 	if (keys.includes(UNCATEGORIZED)) {
-		options.push({ value: UNCATEGORIZED, label: '未分类', count: counts?.[UNCATEGORIZED] ?? null })
+		options.push({ value: UNCATEGORIZED, label: tr('layout.vendor.uncategorized'), count: counts?.[UNCATEGORIZED] ?? null })
 	}
 	return options
 })
@@ -108,21 +109,13 @@ function toggleCapability(value: string): void {
 function setBillingMode(value: string): void {
 	emit('update:billingMode', value)
 }
-
-const billingOptions = [
-	{ value: '', label: '全部' },
-	{ value: 'token', label: '按量计费' },
-	{ value: 'per_request', label: '按次计费' },
-	{ value: 'per_second', label: '按秒计费' },
-	{ value: 'tiered', label: '阶梯计费' },
-]
 </script>
 
 <template>
 	<div class="mp-filter">
 		<!-- 品类：单选（radio 语义） -->
 		<section class="mp-filter-group">
-			<h3 class="mp-filter-title">品类</h3>
+			<h3 class="mp-filter-title">{{ $t('marketplace.filter.category') }}</h3>
 			<div class="mp-option-list">
 				<button
 					v-for="cat in categoryOptions"
@@ -143,7 +136,7 @@ const billingOptions = [
 
 		<!-- 厂商：单选（点击即切换，再点取消） -->
 		<section v-if="vendorOptions.length" class="mp-filter-group">
-			<h3 class="mp-filter-title">厂商</h3>
+			<h3 class="mp-filter-title">{{ $t('marketplace.filter.vendor') }}</h3>
 			<div class="mp-option-list">
 				<button
 					v-for="v in visibleVendorOptions"
@@ -165,7 +158,7 @@ const billingOptions = [
 					class="mp-expand"
 					@click="vendorExpanded = !vendorExpanded"
 				>
-					{{ vendorExpanded ? '收起' : `展开全部 ${vendorOptions.length}` }}
+					{{ vendorExpanded ? $t('marketplace.filter.collapse') : $t('marketplace.filter.expandAll', { n: vendorOptions.length }) }}
 					<Icon :name="vendorExpanded ? 'chevronUp' : 'chevronDown'" size="xs" />
 				</button>
 			</div>
@@ -173,7 +166,7 @@ const billingOptions = [
 
 		<!-- 能力：多选 checkbox（facet 不可用时整组隐藏） -->
 		<section v-if="capabilityOptions.length" class="mp-filter-group">
-			<h3 class="mp-filter-title">能力</h3>
+			<h3 class="mp-filter-title">{{ $t('marketplace.filter.capability') }}</h3>
 			<div class="mp-option-list">
 				<button
 					v-for="cap in capabilityOptions"
@@ -194,10 +187,10 @@ const billingOptions = [
 
 		<!-- 计费方式：单选 -->
 		<section class="mp-filter-group">
-			<h3 class="mp-filter-title">计费方式</h3>
+			<h3 class="mp-filter-title">{{ $t('marketplace.filter.billing') }}</h3>
 			<div class="mp-option-list mp-billing-list">
 				<button
-					v-for="opt in billingOptions"
+					v-for="opt in marketplaceBillingOptions"
 					:key="opt.value"
 					type="button"
 					class="mp-option"
