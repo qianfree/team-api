@@ -7,6 +7,7 @@ import BaseSelect from '../../../components/common/BaseSelect.vue'
 import AttachmentBar from './AttachmentBar.vue'
 import PromptInput from './PromptInput.vue'
 import { useAttachments, formatBytes, MAX_TOTAL_BYTES, type AttachmentKind } from './useAttachments'
+import { useResizableInput } from './useResizableInput'
 import { compileChatParts, type ContentPart, type AttachmentPreview } from './attachmentParts'
 import { toast } from '@/utils/toast'
 
@@ -59,7 +60,6 @@ const params = reactive({
 	systemPrompt: '',
 	topP: 1.0,
 	stream: true,
-	thinking: false,
 })
 
 const imageConfig = reactive({
@@ -125,6 +125,20 @@ const {
 
 const promptInput = ref<InstanceType<typeof PromptInput> | null>(null)
 const attachmentBar = ref<InstanceType<typeof AttachmentBar> | null>(null)
+// 右侧对话卡片根节点：输入框上限随它的高度收缩，防止拖太高把消息区挤没
+const chatCardRef = ref<HTMLElement | null>(null)
+
+// 输入框高度：拖拽上边缘手动调节。下限 1 行（26px），上限 360px 且不超过对话卡片的一半；
+// 手动高度存 localStorage，双击握把恢复自动增高。
+const INPUT_MIN_H = 26
+const INPUT_MAX_H = 360
+const inputResize = useResizableInput({
+	min: INPUT_MIN_H,
+	max: INPUT_MAX_H,
+	storageKey: 'playground_chat_input_height',
+	getCurrent: () => promptInput.value?.getHeight() || INPUT_MIN_H,
+	getCeiling: () => (chatCardRef.value ? Math.floor(chatCardRef.value.clientHeight / 2) : INPUT_MAX_H),
+})
 // 输入容器的拖拽高亮状态（附件栏在 bare 变体下不再自带拖放区，统一由输入容器承接）
 const dragging = ref(false)
 
@@ -197,7 +211,6 @@ function resetParams() {
 	params.temperature = null
 	params.maxTokens = 2048
 	params.systemPrompt = ''
-	params.thinking = false
 	params.stream = true
 	imageConfig.aspectRatio = '1:1'
 	imageConfig.imageSize = '1K'
@@ -239,10 +252,7 @@ function buildRequestBody(apiMessages: { role: string; content: string | Content
 	if (params.temperature != null) {
 		body.temperature = params.temperature
 	}
-	// 思考控制：通过 thinking 参数开关（{"type": "enabled"} / {"type": "disabled"}），图片模型不参与
-	if (!isImageModel.value) {
-		body.thinking = { type: params.thinking ? 'enabled' : 'disabled' }
-	}
+	// 不发送任何思考相关参数（thinking / reasoning_effort 等），思考行为完全交给模型与上游默认
 	if (params.stream) {
 		body.stream_options = { include_usage: true }
 	}
@@ -570,13 +580,6 @@ onUnmounted(() => {
 
 						<!-- 开关 -->
 						<div class="space-y-3 border-t border-line-soft pt-4">
-							<div v-if="!isImageModel" class="flex items-start justify-between gap-3">
-								<div class="min-w-0">
-									<p class="text-sm font-medium text-ink-2">深度思考</p>
-									<p class="mt-0.5 text-[11px] leading-relaxed text-ink-3">thinking 参数控制，仅部分模型支持</p>
-								</div>
-								<n-switch v-model:value="params.thinking" size="small" class="shrink-0" />
-							</div>
 							<div class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
 									<p class="text-sm font-medium text-ink-2">流式响应</p>
@@ -604,9 +607,9 @@ onUnmounted(() => {
 
 			<!-- Right: Chat -->
 			<div class="h-[62vh] lg:h-auto lg:min-h-0">
-				<div class="card flex h-full flex-col overflow-hidden">
+				<div ref="chatCardRef" class="card flex h-full flex-col overflow-hidden">
 					<!-- 消息区 -->
-					<div ref="messagesRef" class="min-h-0 flex-1 overflow-y-auto px-5 py-5 lg:px-6">
+					<div ref="messagesRef" class="min-h-0 flex-1 overflow-y-auto px-5 py-4 lg:px-6">
 						<!-- 空态：图标磁贴 + 快捷提示词，给首屏一个视觉锚点 -->
 						<div v-if="messages.length === 0" class="flex min-h-full flex-col items-center justify-center px-4 text-center">
 							<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500 text-white shadow-glow">
@@ -639,14 +642,14 @@ onUnmounted(() => {
 						</div>
 
 						<!-- 消息列表 -->
-						<div v-else class="space-y-5">
+						<div v-else class="space-y-4">
 							<div v-for="(msg, idx) in messages" :key="idx" class="group flex gap-3 animate-slide-up" :class="{ 'justify-end': msg.role === 'user' }">
 								<!-- Assistant message -->
 								<div v-if="msg.role === 'assistant'" class="flex max-w-[85%] gap-3">
 									<div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-400 to-primary-600 text-white shadow-sm shadow-primary-500/25">
 										<Icon name="cog" size="sm" />
 									</div>
-									<div class="min-w-0 flex-1 space-y-2">
+									<div class="relative min-w-0 flex-1 space-y-2">
 										<!-- Thinking / Reasoning section -->
 										<div v-if="msg.reasoningContent" class="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/60">
 											<button
@@ -672,7 +675,7 @@ onUnmounted(() => {
 										<!-- 内容气泡：正在生成且尚无内容时显示打字占位 -->
 										<div
 											v-if="msg.content || (!msg.error && !msg.aborted && sending && idx === messages.length - 1)"
-											class="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 shadow-sm"
+											class="rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 shadow-sm"
 										>
 											<MarkdownRenderer v-if="msg.content" :content="msg.content" />
 											<div v-else class="flex items-center gap-1 py-1.5">
@@ -712,8 +715,9 @@ onUnmounted(() => {
 												重新生成
 											</button>
 										</div>
-										<!-- 消息操作：复制 / 重新生成（桌面 hover 浮现，移动端常显） -->
-										<div v-if="msg.content && !msg.error" class="flex items-center gap-2 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+										<!-- 消息操作：复制 / 重新生成。悬浮在气泡右下沿（absolute），不占文档流高度；
+										     桌面 hover 浮现，移动端常显。!mt-0 抵消父级 space-y 对后续子元素的 margin-top -->
+										<div v-if="msg.content && !msg.error" class="absolute -bottom-3 right-3 z-10 !mt-0 flex items-center gap-0.5 rounded-lg border border-line bg-surface px-1 shadow-sm opacity-70 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
 											<button class="msg-action" @click="copyMessage(msg)">
 												<Icon name="copy" size="xs" />
 												复制
@@ -742,7 +746,7 @@ onUnmounted(() => {
 											</div>
 										</div>
 									</div>
-									<div v-if="msg.content" class="rounded-2xl rounded-tr-md bg-gradient-to-br from-primary-500 to-primary-600 px-4 py-3 text-white shadow-sm shadow-primary-500/20">
+									<div v-if="msg.content" class="rounded-2xl rounded-tr-md bg-gradient-to-br from-primary-500 to-primary-600 px-4 py-2.5 text-white shadow-sm shadow-primary-500/20">
 										<p class="text-sm whitespace-pre-wrap">{{ msg.content }}</p>
 									</div>
 								</div>
@@ -754,24 +758,30 @@ onUnmounted(() => {
 						</div>
 					</div>
 
-					<!-- Token usage bar -->
-					<div v-if="tokenUsage.total > 0 || pendingBytes > 0" class="flex items-center justify-between gap-3 border-t border-line-soft bg-surface-2/60 px-5 py-2 text-xs text-ink-3 lg:px-6">
-						<div class="flex items-center gap-4">
-							<span class="flex items-center gap-1.5">Prompt <span class="font-medium text-ink-2">{{ tokenUsage.prompt }}</span></span>
-							<span class="flex items-center gap-1.5">Completion <span class="font-medium text-ink-2">{{ tokenUsage.completion }}</span></span>
-							<span v-if="tokenUsage.reasoning > 0" class="flex items-center gap-1.5 text-amber-600">Reasoning <span class="font-medium">{{ tokenUsage.reasoning }}</span></span>
-							<span class="flex items-center gap-1.5">Total <span class="font-medium text-ink-2">{{ tokenUsage.total }}</span></span>
-						</div>
-						<div class="flex items-center gap-4">
-							<!-- 历史附件每轮都会重发，体积直接决定还能不能继续对话 -->
-							<span v-if="pendingBytes > 0" :class="overBudget ? 'font-medium text-red-600' : ''">
-								附件 {{ formatBytes(pendingBytes) }} / {{ formatBytes(MAX_TOTAL_BYTES) }}
-							</span>
-						</div>
-					</div>
-
 					<!-- 输入区：附件片 + 输入框 + 操作按钮整合进同一个圆角盒子，聚焦时整块高亮 -->
-					<div class="shrink-0 border-t border-line-soft p-3 lg:p-4">
+					<div class="relative shrink-0 border-t border-line-soft p-3">
+						<!-- 上边缘拖拽握把：向上拖变高、向下拖变矮；双击恢复自动高度；
+						     聚焦后可用 ↑/↓ 键调节。热区略高于视觉线（-top-1.5 / h-3），好抓取 -->
+						<div
+							class="resize-handle"
+							:class="{ 'resize-handle-active': inputResize.isDragging.value }"
+							role="separator"
+							aria-orientation="horizontal"
+							aria-label="调整输入框高度，向上拖动变高，双击恢复自动高度"
+							:aria-valuemin="inputResize.min"
+							:aria-valuemax="inputResize.max"
+							:aria-valuenow="inputResize.height.value ?? undefined"
+							tabindex="0"
+							title="拖动调整输入框高度 · 双击恢复自动"
+							@pointerdown="inputResize.onPointerDown"
+							@pointermove="inputResize.onPointerMove"
+							@pointerup="inputResize.onPointerUp"
+							@pointercancel="inputResize.onPointerCancel"
+							@keydown="inputResize.onKeydown"
+							@dblclick="inputResize.reset"
+						>
+							<span class="resize-handle-grip"></span>
+						</div>
 						<div
 							class="input-shell"
 							:class="{ 'input-shell-dragging': dragging }"
@@ -800,6 +810,8 @@ onUnmounted(() => {
 								v-model="inputMessage"
 								bare
 								:attachments="attachmentList"
+								:min-rows="1"
+								:fixed-height="inputResize.height.value"
 								placeholder="输入消息，输入 @ 引用已上传的附件..."
 								@submit="sendMessage"
 								@paste="onPasteFiles"
@@ -829,6 +841,26 @@ onUnmounted(() => {
 									<span class="ml-1 hidden truncate text-[11px] text-ink-3 sm:inline">
 										Enter 发送 · Shift + Enter 换行
 									</span>
+									<!-- Token 统计：原独立统计条并入此行，让出一整行高度给消息区；
+									     窄屏隐藏明细，仅保留 Total，避免挤压按钮 -->
+									<span
+										v-if="tokenUsage.total > 0"
+										class="ml-2 hidden min-w-0 items-center gap-2.5 truncate border-l border-line-soft pl-3 text-[11px] text-ink-3 md:flex"
+										:title="`Prompt ${tokenUsage.prompt} · Completion ${tokenUsage.completion}${tokenUsage.reasoning > 0 ? ` · Reasoning ${tokenUsage.reasoning}` : ''} · Total ${tokenUsage.total}`"
+									>
+										<span>Prompt <span class="font-medium text-ink-2">{{ tokenUsage.prompt }}</span></span>
+										<span>Completion <span class="font-medium text-ink-2">{{ tokenUsage.completion }}</span></span>
+										<span v-if="tokenUsage.reasoning > 0" class="text-amber-600">Reasoning <span class="font-medium">{{ tokenUsage.reasoning }}</span></span>
+										<span>Total <span class="font-medium text-ink-2">{{ tokenUsage.total }}</span></span>
+									</span>
+									<!-- 历史附件每轮都会重发，体积直接决定还能不能继续对话 -->
+									<span
+										v-if="pendingBytes > 0"
+										class="ml-2 shrink-0 text-[11px]"
+										:class="overBudget ? 'font-medium text-red-600' : 'text-ink-3'"
+									>
+										附件 {{ formatBytes(pendingBytes) }} / {{ formatBytes(MAX_TOTAL_BYTES) }}
+									</span>
 								</div>
 								<div class="flex shrink-0 items-center gap-2">
 									<button class="btn btn-ghost btn-sm text-ink-3" :disabled="sending" @click="clearChat">
@@ -857,6 +889,62 @@ onUnmounted(() => {
 <style scoped>
 /* 输入容器（.input-shell / .input-tool）已提到 styles/main.css，
    与视频 Tab 共用一份定义 */
+
+/* 全局 `:focus-visible`（styles/base.css）会给聚焦的 textarea 描一圈 2px 品牌色外框，
+   与外层 .input-shell 的 focus-within 高亮叠成「框里套框」。
+   靠选择器特异性压掉内圈，聚焦反馈统一交给外层容器（与图片 Tab 做法一致）。 */
+.input-shell :deep(textarea:focus-visible) {
+	outline: none;
+	outline-offset: 0;
+}
+
+/* ── 输入区上边缘拖拽握把 ──
+   热区跨在分隔线上（上下各约 6px），平时只露出分隔线，悬停/拖拽时中间浮出一条胶囊握把 */
+.resize-handle {
+	position: absolute;
+	top: -6px;
+	left: 0;
+	right: 0;
+	z-index: 5;
+	display: flex;
+	height: 12px;
+	align-items: center;
+	justify-content: center;
+	cursor: row-resize;
+	touch-action: none;
+	border-radius: 0;
+	outline: none;
+}
+.resize-handle-grip {
+	width: 36px;
+	height: 4px;
+	border-radius: 9999px;
+	background: var(--color-line);
+	opacity: 0;
+	transition: opacity 150ms ease, background-color 150ms ease;
+}
+.resize-handle:hover .resize-handle-grip,
+.resize-handle:focus-visible .resize-handle-grip,
+.resize-handle-active .resize-handle-grip {
+	opacity: 1;
+}
+.resize-handle:hover .resize-handle-grip {
+	background: rgba(20, 184, 166, 0.45);
+}
+.resize-handle-active .resize-handle-grip,
+.resize-handle:focus-visible .resize-handle-grip {
+	background: #14b8a6;
+}
+/* 触屏没有 hover：握把常显，且热区更高更好按 */
+@media (pointer: coarse) {
+	.resize-handle {
+		top: -10px;
+		height: 20px;
+	}
+	.resize-handle-grip {
+		opacity: 1;
+	}
+}
 
 /* ── 打字占位：首 token 到达前的三点动画，替代原先永不出现的「请求中」指示条 ── */
 .typing-dot {

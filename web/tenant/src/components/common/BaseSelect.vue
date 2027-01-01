@@ -9,12 +9,15 @@
 			:size="naiveSize"
 			:filterable="filterable"
 			:filter="filterable ? matchLabelOrValue : undefined"
+			:render-label="renderLabel"
 			@update:value="handleChange"
 		/>
 	</div>
 </template>
 
 <script setup lang="ts">
+import type { VNodeChild } from 'vue'
+
 export interface SelectOption {
 	value: string | number
 	label: string
@@ -31,6 +34,8 @@ const props = withDefaults(defineProps<{
 	panelClass?: string
 	/** 开启后下拉面板顶部显示搜索框；默认同时匹配选项 label 与 value（不区分大小写） */
 	filterable?: boolean
+	/** 自定义下拉选项 label 渲染（透传 n-select render-label，如比例选项的尺寸示意图）；选中后的输入框仍显示纯文本 label */
+	renderLabel?: (option: SelectOption, selected: boolean) => VNodeChild
 }>(), {
 	placeholder: '请选择',
 	disabled: false,
@@ -38,7 +43,8 @@ const props = withDefaults(defineProps<{
 	size: 'md',
 	containerClass: '',
 	panelClass: '',
-	filterable: false
+	filterable: false,
+	renderLabel: undefined
 })
 
 const emit = defineEmits<{

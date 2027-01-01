@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onUnmounted, nextTick, h } from 'vue'
 import { NInput, NInputNumber } from 'naive-ui'
 import { createPlaygroundApi } from '@/utils/playgroundApi'
 import ParamRefModal from './ParamRefModal.vue'
@@ -7,7 +7,7 @@ import GenerationProgressCard from './GenerationProgressCard.vue'
 import AttachmentBar from './AttachmentBar.vue'
 import PromptInput from './PromptInput.vue'
 import Icon from '@/components/common/Icon.vue'
-import BaseSelect from '../../../components/common/BaseSelect.vue'
+import BaseSelect, { type SelectOption } from '../../../components/common/BaseSelect.vue'
 import { useAttachments, formatBytes } from './useAttachments'
 import { compileImageReferences } from './attachmentParts'
 
@@ -44,9 +44,31 @@ watch(
 const selectedModelItem = computed(() =>
 	syncModels.value.find(m => m.model_id === selectedModel.value),
 )
+
+// ── 图片模型系列识别 ──
+// 三大图片模型家族的尺寸参数语义互不兼容，按 model_id 识别系列后适配选项与发送格式：
+//   gpt-image*：OpenAI WxH（gpt-image-2 起支持 16 倍数灵活分辨率，最大边 ≤ 3840）
+//   banana（gemini*image / nano-banana / imagen*）：size=比例字符串透传，分辨率档经 quality 映射 imageSize
+//   grok（grok*image / grok*imagine）：专用字段 aspect_ratio + resolution（上游只认小写 1k/2k）
+//   其它（dall-e、未识别的 OpenAI 兼容模型）：WxH 计算兜底
+type ImageSeries = 'gpt-image' | 'banana' | 'grok' | 'openai'
+
+function detectImageSeries(modelId: string): ImageSeries {
+	const id = modelId.toLowerCase()
+	if (id.startsWith('gpt-image')) return 'gpt-image'
+	// imagen 前缀本身即含 image 子串；gemini 系图片模型（gemini-2.5-flash-image 等）与 nano-banana 同路径
+	if (id.includes('banana') || id.includes('imagen') || (id.includes('gemini') && id.includes('image'))) return 'banana'
+	if (id.includes('grok') && (id.includes('image') || id.includes('imagine'))) return 'grok'
+	return 'openai'
+}
+
+const imageSeries = computed(() => detectImageSeries(selectedModel.value))
+
 const prompt = ref('')
 // ── 标准 OpenAI 字段：留空（''）/ null = 不发送，请求体按条件写入 ──
-const size = ref('')
+// size 不再直接选边长：用户选「分辨率档位 + 画幅比例」，由 sizeValue 计算出 WxH 发送
+const sizeResolution = ref('')
+const sizeRatio = ref('1:1')
 const quality = ref('')
 const outputFormat = ref('')
 // complexity：gpt-image-2.6 新增的规划深度（low/medium/high，API 侧默认 high），所有格式可用
@@ -55,28 +77,179 @@ const complexity = ref('')
 const gifFrameCount = ref<number | null>(null)
 const gifFrameDurationMs = ref<number | null>(null)
 
-// 尺寸预设：覆盖 gpt-image 系列与 dall-e 系列的常用档位，非预设值走自定义参数透传
-const sizeOptions = [
-	{ value: '', label: '不设置（不发送）' },
-	{ value: 'auto', label: 'auto（模型自动）' },
-	{ value: '1024x1024', label: '1024x1024 方形' },
-	{ value: '1536x1024', label: '1536x1024 横版' },
-	{ value: '1024x1536', label: '1024x1536 竖版' },
-	{ value: '1792x1024', label: '1792x1024 宽横（dall-e-3）' },
-	{ value: '1024x1792', label: '1024x1792 长竖（dall-e-3）' },
-	{ value: '512x512', label: '512x512 小图（dall-e-2）' },
+// ── 模型系列 UI 配置 ──
+// 通用 10 档比例：gpt-image（WxH 换算）与 banana（原生 aspectRatio）均官方支持
+const commonRatioOptions = [
+	{ value: '1:1', label: '1:1 方形' },
+	{ value: '3:4', label: '3:4 竖' },
+	{ value: '4:3', label: '4:3 横' },
+	{ value: '16:9', label: '16:9 宽横' },
+	{ value: '9:16', label: '9:16 长竖' },
+	{ value: '2:3', label: '2:3 竖' },
+	{ value: '3:2', label: '3:2 横' },
+	{ value: '4:5', label: '4:5 竖' },
+	{ value: '5:4', label: '5:4 横' },
+	{ value: '21:9', label: '21:9 超宽' },
 ]
 
-// 质量预设：gpt-image 系列用 low/medium/high/auto，dall-e-3 用 standard/hd
-const qualityOptions = [
+// OpenAI 系 quality：gpt-image-1~2 为 auto/low/medium/high；
+// gpt-image-2.5/2.6（Sunburst/Flare）新增 xhigh/max 档，由 qualitySelectOptions 按模型版本追加。
+// dall-e 的 standard/hd 不再列出（老模型，需要时走自定义参数透传）
+const openaiQualityOptions = [
 	{ value: '', label: '不设置（不发送）' },
 	{ value: 'auto', label: 'auto（模型自动）' },
 	{ value: 'low', label: 'low 低' },
 	{ value: 'medium', label: 'medium 中' },
 	{ value: 'high', label: 'high 高' },
-	{ value: 'standard', label: 'standard 标准（dall-e-3）' },
-	{ value: 'hd', label: 'hd 高清（dall-e-3）' },
 ]
+
+// gpt-image-2.5/2.6（含 sunburst/flare/-mini 等变体）支持扩展质量档 xhigh/max
+function hasExtendedQuality(modelId: string): boolean {
+	const m = modelId.toLowerCase().match(/gpt-image-(\d+(?:\.\d+)?)/)
+	return m ? parseFloat(m[1]) >= 2.5 : false
+}
+
+// 系列配置：各系列的分辨率档位 / 比例 / quality 选项。
+// 内部档位值统一大写 K（1K/2K），grok 发送时再转小写
+interface SeriesUiConfig {
+	/** 分辨率档位选项（''=不发送；banana 用 quality 语义无 auto） */
+	resolutions: { value: string; label: string }[]
+	/** 画幅比例选项 */
+	ratios: { value: string; label: string }[]
+	/** quality 选项；banana 系为空——quality 字段被分辨率档占用（映射 imageSize） */
+	quality: { value: string; label: string }[]
+}
+
+const SERIES_CONFIG: Record<ImageSeries, SeriesUiConfig> = {
+	// gpt-image：WxH 计算。gpt-image-2 灵活分辨率上限为最大边 3840，4K 的 1:1（4096）已超限，只保留 1K/2K
+	'gpt-image': {
+		resolutions: [
+			{ value: '', label: '不设置（不发送）' },
+			{ value: 'auto', label: 'auto（模型自动）' },
+			{ value: '1K', label: '1K（约 1024）' },
+			{ value: '2K', label: '2K（约 2048）' },
+		],
+		ratios: commonRatioOptions,
+		quality: openaiQualityOptions,
+	},
+	// banana：size=比例字符串（网关对含 ':' 的值直接透传为 aspectRatio，任意 WxH 反而兜底成 1:1），
+	// 分辨率档经 quality 字段映射 imageSize（512/1K/2K/4K，大写 K；512 仅 Gemini 3.1 Flash Image）
+	banana: {
+		resolutions: [
+			{ value: '', label: '不设置（不发送）' },
+			{ value: '512', label: '512（仅 3.1 Flash Image）' },
+			{ value: '1K', label: '1K（约 1024）' },
+			{ value: '2K', label: '2K（约 2048）' },
+			{ value: '4K', label: '4K（约 4096）' },
+		],
+		ratios: commonRatioOptions,
+		quality: [],
+	},
+	// grok：专用字段 aspect_ratio + resolution（上游只认小写 1k/2k）；
+	// 官方无 4:5/5:4，多出 2:1/1:2/5:2；quality 仅 grok-imagine-image-2.0 支持（low/medium/auto）
+	grok: {
+		resolutions: [
+			{ value: '', label: '不设置（不发送）' },
+			{ value: 'auto', label: 'auto（模型自动）' },
+			{ value: '1K', label: '1K（约 1024）' },
+			{ value: '2K', label: '2K（约 2048）' },
+		],
+		ratios: [
+			{ value: '1:1', label: '1:1 方形' },
+			{ value: '16:9', label: '16:9 宽横' },
+			{ value: '9:16', label: '9:16 长竖' },
+			{ value: '4:3', label: '4:3 横' },
+			{ value: '3:4', label: '3:4 竖' },
+			{ value: '3:2', label: '3:2 横' },
+			{ value: '2:3', label: '2:3 竖' },
+			{ value: '2:1', label: '2:1 超宽' },
+			{ value: '1:2', label: '1:2 超长竖' },
+			{ value: '5:2', label: '5:2 宽幅' },
+			{ value: '21:9', label: '21:9 超宽' },
+		],
+		quality: [
+			{ value: '', label: '不设置（不发送）' },
+			{ value: 'auto', label: 'auto（模型自动）' },
+			{ value: 'low', label: 'low 快' },
+			{ value: 'medium', label: 'medium 中' },
+		],
+	},
+	// 通用兜底（dall-e 及未识别的 OpenAI 兼容模型）：WxH 计算，全档开放
+	openai: {
+		resolutions: [
+			{ value: '', label: '不设置（不发送）' },
+			{ value: 'auto', label: 'auto（模型自动）' },
+			{ value: '1K', label: '1K（约 1024）' },
+			{ value: '2K', label: '2K（约 2048）' },
+			{ value: '4K', label: '4K（约 4096）' },
+			{ value: '8K', label: '8K（约 8192）' },
+		],
+		ratios: commonRatioOptions,
+		quality: openaiQualityOptions,
+	},
+}
+
+const resolutionSelectOptions = computed(() => SERIES_CONFIG[imageSeries.value].resolutions)
+const ratioSelectOptions = computed(() => SERIES_CONFIG[imageSeries.value].ratios)
+// gpt-image-2.5/2.6 按模型版本追加 xhigh/max 扩展质量档
+const qualitySelectOptions = computed(() => {
+	const conf = SERIES_CONFIG[imageSeries.value]
+	if (imageSeries.value === 'gpt-image' && hasExtendedQuality(selectedModel.value)) {
+		return [...conf.quality,
+			{ value: 'xhigh', label: 'xhigh 超高（2.5+）' },
+			{ value: 'max', label: 'max 极致（2.5+）' },
+		]
+	}
+	return conf.quality
+})
+// banana：quality 字段被分辨率档占用（→ imageSize），质量下拉禁用
+const qualityDisabled = computed(() => imageSeries.value === 'banana')
+
+// 比例选项渲染：固定框内按实际比例画一个圆角矩形示意（最长边 14px），配合右侧文本，
+// 用户不用心算 w:h 就能直观看出画幅形状。选中后输入框回退纯文本 label（n-select 默认行为）
+function ratioBoxStyle(rw: number, rh: number): Record<string, string> {
+	const scale = 14 / Math.max(rw, rh)
+	return {
+		width: Math.max(2, Math.round(rw * scale)) + 'px',
+		height: Math.max(2, Math.round(rh * scale)) + 'px',
+	}
+}
+
+function renderRatioLabel(option: SelectOption) {
+	const m = String(option.value).match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/)
+	const style = m ? ratioBoxStyle(Number(m[1]), Number(m[2])) : { visibility: 'hidden', width: '14px', height: '14px' }
+	return h('div', { class: 'flex items-center gap-2' }, [
+		h('span', { class: 'flex h-4 w-4 shrink-0 items-center justify-center' }, [
+			h('span', { class: 'rounded-[2px] bg-primary-500/80', style }),
+		]),
+		String(option.label),
+	])
+}
+
+// 分辨率档位 → 基准边长（同档正方形边长），仅用于 gpt-image/openai 系的 WxH 换算
+const RESOLUTION_BASE: Record<string, number> = { '1K': 1024, '2K': 2048, '4K': 4096, '8K': 8192 }
+
+// 由「分辨率档位 + 比例」计算请求体 size 值（WxH）。总像素守恒换算：w×h ≈ base²，
+// 同一档位换比例总像素不变——Seedream 等主流生图 API 的档位语义即如此，避免宽比例下
+// 面积膨胀导致实际清晰度跳档。边长对齐 16 的倍数（gpt-image-2 灵活分辨率要求，
+// 其它厂商也普遍按 8/16 步长取整）；1:1 时恰好落在档位原生值（1024x1024 等）。
+function computeSize(resolution: string, ratio: string): string {
+	if (!resolution) return ''
+	if (resolution === 'auto') return 'auto'
+	const base = RESOLUTION_BASE[resolution]
+	const [rw, rh] = ratio.split(':').map(Number)
+	if (!base || !rw || !rh) return ''
+	const scale = Math.sqrt((base * base) / (rw * rh))
+	const w = Math.round((rw * scale) / 16) * 16
+	const h = Math.round((rh * scale) / 16) * 16
+	return `${w}x${h}`
+}
+
+// 实际进入请求体的 size 值：留空不发送，auto 原样，档位+比例换算成具体边长
+const sizeValue = computed(() => computeSize(sizeResolution.value, sizeRatio.value))
+
+// auto/留空时比例无意义，禁用比例下拉
+const ratioDisabled = computed(() => !sizeResolution.value || sizeResolution.value === 'auto')
 
 // 输出格式：svg 矢量 / gif 动图为 gpt-image-2.6 起新增能力，png/jpeg/webp 为通用档
 const outputFormatOptions = [
@@ -164,10 +337,11 @@ const customParams = ref<CustomParam[]>([])
 let nextParamId = 1
 const showParamRef = ref(false)
 
-// 模型预设模板：standard 三字段写入标准下拉，custom 仍走自定义参数行。
+// 模型预设模板：standard 字段写入标准下拉（尺寸 = 分辨率档位 + 比例），custom 仍走自定义参数行。
 // gpt-image 系列不支持 response_format（总返回 b64_json），预设里不带。
 interface ModelPreset {
-	size?: string
+	resolution?: string
+	ratio?: string
 	quality?: string
 	outputFormat?: string
 	custom: Record<string, string>
@@ -178,31 +352,36 @@ const MODEL_PRESETS: Record<string, ModelPreset> = {
 	// 键必须排在 gpt-image-2 之前：预设按子串匹配，更长的键先命中，
 	// 避免 gpt-image-2.6 的变体名（如 gpt-image-2.6-mini）误中 gpt-image-2 的预设
 	'gpt-image-2.6': {
-		size: '1024x1024',
+		resolution: '1K',
+		ratio: '1:1',
 		quality: 'auto',
 		outputFormat: 'svg',
 		custom: {},
 	},
 	// gpt-image-2：预设常用档位，零配置即可快速体验
 	'gpt-image-2': {
-		size: '1024x1024',
+		resolution: '1K',
+		ratio: '1:1',
 		quality: 'auto',
 		outputFormat: 'png',
 		custom: {},
 	},
 	'gpt-image-1': {
-		size: '1024x1024',
+		resolution: '1K',
+		ratio: '1:1',
 		quality: 'auto',
 		outputFormat: 'png',
 		custom: {},
 	},
 	'dall-e-3': {
-		size: '1024x1024',
-		quality: 'standard',
+		resolution: '1K',
+		ratio: '1:1',
+		// quality（standard/hd）已从质量下拉移除，不再预设；需要时走自定义参数透传
 		custom: { style: 'vivid', response_format: 'url' },
 	},
 	'dall-e-2': {
-		size: '1024x1024',
+		resolution: '1K',
+		ratio: '1:1',
 		custom: { response_format: 'url' },
 	},
 }
@@ -226,8 +405,16 @@ const validParamsCount = computed(() =>
 // 独立信息行，摘要改挂到生成按钮的 title 上，零视觉占用但仍能在悬停时核对。
 const paramSummary = computed(() => {
 	const parts: string[] = []
-	if (size.value) parts.push(size.value)
-	if (quality.value) parts.push(quality.value)
+	// 尺寸摘要与 buildBody 同口径：按系列展示实际发送的值
+	if (imageSeries.value === 'banana') {
+		if (sizeResolution.value) parts.push(`${sizeRatio.value} @ ${sizeResolution.value}`)
+	} else if (imageSeries.value === 'grok') {
+		if (sizeResolution.value === 'auto') parts.push('auto')
+		else if (sizeResolution.value) parts.push(`${sizeRatio.value} @ ${sizeResolution.value.toLowerCase()}`)
+	} else if (sizeValue.value) {
+		parts.push(sizeValue.value)
+	}
+	if (imageSeries.value !== 'banana' && quality.value) parts.push(quality.value)
 	if (outputFormat.value) parts.push(outputFormat.value)
 	if (complexity.value) parts.push(complexity.value)
 	// GIF 专属参数只在 gif 输出时真的进请求体，摘要同口径
@@ -261,7 +448,8 @@ function removeParam(id: number) {
 function applyPreset() {
 	const preset = currentPreset.value
 	if (!preset) return
-	size.value = preset.size || ''
+	sizeResolution.value = preset.resolution || ''
+	sizeRatio.value = preset.ratio || '1:1'
 	quality.value = preset.quality || ''
 	outputFormat.value = preset.outputFormat || ''
 	customParams.value = []
@@ -281,9 +469,12 @@ function parseValue(raw: string): string | number | boolean {
 	return raw
 }
 
-// 无预设模型的兜底：标准字段留空（不发送），自定义参数区留给用户自行添加
+// 无预设模型的兜底：标准字段留空（不发送），自定义参数区留给用户自行添加。
+// banana/grok 无预设模型（gemini-*-image、grok-*image 等）的分辨率/比例是原生参数，
+// 默认给 1K + 1:1 档位比留空更友好；openai 兜底系（dall-e 等均有预设）保持留空
 function applyDefaults() {
-	size.value = ''
+	sizeResolution.value = ['banana', 'grok'].includes(imageSeries.value) ? '1K' : ''
+	sizeRatio.value = '1:1'
 	quality.value = ''
 	outputFormat.value = ''
 	customParams.value = []
@@ -314,6 +505,18 @@ watch(selectedModel, () => {
 		applyDefaults()
 	}
 }, { immediate: true })
+
+// 跨系列切换（如 gpt-image → grok）时校正残留值：档位/比例/质量不在新系列选项内则回退默认，
+// 避免把上一系列的值（如 8K、4:5）发给不支持的上游。applyPreset/applyDefaults 已按系列
+// 重置，这里兜底「同系列内有预设的模型 → 无预设模型」等边缘路径
+watch(imageSeries, series => {
+	const conf = SERIES_CONFIG[series]
+	if (!conf.resolutions.some(o => o.value === sizeResolution.value)) {
+		sizeResolution.value = ['banana', 'grok'].includes(series) ? '1K' : ''
+	}
+	if (!conf.ratios.some(o => o.value === sizeRatio.value)) sizeRatio.value = '1:1'
+	if (!conf.quality.some(o => o.value === quality.value)) quality.value = ''
+})
 
 // ── 图片生成（对话式记录）──
 
@@ -371,9 +574,29 @@ function buildBody(promptText: string, refImages: string[]): Record<string, any>
 	} else if (refImages.length > 1) {
 		body.images = refImages
 	}
-	// 标准字段：留空不发送；自定义参数后写、可覆盖标准字段（透传语义）
-	if (size.value) body.size = size.value
-	if (quality.value) body.quality = quality.value
+	// 尺寸：三家族发送格式互不兼容（见 SERIES_CONFIG）。
+	//   banana：size=比例字符串（网关对含 ':' 的值透传为 aspectRatio），档位经 quality 映射 imageSize；
+	//   grok：专用字段 aspect_ratio + resolution（上游只认小写 1k/2k），不发送 size；
+	//   gpt-image/openai：按「分辨率+比例」换算成 WxH 写入 size
+	if (imageSeries.value === 'banana') {
+		if (sizeResolution.value) {
+			body.size = sizeRatio.value
+			body.quality = sizeResolution.value
+		}
+	} else if (imageSeries.value === 'grok') {
+		if (sizeResolution.value) {
+			if (sizeResolution.value === 'auto') {
+				body.aspect_ratio = 'auto'
+			} else {
+				body.aspect_ratio = sizeRatio.value
+				body.resolution = sizeResolution.value.toLowerCase()
+			}
+		}
+	} else if (sizeValue.value) {
+		body.size = sizeValue.value
+	}
+	// quality：留空不发送；banana 系被分辨率档占用（上方已写），忽略残留选择避免语义冲突
+	if (imageSeries.value !== 'banana' && quality.value) body.quality = quality.value
 	if (outputFormat.value) body.output_format = outputFormat.value
 	if (complexity.value) body.complexity = complexity.value
 	// GIF 专属参数：仅在 gif 输出时携带，其它格式下的残留值不进请求体
@@ -595,12 +818,25 @@ function closeZoom() {
 							</div>
 							<div class="space-y-3">
 								<div>
-									<label class="mb-1.5 block text-xs font-medium text-ink-3">尺寸 size</label>
-									<BaseSelect v-model="size" :options="sizeOptions" />
+									<label class="mb-1.5 block text-xs font-medium text-ink-3">分辨率</label>
+									<BaseSelect v-model="sizeResolution" :options="resolutionSelectOptions" />
+									<label class="mb-1.5 mt-3 block text-xs font-medium text-ink-3">比例</label>
+									<BaseSelect v-model="sizeRatio" :options="ratioSelectOptions" :disabled="ratioDisabled" :render-label="renderRatioLabel" />
+									<p class="mt-1 text-[11px] leading-relaxed text-ink-3">
+										<template v-if="!sizeResolution">分辨率留空不发送，比例不生效</template>
+										<template v-else-if="imageSeries === 'banana'">发送 size={{ sizeRatio }} + quality={{ sizeResolution }}（比例 + 分辨率档）</template>
+										<template v-else-if="imageSeries === 'grok'">
+											<template v-if="sizeResolution === 'auto'">发送 aspect_ratio=auto，由模型自动决定</template>
+											<template v-else>发送 aspect_ratio={{ sizeRatio }} + resolution={{ sizeResolution.toLowerCase() }}</template>
+										</template>
+										<template v-else-if="sizeResolution === 'auto'">发送 size=auto，由模型自动决定</template>
+										<template v-else>按总像素守恒换算，发送 size={{ sizeValue }}（16 倍数对齐）</template>
+									</p>
 								</div>
 								<div>
 									<label class="mb-1.5 block text-xs font-medium text-ink-3">质量 quality</label>
-									<BaseSelect v-model="quality" :options="qualityOptions" />
+									<BaseSelect v-model="quality" :options="qualitySelectOptions" :disabled="qualityDisabled" />
+									<p v-if="qualityDisabled" class="mt-1 text-[11px] leading-relaxed text-ink-3">Banana 系模型的 quality 字段承载分辨率档（512/1K/2K/4K），质量选项不可用</p>
 								</div>
 								<div>
 									<label class="mb-1.5 block text-xs font-medium text-ink-3">输出格式 output_format</label>

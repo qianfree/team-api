@@ -13,6 +13,11 @@
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-AGPL_v3-blue?style=flat-square)](LICENSE)
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/banner.webp">
+  <img src="docs/assets/banner-animated.webp" alt="Team-API：让团队更好地管理和使用 AI 资源。组织与项目核算、三层额度零超扣、按能力智能调度、全链路调试、AI 内容审计、AI 生成渠道插件" width="800">
+</picture>
+
 </div>
 
 ---

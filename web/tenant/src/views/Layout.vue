@@ -22,17 +22,19 @@ const route = useRoute()
 const authStore = useTenantAuthStore()
 const themeStore = useThemeStore()
 
-// --- 主题切换（浅色 / 深色 / 跟随系统）---
-const themeMenuOpen = ref(false)
+// --- 主题切换（点击循环：浅色 → 深色 → 跟随系统）---
 const themeOptions: Array<{ value: ThemeMode; label: string; icon: string }> = [
 	{ value: 'light', label: '浅色模式', icon: 'sun' },
 	{ value: 'dark', label: '深色模式', icon: 'moon' },
-	{ value: 'auto', label: '跟随系统', icon: 'cog' },
+	{ value: 'auto', label: '跟随系统', icon: 'desktop' },
 ]
+const currentThemeOption = computed(
+	() => themeOptions.find((o) => o.value === themeStore.mode) ?? themeOptions[0],
+)
 
-function selectTheme(mode: ThemeMode) {
-	themeStore.setMode(mode)
-	themeMenuOpen.value = false
+function cycleTheme() {
+	const idx = themeOptions.findIndex((o) => o.value === themeStore.mode)
+	themeStore.setMode(themeOptions[(idx + 1) % themeOptions.length].value)
 }
 
 const sidebarCollapsed = ref(false)
@@ -267,9 +269,6 @@ function handleClickOutside(e: MouseEvent) {
 	if (!target.closest('[data-message-panel]')) {
 		messagePanelOpen.value = false
 	}
-	if (!target.closest('[data-theme-menu]')) {
-		themeMenuOpen.value = false
-	}
 }
 
 async function fetchAnnouncements() {
@@ -364,10 +363,7 @@ onBeforeUnmount(() => {
 		>
 			<!-- Sidebar Header -->
 			<div class="sidebar-header">
-				<div class="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl shadow-glow bg-gradient-to-br from-cyan-400 via-primary-500 to-emerald-500">
-					<span class="absolute h-5 w-8 -rotate-12 rounded-[50%] border border-white/60"></span>
-					<span class="relative text-white font-bold text-sm">{{ tenantInfo.name.charAt(0) || 'T' }}</span>
-				</div>
+				<img src="/logo.svg" alt="Team-API logo" class="h-10 w-10 flex-shrink-0 object-contain" />
 				<transition name="fade">
 					<div v-if="!sidebarCollapsed" class="flex min-w-0 flex-col overflow-hidden">
 						<span class="text-lg font-bold text-ink truncate" :title="tenantInfo.name">{{ tenantInfo.name }}</span>
@@ -669,38 +665,15 @@ onBeforeUnmount(() => {
 							</transition>
 						</div>
 
-						<!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
-						<div class="relative" data-theme-menu>
-							<button
-								@click="themeMenuOpen = !themeMenuOpen"
-								class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
-								:title="themeStore.isDark ? '当前为深色主题' : '当前为浅色主题'"
-								:aria-expanded="themeMenuOpen"
-								:aria-label="themeStore.isDark ? '切换主题，当前为深色主题' : '切换主题，当前为浅色主题'"
-							>
-								<Icon :name="themeStore.isDark ? 'moon' : 'sun'" size="md" />
-							</button>
-							<transition name="fade">
-								<div v-if="themeMenuOpen" class="dropdown right-0 mt-2 w-40">
-									<button
-										v-for="opt in themeOptions"
-										:key="opt.value"
-										type="button"
-										class="dropdown-item w-full cursor-pointer"
-										@click="selectTheme(opt.value)"
-									>
-										<Icon :name="opt.icon" size="sm" />
-										<span>{{ opt.label }}</span>
-										<Icon
-											v-if="themeStore.mode === opt.value"
-											name="check"
-											size="sm"
-											class="ml-auto text-primary-600"
-										/>
-									</button>
-								</div>
-							</transition>
-						</div>
+						<!-- 皮肤切换：点击循环 浅色 → 深色 → 跟随系统 -->
+						<button
+							@click="cycleTheme"
+							class="topbar-icon-button relative flex h-10 w-10 items-center justify-center rounded-full"
+							:title="`当前：${currentThemeOption.label}（点击切换）`"
+							:aria-label="`切换主题，当前为${currentThemeOption.label}`"
+						>
+							<Icon :name="currentThemeOption.icon" size="md" />
+						</button>
 						<!-- User Menu -->
 						<div class="relative" data-user-menu>
 						<button

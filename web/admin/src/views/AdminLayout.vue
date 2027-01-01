@@ -91,15 +91,19 @@ const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const { siteName } = useSiteName()
 
-// 主题切换：下拉三选（浅色/深色/跟随系统），按钮图标实时反映当前生效主题
+// 主题切换：点击循环（浅色 → 深色 → 跟随系统），图标反映当前模式
 const themeOptions: Array<{ value: ThemeMode; label: string }> = [
   { value: 'light', label: '浅色模式' },
   { value: 'dark', label: '深色模式' },
   { value: 'auto', label: '跟随系统' },
 ]
+const currentThemeLabel = computed(
+  () => themeOptions.find((o) => o.value === themeStore.mode)?.label ?? themeOptions[0].label,
+)
 
-function onThemeSelect(mode: ThemeMode) {
-  themeStore.setMode(mode)
+function cycleTheme() {
+  const idx = themeOptions.findIndex((o) => o.value === themeStore.mode)
+  themeStore.setMode(themeOptions[(idx + 1) % themeOptions.length].value)
 }
 
 const collapsed = ref(false)
@@ -387,8 +391,7 @@ const ALL_MENU_GROUPS = [
     label: '数据看板',
     icon: IconEye,
     items: [
-      { name: 'AdminWorkbench', label: '工作台', icon: IconDesktop, perm: 'dashboard:view' },
-      { name: 'AdminDashboard', label: '仪表盘', icon: IconDashboard, perm: 'dashboard:view' },
+      { name: 'AdminDashboard', label: '总览', icon: IconDashboard, perm: 'dashboard:view' },
       { name: 'AdminRealtimeMonitor', label: '实时监控', icon: IconThunderbolt, perm: 'monitor:view' },
     ],
   },
@@ -517,27 +520,54 @@ const breadcrumbItems = computed(() => {
     .map(item => item.meta.title as string)
 })
 
-// --- 列表页缓存（keep-alive）：筛选/分页状态跨路由保留 ---
-// 从路由配置派生缓存白名单：meta.keepAlive 的路由按名字缓存。
-// 约定：缓存页组件用 defineOptions 声明与路由同名的组件名，include 才能命中；
-// 名单外的页面（详情页、监控页等）每次导航照常销毁重建，行为与历史一致。
-const keepAlivePages = router
-  .getRoutes()
-  .filter(r => r.meta.keepAlive)
-  .map(r => String(r.name))
+// --- 列表页缓存（keep-alive）：从详情页返回时保留筛选/分页状态 ---
+// meta.keepAlive 的路由可被缓存（约定：组件用 defineOptions 声明与路由同名的组件名，include 才能命中）。
+// 缓存有作用域：列表页 L 只在「L 本身 + 声明了 meta.keepAliveParents 含 L 的页面（L 的详情页等）」
+// 范围内保留；导航到范围外（点侧边菜单去别的模块等）即清除 L 的缓存，下次进入为全新页面。
+// 若不设作用域，include 为固定名单时缓存会存活整个会话，筛选条件永远“粘”在页面上。
+const keepAliveNames = new Set(
+  router.getRoutes().filter(r => r.meta.keepAlive).map(r => String(r.name)),
+)
+
+// 当前路由下应保留缓存的列表页名字
+function cacheScopeOf(r: typeof route): string[] {
+  const names = [String(r.name ?? ''), ...((r.meta.keepAliveParents as string[] | undefined) ?? [])]
+  return names.filter(n => keepAliveNames.has(n))
+}
+
+const cachedPages = ref<string[]>(cacheScopeOf(route))
+
+// 进入：必须在新页面渲染前把它加进 include，否则本次挂载的实例不会被缓存。
+// 默认 flush:'pre'，先于组件更新执行；只增不减，增加不会触发 keep-alive 剪枝。
+watch(() => route.name, () => {
+  const missing = cacheScopeOf(route).filter(n => !cachedPages.value.includes(n))
+  if (missing.length) cachedPages.value = [...cachedPages.value, ...missing]
+})
+
+// 剪枝：在进场过渡完成后（@after-enter）收窄 include。此时旧页面已完全失活进入缓存存储，
+// keep-alive 剪枝卸载它是安全的；若在 out-in 离场动画进行中剪枝，会与离场过渡打架。
+function pruneCachedPages() {
+  const scope = cacheScopeOf(route)
+  if (cachedPages.value.length === scope.length && cachedPages.value.every(n => scope.includes(n))) return
+  cachedPages.value = scope
+  // 被清掉缓存的页面，其滚动记忆一并丢弃，避免下次全新进入时跳到旧位置
+  for (const [path, memo] of scrollMemo) {
+    if (!scope.includes(memo.name)) scrollMemo.delete(path)
+  }
+}
 
 // 滚动位置记忆：滚动容器是布局的 .admin-content，缓存页失活时 DOM 被移除、
 // scrollTop 随之归零，靠这里在离开前记录、进场过渡完成后恢复。
 // 非缓存页恢复到顶部（与历史行为一致）。Map 以 fullPath 为键——带 query 的
 // 列表页（如用量日志 ?tenant_id=x）不同 query 各自记忆各自的位置。
 const contentRef = ref<HTMLElement | null>(null)
-const scrollMemo = new Map<string, number>()
+const scrollMemo = new Map<string, { name: string, top: number }>()
 
-watch(() => route.fullPath, (_newPath, oldPath) => {
+watch(() => [route.fullPath, String(route.name ?? '')] as const, (_newVal, oldVal) => {
   const el = contentRef.value
   // watcher 触发时 route 已指向新路由，但旧页面 DOM 尚未移除（out-in 过渡），
   // 此刻的 scrollTop 是旧页面的离开位置，必须记在旧 fullPath 名下
-  if (el && oldPath && el.scrollTop > 0) scrollMemo.set(oldPath, el.scrollTop)
+  if (el && oldVal && el.scrollTop > 0) scrollMemo.set(oldVal[0], { name: oldVal[1], top: el.scrollTop })
   // 防御性清理：记忆条目过多时淘汰最早的，避免长会话无限增长
   if (scrollMemo.size > 60) {
     const firstKey = scrollMemo.keys().next().value
@@ -549,7 +579,12 @@ async function restoreScroll() {
   const el = contentRef.value
   if (!el) return
   await nextTick()
-  el.scrollTop = route.meta.keepAlive ? (scrollMemo.get(route.fullPath) ?? 0) : 0
+  el.scrollTop = route.meta.keepAlive ? (scrollMemo.get(route.fullPath)?.top ?? 0) : 0
+}
+
+function handlePageAfterEnter() {
+  restoreScroll()
+  pruneCachedPages()
 }
 
 function handleMenuUpdate(key: string) {
@@ -691,7 +726,7 @@ watch(canSeeBell, (visible) => {
   if (visible) startBellPolling()
 }, { immediate: true })
 
-// --- 工作台菜单红点 ---
+// --- 总览菜单红点（待办计数） ---
 // 工作台是聚合视图，红点才是常驻发现入口：管理员不会每天主动点开工作台，
 // 但会看见菜单上的角标。后端 badges 与 summary 共用同一份 30s Redis 缓存，
 // 60s 轮询不会额外压库。
@@ -700,10 +735,10 @@ const workbenchTotal = ref(0)
 // 工作台红点轮询：页面隐藏时暂停，恢复可见时按剩余时间续排
 const badgePoller = createPoller(fetchWorkbenchBadges, 60000)
 
-// 角标只挂工作台菜单：待办的排查线索只在工作台的描述文案里，
+// 角标只挂总览菜单：待办的排查线索只在总览待办的描述文案里，
 // 业务菜单里没有对应的定位入口，挂数字只会带来「进去了却找不到问题」的困惑
 function badgeOf(name: string): number {
-  if (name === 'AdminWorkbench') return workbenchTotal.value
+  if (name === 'AdminDashboard') return workbenchTotal.value
   return 0
 }
 
@@ -812,7 +847,7 @@ onUnmounted(() => {
                 <span
                   v-if="badgeOf(item.name) > 0"
                   class="admin-sidebar__badge"
-                  :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminWorkbench' && workbenchUrgent > 0 }"
+                  :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminDashboard' && workbenchUrgent > 0 }"
                 >{{ badgeOf(item.name) > 99 ? '99+' : badgeOf(item.name) }}</span>
               </div>
             </div>
@@ -891,7 +926,7 @@ onUnmounted(() => {
                     <span
                       v-if="badgeOf(item.name) > 0"
                       class="admin-sidebar__badge"
-                      :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminWorkbench' && workbenchUrgent > 0 }"
+                      :class="{ 'admin-sidebar__badge--urgent': item.name === 'AdminDashboard' && workbenchUrgent > 0 }"
                     >{{ badgeOf(item.name) > 99 ? '99+' : badgeOf(item.name) }}</span>
                   </div>
                 </div>
@@ -926,32 +961,18 @@ onUnmounted(() => {
         </div>
 
         <div class="admin-header__right">
-          <!-- 皮肤切换：浅色 / 深色 / 跟随系统 -->
-          <a-dropdown trigger="click" @select="onThemeSelect">
-            <button
-              type="button"
-              class="admin-header__bell-btn"
-              :title="themeStore.isDark ? '当前为深色主题' : '当前为浅色主题'"
-            >
-              <IconSunFill v-if="!themeStore.isDark" class="admin-header__bell-icon" />
-              <IconMoonFill v-else class="admin-header__bell-icon" />
-            </button>
-            <template #content>
-              <a-doption
-                v-for="opt in themeOptions"
-                :key="opt.value"
-                :value="opt.value"
-                :style="themeStore.mode === opt.value ? { color: 'var(--ta-primary)', fontWeight: 600 } : undefined"
-              >
-                <template #icon>
-                  <IconSunFill v-if="opt.value === 'light'" />
-                  <IconMoonFill v-else-if="opt.value === 'dark'" />
-                  <IconDesktop v-else />
-                </template>
-                {{ opt.label }}
-              </a-doption>
-            </template>
-          </a-dropdown>
+          <!-- 皮肤切换：点击循环 浅色 → 深色 → 跟随系统 -->
+          <button
+            type="button"
+            class="admin-header__bell-btn"
+            :title="`当前：${currentThemeLabel}（点击切换）`"
+            :aria-label="`切换主题，当前为${currentThemeLabel}`"
+            @click="cycleTheme"
+          >
+            <IconSunFill v-if="themeStore.mode === 'light'" class="admin-header__bell-icon" />
+            <IconMoonFill v-else-if="themeStore.mode === 'dark'" class="admin-header__bell-icon" />
+            <IconDesktop v-else class="admin-header__bell-icon" />
+          </button>
 
           <!-- 待办铃铛：客服支持待办（工单 + 反馈），有 support:view 权限才显示 -->
           <div v-if="canSeeBell" class="admin-header__bell-wrapper" style="position: relative;">
@@ -1081,8 +1102,8 @@ onUnmounted(() => {
       <main ref="contentRef" class="admin-content page-bg">
         <router-view v-slot="{ Component, route: currentRoute }">
           <RouteErrorBoundary>
-            <Transition name="page-fade" mode="out-in" @after-enter="restoreScroll">
-              <keep-alive :include="keepAlivePages" :max="24">
+            <Transition name="page-fade" mode="out-in" @after-enter="handlePageAfterEnter">
+              <keep-alive :include="cachedPages" :max="24">
                 <component :is="Component" :key="currentRoute.fullPath" />
               </keep-alive>
             </Transition>
