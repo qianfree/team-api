@@ -110,9 +110,10 @@ watch(selectedKeyId, loadModels, { immediate: true })
 	     移动端不约束高度，保持常规文档流 -->
 	<div class="lg:flex lg:h-full lg:flex-col">
 		<!-- 统一工具栏：左侧模型类型分段控件，右侧调用身份（API Key）与计费提示。
-		     计费提示从原对话区黄色横幅迁移至此，不再占用对话区高度。 -->
-		<div class="card mb-3 lg:flex-none">
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+		     计费提示从原对话区黄色横幅迁移至此，不再占用对话区高度。
+		     不再套外层 card：分段控件自带底色，直接贴在页面背景上，省去一层边框与内边距的高度 -->
+		<div class="mb-2 lg:flex-none">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<!-- 左侧：模型类型分段控件 -->
 				<div class="tabs flex-wrap" role="tablist">
 					<button v-for="tab in tabs" :key="tab.key"
@@ -194,37 +195,46 @@ watch(selectedKeyId, loadModels, { immediate: true })
 .tab {
 	display: inline-flex;
 	align-items: center;
+	/* 紧凑一档：全局 .tab 为 py-2，这里收到 0.375rem 以压低工具栏高度 */
+	padding-top: 0.375rem;
+	padding-bottom: 0.375rem;
 }
 .tab-active {
 	color: #0d9488;
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(20, 184, 166, 0.18);
 }
 
-/* API Key 胶囊：key 图标 + 紧凑下拉，与左侧分段控件在同一视觉高度上 */
+/* API Key 选择器：只保留 n-select 自带的一圈边框，钥匙图标叠在其左侧内部。
+   原先外层胶囊再描一圈边框 + 阴影，与内部下拉的框叠成双层，这里去掉外层框 */
 .key-picker {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 0.25rem;
-	height: 2.25rem;
-	border: 1px solid var(--color-line);
-	border-radius: 0.75rem;
-	background: var(--color-surface);
-	padding-left: 0.55rem;
-	padding-right: 0.25rem;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-	transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-.key-picker:hover,
-.key-picker:focus-within {
-	border-color: rgba(20, 184, 166, 0.45);
-	box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.08);
 }
 .key-picker-icon {
+	position: absolute;
+	left: 0.65rem;
+	z-index: 1;
 	color: #f59e0b;
 	flex-shrink: 0;
+	pointer-events: none;
 }
 .key-picker-select {
-	width: 12.5rem;
+	width: 13.5rem;
+}
+/* 给叠在左侧的钥匙图标让出位置，并与 Tab 分段控件同高。
+   n-select 的 label 层自带不透明白底，改 padding 后会露出一块「框里的框」，
+   所以这里只给 label 左移，并把背景设为透明，视觉上只剩外层一圈边框 */
+.key-picker-select :deep(.n-base-selection) {
+	--n-height: 2.25rem !important;
+}
+.key-picker-select :deep(.n-base-selection-label) {
+	background: transparent;
+	padding-left: 1.75rem;
+}
+.key-picker-select :deep(.n-base-selection-input),
+.key-picker-select :deep(.n-base-selection-input__content) {
+	background: transparent;
 }
 
 .fade-enter-active,

@@ -26,6 +26,11 @@ const props = withDefaults(defineProps<{
 	 * （用于把附件栏 + 输入框 + 操作按钮整合成一个视觉整体的输入容器）
 	 */
 	bare?: boolean
+	/**
+	 * 手动固定高度（px）。传入数值后 autosize 让位：textarea 固定该高度，内容超出在框内滚动；
+	 * 为 null/不传则保持随内容自动增高（minRows ~ maxRows）。
+	 */
+	fixedHeight?: number | null
 }>(), {
 	mentions: true,
 	placeholder: '',
@@ -34,6 +39,7 @@ const props = withDefaults(defineProps<{
 	disabled: false,
 	pasteFiles: true,
 	bare: false,
+	fixedHeight: null,
 })
 
 const emit = defineEmits<{
@@ -61,6 +67,8 @@ const candidates = computed(() => {
 function resize() {
 	const el = textarea.value
 	if (!el) return
+	// 手动固定高度时不做 autosize，高度完全由 fixedHeight 驱动（见模板 :style）
+	if (props.fixedHeight != null) return
 	el.style.height = 'auto'
 	const lineHeight = 22
 	const max = props.maxRows * lineHeight + 20
@@ -68,6 +76,10 @@ function resize() {
 }
 
 watch(() => props.modelValue, () => nextTick(resize))
+// 从固定高度回到自动高度（双击握把重置）时，需要按当前内容重新量一次
+watch(() => props.fixedHeight, v => {
+	if (v == null) nextTick(resize)
+})
 
 // 附件被删光时关掉可能还开着的候选面板
 watch(() => props.attachments.length, len => {
@@ -164,7 +176,12 @@ function onPaste(e: ClipboardEvent) {
 	emit('paste', files)
 }
 
-defineExpose({ insertMention, focus: () => textarea.value?.focus() })
+defineExpose({
+	insertMention,
+	focus: () => textarea.value?.focus(),
+	/** textarea 当前渲染高度（px）：拖拽调高时作为起点 */
+	getHeight: () => textarea.value?.offsetHeight ?? 0,
+})
 </script>
 
 <template>
@@ -213,6 +230,7 @@ defineExpose({ insertMention, focus: () => textarea.value?.focus() })
 			:placeholder="placeholder"
 			:rows="minRows"
 			:disabled="disabled"
+			:style="fixedHeight != null ? { height: `${fixedHeight}px`, overflowY: 'auto' } : undefined"
 			:class="bare
 				? 'w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-[22px] text-ink placeholder:text-ink-3 focus:outline-none disabled:cursor-not-allowed disabled:text-ink-3'
 				: 'input resize-none leading-[22px]'"
