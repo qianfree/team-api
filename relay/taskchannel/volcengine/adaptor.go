@@ -52,6 +52,7 @@ type submitRequest struct {
 type volcengineMetadata struct {
 	Content         []contentItem `json:"content,omitempty"`
 	Resolution      string        `json:"resolution,omitempty"`
+	Size            string        `json:"size,omitempty"` // /v1/videos 入站的分辨率承载字段（metadata.size），resolution 未指定时回退消费
 	Ratio           string        `json:"ratio,omitempty"`
 	Duration        *int          `json:"duration,omitempty"`
 	Seed            *int          `json:"seed,omitempty"`
@@ -222,6 +223,11 @@ func (a *VolcengineVideoAdaptor) BuildRequestBody(_ context.Context, info *commo
 	// content 数组中的额外项（如 video_url、audio_url）
 	volcReq.Content = append(volcReq.Content, meta.Content...)
 	volcReq.Resolution = meta.Resolution
+	if volcReq.Resolution == "" {
+		// /v1/videos 入站的分辨率承载在 metadata.size，档位词回退消费
+		//（WxH 像素串等非档位值不派生，维持上游默认档兜底）
+		volcReq.Resolution = volcSizeTier(meta.Size)
+	}
 	volcReq.Ratio = meta.Ratio
 	volcReq.Duration = meta.Duration
 	volcReq.Seed = meta.Seed
@@ -469,15 +475,33 @@ func extractResolution(req map[string]any) string {
 	if r, ok := req["resolution"].(string); ok && r != "" {
 		return r
 	}
-	// 从 metadata 提取
+	// 从 metadata 提取（resolution 优先，/v1/videos 入站的 size 档位词回退）
 	metadata := taskchannel.ExtractMetadata(req)
 	var meta struct {
 		Resolution string `json:"resolution"`
+		Size       string `json:"size"`
 	}
-	if taskchannel.UnmarshalMetadata(metadata, &meta) == nil && meta.Resolution != "" {
-		return meta.Resolution
+	if taskchannel.UnmarshalMetadata(metadata, &meta) == nil {
+		if meta.Resolution != "" {
+			return meta.Resolution
+		}
+		if tier := volcSizeTier(meta.Size); tier != "" {
+			return tier
+		}
 	}
 	return "720p"
+}
+
+// volcSizeTier /v1/videos 入站 size 的档位词消费口径：480p/720p/1080p/4k
+// 归一小写通过；WxH 像素串等其余值不派生（上游只收档位词，透传会 400，
+// 维持上游默认档兜底，见 videos_pipeline_test 的 Seedance 用例）。
+func volcSizeTier(v string) string {
+	normalized := strings.ToLower(strings.TrimSpace(v))
+	switch normalized {
+	case "480p", "720p", "1080p", "4k":
+		return normalized
+	}
+	return ""
 }
 
 // resolutionMultiplier 分辨率乘数（相对于 480p）

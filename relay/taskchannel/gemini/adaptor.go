@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/qianfree/team-api/relay/common"
@@ -52,7 +53,7 @@ func (a *GeminiAdaptor) EstimateBilling(_ context.Context, _ *common.RelayInfo, 
 	ratios := map[string]any{"base": 1.0}
 	var req openAIVideoRequest
 	if json.Unmarshal(body, &req) == nil {
-		resolution := parseResolution(req.Metadata.Resolution)
+		resolution := parseResolution(resolveMetaResolution(&req))
 		duration := req.Metadata.Duration
 		// per_second 事实键：真实秒数 + 规格原值（矩阵查价键）
 		if duration > 0 {
@@ -112,15 +113,18 @@ func (a *GeminiAdaptor) BuildRequestBody(_ context.Context, info *common.RelayIn
 	}
 
 	params := map[string]any{}
-	if resolution := parseResolution(req.Metadata.Resolution); resolution != "" {
-		params["resolution"] = resolution
-		// 竖屏分辨率（WxH 中 H > W）
-		if strings.Contains(req.Metadata.Resolution, "x") {
-			parts := strings.Split(req.Metadata.Resolution, "x")
-			if len(parts) == 2 && parts[1] > parts[0] {
-				params["aspectRatio"] = "9:16"
-			} else {
-				params["aspectRatio"] = "16:9"
+	if spec := resolveMetaResolution(&req); spec != "" {
+		if resolution := parseResolution(spec); resolution != "" {
+			params["resolution"] = resolution
+			// 竖屏分辨率（WxH 中 H > W；按数值比较，字符串序会把 720x1280 误判横屏）
+			if parts := strings.SplitN(spec, "x", 2); len(parts) == 2 {
+				w, werr := strconv.Atoi(strings.TrimSpace(parts[0]))
+				h, herr := strconv.Atoi(strings.TrimSpace(parts[1]))
+				if werr == nil && herr == nil && h > w {
+					params["aspectRatio"] = "9:16"
+				} else {
+					params["aspectRatio"] = "16:9"
+				}
 			}
 		}
 	}
@@ -301,13 +305,25 @@ type openAIVideoRequest struct {
 	Prompt   string `json:"prompt"`
 	Metadata struct {
 		Resolution string `json:"resolution"` // "1280x720", "1920x1080" 等
+		Size       string `json:"size"`       // /v1/videos 入站的分辨率承载字段，resolution 未指定时回退消费
 		Duration   int    `json:"duration"`   // 秒数
 	} `json:"metadata"`
 }
 
-// parseResolution 从 WxH 格式提取分辨率等级
+// resolveMetaResolution 分辨率规格取值：metadata.resolution 优先，
+// /v1/videos 入站的 metadata.size 回退（原值透传，词表见 parseResolution）。
+func resolveMetaResolution(req *openAIVideoRequest) string {
+	if req.Metadata.Resolution != "" {
+		return req.Metadata.Resolution
+	}
+	return req.Metadata.Size
+}
+
+// parseResolution 从 WxH 格式提取分辨率等级；档位词（480p/720p/1080p/4k）
+// 归一小写原样通过（/v1/videos 的 size 直接承载档位词）
 func parseResolution(res string) string {
-	switch res {
+	normalized := strings.ToLower(strings.TrimSpace(res))
+	switch normalized {
 	case "1920x1080", "1080x1920":
 		return "1080p"
 	case "1280x720", "720x1280":
@@ -316,6 +332,8 @@ func parseResolution(res string) string {
 		return "480p"
 	case "3840x2160", "2160x3840":
 		return "4k"
+	case "480p", "720p", "1080p", "4k":
+		return normalized
 	}
 	return ""
 }
