@@ -121,16 +121,14 @@ func (a *Adaptor) ValidateRequest(ctx context.Context, info *common.RelayInfo, _
 		return &common.TaskError{StatusCode: http.StatusBadRequest, Message: "js task submit requires /pjs dispatcher"}
 	}
 	if a.pluginKey == "" {
-		return &common.TaskError{StatusCode: http.StatusBadRequest, Message: "js task channel is not bound to a plugin (settings.plugin_key)"}
+		return &common.TaskError{StatusCode: http.StatusBadRequest, Message: "task channel is not configured correctly"}
 	}
 	if plan.Plugin.Key != a.pluginKey {
-		return &common.TaskError{StatusCode: http.StatusBadRequest,
-			Message: fmt.Sprintf("channel bound to plugin %q but request decoded for %q", a.pluginKey, plan.Plugin.Key)}
+		return &common.TaskError{StatusCode: http.StatusBadRequest, Message: "request does not match the selected channel configuration"}
 	}
 	upstream := a.upstreamModel()
 	if !plan.Plugin.Manifest.SupportsUpstreamModel(upstream) {
-		return &common.TaskError{StatusCode: http.StatusBadRequest,
-			Message: fmt.Sprintf("upstream model %q is not supported by js plugin %q", upstream, plan.Plugin.Key)}
+		return &common.TaskError{StatusCode: http.StatusBadRequest, Message: fmt.Sprintf("model %q is not supported by the selected channel", a.info.OriginModelName)}
 	}
 	if plan.Plugin.HasHook(contract.HookNameValidateRequest) {
 		fixed, taskErr := a.callValidateRequest(ctx, plan, upstream)

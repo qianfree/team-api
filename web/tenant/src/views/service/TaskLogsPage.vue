@@ -109,6 +109,7 @@ const statusLabel: Record<string, string> = {
 
 // 平台显示名：已知平台映射，未知值回退原值
 const platformLabel: Record<string, string> = {
+	js: tr('service.tasks.platformJs'),
 	sora: 'Sora',
 	kling: 'Kling',
 	midjourney: 'Midjourney',
@@ -461,7 +462,7 @@ onMounted(() => {
 					</div>
 					<div class="flex items-center gap-2">
 						<label class="text-sm text-ink-3 whitespace-nowrap">{{ $t('service.tasks.platform') }}</label>
-						<BaseSelect v-model="filterPlatform" :options="[{value:'',label:$t('service.common.all')},{value:'sora',label:'Sora'},{value:'kling',label:'Kling'},{value:'midjourney',label:'Midjourney'},{value:'suno',label:'Suno'},{value:'volcengine',label:$t('service.tasks.platformVolcengine')},{value:'ali',label:$t('service.tasks.platformAli')},{value:'minimax',label:'MiniMax'}]" container-class="w-[120px]" />
+						<BaseSelect v-model="filterPlatform" :options="[{value:'',label:$t('service.common.all')},{value:'js',label:$t('service.tasks.platformJs')},{value:'sora',label:'Sora'},{value:'kling',label:'Kling'},{value:'midjourney',label:'Midjourney'},{value:'suno',label:'Suno'},{value:'volcengine',label:$t('service.tasks.platformVolcengine')},{value:'ali',label:$t('service.tasks.platformAli')},{value:'minimax',label:'MiniMax'}]" container-class="w-[120px]" />
 					</div>
 					<div class="ml-auto flex items-center gap-2">
 						<button type="submit" class="btn btn-primary btn-sm">

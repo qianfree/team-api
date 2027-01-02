@@ -203,6 +203,7 @@ export default {
 		statusSuccess: 'Success',
 		statusFailure: 'Failed',
 		statusTimeout: 'Timeout',
+		platformJs: 'JS Plugin',
 		platformVolcengine: 'Volcengine',
 		platformAli: 'Alibaba',
 		kindVideo: 'Video',

@@ -120,8 +120,12 @@ export function parseQueryResponse(ctx) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d body=%s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "/pjs/kling-pro") || !strings.Contains(rec.Body.String(), "standardVideos") {
-		t.Fatalf("error should point to native route /pjs/kling-pro and standardVideos hint, got: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), "not supported") {
+		t.Fatalf("error should state the endpoint is not supported, got: %s", rec.Body.String())
+	}
+	// 错误响应对租户不可透出插件 key（常与上游平台名一致）
+	if strings.Contains(rec.Body.String(), "kling-pro") || strings.Contains(rec.Body.String(), "/pjs/") {
+		t.Fatalf("error must not leak plugin key or native route, got: %s", rec.Body.String())
 	}
 }
 

@@ -197,7 +197,7 @@ func HandleTaskSubmit(
 				surface := StandardEntrySurface(path)
 				if surface == "" {
 					writeTaskError(rc.Writer, http.StatusBadRequest,
-						fmt.Sprintf("model %q is served by JS plugin %q; submit via its native routes /pjs/%s/... (this endpoint is not supported for plugin models)", modelName, pluginKey, pluginKey), "")
+						fmt.Sprintf("model %q is not supported on this endpoint", modelName), "")
 					return
 				}
 				plan, err := jsplugin.SynthesizeStandardPlan(ctx, pluginKey, surface, path, body, modelName)
@@ -214,7 +214,7 @@ func HandleTaskSubmit(
 				}
 				if plan == nil {
 					writeTaskError(rc.Writer, http.StatusBadRequest,
-						fmt.Sprintf("model %q is served by JS plugin %q without standard endpoint support (plugin should declare meta.standardVideos); submit via its native routes /pjs/%s/...", modelName, pluginKey, pluginKey), "")
+						fmt.Sprintf("model %q is not supported on this endpoint", modelName), "")
 					return
 				}
 				ctx = jsplugin.WithSubmitPlan(ctx, plan)
@@ -222,7 +222,7 @@ func HandleTaskSubmit(
 			platform = constant.TaskPlatform("js:" + pluginKey)
 		} else {
 			g.Log().Warningf(ctx, "HandleTaskSubmit: js task channel is not bound to a plugin (model=%s, channelID=%d)", modelName, channelMeta.ChannelID)
-			writeTaskError(rc.Writer, http.StatusBadRequest, "js task channel is not bound to a plugin (settings.plugin_key)", "")
+			writeTaskError(rc.Writer, http.StatusBadRequest, "task channel is not configured correctly", "")
 			return
 		}
 	} else {

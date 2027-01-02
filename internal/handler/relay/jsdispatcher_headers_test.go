@@ -64,8 +64,12 @@ func TestJSDispatch_DecodeSeesClientHeaders(t *testing.T) {
 		t.Fatalf("响应不是 JSON: %s", raw)
 	}
 	msg := out.Error.Message
-	if resp.StatusCode != http.StatusBadGateway || !strings.HasPrefix(msg, "jsplugin hdrprobe hook decodeRequest: Error: KEYS:") {
+	if resp.StatusCode != http.StatusBadGateway || !strings.HasPrefix(msg, "hook decodeRequest: Error: KEYS:") {
 		t.Fatalf("探针应经钩子抛错回显 headers: status=%d body=%s", resp.StatusCode, raw)
+	}
+	// 对外错误消息不得透出插件 key（常与上游平台名一致）
+	if strings.Contains(msg, "hdrprobe") {
+		t.Fatalf("错误消息不得透出插件 key: %s", msg)
 	}
 	for _, want := range []string{`"Accept-Language"`, `"Content-Type"`, `"X-Trace-Id"`} {
 		if !strings.Contains(msg, want) {

@@ -61,6 +61,12 @@ func TestSanitizeHookMessage(t *testing.T) {
 	if got := SanitizeHookMessage(`jsplugin k hook h: sign failed with apiKey "sk-9"`); strings.Contains(got, "sk-9") {
 		t.Errorf("密钥未脱敏: %s", got)
 	}
+	if got := SanitizeHookMessage(`jsplugin veo hook buildSubmitRequest: Error: upstream busy`); strings.Contains(got, "veo") || got != "hook buildSubmitRequest: Error: upstream busy" {
+		t.Errorf("宿主内部前缀（含插件 key）应剥除: %q", got)
+	}
+	if got := SanitizeHookMessage(`jsplugin veo 调用准入超时（并发闸 20 已满）`); strings.Contains(got, "veo") || got != "调用准入超时（并发闸 20 已满）" {
+		t.Errorf("池错误前缀（含插件 key）应剥除: %q", got)
+	}
 	if got := SanitizeHookMessage("line1\nline2\x00\x07bad"); strings.ContainsAny(got, "\n\x00\x07") {
 		t.Errorf("控制字符未剥除: %q", got)
 	}

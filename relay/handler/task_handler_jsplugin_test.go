@@ -494,8 +494,11 @@ func TestHandleTaskSubmit_JSPlugin_StandardEntry_NoDeclaration(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("期望 400，得到 %d body=%s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "standardVideos") {
-		t.Fatalf("错误信息应包含声明指引: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), "not supported") {
+		t.Fatalf("错误信息应说明端点不支持: %s", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "nostdvideo") || strings.Contains(rec.Body.String(), "/pjs/") {
+		t.Fatalf("错误信息不得透出插件 key / 原生路由: %s", rec.Body.String())
 	}
 	if vendorHits != 0 || len(billing.preDeducts) != 0 {
 		t.Fatalf("拒绝路径不应触上游/预扣: hits=%d preDeducts=%v", vendorHits, billing.preDeducts)

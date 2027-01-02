@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -47,7 +48,11 @@ func (s *sTenant) TenantTaskList(ctx context.Context, req *v1.TenantTaskListReq)
 		m = m.Where("tsk_model_tasks.status", req.Status)
 	}
 	if req.Platform != "" {
-		m = m.Where("tsk_model_tasks.platform", req.Platform)
+		if isJSPlatformFilter(req.Platform) {
+			m = m.Where("tsk_model_tasks.platform LIKE ?", "js:%")
+		} else {
+			m = m.Where("tsk_model_tasks.platform", req.Platform)
+		}
 	}
 	if req.PublicTaskID != "" {
 		m = m.Where("tsk_model_tasks.public_task_id", req.PublicTaskID)
@@ -91,7 +96,7 @@ func (s *sTenant) TenantTaskList(ctx context.Context, req *v1.TenantTaskListReq)
 		item := v1.TenantTaskItem{
 			ID:           t.Id,
 			PublicTaskID: t.PublicTaskId,
-			Platform:     t.Platform,
+			Platform:     publicTaskPlatform(t.Platform),
 			Action:       t.Action,
 			Status:       t.Status,
 			Progress:     t.Progress,
@@ -170,7 +175,7 @@ func (s *sTenant) TenantTaskDetail(ctx context.Context, req *v1.TenantTaskDetail
 	item := v1.TenantTaskItem{
 		ID:           task.Id,
 		PublicTaskID: task.PublicTaskId,
-		Platform:     task.Platform,
+		Platform:     publicTaskPlatform(task.Platform),
 		Action:       task.Action,
 		Status:       task.Status,
 		Progress:     task.Progress,
@@ -231,6 +236,7 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 	}
 
 	platformLabel := map[string]string{
+		"js":         "JS 插件",
 		"sora":       "Sora",
 		"kling":      "Kling",
 		"midjourney": "Midjourney",
@@ -282,8 +288,13 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 		args = append(args, req.Status)
 	}
 	if req.Platform != "" {
-		conditions = append(conditions, "t.platform = ?")
-		args = append(args, req.Platform)
+		if isJSPlatformFilter(req.Platform) {
+			conditions = append(conditions, "t.platform LIKE ?")
+			args = append(args, "js:%")
+		} else {
+			conditions = append(conditions, "t.platform = ?")
+			args = append(args, req.Platform)
+		}
 	}
 	if req.PublicTaskID != "" {
 		conditions = append(conditions, "t.public_task_id = ?")
@@ -343,7 +354,9 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 					}
 				}
 				// 翻译平台和状态为展示文本（中文请求原样，英文请求查词典）
-				if platform, ok := m["platform"].(string); ok {
+				if rawPlatform, ok := m["platform"].(string); ok {
+					platform := publicTaskPlatform(rawPlatform)
+					m["platform"] = platform
 					if label, exists := platformLabel[platform]; exists {
 						m["platform_name"] = i18n.T(ctx, label)
 					} else {
@@ -367,4 +380,21 @@ func (s *sTenant) ExportTasks(ctx context.Context, req *v1.TenantTaskExportReq) 
 			offset += 1000
 		}
 	})
+}
+
+// publicTaskPlatform 租户端对外展示的平台标识：JS 任务插件渠道的 platform 为
+// "js:{plugin_key}"，插件 key 往往就是上游平台名，不能透出给租户；
+// 统一折叠为不含插件标识的 "js"（列表/详情/导出共用）。
+func publicTaskPlatform(platform string) string {
+	if strings.HasPrefix(platform, "js:") {
+		return "js"
+	}
+	return platform
+}
+
+// isJSPlatformFilter 判断租户传入的平台筛选是否指向 JS 任务插件任务。
+// "js" 与任意 "js:{key}" 一律折叠为整类过滤（LIKE 'js:%'），不按具体 key
+// 精确匹配，防止租户借筛选命中与否探测某个插件/上游是否存在。
+func isJSPlatformFilter(platform string) bool {
+	return platform == "js" || strings.HasPrefix(platform, "js:")
 }

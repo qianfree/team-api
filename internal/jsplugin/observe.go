@@ -44,6 +44,10 @@ var (
 	secretQuotedValueRe = regexp.MustCompile(`(?i)"?(api_?key|authorization|token|secret|password|cookie)"?\s*[:=]?\s*"([^"]*)"`)
 	// URL query 形态：?api_key=xxx&sig=yyy（utils.fetch 报错消息里含 rawURL）
 	querySecretValueRe = regexp.MustCompile(`(?i)(api_?key|token|secret|sig|signature|password)=[^&;"\s]+`)
+	// 宿主内部定位前缀：HookError.Error() 的 "jsplugin <key> hook <hook>: " 与池错误
+	// "jsplugin <key> "。插件 key 常与上游平台名一致，面向租户的消息不得携带；
+	// 仅剥 "jsplugin <key> "，保留 "hook <hook>: " 供排障。
+	internalErrorPrefixRe = regexp.MustCompile(`^\s*jsplugin\s+[^\s:]+\s+`)
 )
 
 // RedactSecrets 抹除字符串中的敏感值（引号值形态与 URL query 形态），键名保留便于排障。
@@ -60,10 +64,13 @@ func RedactSecrets(s string) string {
 	return querySecretValueRe.ReplaceAllString(s, `${1}=***`)
 }
 
-// SanitizeHookMessage 钩子错误消息对外净化：脱敏 + 剥控制字符 + 截断。
+// SanitizeHookMessage 钩子错误消息对外净化：剥宿主内部前缀 + 脱敏 + 剥控制字符 + 截断。
 // 插件异常是面向用户的业务文案通道（上游 vendor message 原样透传），只净化不泛化；
-// 但消息可能意外内嵌密钥/签名片段（如签名失败把 secret 拼进 Error），必须抹除。
+// 但消息可能意外内嵌密钥/签名片段（如签名失败把 secret 拼进 Error），必须抹除；
+// 宿主追加的 "jsplugin <key> " 前缀含插件 key（常等于上游平台名），对外剥除
+// （保留 hook 名；内部日志另经 RecordHookCall 记录原始错误，不丢排障信息）。
 func SanitizeHookMessage(msg string) string {
+	msg = internalErrorPrefixRe.ReplaceAllString(msg, "")
 	msg = RedactSecrets(msg)
 	msg = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {

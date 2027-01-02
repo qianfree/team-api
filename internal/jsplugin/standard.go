@@ -23,7 +23,7 @@ type ReferenceRoleError struct {
 }
 
 func (e *ReferenceRoleError) Error() string {
-	return fmt.Sprintf("reference role %q is not supported by plugin %q", e.Role, e.PluginKey)
+	return fmt.Sprintf("reference role %q is not supported", e.Role)
 }
 
 // checkReferenceRoles 标准端点参考素材的插件能力拦截：通用任务体 references[] 中出现插件
@@ -57,7 +57,7 @@ func checkReferenceRoles(m *contract.Manifest, pluginKey string, body []byte) er
 func SynthesizeStandardPlan(ctx context.Context, pluginKey, surface, path string, body []byte, model string) (*SubmitPlan, error) {
 	plugin, ok := CurrentGeneration().Plugin(pluginKey)
 	if !ok {
-		return nil, gerror.Newf("js plugin %q is not active", pluginKey)
+		return nil, gerror.New("task plugin is not active")
 	}
 	hook := plugin.Manifest.StandardVideos
 	if hook == "" {

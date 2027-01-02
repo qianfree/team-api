@@ -73,7 +73,7 @@ func TestValidateRequestUpstreamModel(t *testing.T) {
 
 	adaptor, ctx = validateAdaptor(t, plugin, "platform-alias", "sora-2")
 	taskErr := adaptor.ValidateRequest(ctx, adaptor.info, nil)
-	if taskErr == nil || taskErr.StatusCode != http.StatusBadRequest || !strings.Contains(taskErr.Message, "sora-2") {
+	if taskErr == nil || taskErr.StatusCode != http.StatusBadRequest || !strings.Contains(taskErr.Message, "platform-alias") {
 		t.Fatalf("不支持的上游模型应 400，得到 %+v", taskErr)
 	}
 

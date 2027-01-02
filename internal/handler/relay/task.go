@@ -413,14 +413,13 @@ func validateTaskChannelLocally(ctx context.Context, path, modelName string, bod
 		// 标准端点按候选 pluginKey 合成计划并缓存（同插件的后续候选零重复执行）。
 		pluginKey := meta.Settings.PluginKey
 		if pluginKey == "" {
-			return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
-				Message: "js task channel is not bound to a plugin (settings.plugin_key)"}
+			return &relay_common.TaskError{StatusCode: http.StatusBadRequest, Message: "task channel is not configured correctly"}
 		}
 		if jsplugin.SubmitPlanFromContext(ctx) == nil {
 			surface := relay_handler.StandardEntrySurface(path)
 			if surface == "" {
 				return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
-					Message: fmt.Sprintf("model %q is served by JS plugin %q; submit via its native routes /pjs/%s/... (this endpoint is not supported for plugin models)", modelName, pluginKey, pluginKey)}
+					Message: fmt.Sprintf("model %q is not supported on this endpoint", modelName)}
 			}
 			plan, cached := planCache[pluginKey]
 			if !cached {
@@ -441,7 +440,7 @@ func validateTaskChannelLocally(ctx context.Context, path, modelName string, bod
 			}
 			if plan == nil {
 				return &relay_common.TaskError{StatusCode: http.StatusBadRequest,
-					Message: fmt.Sprintf("model %q is served by JS plugin %q without standard endpoint support (plugin should declare meta.standardVideos); submit via its native routes /pjs/%s/...", modelName, pluginKey, pluginKey)}
+					Message: fmt.Sprintf("model %q is not supported on this endpoint", modelName)}
 			}
 			ctx = jsplugin.WithSubmitPlan(ctx, plan)
 		}

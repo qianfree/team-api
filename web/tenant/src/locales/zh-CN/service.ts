@@ -203,6 +203,7 @@ export default {
 		statusSuccess: '成功',
 		statusFailure: '失败',
 		statusTimeout: '超时',
+		platformJs: 'JS 插件',
 		platformVolcengine: '火山引擎',
 		platformAli: '阿里',
 		kindVideo: '视频',
